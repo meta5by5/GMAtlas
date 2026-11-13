@@ -1,4 +1,4 @@
-﻿# CLAUDE.md â€” GMAtlas
+# CLAUDE.md â€” GMAtlas
 
 Context for Claude Code when working in this repo. Read this before making
 changes. Keep this file lean â€” it's read every session; anything that can
@@ -163,7 +163,7 @@ styles/
   cockpit.css      layout + component styles (campaign surface)
   portal.css       portal surface layout (shares tokens.css only)
 tests/
-  domain.test.js   873 tests â€” domain modules, incl. sync-merge convergence
+  domain.test.js   872 tests â€” domain modules, incl. sync-merge convergence
   migrate.test.js  27 tests â€” legacy-key absorption + round-trip
 scripts/
   build.js         zero-dependency bundler (see below) â€” re-run after any src/ edit;
