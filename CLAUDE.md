@@ -1,7 +1,7 @@
-# CLAUDE.md — GMAtlas
+﻿# CLAUDE.md â€” GMAtlas
 
 Context for Claude Code when working in this repo. Read this before making
-changes. Keep this file lean — it's read every session; anything that can
+changes. Keep this file lean â€” it's read every session; anything that can
 live in one authoritative place instead of being duplicated here should.
 
 ## Context economy
@@ -11,55 +11,55 @@ Once something is settled and recorded in `design/adr/GMAtlas-Design-
 Constitution.md` or `PROGRESS.md`, don't re-read source material that led to
 it unless the task actually needs that history. `requirements/` (the target
 functional spec, plus a large legacy corpus under
-`requirements/previous-design-principles/`) is reference-only — read it when
+`requirements/previous-design-principles/`) is reference-only â€” read it when
 a task specifically calls for checking against the target spec or historical
 rationale, not by default.
 
 ## What this is
 
 GMAtlas is a campaign operating system for solo and GM-run sci-fi tabletop
-play — a static, local-first, installable-as-PWA web app, single HTML
+play â€” a static, local-first, installable-as-PWA web app, single HTML
 document + one bundled JS file, no backend.
 
-Design philosophy in one line: **Frictionless Empowerment** — a GM should be
+Design philosophy in one line: **Frictionless Empowerment** â€” a GM should be
 able to run a four-hour session without thinking about the software. The
 full spirit-of-intent statement, the architecture as actually built, and an
 explicit list of what does and doesn't exist yet all live in
-**`design/adr/GMAtlas-Design-Constitution.md`** — read it before any
+**`design/adr/GMAtlas-Design-Constitution.md`** â€” read it before any
 non-trivial change; this file only covers day-to-day mechanics.
 
 ## Architecture reference
 
-- **`design/adr/GMAtlas-Design-Constitution.md`** — the primary architecture
+- **`design/adr/GMAtlas-Design-Constitution.md`** â€” the primary architecture
   document: design philosophy, the five non-negotiable rules, a module-by-
   module map of `src/`, and a clear "what exists / what doesn't" split.
   Start here for "how does X work" or "is Y built."
-- **`design/adr/deviations.md`** — a historical record of conflicts found in
+- **`design/adr/deviations.md`** â€” a historical record of conflicts found in
   the now-superseded v2 spec (resolved by v3, above) and legacy-only
   concepts with no code equivalent.
-- **`requirements/functional-requirements-v3.md`** — the one functional
+- **`requirements/functional-requirements-v3.md`** â€” the one functional
   spec and forward roadmap, combined: what the app does, what's missing per
   feature, and the design steps to close each gap, in priority order. This
   supersedes both the old `Functional-Requirements-v2.md` (moved to
   `requirements/previous-design-principles/` as superseded reference) and
   the old `DESIGN-NEW-FUNCTIONALITY.md` (retired, fully absorbed into v3).
-- **`design/UX-ROADMAP.md`** — a narrower, sequenced build plan for just the
+- **`design/UX-ROADMAP.md`** â€” a narrower, sequenced build plan for just the
   Storyboard's navigation/layout work (the Composer/Navigator/Advisor panel
-  model and making it work on a phone) — the "how to build it in order"
+  model and making it work on a phone) â€” the "how to build it in order"
   detail behind v3's Storyboard section, kept separate so UX work can
   proceed without waiting on unrelated mechanics changes.
-- **`design/ACCOUNTS-SYNC-ROADMAP.md`** — the proposed (unbuilt) plan for
+- **`design/ACCOUNTS-SYNC-ROADMAP.md`** â€” the proposed (unbuilt) plan for
   sign-in, multi-device sync, account-wide licensing, multiplayer tables,
-  the admin panel and the portal surface, phased S0–S6.
-- **`design/WIKI-ROADMAP.md`** — the proposed (unbuilt) campaign wiki &
-  journal (W0–W6) and Google Drive backup/sharing (D1–D4), mapped onto the
+  the admin panel and the portal surface, phased S0â€“S6.
+- **`design/WIKI-ROADMAP.md`** â€” the proposed (unbuilt) campaign wiki &
+  journal (W0â€“W6) and Google Drive backup/sharing (D1â€“D4), mapped onto the
   existing entities, mentions and maps.
-- **`PROGRESS.md`** — the phase-by-phase status ledger. Check it when a
+- **`PROGRESS.md`** â€” the phase-by-phase status ledger. Check it when a
   phase number is ambiguous.
 - New architectural decisions (a new engine, a schema shape change, a
   persistence-behavior change) get a short ADR in `design/adr/`: Title,
   Status, Context, Decision, Consequences. Keep ADRs current, not a
-  decision journal — when a later change reverses an earlier one, edit the
+  decision journal â€” when a later change reverses an earlier one, edit the
   earlier ADR in place rather than layering a "superseded" note on top.
 
 ## Non-negotiable architectural rules
@@ -76,7 +76,7 @@ non-trivial change; this file only covers day-to-day mechanics.
    rolls back + reports via `store.onPersistError(fn)` on failure), `sub
    scribe(fn)`, sync `export()`, async `import()`/`newCampaign()`/
    `bindFile()`/`restoreBackup()`. A few legacy `localStorage` keys are read
-   once on first boot only, as a lossless fallback — never written again.
+   once on first boot only, as a lossless fallback â€” never written again.
    Nothing else touches `localStorage`/`indexedDB` directly.
 3. **The domain layer (`src/domain/*.js`) is pure and DOM-free.** Every
    mutator takes a campaign object and returns a NEW one (clone, never
@@ -89,7 +89,7 @@ non-trivial change; this file only covers day-to-day mechanics.
    `mountShell()` (`src/ui/shell.js`): `click`, `dblclick`,
    `change`, `input`, drag-and-drop, touch-gesture equivalents, pan/zoom
    mouse events, `focusout`. All routing goes through `data-*` attributes
-   read via `target.closest(...)` inside those handlers — never a
+   read via `target.closest(...)` inside those handlers â€” never a
    per-element listener, never global function reassignment. Adding a new
    interactive control means adding a `data-*` attribute and a branch in
    the relevant handler.
@@ -112,14 +112,14 @@ src/
     schema.js      defaultCampaign(), schemaVersion
     store.js       the ONLY persistence access (IndexedDB); pubsub via subscribe()
     migrate.js     legacy key absorption, lossless
-    buildInfo.js   hand-maintained phase/version/changelog (Settings → Build)
-  data/            55 files — every game-content catalog (oracle tables x3 genre
+    buildInfo.js   hand-maintained phase/version/changelog (Settings â†’ Build)
+  data/            55 files â€” every game-content catalog (oracle tables x3 genre
                    packs, genre pack registry, rulesets, statblock/gear templates,
                    gear catalog, Rules Constitution provider registry, two
                    interchangeable faction content catalogs, trade economy/
                    commodities/biomes, UWP tables, suggestion lenses, enhancement
                    types, battlemap icons, Reference Library manifest). All content
-                   is data — no ruleset vocabulary belongs in src/domain/.
+                   is data â€” no ruleset vocabulary belongs in src/domain/.
   domain/          62 files, pure/DOM-free, covered by tests/domain.test.js.
                    session.js/context.js/scenes.js/copilot.js/recap.js orchestrate
                    the WHO/WHERE/WHAT/WHY/HOW model and Co-Pilot; oracles.js is the
@@ -153,7 +153,7 @@ src/
                         own layout in styles/portal.css
     imageSrc.js         a gallery record's displayable src (inline or blob cache)
     mentionEditor.js, searchPanel.js, imageResize.js, mechanicsScan.js, tocScan.js,
-    hostileLocationsFetch.js — rich-text editor, search render, and the browser-only
+    hostileLocationsFetch.js â€” rich-text editor, search render, and the browser-only
                         impure edges kept out of the domain layer
   admin/main.js     the admin page (admin.html), its own bundle (dist/admin.bundle.js),
                     never in app.bundle.js; served only beside the service
@@ -163,10 +163,10 @@ styles/
   cockpit.css      layout + component styles (campaign surface)
   portal.css       portal surface layout (shares tokens.css only)
 tests/
-  domain.test.js   872 tests — domain modules, incl. sync-merge convergence
-  migrate.test.js  27 tests — legacy-key absorption + round-trip
+  domain.test.js   873 tests â€” domain modules, incl. sync-merge convergence
+  migrate.test.js  27 tests â€” legacy-key absorption + round-trip
 scripts/
-  build.js         zero-dependency bundler (see below) — re-run after any src/ edit;
+  build.js         zero-dependency bundler (see below) â€” re-run after any src/ edit;
                    two entries: src/main.js -> app.bundle.js, src/admin/main.js -> admin.bundle.js
   save-import.js   standalone CLI: stage an exported campaign JSON for manual use
   build-equipment-packs.js  writes the five Five Parsecs/Five Leagues weapon &
@@ -178,38 +178,38 @@ requirements/      the target functional spec + a legacy reference corpus (rarel
 ```
 
 The drawer/panel system is a **single visible panel with an internal tab
-strip** — not a multi-slot layout. At most one of {drawer panel, document
+strip** â€” not a multi-slot layout. At most one of {drawer panel, document
 viewer} is visible at a time. Faction Events is the one exception: it can
 dock as a second column inside the WHERE dashboard section instead of the
 drawer tab strip, GM-toggleable either direction.
 
-## The bundler — why it exists, and the one gotcha
+## The bundler â€” why it exists, and the one gotcha
 
 `file://` blocks `<script type="module">` via CORS, and this app is meant to
 run by double-clicking `index.html` with no server. `scripts/build.js` is a
 hand-written, zero-dependency, regex-based bundler that inlines every ES
 module under `src/` into `dist/app.bundle.js` as a single classic script,
-including aggregate re-exports (`export { X, Y }`) — if you add a new export
+including aggregate re-exports (`export { X, Y }`) â€” if you add a new export
 style it doesn't recognize, that's the first place to look. It also builds
 the gitignored `src/data/docsManifest.js` at build time from the committed
 Reference Library manifest.
 
 **Run `node scripts/build.js` (or `npm run build`) after every change under
-`src/` before testing in a browser.** `dist/` is gitignored — a build
+`src/` before testing in a browser.** `dist/` is gitignored â€” a build
 artifact, not source; it's normal for `git status` to show nothing there
 after a rebuild.
 
-`npm run serve` runs the bundler and serves over `http://localhost:8080` —
+`npm run serve` runs the bundler and serves over `http://localhost:8080` â€”
 worth testing both `file://` and real HTTP when in doubt, since the two
 environments have diverged before (a CORS bug only visible under `file://`;
 a stale-service-worker-cache bug only visible under `http://`).
 
 ## Branches
 
-- **`main`** — the core app. Core features and fixes always land here
+- **`main`** â€” the core app. Core features and fixes always land here
   first. Pushes deploy the static app to GitHub Pages, and it's the only
   branch production releases come from.
-- **`server`** — long-lived branch for the server-side work in
+- **`server`** â€” long-lived branch for the server-side work in
   `design/ACCOUNTS-SYNC-ROADMAP.md` (`server/`, account/sync/p2p clients,
   admin). Merge `main` into it regularly (`git merge main`, never rebase).
   A core fix found while on `server` is made on `main` and merged across,
@@ -234,18 +234,18 @@ production release.
 ## Environment constraints
 
 - **npm registry access works.** The zero-dependency shipped-app approach is
-  a deliberate choice, not a sandbox limitation — installing a *dev-only*
+  a deliberate choice, not a sandbox limitation â€” installing a *dev-only*
   tool for a throwaway check is fine; don't leave it in `package.json`
   unless it earns a permanent place.
 - **One explicit, version-pinned exception to zero-dependency**:
   `assets/vendor/pdfjs/` (PDF.js legacy UMD build, vendored not
   npm-installed, loaded via a plain `<script>` tag) powers the Guide's Game
   Mechanics Index and TOC-scan PDF features. Both require the app be served
-  over `http(s)` (`npm run serve`) — Chromium blocks a `file://` page from
+  over `http(s)` (`npm run serve`) â€” Chromium blocks a `file://` page from
   reading another `file://` resource's bytes at all. Every other feature
   works via plain `file://` double-click; this carve-out doesn't extend to
   anything else.
-- **No Playwright/browser automation in this environment** — a
+- **No Playwright/browser automation in this environment** â€” a
   `jsdom`-based smoke test driving the actual built bundle is the workable
   substitute. For verifying an *external* resource (a deployed URL, a
   GitHub Release asset) rather than the app's own UI, direct `curl`/the
@@ -259,13 +259,13 @@ node scripts/build.js # rebuild dist/app.bundle.js
 ```
 
 `npm test`'s `test` script names the two test files explicitly rather than a
-bare `node --test` — the latter recursively discovers `*.test.*` files from
+bare `node --test` â€” the latter recursively discovers `*.test.*` files from
 the current directory down, and `requirements/` can contain files that would
 get swept in and fail on unrelated missing dependencies. If `npm test` ever
 mysteriously fails on tests you don't recognize, this is the first thing to
 check.
 
-`npm test` also runs `pretest` (`node scripts/build.js`) first — not
+`npm test` also runs `pretest` (`node scripts/build.js`) first â€” not
 redundant, because `domain/documents.js` imports the gitignored, build-
 generated `data/docsManifest.js`; on a fresh checkout that file doesn't
 exist yet and `tests/domain.test.js` fails to load at all without a build
@@ -274,22 +274,22 @@ step above.
 
 For anything touching the UI, follow up with a manual or scripted browser
 smoke test against `index.html` (`file://` at minimum): check the console
-for errors, and confirm state persists across a reload — including a reload
+for errors, and confirm state persists across a reload â€” including a reload
 *without* first tabbing away from whatever field you just edited (a
 `beforeunload`/`visibilitychange` listener in `shell.js` exists specifically
 to force-blur the active field before unload; don't remove it as
 unused-looking). When scripting sequential field edits in a test, a
 blur-triggered re-render can replace a DOM node out from under a queued
-`fill()` — add a small wait or a `Tab` keypress between edits if you hit
+`fill()` â€” add a small wait or a `Tab` keypress between edits if you hit
 what looks like a silently-lost input.
 
 ## Current status
 
-Phase 13 (Scene Operating Model) in progress — 13a (Location Details) and
+Phase 13 (Scene Operating Model) in progress â€” 13a (Location Details) and
 13b (WHO's scene-scoped Protagonist/Antagonist/Bystander NPC groups) are
-built; 13c–13k are roadmap only. `PROGRESS.md` has the full ledger;
+built; 13câ€“13k are roadmap only. `PROGRESS.md` has the full ledger;
 `design/adr/GMAtlas-Design-Constitution.md` Part IV has the current, explicit
-"what doesn't exist yet" list — don't re-derive either from git log.
+"what doesn't exist yet" list â€” don't re-derive either from git log.
 
 ## Known non-issues (don't rediscover these as bugs)
 
@@ -297,42 +297,42 @@ built; 13c–13k are roadmap only. `PROGRESS.md` has the full ledger;
   `entity.statblock`, because an entity can carry several simultaneously
   (e.g. two rulesets' character sheets at once). Every mutator in
   `statblocks.js`/`entities.js` takes a `groupIndex` before the field index
-  for this reason — don't "simplify" that back to a single index.
+  for this reason â€” don't "simplify" that back to a single index.
 - `addStatblockField()` in `src/domain/statblocks.js` intentionally accepts
   two call shapes after the group index: `(entity, groupIndex, key, value)`
   for a plain text field (legacy positional form, still tested) and
   `(entity, groupIndex, {key, value, track, max})` for a track field. Check
   both call sites before "simplifying" it.
 - Per-field rename/format-toggle/remove controls are gone from the entity
-  statblock view on purpose — a field's name and kind (text/attribute/
+  statblock view on purpose â€” a field's name and kind (text/attribute/
   track) is fixed by its template (Settings' Bestiary template editor), not
   editable per-instance. `toggleStatblockFieldTrack`/
   `toggleStatblockFieldAttribute` still exist as tested domain functions but
-  aren't wired to any UI control — don't rewire them without checking why
+  aren't wired to any UI control â€” don't rewire them without checking why
   they were disconnected.
 - Dice rolls use real randomness (`Math.random` by default) via
-  RNG-injectable `rollAction(value, {rng})`/`rollFlat(value, {rng})` — only
+  RNG-injectable `rollAction(value, {rng})`/`rollFlat(value, {rng})` â€” only
   tests pass a seeded `rng` (via `makeRng` from `oracles.js`). Don't make
   real gameplay rolls deterministic.
 - A statblock field's `rollMethod` is `undefined` on any field created
-  before Bestiary templates existed — treated as `'action'` (rollable) for
+  before Bestiary templates existed â€” treated as `'action'` (rollable) for
   backward compatibility. Only an explicit `'none'` opts out of the roll
   button. Don't "fix" old fields to have an explicit `rollMethod`.
 - Attribute fields (Edge, Combat, ...) are a directly-editable, validated
-  numeric `<input>` with the field's *label* as the roll trigger — not a
+  numeric `<input>` with the field's *label* as the roll trigger â€” not a
   meter, not a spinner. `format` (`sign`/`inches`/`plain`) only changes
   display, never parsed back out. Four dice models exist
   (`none`/`action`/`flat`/`traveller`) and the list is meant to grow, not a
   closed set.
 - A **"number textfield"** is the owner's name for one field design: a track
-  drawn as a directly-editable number box with ＋/− tight underneath (no
+  drawn as a directly-editable number box with ï¼‹/âˆ’ tight underneath (no
   click-to-set boxes), max still enforced (`numberFieldRow` + `numStepper`
   in `drawers/index.js`). When asked to make a field "a number textfield",
   set `display: 'number'` on it, or on its ruleset's characterTemplate
   track (`data/rulesets.js`); `isNumberTextfield()` in `statblocks.js` is
   the one test every renderer uses. 5PFH Luck/XP and Five Leagues
   Luck/Will/XP use it.
-- `context.active: 'what'` in the schema is vestigial — the UI no longer
+- `context.active: 'what'` in the schema is vestigial â€” the UI no longer
   branches on it. Don't remove it (migration rule 5) and don't wire new
   behavior to it.
 - `director: {}` and `settings.form: {}` in the schema are inert, carried-
@@ -348,7 +348,7 @@ built; 13c–13k are roadmap only. `PROGRESS.md` has the full ledger;
 - Match the existing three-tier CSS variable system in `styles/tokens.css`
   (`--accent`, `--accent-strong`, `--border`, `--text-dim`, `--sp-*`, etc.)
   rather than hardcoding colors/spacing.
-- Keep statblocks, oracle tables, and similar content **data, not code** —
+- Keep statblocks, oracle tables, and similar content **data, not code** â€”
   this is load-bearing for future genre packs.
 - **Never use `window.prompt()` for data entry.** A button that needs one
   more piece of free text before it can act opens `shell.js`'s generic
@@ -357,13 +357,13 @@ built; 13c–13k are roadmap only. `PROGRESS.md` has the full ledger;
   value. A genuinely multi-field form (Party Tracker creation, a Trade
   Contract) gets its own bespoke inline form matching the same no-popup
   posture. `window.confirm()` (delete confirmations) is a different
-  interaction — a yes/no decision, not a value — and is unaffected.
+  interaction â€” a yes/no decision, not a value â€” and is unaffected.
 - Update `src/core/buildInfo.js` (phase/version/changelog) and the relevant
   checkbox in `README.md` when a phase-sized chunk of work lands, so the
-  in-app Settings → Build panel stays honest.
+  in-app Settings â†’ Build panel stays honest.
 - **No two docs get to disagree about current reality.** When a newer
   decision conflicts with an older one, the newer one wins outright and
-  replaces the old claim — it doesn't sit alongside it as a second "valid"
+  replaces the old claim â€” it doesn't sit alongside it as a second "valid"
   option.
 
 ## Testing posture

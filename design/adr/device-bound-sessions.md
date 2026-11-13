@@ -43,7 +43,20 @@ and sign at refresh, so a stolen cookie alone can't impersonate the device.
    from a browser without WebCrypto) has no key. It refreshes as before
    until its first refresh that carries a key and a valid proof, which binds
    it (trust on first use). Nobody is signed out by the change.
-5. **The admin page** (`admin.html`) shares the app's session, so it signs
+5. **Staying signed in across browser restarts** (2026-11-12). The client
+   keeps what it can between visits:
+   - once signed in it asks for persistent storage
+     (`navigator.storage.persist()`), so the saved user, device id and
+     session key aren't evicted as best-effort data;
+   - a boot with no saved user still tries one quiet refresh, so a browser
+     that kept the cookie but lost the saved user signs straight back in
+     (this also covers the return from "Continue with …");
+   - `store.js` `setSyncKeys` writes one at a time, so the session key and
+     the sync device key, written together on first boot, can't overwrite
+     each other.
+   A session is still lost when the browser itself clears the site's data
+   on close (a browser setting the app can't override).
+6. **The admin page** (`admin.html`) shares the app's session, so it signs
    with the app's key. It reads the key through `store.js`
    `readDeviceKeys()` (read-only, no campaign load) and never makes one.
 

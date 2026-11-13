@@ -107,9 +107,9 @@ function unavailableCard() {
 
 /** What `#/account/sign-in` should do before rendering: a signed-in visit
  *  that isn't mid-flow goes to the Account page instead. */
-export function signInRedirect() {
+export function signInRedirect(returnTo) {
   const s = account.getState();
-  return s.status === 'signed-in' && (ui.step === 'email' || ui.step === 'code') ? '#/account' : null;
+  return s.status === 'signed-in' && (ui.step === 'email' || ui.step === 'code') ? (returnTo || '#/account') : null;
 }
 
 export function signInView() {
@@ -182,7 +182,9 @@ function otherSignIns() {
 
 /** Called by the router on entering sign-in: offered providers, and an
  *  error carried back from an OAuth attempt. */
-export function enterSignIn(errorCode) {
+export function enterSignIn(errorCode, returnTo) {
+  // Started from the campaign startup screen: finish back there.
+  if (returnTo) ui.returnTo = returnTo;
   if (errorCode) { ui.step = 'email'; ui.error = OAUTH_ERRORS[errorCode] || 'That sign-in didn’t work. Try again.'; }
   if (!ui.providers && account.getState().status !== 'unavailable') {
     account.providers().then((r) => { ui.providers = r.oauth || []; rerender(); }, () => { ui.providers = []; });
@@ -222,7 +224,11 @@ function licenseLabel(id) {
 function finishSignIn() {
   ui.step = 'email';
   // The Sync page: a device that needs approving shows its code there.
-  location.hash = '#/account/sync';
+  // Signing in from the startup screen goes back to its campaign list (the
+  // header's sync chip still says if this device needs approving).
+  const back = ui.returnTo;
+  ui.returnTo = null;
+  location.hash = back || '#/account/sync';
 }
 
 function afterName() {

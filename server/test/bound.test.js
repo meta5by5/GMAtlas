@@ -142,5 +142,8 @@ test('without a key the client signs in unbound (no WebCrypto, no key store)', a
   await c.start();
   await signIn(server, c);
   assert.equal(session(server).bound_key, null);
-  assert.equal((await client(server, fakeStore({ keys: false }), net).start()).status, 'signed-out', 'no saved user in a fresh store: signed out, as before');
+  // A browser that lost its saved user but kept the cookie is signed back in
+  // (2026-11-12); one without the cookie stays signed out.
+  assert.equal((await client(server, fakeStore({ keys: false }), net).start()).status, 'signed-in', 'no saved user, but the cookie: restored');
+  assert.equal((await client(server, fakeStore({ keys: false }), network(server)).start()).status, 'signed-out', 'no saved user and no cookie: signed out');
 });

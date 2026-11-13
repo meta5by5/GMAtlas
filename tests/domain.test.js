@@ -12108,6 +12108,7 @@ test('help search matches every word, title hits first; routes parse from the ha
   assert.deepEqual(parsePortalRoute('#/account/licenses/'), { view: 'account', section: 'licenses' });
   assert.deepEqual(parsePortalRoute('#/account/sync'), { view: 'account', section: 'sync' });
   assert.deepEqual(parsePortalRoute('#/account/sign-in'), { view: 'sign-in' });
+  assert.deepEqual(parsePortalRoute('#/account/sign-in/start'), { view: 'sign-in', returnTo: '#/' }, 'from the startup screen: back to the campaign list');
   assert.equal(parsePortalRoute('#/account/nope'), null);
   assert.equal(parsePortalRoute('#/store'), null, 'later phases add their own routes');
   assert.deepEqual(parsePortalRoute('#/account/sign-in/error/unverified'), { view: 'sign-in', error: 'unverified' });

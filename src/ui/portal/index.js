@@ -60,7 +60,7 @@ function route() {
     return;
   }
   if (r.view === 'sign-in') {
-    const to = signInRedirect();
+    const to = signInRedirect(r.returnTo);
     if (to) { location.replace(to); return; }
   }
   if (portalRoot.hidden) campaignTitle = document.title;
@@ -68,7 +68,7 @@ function route() {
   portalRoot.hidden = false;
   if (r.view === 'help') query = '';
   if (r.view === 'account') enterAccountSection(r.section, r.outcome);
-  if (r.view === 'sign-in') enterSignIn(r.error);
+  if (r.view === 'sign-in') enterSignIn(r.error, r.returnTo);
   if (r.view === 'oauth') enterOauth(r.outcome);
   current = r;
   paint(true);

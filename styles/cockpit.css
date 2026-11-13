@@ -3817,3 +3817,12 @@ input[type="number"] { -moz-appearance: textfield; }
    narrow as its icon until opened. */
 .icon-select { width: auto; min-width: 2.4rem; max-width: 3rem; text-align: center; padding-inline: var(--sp-1); }
 .anvil-icon { display: inline-block; vertical-align: -0.2em; }
+
+/* Startup sign-in gate (direct request, 2026-11-12). */
+.startup-auth { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); width: 100%; text-align: center; }
+.startup-auth:empty { display: none; }
+.startup-auth p { margin: 0; }
+.startup-auth-lead { font-weight: 600; }
+.startup-auth-btn { width: 100%; }
+.startup-actions { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); }
+.startup-actions[hidden], .startup-campaigns[hidden] { display: none; }

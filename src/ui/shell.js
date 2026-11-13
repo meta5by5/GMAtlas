@@ -562,6 +562,20 @@ let navbarFrontId = null;
 // or opening Settings. Ephemeral — never persisted, so it's back on the
 // next real page load exactly as requested.
 let startupScreenOpen = true;
+// Sign-in first (direct request, 2026-11-12): on the web, a signed-out
+// startup screen asks to sign in before listing campaigns, or to play
+// offline. Offline (and anywhere while signed out) only this device's own
+// campaigns show; account campaigns (an entry with `sync`) need signing in.
+// Opened from the file (file://) there's no signing in, so nothing changes.
+let startupOffline = false;
+function campaignsSignedOutHide() {
+  const st = account.getState().status;
+  return st === 'signed-out' || st === 'idle';
+}
+function visibleCampaigns() {
+  const all = store.listCampaigns();
+  return campaignsSignedOutHide() ? all.filter((c) => !c.sync) : all;
+}
 let settingsTab = 'general'; // ephemeral — which Settings tab is active
 // Settings restructuring: which sub-tab the Rulesets tab's own internal
 // tab bar is showing ('profile'/'turn-steps'/'crew-tasks').
@@ -1794,7 +1808,7 @@ export function mountShell(el) {
   setBlobResolver(store.blobDataUrl);
   // The logo menu shows sign-in and sync state: keep it current while open
   // (only then, so a sync status change never re-renders the campaign).
-  account.subscribe(() => { if (settingsMenuOpen) render(); else paintSyncIndicators(); });
+  account.subscribe(() => { if (settingsMenuOpen) render(); else paintSyncIndicators(); if (startupScreenOpen) renderStartupScreen(); });
   // The sync dot and conflict chip repaint on their own; the campaign
   // surface never re-renders for a sync status change.
   sync.subscribe(() => { if (settingsMenuOpen) render(); else paintSyncIndicators(); });
@@ -1807,9 +1821,12 @@ export function mountShell(el) {
         <div class="startup-card">
           <img src="assets/globe.png" alt="" class="startup-logo">
           <h1>GMAtlas</h1>
+          <div class="startup-auth" data-startup-auth></div>
           <div class="startup-campaigns" data-startup-campaigns></div>
-          <button type="button" class="btn" data-new-campaign-open>＋ New campaign</button>
-          <button type="button" class="btn ghost" data-startup-open-settings>⚙ Settings</button>
+          <div class="startup-actions" data-startup-actions>
+            <button type="button" class="btn" data-new-campaign-open>＋ New campaign</button>
+            <button type="button" class="btn ghost" data-startup-open-settings>⚙ Settings</button>
+          </div>
           <p class="dim small startup-version" data-startup-version></p>
         </div>
       </div>
@@ -2367,6 +2384,8 @@ function onClick(ev) {
     if (target && !target.active) return store.switchCampaign(id).then(() => render());
     return render();
   }
+  if (hit('[data-startup-sign-in]')) { location.hash = '#/account/sign-in/start'; return; }
+  if (hit('[data-startup-offline]')) { startupOffline = true; return renderStartupScreen(); }
   if (hit('[data-startup-open-settings]')) {
     startupScreenOpen = false;
     openDrawerTab('settings');
@@ -10573,11 +10592,30 @@ function renderStartupScreen() {
   if (!el) return;
   el.hidden = !startupScreenOpen;
   if (!startupScreenOpen) return;
-  const campaigns = store.listCampaigns();
+  const a = account.getState();
+  const signedIn = a.status === 'signed-in';
+  const canSignIn = a.status !== 'unavailable';
+  const gated = canSignIn && !signedIn && !startupOffline;
+  const authEl = el.querySelector('[data-startup-auth]');
+  const actionsEl = el.querySelector('[data-startup-actions]');
+  if (authEl) {
+    const who = signedIn && a.user ? (a.user.displayName || a.user.email || '') : '';
+    authEl.innerHTML = !canSignIn ? ''
+      : signedIn ? `<p class="dim small startup-who">Signed in${who ? ` as <strong>${escapeHtml(who)}</strong>` : ''}</p>`
+        : gated
+          ? `<p class="startup-auth-lead">${a.status === 'idle' ? 'Checking your sign-in…' : 'Sign in to see your campaigns.'}</p>
+            <button type="button" class="btn primary startup-auth-btn" data-startup-sign-in>Sign in</button>
+            <button type="button" class="btn ghost startup-auth-btn" data-startup-offline>Play offline</button>
+            <p class="dim small">Offline, you play the campaigns kept only on this device.</p>`
+          : `<p class="dim small startup-who">Playing offline · <button type="button" class="link-btn" data-startup-sign-in>Sign in</button></p>`;
+  }
+  if (actionsEl) actionsEl.hidden = gated;
+  const campaigns = gated ? [] : visibleCampaigns();
   const listEl = el.querySelector('[data-startup-campaigns]');
-  listEl.innerHTML = campaigns.length
+  listEl.hidden = gated;
+  listEl.innerHTML = gated ? '' : campaigns.length
     ? campaigns.map((c) => `<button type="button" class="btn ${c.active ? '' : 'ghost'} startup-campaign-btn" data-startup-campaign-select="${escapeHtml(c.id)}">${escapeHtml(c.title || 'Untitled campaign')}${c.active ? ' <span class="dim small">(current)</span>' : ''}</button>`).join('')
-    : '<p class="dim small">No campaigns yet — create one below.</p>';
+    : `<p class="dim small">${campaignsSignedOutHide() ? 'No offline campaigns on this device yet — create one below.' : 'No campaigns yet — create one below.'}</p>`;
   const versionEl = el.querySelector('[data-startup-version]');
   versionEl.textContent = `v${BUILD.version}`;
 }
@@ -10776,7 +10814,7 @@ function render() {
   if (campaignSwitcherEl) {
     campaignSwitcherEl.hidden = !campaignSwitcherOpen;
     if (campaignSwitcherOpen) {
-      const campaigns = store.listCampaigns();
+      const campaigns = visibleCampaigns();
       campaignSwitcherEl.innerHTML = `
         <div class="campaign-switcher-list">
           ${campaigns.map((c) => `

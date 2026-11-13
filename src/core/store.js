@@ -1289,11 +1289,22 @@ function createStore() {
     const database = await db();
     return (await idbGet(database, SYNC_KEYS_KEY)) || {};
   }
-  async function setSyncKeys(patch) {
-    const database = await db();
-    const next = { ...((await idbGet(database, SYNC_KEYS_KEY)) || {}), ...patch };
-    await idbPut(database, SYNC_KEYS_KEY, next);
-    return next;
+  // One write at a time: each merges into what the last one wrote. Two
+  // clients writing at once on first boot (the account's session key, the
+  // sync device key) would otherwise each read the old record and the later
+  // write would drop the other's field, and a lost session key signs this
+  // browser out at its next visit.
+  let syncKeysWrite = Promise.resolve();
+  function setSyncKeys(patch) {
+    const run = async () => {
+      const database = await db();
+      const next = { ...((await idbGet(database, SYNC_KEYS_KEY)) || {}), ...patch };
+      await idbPut(database, SYNC_KEYS_KEY, next);
+      return next;
+    };
+    const done = syncKeysWrite.then(run, run);
+    syncKeysWrite = done.catch(() => {});
+    return done;
   }
 
   // --- storage visibility + recovery (ADR 0005 follow-up) ----------------

@@ -191,7 +191,23 @@ export function createAccountClient(options = {}) {
     return data;
   }
 
+  // Signed in, this browser is asked to keep the app's storage (where the
+  // signed-in user, this device's id and its session key live) as
+  // persistent rather than best-effort, so it isn't evicted between visits
+  // (direct request, 2026-11-12: stay signed in after closing the browser).
+  let persistAsked = false;
+  function keepStorage() {
+    if (persistAsked) return;
+    persistAsked = true;
+    const storage = globalThis.navigator && globalThis.navigator.storage;
+    if (!storage || typeof storage.persist !== 'function') return;
+    Promise.resolve(typeof storage.persisted === 'function' ? storage.persisted() : false)
+      .then((already) => (already ? true : storage.persist()))
+      .catch(() => {});
+  }
+
   function adopt(data) {
+    keepStorage();
     const patch = { status: 'signed-in', offline: false };
     if (data.user) patch.user = data.user;
     if (data.device) patch.device = data.device;
@@ -291,15 +307,12 @@ export function createAccountClient(options = {}) {
     sessionKey(); // ready before a "Continue with …" link is drawn
     const s = saved();
     if (!s.user) {
-      // Back from "Continue with Google/Discord": the callback left a
-      // session cookie; pick it up.
-      const hash = (deps.location && deps.location.hash) || '';
-      if (hash.startsWith('#/account/oauth/')) {
-        set({ ...SIGNED_OUT, status: 'idle' });
-        try { await refreshNow(); await fetchCertificate(); } catch { if (state.status !== 'signed-in') set({ ...SIGNED_OUT }); }
-        return state;
-      }
-      set({ ...SIGNED_OUT });
+      // No saved session here, but the refresh cookie may still be: back
+      // from "Continue with Google/Discord", or this browser lost the saved
+      // user while keeping the cookie. Try it quietly; without a cookie the
+      // service just says so, and this stays the signed-out app.
+      set({ ...SIGNED_OUT, status: 'idle' });
+      try { await refreshNow(); await fetchCertificate(); } catch { if (state.status !== 'signed-in') set({ ...SIGNED_OUT }); }
       return state;
     }
     set({ status: 'signed-in', user: s.user, device: s.device || null, cert: null, offline: false });

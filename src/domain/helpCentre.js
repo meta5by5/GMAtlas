@@ -90,6 +90,9 @@ export function parsePortalRoute(hash) {
   const text = String(hash || '');
   const signIn = /^#\/account\/sign-in(?:\/error\/([a-z_-]+))?\/?$/.exec(text);
   if (signIn) return signIn[1] ? { view: 'sign-in', error: signIn[1] } : { view: 'sign-in' };
+  // From the startup screen (direct request, 2026-11-12): back to the
+  // campaign list once signed in.
+  if (/^#\/account\/sign-in\/start\/?$/.test(text)) return { view: 'sign-in', returnTo: '#/' };
   // Back from "Continue with Google/Discord" (server/src/oauth.js).
   const oauth = /^#\/account\/oauth\/(new|back)\/?$/.exec(text);
   if (oauth) return { view: 'oauth', outcome: oauth[1] };
