@@ -21,6 +21,7 @@ import { findLostEdits, describePath, describeValue, pathKey } from '../domain/s
 import { createSyncKeys } from './syncKeys.js';
 import { FEATURES } from '../data/features.js';
 import { certHasFeature } from '../domain/features.js';
+import { autoSyncCandidate } from '../domain/campaignOwnership.js';
 
 const BACKOFF_MS = [1000, 2000, 5000, 10000, 30000];
 const HOLD_RETRY_MS = 750;
@@ -60,6 +61,7 @@ export function createSyncClient(options = {}) {
   }
 
   const signedIn = () => deps.account.getState().status === 'signed-in';
+  const userId = () => { const u = deps.account.getState().user; return (u && u.id) || null; };
   // The `sync.devices` feature (admin feature flags, S1): off in the
   // account's certificate means no syncing here; the server refuses too.
   const syncAllowed = () => certHasFeature(deps.account.getState().cert, 'sync.devices', FEATURES);
@@ -416,7 +418,7 @@ export function createSyncClient(options = {}) {
     const { key, sealed } = await keys.newCampaignKey(cid);
     await deps.account.request('POST', '/api/campaigns', { id: cid, sealedKey: sealed, metaEnv: await sealJson(key, { title: entry.title }, cid, 'meta') });
     try {
-      await deps.store.enableSync(cid, { deviceId: deviceId() });
+      await deps.store.enableSync(cid, { deviceId: deviceId(), owner: userId() });
       await uploadSnapshot(cid, key);
     } catch (err) {
       await deps.store.disableSync(cid).catch(() => {});
@@ -570,8 +572,14 @@ export function createSyncClient(options = {}) {
     // profiles and Turn Step Lists rather than this device's defaults.
     await syncSettings();
     const known = await remoteCampaigns(true);
+    const uid = userId();
     for (const c of deps.store.listCampaigns()) {
-      if (c.sync || c.syncOptOut || known.has(c.id)) continue;
+      // A synced campaign from before owners were recorded is this
+      // account's (only one account ever synced to a browser then).
+      if (c.sync && !c.owner && uid && deps.store.setCampaignOwner) await deps.store.setCampaignOwner(c.id, uid);
+      // Only the account's own campaigns go up by themselves; a free-
+      // version one stays on this device (domain/campaignOwnership.js).
+      if (!autoSyncCandidate(c, uid) || c.syncOptOut || known.has(c.id)) continue;
       if (untouched(await deps.store.loadCampaign(c.id))) continue;
       try {
         await syncCampaign(c.id, { auto: true });
@@ -619,7 +627,7 @@ export function createSyncClient(options = {}) {
     const declined = deps.store.getAppConfig().syncDeclined || [];
     if (declined.includes(cid)) deps.store.updateAppConfig((cfg) => ({ ...cfg, syncDeclined: (cfg.syncDeclined || []).filter((id) => id !== cid) }));
     const { replica, upto, title } = await downloadSnapshot(cid);
-    await deps.store.adoptSyncedCampaign({ id: cid, title, replica, cursor: upto, deviceId: deviceId() });
+    await deps.store.adoptSyncedCampaign({ id: cid, title, replica, cursor: upto, deviceId: deviceId(), owner: userId() });
     titles.set(cid, title);
     reconcile();
     return cid;

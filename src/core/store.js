@@ -651,12 +651,14 @@ function createStore() {
 
   /** Register + switch to a brand-new campaign under the given (or default)
    *  Rules Profile. Does NOT touch any other campaign's data. */
-  async function newCampaign({ title, profileId } = {}) {
+  async function newCampaign({ title, profileId, owner } = {}) {
     const chosenProfileId = profileId || (appConfig.profiles[0] && appConfig.profiles[0].id) || null;
     const chosenProfile = chosenProfileId && appConfig.profiles.find((p) => p.id === chosenProfileId);
     const created = createCampaign(appConfig, { title, profileId: chosenProfileId });
     appConfig = setActiveCampaign(created.appConfig, created.doc.meta.id);
-    appConfig = { ...appConfig, campaigns: appConfig.campaigns.map((c) => (c.id === created.doc.meta.id ? { ...c, edited: false } : c)) };
+    // `owner`: the account it belongs to (domain/campaignOwnership.js);
+    // none for a free-version campaign.
+    appConfig = { ...appConfig, campaigns: appConfig.campaigns.map((c) => (c.id === created.doc.meta.id ? { ...c, edited: false, owner: owner || undefined } : c)) };
     let newDoc = backfillCampaignTurnStepSlots(created.doc);
     newDoc = ensureRulesetGuideDefault(newDoc, chosenProfile && chosenProfile.ruleset && chosenProfile.ruleset.statRuleset);
     docs.set(created.doc.meta.id, newDoc);
@@ -1014,6 +1016,22 @@ function createStore() {
     appConfig = { ...appConfig, campaigns: appConfig.campaigns.map((c) => (c.id === id ? { ...c, sync: on || undefined } : c)) };
   }
 
+  /** Records the account a campaign belongs to (domain/campaignOwnership.js).
+   *  Never cleared: a campaign that stops syncing is still the account's. */
+  function setEntryOwner(id, owner) {
+    if (!owner) return;
+    appConfig = { ...appConfig, campaigns: appConfig.campaigns.map((c) => (c.id === id ? { ...c, owner } : c)) };
+  }
+
+  /** Persists setEntryOwner, for older synced campaigns found without one. */
+  async function setCampaignOwner(id, owner) {
+    const entry = appConfig.campaigns.find((c) => c.id === id);
+    if (!entry || !owner || entry.owner === owner) return;
+    setEntryOwner(id, owner);
+    await persistAppConfig();
+    notify();
+  }
+
   /** Whether a campaign syncs, and how far along it is. */
   function syncStatus(id) {
     if (!isSyncedEntry(id)) return null;
@@ -1023,7 +1041,7 @@ function createStore() {
 
   /** Starts syncing a local campaign. Resolves to the first snapshot to
    *  upload: `{replica: {doc, meta}, cursor: 0}`. */
-  async function enableSync(id, { deviceId }) {
+  async function enableSync(id, { deviceId, owner }) {
     if (!(await loadCampaign(id))) throw new Error('Unknown campaign');
     const current = docs.get(id);
     syncStates.set(id, {
@@ -1031,6 +1049,7 @@ function createStore() {
       hlc: null, cursor: 0, outbox: [], nextBatch: 0,
     });
     setEntrySync(id, true);
+    setEntryOwner(id, owner);
     await persistAppConfig();
     await persistSync(id);
     return syncSnapshot(id);
@@ -1116,7 +1135,7 @@ function createStore() {
    *  campaign or replacing the local copy with the same id. A replaced copy
    *  goes to the backup slot first, and its device-only state (drafts,
    *  open panels) is kept. */
-  async function adoptSyncedCampaign({ id, title, replica, cursor, deviceId }) {
+  async function adoptSyncedCampaign({ id, title, replica, cursor, deviceId, owner }) {
     const database = await db();
     const existing = appConfig.campaigns.some((c) => c.id === id);
     const local = existing ? (docs.get(id) || await idbGet(database, campaignDocKey(id))) : null;
@@ -1134,6 +1153,7 @@ function createStore() {
       appConfig = { ...appConfig, campaigns: [...appConfig.campaigns, { id, title: title || doc.meta.title, profileId, createdAt: now, updatedAt: now, edited: true }] };
     }
     setEntrySync(id, true);
+    setEntryOwner(id, owner);
     appConfig = renameCampaignEntry(appConfig, id, title || doc.meta.title);
     syncStates.set(id, { v: 1, deviceId, base: replica.doc, meta: replica.meta, hlc: null, cursor: cursor || 0, outbox: [], nextBatch: 0 });
     Map.prototype.set.call(docs, id, doc);
@@ -1435,7 +1455,7 @@ function createStore() {
     listProfiles, getActiveProfile, getAppConfig, createProfile, updateProfile, renameProfile,
     addTurnStepList, updateAppConfig, setCertificate,
     campaignEdited, syncStatus, enableSync, disableSync, pendingBatches, ackBatch, applyRemote, syncSnapshot,
-    adoptSyncedCampaign, forkCampaign, onLocalOps, getSyncKeys, setSyncKeys,
+    adoptSyncedCampaign, forkCampaign, setCampaignOwner, onLocalOps, getSyncKeys, setSyncKeys,
     accountSettingsStatus, mergeAccountSettings, ackAccountSettings,
     STORAGE_KEY, BACKUP_KEY, LEGACY_KEYS,
   };

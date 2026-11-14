@@ -6,6 +6,7 @@
 import { store } from '../core/store.js';
 import { account } from '../core/account.js';
 import { sync } from '../core/sync.js';
+import { campaignsForMode } from '../domain/campaignOwnership.js';
 import { p2p } from '../core/p2p.js';
 import { wantedKeys, chooseSource } from '../domain/blobTransfer.js';
 import { imageSrc, setBlobResolver } from './imageSrc.js';
@@ -562,19 +563,33 @@ let navbarFrontId = null;
 // or opening Settings. Ephemeral — never persisted, so it's back on the
 // next real page load exactly as requested.
 let startupScreenOpen = true;
-// Sign-in first (direct request, 2026-11-12): on the web, a signed-out
-// startup screen asks to sign in before listing campaigns, or to play
-// offline. Offline (and anywhere while signed out) only this device's own
-// campaigns show; account campaigns (an entry with `sync`) need signing in.
-// Opened from the file (file://) there's no signing in, so nothing changes.
-let startupOffline = false;
-function campaignsSignedOutHide() {
-  const st = account.getState().status;
-  return st === 'signed-out' || st === 'idle';
+// Sign-in first (direct requests, 2026-11-12 and 2026-11-13): on the web,
+// every launch asks how to play before listing any campaign, because each
+// campaign belongs to a user account or to the free version
+// (domain/campaignOwnership.js). The choices are: continue as the account
+// this browser remembers, sign in as a different (or new) user, or use the
+// free version. The account lists only its own campaigns; the free version
+// lists only campaigns that belong to no account. Opened from the file
+// (file://) there's no signing in, so every campaign shows as before.
+// startupMode: null (not chosen yet) | 'account' | 'free'. Ephemeral.
+let startupMode = null;
+// Set when sign-in starts from the startup screen, so coming back signed in
+// goes straight to that account's campaigns instead of asking again.
+let startupSigningIn = false;
+function campaignMode() {
+  const a = account.getState();
+  if (a.status === 'unavailable') return 'all';
+  if (startupMode === 'account') return a.status === 'signed-in' ? 'account' : 'free';
+  return startupMode;
 }
 function visibleCampaigns() {
-  const all = store.listCampaigns();
-  return campaignsSignedOutHide() ? all.filter((c) => !c.sync) : all;
+  const a = account.getState();
+  return campaignsForMode(store.listCampaigns(), { mode: campaignMode(), userId: a.user && a.user.id });
+}
+/** The account a campaign created now belongs to: none in the free version. */
+function newCampaignOwner() {
+  const a = account.getState();
+  return campaignMode() === 'account' && a.user ? a.user.id : undefined;
 }
 let settingsTab = 'general'; // ephemeral — which Settings tab is active
 // Settings restructuring: which sub-tab the Rulesets tab's own internal
@@ -1808,7 +1823,13 @@ export function mountShell(el) {
   setBlobResolver(store.blobDataUrl);
   // The logo menu shows sign-in and sync state: keep it current while open
   // (only then, so a sync status change never re-renders the campaign).
-  account.subscribe(() => { if (settingsMenuOpen) render(); else paintSyncIndicators(); if (startupScreenOpen) renderStartupScreen(); });
+  account.subscribe(() => {
+    // Back from a sign-in started on the startup screen: straight to that
+    // account's campaigns.
+    if (startupSigningIn && account.getState().status === 'signed-in') { startupSigningIn = false; startupMode = 'account'; }
+    if (settingsMenuOpen) render(); else paintSyncIndicators();
+    if (startupScreenOpen) renderStartupScreen();
+  });
   // The sync dot and conflict chip repaint on their own; the campaign
   // surface never re-renders for a sync status change.
   sync.subscribe(() => { if (settingsMenuOpen) render(); else paintSyncIndicators(); });
@@ -2384,8 +2405,15 @@ function onClick(ev) {
     if (target && !target.active) return store.switchCampaign(id).then(() => render());
     return render();
   }
-  if (hit('[data-startup-sign-in]')) { location.hash = '#/account/sign-in/start'; return; }
-  if (hit('[data-startup-offline]')) { startupOffline = true; return renderStartupScreen(); }
+  if (hit('[data-startup-sign-in]')) { startupSigningIn = true; location.hash = '#/account/sign-in/start'; return; }
+  if (hit('[data-startup-account]')) { startupMode = 'account'; return renderStartupScreen(); }
+  if (hit('[data-startup-free]')) { startupMode = 'free'; return renderStartupScreen(); }
+  if (hit('[data-startup-change]')) { startupMode = null; return renderStartupScreen(); }
+  if (hit('[data-startup-switch-user]')) {
+    startupMode = null;
+    return account.signOut().then(() => { startupSigningIn = true; location.hash = '#/account/sign-in/start'; },
+      (err) => toast(err.message || 'Couldn’t sign out.'));
+  }
   if (hit('[data-startup-open-settings]')) {
     startupScreenOpen = false;
     openDrawerTab('settings');
@@ -2430,7 +2458,7 @@ function onClick(ev) {
     const profileId = (box.querySelector('[data-new-campaign-profile]') || {}).value || ((store.listProfiles()[0] || {}).id);
     if (!title) { toast('Give the campaign a name'); const i = box.querySelector('[data-new-campaign-title]'); if (i) i.focus(); return; }
     if (!profileId) { toast('Create a Rules Profile first'); return; }
-    return store.newCampaign({ title, profileId }).then(() => {
+    return store.newCampaign({ title, profileId, owner: newCampaignOwner() }).then(() => {
       newCampaignWizardOpen = false;
       startupScreenOpen = false;
       render();
@@ -10594,20 +10622,27 @@ function renderStartupScreen() {
   if (!startupScreenOpen) return;
   const a = account.getState();
   const signedIn = a.status === 'signed-in';
-  const canSignIn = a.status !== 'unavailable';
-  const gated = canSignIn && !signedIn && !startupOffline;
+  const mode = campaignMode();
+  const gated = !mode;
   const authEl = el.querySelector('[data-startup-auth]');
   const actionsEl = el.querySelector('[data-startup-actions]');
+  const who = signedIn && a.user ? (a.user.displayName || a.user.email || '') : '';
+  const freeBtn = `<button type="button" class="btn ghost startup-auth-btn" data-startup-free>Free version</button>`;
+  const freeNote = '<p class="dim small">The free version plays campaigns kept only on this device, with no account.</p>';
   if (authEl) {
-    const who = signedIn && a.user ? (a.user.displayName || a.user.email || '') : '';
-    authEl.innerHTML = !canSignIn ? ''
-      : signedIn ? `<p class="dim small startup-who">Signed in${who ? ` as <strong>${escapeHtml(who)}</strong>` : ''}</p>`
-        : gated
-          ? `<p class="startup-auth-lead">${a.status === 'idle' ? 'Checking your sign-in…' : 'Sign in to see your campaigns.'}</p>
-            <button type="button" class="btn primary startup-auth-btn" data-startup-sign-in>Sign in</button>
-            <button type="button" class="btn ghost startup-auth-btn" data-startup-offline>Play offline</button>
-            <p class="dim small">Offline, you play the campaigns kept only on this device.</p>`
-          : `<p class="dim small startup-who">Playing offline · <button type="button" class="link-btn" data-startup-sign-in>Sign in</button></p>`;
+    authEl.innerHTML = mode === 'all' ? ''
+      : mode === 'account' ? `<p class="dim small startup-who">Signed in${who ? ` as <strong>${escapeHtml(who)}</strong>` : ''} · <button type="button" class="link-btn" data-startup-change>Change</button></p>`
+        : mode === 'free' ? `<p class="dim small startup-who">Free version · this device only · <button type="button" class="link-btn" data-startup-change>Change</button></p>`
+          : a.status === 'idle'
+            ? `<p class="startup-auth-lead">Checking this browser’s sign-in…</p>${freeBtn}${freeNote}`
+            : signedIn
+              ? `<p class="startup-auth-lead">How do you want to play?</p>
+                <button type="button" class="btn primary startup-auth-btn" data-startup-account>Continue as ${escapeHtml(who || 'this browser’s account')}</button>
+                <button type="button" class="btn startup-auth-btn" data-startup-switch-user>Sign in as a different user</button>
+                ${freeBtn}${freeNote}`
+              : `<p class="startup-auth-lead">Sign in to see your campaigns.</p>
+                <button type="button" class="btn primary startup-auth-btn" data-startup-sign-in>Sign in or create an account</button>
+                ${freeBtn}${freeNote}`;
   }
   if (actionsEl) actionsEl.hidden = gated;
   const campaigns = gated ? [] : visibleCampaigns();
@@ -10615,7 +10650,7 @@ function renderStartupScreen() {
   listEl.hidden = gated;
   listEl.innerHTML = gated ? '' : campaigns.length
     ? campaigns.map((c) => `<button type="button" class="btn ${c.active ? '' : 'ghost'} startup-campaign-btn" data-startup-campaign-select="${escapeHtml(c.id)}">${escapeHtml(c.title || 'Untitled campaign')}${c.active ? ' <span class="dim small">(current)</span>' : ''}</button>`).join('')
-    : `<p class="dim small">${campaignsSignedOutHide() ? 'No offline campaigns on this device yet — create one below.' : 'No campaigns yet — create one below.'}</p>`;
+    : `<p class="dim small">${mode === 'free' ? 'No free-version campaigns on this device yet — create one below.' : mode === 'account' ? 'No campaigns on this account yet — create one below.' : 'No campaigns yet — create one below.'}</p>`;
   const versionEl = el.querySelector('[data-startup-version]');
   versionEl.textContent = `v${BUILD.version}`;
 }

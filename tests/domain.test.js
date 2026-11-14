@@ -13509,3 +13509,28 @@ test('Encounter form: the current Encounter and its record stay equal, and a new
   assert.equal(E.composerHoldsUnsaved(c), false);
   assert.equal(E.composerHoldsUnsaved(E.newComposerEncounter(c)), true);
 });
+
+// --- Campaign ownership: account or free version (2026-11-13) ---------------
+test('campaignOwnership: each campaign belongs to an account or to the free version', async () => {
+  const O = await import('../src/domain/campaignOwnership.js');
+  const list = [
+    { id: 'a', owner: 'u1' },               // created on account u1
+    { id: 'b', owner: 'u1', sync: true },   // synced on u1
+    { id: 'c', owner: 'u2', sync: true },   // another user's, on this browser
+    { id: 'd', sync: true },                // synced before owners were recorded
+    { id: 'e' },                            // free version
+  ];
+  const ids = (xs) => xs.map((c) => c.id).join(',');
+  assert.equal(ids(O.campaignsForMode(list, { mode: 'account', userId: 'u1' })), 'a,b,d');
+  assert.equal(ids(O.campaignsForMode(list, { mode: 'account', userId: 'u2' })), 'c,d');
+  assert.equal(ids(O.campaignsForMode(list, { mode: 'free' })), 'e');
+  assert.equal(ids(O.campaignsForMode(list, { mode: 'all' })), 'a,b,c,d,e');
+  assert.equal(O.campaignsForMode(list, {}).length, 0, 'nothing before a choice is made');
+  assert.equal(O.campaignsForMode(list, { mode: 'account' }).length, 0, 'an account mode needs a user');
+  // Sync by default only ever uploads the account's own unsynced campaigns.
+  assert.equal(O.autoSyncCandidate(list[0], 'u1'), true);
+  assert.equal(O.autoSyncCandidate(list[1], 'u1'), false, 'already synced');
+  assert.equal(O.autoSyncCandidate(list[4], 'u1'), false, 'a free-version campaign stays on the device');
+  assert.equal(O.autoSyncCandidate(list[0], 'u2'), false, 'another account');
+  assert.equal(O.autoSyncCandidate(list[0], null), false);
+});

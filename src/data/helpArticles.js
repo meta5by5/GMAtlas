@@ -157,7 +157,7 @@ Everything is encrypted in your browser before it's sent, so the GMAtlas service
 2. Sign in on another device. It shows a 6-digit code and waits.
 3. On a device that's already syncing, open **Account → Devices**, check the code matches, and choose **Approve for sync**. Or type your recovery key on the new device instead.
 
-A campaign starts syncing once you've edited it, so untouched blank campaigns stay local.
+Each time GMAtlas opens, it asks how you want to play: as the account this browser remembers, as a different user, or in the **free version**. A campaign belongs to whichever you were using when you made it. Your account's campaigns start syncing once you've edited them, so untouched blank ones stay local. Free-version campaigns stay on this device; to move one into your account, choose **Sync** next to it on **Account → Sync**.
 
 ## Seeing how it's doing
 
