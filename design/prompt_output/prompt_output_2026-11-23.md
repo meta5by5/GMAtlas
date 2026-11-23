@@ -102,4 +102,50 @@ continue
 
 #### Response
 
-Every day file was rewritten, which looks like line endings rather than content. Checking.
+F6 (Playable content) is built: faction events now turn into things you can run at the table. It's committed on `main` (0b170cf), merged into `server` and deployed to dev, which now serves v0.117.0. Nothing is pushed.
+
+**What you can do now**
+- **Hooks tab:** each Hook shows what it passes on: the patron and who it's against (with their face NPCs), the place, why now, the reward, what happens if it fails, and a deadline.
+  - **Ask the oracle in context:** seven questions, such as "What complicates it?" or "How true is it?". Answers you keep carry into whatever the Hook becomes.
+  - **Promote to:**
+    - a Mission, with payout and danger from the existing mission generator;
+    - an Encounter, created and opened in the Composer with WHO to HOW filled in;
+    - a rumor note or a discovery, each marked fact, rumor, belief, suspicion or deception, and with who knows it;
+    - an open Thread.
+
+    Each promotion keeps its links back to the Hook and can be undone from History.
+- **Assets & Territory tab:**
+  - **Places:** every place in play, who controls, claims or blockades it, how firmly, whether it's contested, and its state (security, law, danger, access, supply, unrest).
+  - **Edits:** adding, changing or giving up a hold is recorded and undoable.
+  - **Faction moves:** a successful blockade, expansion, attack or similar move now changes the place too. One that changes who holds or can reach a place waits in Review.
+- **Session start:**
+  - **While you were away:** on a new day the Overview lists new events, waiting decisions, open Hooks, and Conflicts or plans about to tip.
+  - **Session-start roll:** offered alongside it. It's a d6 for each faction whose standing with the party isn't 0, and a 6 surfaces an opportunity or a complication. You can turn it off in Settings › Factions.
+- Faction pages gain a Hooks section. Faction and Location wiki pages, and the Location pop-up, show territory and state.
+
+**Testing**
+- **Tests:** 952 pass on `main` (7 new), and 963 plus 43 server tests pass on `server`. The new tests include the corporate-blockade scenario from the requirements, run end to end.
+- **Headless browser check:** a new F6 check of every new control, including a reload, passes with no console errors, and the F3 to F5 checks still pass. The other checks fail only where they already failed on `main` before this work (gate, recovery, sync and conflict).
+
+**Where the blockade scenario differs from the spec**
+- The Miners' opposition is recorded as a standing change, and the blockade as a `blockades` link to the place. No `opposed_to` or `dependent_on` link is written, because standing has lived in the Ledger since F0.
+- Each faction move raises at most one Hook. So the blockade gives one complication Hook, with the Miners asking the party for help, rather than four mission Hooks.
+
+**Choices worth knowing**
+- **One link per faction and place:** a faction that influenced a place and then blockades it now only blockades it.
+- **Unset state:** a state value a move changes starts from the middle (3).
+- **Undo:** undoing an event still leaves the Hooks it raised, as it has since F2.
+
+The design is written up in [playable-content.md](design/adr/playable-content.md).
+
+**Logging copy:** I fixed [scripts/prompt-output.js](scripts/prompt-output.js), which was rewriting every day file on each run because of line-ending differences. It now rewrites only days that actually changed; today's copy is committed (861b804).
+
+Next is F7: modes, per-faction overrides, and scheduling turns from the campaign's turn steps.
+
+### 5. Prompt (14:22)
+
+continue with f7
+
+#### Response
+
+Both suites pass on `server`. Committing the merge and deploying to dev.

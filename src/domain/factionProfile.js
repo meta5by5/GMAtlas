@@ -10,6 +10,7 @@ import {
 } from './entities.js';
 import { normalizeFactionsState, factionsState, makeLedgerEntry, migratedLedgerId, liveLedgerEntries } from './factionState.js';
 import { makeRng } from './oracles.js';
+import { listPartyMembers } from './party.js';
 import {
   STANCE_MIN, STANCE_MAX, TRUST_MIN, TRUST_MAX, STANCE_LEVELS, MIGRATED_STANCE,
 } from '../data/factionRelations.js';
@@ -561,6 +562,28 @@ export function removeFactionFace(campaign, factionId, npcId) {
   const f = getEntity(next, factionId);
   if (f && Array.isArray(f.faceIds)) f.faceIds = f.faceIds.filter((x) => x !== npcId);
   return next;
+}
+
+/** The Mode a faction actually runs at: its own override, else the
+ *  campaign's (F7). F8's automation (resource income, spending, coup
+ *  checks) runs only for factions at 'advanced'. */
+export function effectiveFactionMode(campaign, f) {
+  const own = factionProfile(f).modeOverride;
+  if (own) return own;
+  const m = factionsState(campaign).settings.mode;
+  return ['passive', 'standard', 'advanced'].includes(m) ? m : 'standard';
+}
+
+/** Per-PC standing (F8): how a faction regards each party member, beside
+ *  the party as a whole. The Ledger already holds any `toId`, so a PC's
+ *  standing is the Ledger toward that PC's id. Party members are NPCs
+ *  tagged #character. */
+export function pcStandingRows(campaign, factionId) {
+  return listPartyMembers(campaign).map((pc) => {
+    const s = standing(campaign, factionId, pc.id);
+    const t = standing(campaign, factionId, pc.id, 'trust');
+    return { pc, stance: s.value, trust: t.value, pinned: s.pinned, entries: s.entries.length, label: stanceLabel(s.value) };
+  });
 }
 
 /** A faction's objectives, with their project and Thread. */

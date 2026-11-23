@@ -1,7 +1,9 @@
 # Factions — Roadmap
 
-**Status:** Proposal, rewritten 2026-11-21. Nothing here is built yet.
-It replaces the first draft (2026-11-20).
+**Status:** Built through F8 (2026-11-21 to 2026-11-23), except F8's
+multiplayer player view, which waits for ACCOUNTS-SYNC S5. Each phase
+below notes its build and deviations. Rewritten 2026-11-21, replacing the
+first draft (2026-11-20).
 
 **Governed by:** [Faction-baseline.md](Faction-baseline.md). The baseline
 consolidates the Living Faction Engine SRS
@@ -640,6 +642,32 @@ Deviations:
   the schema (SRS phase 7).
 
 ### F8: Advanced (each item optional)
+*Built 2026-11-23, except the multiplayer player view.*
+`domain/factionPolitics.js`, `domain/factionKnowledge.js`,
+`domain/factionPools.js` and `domain/factionAnalytics.js`, content in
+`data/factionAdvanced.js` (design/adr/faction-advanced.md); 7 tests and a
+smoke run.
+
+What F8 delivers, each inert until used:
+- blocs, leader, heir and succession rule; coup risk; seeded coup checks
+  in the Faction Turn for Advanced factions; succession as an event;
+- who knows what, with Investigate, Observe and Expose learning and
+  spreading it, and the wiki's Player View filtering it;
+- resource pools, whose income, spending and empty-pool penalty run for
+  Advanced factions;
+- ✨ Retell this digest as a copyable prompt (off by default);
+- Hexcrawl turf painting, and Location pins showing who holds the place;
+- per-PC standing (off by default);
+- the Analytics tab: wins, losses, pacing.
+
+Deviations:
+- **The multiplayer table's player view** waits for ACCOUNTS-SYNC S5,
+  which isn't built. The wiki's Player View now lists what is known.
+- **Blocs don't drift on their own.** The GM sets loyalty; only coups
+  are rolled, and succession is a button.
+- **A painted hex doesn't write a territory edge**, because edges belong
+  to Locations. A hex's linked Location shows its holder instead.
+
 - Internal politics: blocs, succession, coups.
 - Tracking who knows what (SRS 13.3).
 - Advanced resource pools.

@@ -19,6 +19,7 @@ import { factionSettings } from './factionTurn.js';
 import {
   SESSION_ROLL_DIE, SESSION_ROLL_ON, SESSION_ROLL_OPPORTUNITIES, SESSION_ROLL_COMPLICATIONS,
 } from '../data/factionHooks.js';
+import { RETELL_INSTRUCTIONS } from '../data/factionAdvanced.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 const dayOf = (iso) => String(iso || '').slice(0, 10);
@@ -115,6 +116,25 @@ export function awayDigest(campaign, { at = new Date().toISOString() } = {}) {
     hooks: hooks.slice(0, 4), hookCount: hooks.length, hot, near,
     rollDue: sessionRollDue(campaign, { at }),
   };
+}
+
+/** ✨ Retell this digest (F8, answer 7): the digest as a prompt the GM may
+ *  copy into an AI tool of their own. GMAtlas sends nothing anywhere and
+ *  decides nothing with it; the prompt asks for a retelling that keeps
+ *  every fact. Returns '' when there is nothing to retell. */
+export function retellDigestPrompt(campaign, { at = new Date().toISOString() } = {}) {
+  const d = awayDigest(campaign, { at });
+  const seen = sessions(campaign).digestSeenAt;
+  const events = factionEventList(campaign, { includeUndone: false }).filter((e) => !seen || String(e.at) > seen).slice(0, 12);
+  const name = (id) => (getEntity(campaign, id) || {}).name || 'a faction';
+  const lines = [];
+  for (const e of events) lines.push(`- ${e.title}${e.summary ? `: ${e.summary}` : ''}${['secret', 'hidden', 'gm'].includes(e.visibility) ? ' (not public)' : ''}`);
+  for (const k of d.hot) lines.push(`- The Conflict "${k.name}" is close to escalating (pressure ${k.filled}/${k.segments}).`);
+  for (const p of d.near) lines.push(`- ${name(p.factionId)} is one step from "${p.title}" (${p.filled}/${p.segments}).`);
+  for (const h of d.hooks) lines.push(`- Open opportunity: ${h.summary}`);
+  if (!lines.length) return '';
+  const setting = (campaign.meta && campaign.meta.title) ? `Campaign: ${campaign.meta.title}.` : '';
+  return [...RETELL_INSTRUCTIONS, setting, '', 'Faction news:', ...lines].filter((l, i) => l || i > 0).join('\n');
 }
 
 /** Dismisses the digest until something new happens on a later day. */

@@ -20,6 +20,8 @@ export function defaultFactionsState() {
     objectives: [], projects: [], operations: [],
     ledger: [], events: [], changeSets: [],
     triggers: [], hooks: [], runs: [], suppressed: [], asks: [], oracleResults: [],
+    // F8: who knows what (domain/factionKnowledge.js).
+    knowledge: [],
     lastProcessed: { turn: 0, seq: 0 },
     settings: {
       mode: 'standard', pressure: 'steady', resolution: 'gmatlas', autoApplyQuiet: true,
