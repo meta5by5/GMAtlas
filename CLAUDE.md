@@ -60,7 +60,8 @@ non-trivial change; this file only covers day-to-day mechanics.
   answers, source conflicts and how each was settled, and the research
   behind it. **`design/FACTION-ROADMAP.md`** is the build plan derived
   from it (open questions, UX changes across panels U1–U15, phases
-  F0–F8, tests). Both are unbuilt proposals.
+  F0–F8, tests). F0–F8 are built, except F8's multiplayer player view
+  (waiting on ACCOUNTS-SYNC S5).
 - **`PROGRESS.md`** — the phase-by-phase status ledger. Check it when a
   phase number is ambiguous.
 - New architectural decisions (a new engine, a schema shape change, a
@@ -120,14 +121,14 @@ src/
     store.js       the ONLY persistence access (IndexedDB); pubsub via subscribe()
     migrate.js     legacy key absorption, lossless
     buildInfo.js   hand-maintained phase/version/changelog (Settings → Build)
-  data/            69 files — every game-content catalog (oracle tables x3 genre
+  data/            70 files — every game-content catalog (oracle tables x3 genre
                    packs, genre pack registry, rulesets, statblock/gear templates,
                    gear catalog, Rules Constitution provider registry, two
                    interchangeable faction content catalogs, trade economy/
                    commodities/biomes, UWP tables, suggestion lenses, enhancement
                    types, battlemap icons, Reference Library manifest). All content
                    is data — no ruleset vocabulary belongs in src/domain/.
-  domain/          73 files, pure/DOM-free, covered by tests/domain.test.js.
+  domain/          77 files, pure/DOM-free, covered by tests/domain.test.js.
                    session.js/context.js/scenes.js/copilot.js/recap.js orchestrate
                    the WHO/WHERE/WHAT/WHY/HOW model and Co-Pilot; oracles.js is the
                    roll engine; entities.js/statblocks.js/threads.js/graph.js/
@@ -143,7 +144,10 @@ src/
                    collapse/split/merge (F5), factionHooks.js/territory.js/
                    factionSessions.js Hooks into play, territory and Location
                    state, the session-start roll and digest (F6), factionLens.js
-                   the Graph's Factions lens and health check (F7); trade.js/missions.js/
+                   the Graph's Factions lens and health check (F7), and the optional
+                   F8 set: factionPolitics.js (blocs, succession, coups),
+                   factionKnowledge.js (who knows what), factionPools.js
+                   (resource pools), factionAnalytics.js; trade.js/missions.js/
                    enhancements.js/expeditions.js are economy & jobs;
                    documents.js/guide.js/mechanicsIndex.js/toc.js/worldbuilding.js/
                    hostileLocations.js are content & reference; party.js/colony.js/
@@ -182,7 +186,7 @@ styles/
   cockpit.css      layout + component styles (campaign surface)
   portal.css       portal surface layout (shares tokens.css only)
 tests/
-  domain.test.js   934 tests — domain modules, incl. sync-merge convergence
+  domain.test.js   941 tests — domain modules, incl. sync-merge convergence
   migrate.test.js  27 tests — legacy-key absorption + round-trip
 scripts/
   build.js         zero-dependency bundler (see below) — re-run after any src/ edit;

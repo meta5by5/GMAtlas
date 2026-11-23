@@ -179,6 +179,20 @@ export function setHexGeography(campaign, mapId, q, r, geographyKey) {
   return next;
 }
 
+/** Paints (or, with a falsy factionId, clears) a hex's faction turf
+ *  (FACTION-ROADMAP F8). Stored as `turfFactionId` on the hex; a map
+ *  annotation only, separate from the Factions territory edges a linked
+ *  Location carries (domain/territory.js reads both). */
+export function setHexTurf(campaign, mapId, q, r, factionId) {
+  const next = clone(campaign);
+  const m = ensure(next).maps.find((x) => x.id === mapId);
+  if (!m) return next;
+  const hex = touchHex(m, q, r);
+  if (factionId) hex.turfFactionId = String(factionId);
+  else delete hex.turfFactionId;
+  return next;
+}
+
 export function setHexLocation(campaign, mapId, q, r, entityId) {
   const next = clone(campaign);
   const m = ensure(next).maps.find((x) => x.id === mapId);

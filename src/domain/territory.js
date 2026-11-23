@@ -17,6 +17,7 @@ import {
   TERRITORY_EDGE_TYPES, LOCATION_STATE_KEYS, LOCATION_STATE_BANDS, LOCATION_STATE_START, TERRITORY_EFFECTS,
 } from '../data/territory.js';
 import { TERRITORY_HOLDS } from '../data/factionRelations.js';
+import { TURF_COLORS } from '../data/factionAdvanced.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 const EDGE = new Map(TERRITORY_EDGE_TYPES.map((t) => [t.id, t]));
@@ -94,6 +95,50 @@ export function territoryEdges(campaign, { factionId = '', locationId = '' } = {
       const loc = getEntity(campaign, r.to);
       if (!loc || loc.type !== 'location') continue;
       out.push({ factionId: f.id, locationId: r.to, type: r.type, hold: HOLD_IDS.includes(r.hold) ? r.hold : '' });
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Map turf (F8): Hexcrawl hexes painted with a faction, and Location pins
+// showing who holds the place.
+
+/** A color for every faction, assigned in name order from TURF_COLORS, so
+ *  the same faction keeps its color across renders. Map of id → color. */
+export function factionTurfColors(campaign) {
+  const out = new Map();
+  listEntities(campaign, ['faction']).slice().sort(byName).forEach((f, i) => out.set(f.id, TURF_COLORS[i % TURF_COLORS.length]));
+  return out;
+}
+
+/** Who holds a Location (the first faction that controls, owns or occupies
+ *  it), or null. */
+export function locationHolder(campaign, locationId) {
+  const e = territoryEdges(campaign, { locationId }).find((x) => EDGE.get(x.type).holds);
+  return e ? getEntity(campaign, e.factionId) : null;
+}
+
+/** A hex's turf: { factionId, source: 'painted' | 'location' } or null. A
+ *  painted turf wins; otherwise the hex's linked Location's holder. A
+ *  painted faction that no longer exists counts as unpainted. */
+export function hexTurf(campaign, hex) {
+  if (hex && hex.turfFactionId) {
+    const f = getEntity(campaign, hex.turfFactionId);
+    if (f && f.type === 'faction') return { factionId: f.id, source: 'painted' };
+  }
+  const holder = hex && hex.locationEntityId ? locationHolder(campaign, hex.locationEntityId) : null;
+  return holder ? { factionId: holder.id, source: 'location' } : null;
+}
+
+/** How many hexes each faction has painted, across every Hexcrawl map:
+ *  Map of faction id → count. */
+export function hexTurfCounts(campaign) {
+  const out = new Map();
+  const maps = (campaign.hexcrawls && Array.isArray(campaign.hexcrawls.maps)) ? campaign.hexcrawls.maps : [];
+  for (const m of maps) {
+    for (const h of Object.values(m.hexes || {})) {
+      if (h && h.turfFactionId) out.set(h.turfFactionId, (out.get(h.turfFactionId) || 0) + 1);
     }
   }
   return out;

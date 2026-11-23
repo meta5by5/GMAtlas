@@ -39,6 +39,10 @@ import {
 } from '../data/retaliation.js';
 import { conflictsBetween, bumpConflictPressure, proposeConflictsForRun, proposeFullPressureEscalations, livingFactions } from './conflictEngine.js';
 import { territoryEffectFor, applyTerritoryEffectInPlace } from './territory.js';
+import { poolResolutionFactor, spendPoolInPlace, poolIncomePlan, applyPoolIncomeInPlace } from './factionPools.js';
+import { learnKnowledgeInPlace, spreadKnowledgeInPlace } from './factionKnowledge.js';
+import { proposeInternalPolitics, coupMutator } from './factionPolitics.js';
+import { KNOWLEDGE_LEARN_FAMILIES, KNOWLEDGE_SPREAD_FAMILIES } from '../data/factionAdvanced.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -79,6 +83,10 @@ export function factionSettings(campaign) {
     frozen: s.frozen === true,
     reactions: s.reactions !== false,
     enemyFactionId: typeof s.enemyFactionId === 'string' ? s.enemyFactionId : '',
+    // F8, both off by default: the ✨ Retell this digest button (answer 7)
+    // and standing toward each party member.
+    retell: s.retell === true,
+    perPcStanding: s.perPcStanding === true,
     approval: {
       low: 'routine', moderate: 'brief', high: 'approve',
       ...Object.fromEntries(Object.entries(s.approval || {}).filter(([k, v]) => ['low', 'moderate', 'high'].includes(k) && APPROVAL_POLICIES.some((p) => p.id === v))),
@@ -89,7 +97,8 @@ export function factionSettings(campaign) {
 
 /** Sets one Settings › Factions value, validated. Keys: mode, pressure,
  *  resolution, triggerKind, everyEncounters, autoApplyQuiet, stageCap,
- *  retaliation, relationshipRoll, frozen, reactions, enemyFactionId. */
+ *  retaliation, relationshipRoll, frozen, reactions, enemyFactionId,
+ *  retell, perPcStanding. */
 export function setFactionSetting(campaign, key, value) {
   const next = normalizeFactionsState(clone(campaign));
   const s = next.factions.settings;
@@ -100,7 +109,7 @@ export function setFactionSetting(campaign, key, value) {
   else if (key === 'triggerKind' && FACTION_TURN_TRIGGERS.some((t) => t.id === value)) s.trigger = { ...(s.trigger || {}), kind: value };
   else if (key === 'everyEncounters') { const n = Math.round(Number(value)); if (Number.isFinite(n)) s.trigger = { ...(s.trigger || {}), everyEncounters: clamp(n, 1, 20) }; }
   else if (key === 'stageCap') { const n = Math.round(Number(value)); if (Number.isFinite(n)) s.stageCap = clamp(n, 1, 7); }
-  else if (['autoApplyQuiet', 'retaliation', 'relationshipRoll', 'frozen', 'reactions'].includes(key)) s[key] = on;
+  else if (['autoApplyQuiet', 'retaliation', 'relationshipRoll', 'frozen', 'reactions', 'retell', 'perPcStanding'].includes(key)) s[key] = on;
   else if (key === 'enemyFactionId') { const e = value ? getEntity(next, value) : null; s.enemyFactionId = e && e.type === 'faction' ? value : ''; }
   else if (/^approval\.(low|moderate|high)$/.test(key) && APPROVAL_POLICIES.some((p) => p.id === value)) {
     // Critical always needs approval; it has no setting (B4.6).
@@ -461,6 +470,9 @@ export function resolutionFactors(campaign, f, fam, target) {
   if (Number.isFinite(opp.reach) && opp.reach > p.reach) { mod -= 1; factors.push('Outmatched in reach: −1'); }
   if (p.state.readiness >= 3) { mod += 1; factors.push('High readiness: +1'); }
   if (!fam.loud && p.state.exposure >= 3) { mod -= 1; factors.push('Too exposed to move quietly: −1'); }
+  // F8: an Advanced faction whose pool for this capability is empty.
+  const pf = poolResolutionFactor(campaign, f, fam.cap);
+  if (pf) { mod += pf.mod; factors.push(pf.text); }
   const unratedAll = !Object.values(p.capabilities).some((v) => Number.isFinite(v));
   if (unratedAll) factors.push('No capability ratings: resolved at the narrative level (SRS 14.3)');
   return { mod: clamp(mod, RESOLUTION_MOD_MIN, RESOLUTION_MOD_MAX), factors };
@@ -618,6 +630,13 @@ export function actionMutator(action, band) {
     if (band === 'catastrophic' && tgt.kind === 'faction') x = addFactionMemory(x, actor.id, { kind: 'defeat', aboutId: tgt.id, severity: 2, text: `${actorName} failed to ${action.intent}`, turn, eventId, id: `mem_${eventId}_a` });
     // Territory and the state of the place (F6).
     if (!action.retaliation) x = applyTerritoryEffectInPlace(x, action, band);
+    // F8: an Advanced faction's move draws on its pool; investigating
+    // learns what is known about the target, exposing makes it public.
+    x = spendPoolInPlace(x, actor.id, fam.cap);
+    if (tgt.id && tgt.kind !== 'party' && SUCCESS_BANDS.includes(band)) {
+      if (KNOWLEDGE_LEARN_FAMILIES.includes(fam.id)) learnKnowledgeInPlace(x, actor.id, tgt.id);
+      if (KNOWLEDGE_SPREAD_FAMILIES.includes(fam.id)) spreadKnowledgeInPlace(x, actor.id, tgt.id);
+    }
     return x;
   };
 }
@@ -729,7 +748,13 @@ export function proposeFactionTurn(campaign, { seed = Date.now(), cause = 'butto
     const action = buildAction(campaign, f, choice, { rng, style, candidates, relevance: { score: rel.score, reasons: rel.reasons } });
     actions.push(finishAction(campaign, action));
   }
+  // F8, Advanced factions only, on a full turn: coup checks (seeded) and
+  // the turn's pool income, both recorded at commit like any move.
+  const fullTurn = !reaction && !settings.frozen;
+  const internal = fullTurn ? proposeInternalPolitics(campaign, { seed }).filter((i) => !onlyFactionIds || onlyFactionIds.includes(i.factionId)) : [];
+  const income = fullTurn ? poolIncomePlan(campaign, listEntities(campaign, ['faction']).filter((f) => !onlyFactionIds || onlyFactionIds.includes(f.id))) : [];
   return {
+    internal, income,
     id: rid('frun'), seed: String(seed), cause, mode, pressure, style,
     turn: reaction ? currentFactionTurn(campaign) : currentFactionTurn(campaign) + 1, createdAt: at || new Date().toISOString(),
     status: 'preview', rerollOf: '', reaction: !!reaction, frozen: settings.frozen,
@@ -752,7 +777,8 @@ export function runIsQuiet(campaign, run) {
   if (!run || !run.actions.length) return false;
   // A large run is always previewed first (B4.7), however quiet.
   if (run.actions.length > LARGE_RUN_ACTIONS) return false;
-  return run.actions.every((a) => a.resolution && a.resolution.band && policyFor(campaign, a.impact) === 'routine');
+  return run.actions.every((a) => a.resolution && a.resolution.band && policyFor(campaign, a.impact) === 'routine')
+    && (run.internal || []).every((i) => policyFor(campaign, i.impact) === 'routine');
 }
 
 /** Proposes a run and keeps it as the preview. Any earlier preview is
@@ -921,6 +947,59 @@ export function commitFactionRun(campaign, runId, { skip = [], at = new Date().t
     }
     applied.push(r.eventId);
     if (fo) followOns.push(fo);
+  }
+  // F8: coup attempts, then the turn's pool income (Advanced factions).
+  for (const item of run.internal || []) {
+    if (skip.includes(item.id)) { skipped.push(item.id); continue; }
+    const policy = policyFor(next, item.impact);
+    const waits = policy === 'approve';
+    const r = recordEvent(next, {
+      title: item.title, summary: item.summary,
+      trigger: { kind: 'faction-turn', summary: `Faction Turn ${turn}: internal politics`, refs: [item.factionId] },
+      action: { kind: 'faction-turn', verb: 'coup', actorId: item.factionId, targetIds: [] },
+      actorIds: [item.factionId], targetRefs: item.newLeaderId ? [item.newLeaderId] : [],
+      visibility: item.success ? 'public' : 'faction', impact: item.impact,
+      significance: item.success ? 'significant' : 'minor',
+      idempotencyKey: `${run.id}:${item.id}`, turn, at, mutate: coupMutator(item), apply: false,
+    });
+    next = r.campaign;
+    eventIds.push(r.eventId);
+    const ev = next.factions.events.find((e) => e.id === r.eventId);
+    if (ev) {
+      ev.runId = run.id; ev.impact = item.impact;
+      ev.explain = { family: 'coup', intent: item.title, reasons: [], why: [], factors: item.factors || [], impactWhy: [item.success ? 'a change of leadership' : 'a failed coup'], fingerprint: `${item.factionId}|coup|self` };
+      ev.review = { policy, state: waits ? 'pending' : 'applied', queuedAt: waits ? at : '' };
+    }
+    const trig = next.factions.triggers.find((t) => t.id === r.triggerId);
+    if (trig) trig.processedRunId = run.id;
+    if (waits) { queued.push(r.eventId); continue; }
+    const ap = applyChangeSet(next, r.changeSetId, { at });
+    next = ap.campaign;
+    if (ap.conflicts.length) {
+      conflicts.push(...ap.conflicts);
+      const e2 = next.factions.events.find((e) => e.id === r.eventId);
+      if (e2) e2.review = { ...(e2.review || {}), state: 'pending', queuedAt: at };
+      queued.push(r.eventId);
+    } else applied.push(r.eventId);
+  }
+  if ((run.income || []).length && !skip.includes('income')) {
+    const names = [...new Set(run.income.map((s) => s.factionId))].map((id) => (getEntity(next, id) || {}).name || 'A faction');
+    const r = recordEvent(next, {
+      title: `Resources settle: ${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''}`,
+      summary: run.income.map((s) => `${(getEntity(next, s.factionId) || {}).name || 'A faction'} ${s.name} ${s.delta > 0 ? '+' : '−'}${Math.abs(s.delta)}`).join('; '),
+      trigger: { kind: 'faction-turn', summary: `Faction Turn ${turn}: income and upkeep`, refs: [...new Set(run.income.map((s) => s.factionId))] },
+      action: { kind: 'faction-turn', verb: 'income', actorId: run.income[0].factionId, targetIds: [] },
+      actorIds: [...new Set(run.income.map((s) => s.factionId))], impact: 'low', significance: 'minor', journal: false,
+      idempotencyKey: `${run.id}:income`, turn, at,
+      mutate: (c) => applyPoolIncomeInPlace(c, run.income),
+    });
+    next = r.campaign;
+    eventIds.push(r.eventId);
+    const ev = next.factions.events.find((e) => e.id === r.eventId);
+    if (ev) { ev.runId = run.id; ev.impact = 'low'; ev.review = { policy: 'routine', state: 'applied', queuedAt: '' }; }
+    const trig = next.factions.triggers.find((t) => t.id === r.triggerId);
+    if (trig) trig.processedRunId = run.id;
+    if (r.conflicts.length) conflicts.push(...r.conflicts); else applied.push(r.eventId);
   }
   const f = next.factions;
   const answered = new Set(run.triggerIds || []);

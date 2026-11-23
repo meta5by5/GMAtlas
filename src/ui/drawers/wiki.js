@@ -13,6 +13,8 @@ import { listEntities, getEntity } from '../../domain/entities.js';
 import { standing, stanceLabel } from '../../domain/factionProfile.js';
 import { factionEventList } from '../../domain/factionChanges.js';
 import { territoryEdges } from '../../domain/territory.js';
+import { knowledgeList, knowerNames } from '../../domain/factionKnowledge.js';
+import { CLAIM_KINDS } from '../../data/factionHooks.js';
 import { hookList, hookTypeLabel } from '../../domain/factionHooks.js';
 import { TERRITORY_EDGE_TYPES } from '../../data/territory.js';
 import { locationStateHtml } from './factions.js';
@@ -179,6 +181,18 @@ function hooksWikiHtml(doc, e, playerView) {
   if (!list.length) return '';
   return `<ul class="wiki-list">${list.map((h) => `<li><span class="dim small">${esc(hookTypeLabel(h.type))}</span> ${esc(h.summary)}${h.status === 'promoted' ? ' <span class="dim small">· promoted</span>' : ''}</li>`).join('')}</ul>`;
 }
+// F8: what is known about this entity (and, for a faction, what it knows).
+// Player View shows only what players may see: public, player-known, or
+// known by the party or a character, never anything hidden; and never who
+// else knows it.
+function knowledgeWikiHtml(doc, e, playerView) {
+  const claim = (id) => (CLAIM_KINDS.find((c) => c.id === id) || { label: id }).label;
+  const row = (k) => `<li><span class="dim small">${esc(claim(k.claim))}</span> ${esc(k.text)}${playerView ? '' : ` <span class="dim small">· known by ${esc(knowerNames(doc, k).join(', ') || 'nobody yet')}</span>`}</li>`;
+  const about = knowledgeList(doc, { aboutId: e.id, playerView });
+  const knows = !playerView && e.type === 'faction' ? knowledgeList(doc, { knownBy: e.id }).filter((k) => !about.includes(k)) : [];
+  if (!about.length && !knows.length) return '';
+  return `${about.length ? `<ul class="wiki-list">${about.map(row).join('')}</ul>` : ''}${knows.length ? `<h4>What it knows</h4><ul class="wiki-list">${knows.map(row).join('')}</ul>` : ''}`;
+}
 const secId = (id) => `wiki-sec-${id}`;
 
 function refHtml(r) {
@@ -243,6 +257,7 @@ function gmParts(doc, e, ui) {
     part('standing', 'Standing', factionStandingHtml(doc, e, false)),
     part('territory', 'Territory', territoryWikiHtml(doc, e, false)),
     part('hooks', 'Hooks', hooksWikiHtml(doc, e, false)),
+    part('knowledge', 'What is known', knowledgeWikiHtml(doc, e, false)),
     part('history', 'History', engineHistoryHtml(doc, e, false)),
     part('linked-from', 'Linked from', linkedFromHtml),
     part('sessions', 'Appears in sessions', sessionsHtml),
@@ -284,6 +299,7 @@ function playerParts(doc, e, ui) {
     part('relationships', 'Relationships', relationsHtml(safe, false)),
     part('standing', 'Standing', factionStandingHtml(doc, e, true)),
     part('territory', 'Territory', territoryWikiHtml(doc, e, true)),
+    part('knowledge', 'What is known', knowledgeWikiHtml(doc, e, true)),
     part('history', 'History', engineHistoryHtml(doc, e, true)),
   ].filter(Boolean);
   const html = `<article class="wiki-page wiki-player" data-wiki-page="${esc(e.id)}">

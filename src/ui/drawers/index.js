@@ -24,6 +24,7 @@ import {
   RELATIONSHIP_TYPES, RELATIONSHIP_TYPE_LABEL, isRelationshipFlagged, computeFactionMaxHp,
   getSystemForLocation, getStarForLocation, getHexZoneForLocation, LOCATION_FANTASY_FIELD_ORACLE_PATH, weaponItems,
 } from '../../domain/entities.js';
+import { factionTurfColors, hexTurf } from '../../domain/territory.js';
 import { sortStatblockGroups, getStatblockTemplates, isNumberTextfield } from '../../domain/statblocks.js';
 import { listTemplates } from '../../domain/statblockTemplates.js';
 import { buildGraph, computeLayout, nodeColor } from '../../domain/graph.js';
@@ -3653,6 +3654,10 @@ function factionTurnSettingsGroup(doc, ui) {
       ${(doc.factions && Array.isArray(doc.factions.suppressed) && doc.factions.suppressed.length) ? `<h4>Never proposed again</h4>${doc.factions.suppressed.map((x) => `<div class="fx-row small">${esc(x.label)}${x.reason ? ` <span class="dim">· ${esc(x.reason)}</span>` : ''} <button type="button" class="btn ghost sm" data-fx-lift-suppress="${esc(x.fingerprint)}">Allow again</button></div>`).join('')}` : ''}
       ${check('retaliation', s.retaliation, 'Factions retaliate', 'A wronged faction may answer the wrong in kind. Off: it remembers but never strikes back on its own.')}
       ${check('relationshipRoll', s.relationshipRoll, 'Session-start relationship roll', 'Once a day, a d6 for each faction whose standing with the party isn’t 0; a 6 surfaces a Hook. Off: no roll is offered; nothing else changes.')}
+      <h4>Advanced (optional)</h4>
+      <p class="dim small">Internal politics, resource pools and who knows what are on each faction’s page and work at any Mode. They move on their own (coups, income and spending) only for factions running at Advanced.</p>
+      ${check('perPcStanding', s.perPcStanding, 'Standing toward each character', 'Shows how a faction regards each party member (NPCs tagged #character) beside the party as a whole, under Relationships. Each change is recorded and undoable.')}
+      ${check('retell', s.retell, '✨ Retell this digest', 'Adds a button to the “While you were away” digest that writes the news as a prompt you can copy into an AI tool of your own. GMAtlas sends nothing anywhere, and the AI decides nothing: it only retells.')}
     </div>`;
 }
 
@@ -6401,8 +6406,13 @@ function hexcrawlMenuButton(ui, { kind, icon, label, title, items, armedKey }) {
     </div>`;
 }
 
-function hexcrawlPalette(ui) {
+function hexcrawlPalette(ui, doc) {
   const armed = ui.hexcrawlPlacingIcon;
+  // F8: paint faction turf. Each faction is its initial on its turf color,
+  // plus its name, never color alone.
+  const factions = doc ? listEntities(doc, ['faction']).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))) : [];
+  const turfKey = armed && armed.layer === 'turf' ? armed.key : null;
+  const turfItems = [...factions.map((f) => ({ key: f.id, glyph: '🚩', label: f.name || 'Unnamed' })), ...(factions.length ? [{ key: '__clear', glyph: '⌫', label: 'Clear turf' }] : [])];
   const geoKey = armed && armed.layer === 'geography' ? armed.key : null;
   const quickEncounterArmed = !!(armed && armed.layer === 'threat' && armed.key === 'unknown');
   const threatKey = armed && armed.layer === 'threat' && !quickEncounterArmed ? armed.key : null;
@@ -6411,6 +6421,7 @@ function hexcrawlPalette(ui) {
     ${hexcrawlMenuButton(ui, { kind: 'geography', icon: '🗺️', label: 'Geography', title: 'Pick a terrain, then click a hex to paint it.', items: HEXCRAWL_GEOGRAPHY_ICONS, armedKey: geoKey })}
     ${hexcrawlMenuButton(ui, { kind: 'threat', icon: '📍', label: 'Locations', title: 'Pick a Location, then click a hex — it fills the next open corner, clockwise from top-right. With a Location armed, clicking a filled corner prompts to remove it.', items: HEXCRAWL_THREAT_ICONS, armedKey: threatKey })}
     <button type="button" class="hexcrawl-menu-btn ${quickEncounterArmed ? 'active' : ''}" data-hexcrawl-arm-quick-encounter aria-pressed="${quickEncounterArmed}" aria-label="Encounter" title="Encounter${quickEncounterArmed ? ' — armed (click again to stop)' : ''}. Adds an encounter of unknown type to the next open corner of the hex you click; set its actual type later from the Encounter entity it links to.">⚔️<span class="hexcrawl-menu-caret">＋</span></button>
+    ${turfItems.length ? hexcrawlMenuButton(ui, { kind: 'turf', icon: '🚩', label: 'Turf', title: 'Pick a faction, then click hexes to paint its turf; Clear turf removes it. A hex with a Location also shows who holds that place, from Factions.', items: turfItems, armedKey: turfKey }) : ''}
     ${hexcrawlMenuButton(ui, { kind: 'overlay', icon: '〰️', label: 'Overlays', title: 'River: click one border, then another, to draw a segment; clicking a line prompts to remove it. Lake: click a hex to add one (remove it from Hex Detail). Road: like River, but connects to a hex\'s own Location.', items: HEXCRAWL_OVERLAY_ITEMS, armedKey: overlayKey })}`;
 }
 
@@ -6423,6 +6434,8 @@ function hexcrawlGrid(doc, mapId, ui) {
   const riverToolArmed = !!(ui.hexcrawlPlacingIcon && ui.hexcrawlPlacingIcon.layer === 'river');
   const roadToolArmed = !!(ui.hexcrawlPlacingIcon && ui.hexcrawlPlacingIcon.layer === 'road');
   const threatToolArmed = !!(ui.hexcrawlPlacingIcon && ui.hexcrawlPlacingIcon.layer === 'threat');
+  // F8: faction turf, painted or from who holds a linked Location.
+  const turfColors = factionTurfColors(doc);
   const cells = [];
   for (let r = range.rMin; r <= range.rMax; r++) {
     for (let q = range.qMin; q <= range.qMax; q++) {
@@ -6518,6 +6531,12 @@ function hexcrawlGrid(doc, mapId, ui) {
       // "overlay independent of the terrain underneath" layering the
       // request itself describes.
       const shapeCx = HEX_W / 2; const shapeCy = HEX_H / 2;
+      const turf = hexTurf(doc, hex);
+      const turfFaction = turf ? getEntity(doc, turf.factionId) : null;
+      const turfColor = turf ? turfColors.get(turf.factionId) || 'var(--accent)' : '';
+      const turfTitle = turfFaction ? `${turfFaction.name || 'A faction'}${turf.source === 'painted' ? '’s turf' : ' holds this place'}` : '';
+      const turfShape = turf ? `<polygon points="${HEX_SVG_POINTS}" class="hex-turf hex-turf-${turf.source}" style="fill:${turfColor};stroke:${turfColor}" />` : '';
+      const turfBadge = turfFaction ? `<span class="hex-turf-badge hex-turf-badge-${turf.source}" style="background:${turfColor}" title="${esc(turfTitle)}" aria-label="${esc(turfTitle)}">${esc((turfFaction.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>` : '';
       // Direct bug report: "the river anchor / selector is not working
       // consistently" — root cause was DOM order: .hex-edge buttons used
       // to render BEFORE .hex-cell, so .hex-cell (painted on top,
@@ -6530,6 +6549,7 @@ function hexcrawlGrid(doc, mapId, ui) {
       cells.push(`
         <svg class="hex-shape" style="left:${cellLeft}px;top:${cellTop}px" width="${HEX_W.toFixed(1)}" height="${HEX_H.toFixed(1)}">
           <polygon points="${HEX_SVG_POINTS}" fill="${geo ? geo.color : 'var(--hex-default-fill)'}" class="hex-shape-outline ${active ? 'active' : ''}" />
+          ${turfShape}
           ${hexLakeSvgHtml(hex, shapeCx, shapeCy)}
           ${hexRiverSvgHtml(doc, mapId, q, r, hex, shapeCx, shapeCy)}
           ${hexRoadSvgHtml(hex, shapeCx, shapeCy)}
@@ -6538,6 +6558,7 @@ function hexcrawlGrid(doc, mapId, ui) {
              data-hex-select="${esc(mapId)}::${q}::${r}">
           ${geo ? hexGeoGlyphHtml(geo, hex.geoVariant) : ''}
           ${centerHtml}
+          ${turfBadge}
         </div>
         ${riverToolArmed ? `<svg class="hex-shape hex-river-hit-layer" style="left:${cellLeft}px;top:${cellTop}px" width="${HEX_W.toFixed(1)}" height="${HEX_H.toFixed(1)}">${hexRiverHitSvgHtml(doc, mapId, q, r, hex, shapeCx, shapeCy, riverToolArmed)}</svg>` : ''}
         ${roadToolArmed ? `<svg class="hex-shape hex-road-hit-layer" style="left:${cellLeft}px;top:${cellTop}px" width="${HEX_W.toFixed(1)}" height="${HEX_H.toFixed(1)}">${hexRoadHitSvgHtml(hex, shapeCx, shapeCy, roadToolArmed, mapId, q, r)}</svg>` : ''}
@@ -6584,6 +6605,13 @@ function hexDetailPanel(doc, mapId, ui) {
           ${HEXCRAWL_GEOGRAPHY_ICONS.map((i) => `<option value="${esc(i.key)}" ${hex.geography === i.key ? 'selected' : ''}>${i.glyph} ${esc(i.label)}</option>`).join('')}
         </select>
       </label>
+      ${listEntities(doc, ['faction']).length ? `<label class="field-label">Turf
+        <select data-hex-detail-turf="${esc(mapId)}::${sel.q}::${sel.r}">
+          <option value="">— none —</option>
+          ${listEntities(doc, ['faction']).map((f) => `<option value="${esc(f.id)}" ${hex.turfFactionId === f.id ? 'selected' : ''}>${esc(f.name || 'Unnamed')}</option>`).join('')}
+        </select>
+        ${(() => { const t = hexTurf(doc, hex); const f = t && t.source === 'location' ? getEntity(doc, t.factionId) : null; return f ? `<span class="dim small">From Factions: ${esc(f.name || 'A faction')} holds this hex’s Location.</span>` : ''; })()}
+      </label>` : ''}
       <div class="field-label">Location
         ${loc
           ? `<div class="entity-chip-row"><button type="button" class="chip" data-open-entity="${esc(loc.id)}">${esc(loc.name || 'Unnamed')}</button>
@@ -6644,7 +6672,7 @@ function hexcrawl(doc, ui = {}) {
         <button type="button" class="icon-btn" data-hexcrawl-camera-reset title="Reset view">⟲</button>
       </span>
     </div>
-    <div class="hexcrawl-palette">${hexcrawlPalette(ui)}</div>
+    <div class="hexcrawl-palette">${hexcrawlPalette(ui, doc)}</div>
     <div class="hexcrawl-viewport ${ui.hexcrawlPlacingIcon ? 'placing' : ''}" data-hexcrawl-canvas="${esc(active.id)}">
       <div class="hexcrawl-world" style="transform:translate(${cam.x}px,${cam.y}px) scale(${cam.scale})">
         ${hexcrawlGrid(doc, active.id, ui)}

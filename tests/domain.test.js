@@ -15079,3 +15079,227 @@ test('Factions F7: the Graph’s Factions lens and its health check', () => {
   assert.ok(F7L.factionHealthCheck(c).some((i) => i.factionId === ids.helios && i.kind === 'stale-edge' && /fallen/.test(i.text)), 'a link to a fallen faction is stale');
   assert.ok(!F7L.factionHealthCheck(c).some((i) => i.factionId === ids.miners), 'fallen factions are left out');
 });
+
+// ---- Factions F8: advanced and optional — internal politics, who knows
+// what, resource pools, the digest retell, map turf, per-PC standing and
+// analytics. Each stays inert until the GM opts in.
+import * as F8P from '../src/domain/factionPolitics.js';
+import * as F8K from '../src/domain/factionKnowledge.js';
+import * as F8R from '../src/domain/factionPools.js';
+import * as F8A from '../src/domain/factionAnalytics.js';
+import * as F8T from '../src/domain/territory.js';
+import { setHexTurf as f8SetHexTurf, createHexMap as f8CreateHexMap, setHexLocation as f8SetHexLocation, getHex as f8GetHex } from '../src/domain/hexcrawls.js';
+
+function f8Plotters(c, fid) {
+  let x = F8P.addFactionBloc(c, fid, { id: 'b_loyal', name: 'Old guard', leaning: 'loyalist', strength: 1, loyalty: 1 });
+  x = F8P.addFactionBloc(x, fid, { id: 'b_plot', name: 'Young knives', leaning: 'hardline', strength: 3, loyalty: -2 });
+  return x;
+}
+
+test('Factions F8: blocs, coup risk, and who could lead next', () => {
+  const { h, ids } = f3World();
+  let c = h.c;
+  assert.deepEqual(F8P.coupRisk(c, ids.guild), { score: 0, level: 'none', reasons: [], plotter: null });
+  const npc = F0.createEntity(c, { type: 'npc', name: 'Sela Voss' }); c = npc.campaign;
+  c = f8Plotters(c, ids.guild);
+  c = F8P.updateFactionBloc(c, ids.guild, 'b_plot', 'leaderId', npc.id);
+  c = F8P.updateFactionBloc(c, ids.guild, 'b_plot', 'loyalty', -9);
+  assert.equal(F8P.factionPolitics(F0.getEntity(c, ids.guild)).blocs[1].loyalty, -2, 'loyalty is clamped');
+  const risk = F8P.coupRisk(c, ids.guild);
+  assert.equal(risk.score, 6);
+  assert.equal(risk.level, 'high');
+  assert.equal(risk.plotter.id, 'b_plot');
+  c = F1.setFactionProfile(c, ids.guild, 'state.cohesion', 1);
+  assert.equal(F8P.coupRisk(c, ids.guild).score, 7, 'low cohesion adds one');
+  assert.equal(F8P.successionCandidates(c, ids.guild)[0].npcId, npc.id);
+  // A named heir comes first under the heir rule.
+  const heir = F0.createEntity(c, { type: 'npc', name: 'Orrin' }); c = heir.campaign;
+  c = F8P.setFactionPolitics(c, ids.guild, 'heirId', heir.id);
+  c = F8P.setFactionPolitics(c, ids.guild, 'successionRule', 'heir');
+  assert.equal(F8P.successionCandidates(c, ids.guild)[0].npcId, heir.id);
+  assert.equal(F8P.factionPolitics(F0.getEntity(F8P.setFactionPolitics(c, ids.guild, 'leaderId', ids.cult), ids.guild)).leaderId, '', 'a leader must be a person');
+});
+
+test('Factions F8: succession is an undoable event', () => {
+  const { h, ids } = f3World();
+  let c = h.c;
+  const a = F0.createEntity(c, { type: 'npc', name: 'Old Master' }); c = a.campaign;
+  const b = F0.createEntity(c, { type: 'npc', name: 'Sela Voss' }); c = b.campaign;
+  c = F8P.setFactionPolitics(c, ids.guild, 'leaderId', a.id);
+  c = F8P.addFactionBloc(c, ids.guild, { id: 'b1', name: 'Traders', strength: 3, loyalty: 0, leaderId: b.id });
+  const r = F8P.resolveSuccession(c, ids.guild, { seed: 1, reason: 'lost at sea' });
+  assert.equal(r.successorId, b.id);
+  const g = F0.getEntity(r.campaign, ids.guild);
+  assert.equal(g.leaderId, b.id);
+  assert.equal(F8P.factionPolitics(g).blocs[0].loyalty, 2, 'the winning bloc is devoted');
+  const ev = r.campaign.factions.events.find((e) => e.id === r.eventId);
+  assert.match(ev.summary, /lost at sea/);
+  const undone = F2.undoEvent(r.campaign, r.eventId).campaign;
+  assert.equal(F0.getEntity(undone, ids.guild).leaderId, a.id, 'undo restores the old leader');
+  // No candidate: leaderless, and Stability drops.
+  let d = F1.setFactionProfile(h.c, ids.cult, 'state.stability', 3);
+  d = F8P.resolveSuccession(d, ids.cult, { seed: 1 }).campaign;
+  assert.equal(F0.getEntity(d, ids.cult).leaderId, '');
+  assert.equal(F1.factionProfile(F0.getEntity(d, ids.cult)).state.stability, 2);
+});
+
+test('Factions F8: coups run only for Advanced factions, inside the Faction Turn', () => {
+  const { h, ids } = f3World();
+  let c = f8Plotters(h.c, ids.guild);
+  const seeds = Array.from({ length: 40 }, (_, i) => i + 1);
+  assert.ok(seeds.every((s) => F3.proposeFactionTurn(c, { seed: s }).internal.length === 0), 'Standard: never');
+  c = F1.setFactionProfile(c, ids.guild, 'modeOverride', 'advanced');
+  const seed = seeds.find((s) => F3.proposeFactionTurn(c, { seed: s }).internal.length > 0);
+  assert.ok(seed, 'risk 6 attempts on a d6 of 4 or less');
+  const run0 = F3.proposeFactionTurn(c, { seed, at: 'x' });
+  const again = F3.proposeFactionTurn(c, { seed, at: 'x' });
+  assert.deepEqual(run0.internal, again.internal, 'deterministic for a seed');
+  const item = run0.internal[0];
+  assert.equal(item.factionId, ids.guild);
+  assert.ok(item.factors.some((f) => /Coup risk 6/.test(f)));
+  assert.equal(F3.runIsQuiet(c, { actions: [{ resolution: { band: 'partial' }, impact: 'low' }], internal: [{ impact: 'high' }] }), false, 'a coup is never quiet');
+  c = F3.startFactionTurn(c, { seed }).campaign;
+  const run = F3.previewRun(c);
+  const r = F3.commitFactionRun(c, run.id);
+  const ev = r.campaign.factions.events.find((e) => e.action && e.action.verb === 'coup');
+  assert.ok(ev, 'the attempt is an event');
+  const g = F0.getEntity(r.campaign, ids.guild);
+  const done = run.internal[0];
+  if (done.success) {
+    assert.equal(ev.review.state, 'pending', 'a successful coup (high) waits for approval');
+    assert.equal(F8P.factionPolitics(g).blocs.find((b) => b.id === 'b_plot').loyalty, -2, 'nothing changes before approval');
+  } else {
+    assert.equal(ev.review.state, 'applied', 'a failed coup (moderate) is a brief');
+    const plot = F8P.factionPolitics(g).blocs.find((b) => b.id === 'b_plot');
+    assert.deepEqual([plot.strength, plot.loyalty], [2, -1], 'the plotters are weakened and cowed');
+  }
+  // The mutator either way, directly.
+  const won = F8P.coupMutator({ ...item, success: true, newLeaderId: '' })(JSON.parse(JSON.stringify(c)), { eventId: 'e1', turn: 1 });
+  const wb = F8P.factionPolitics(F0.getEntity(won, ids.guild)).blocs;
+  assert.deepEqual(wb.map((b) => b.loyalty), [0, 2], 'old loyalists lose ground, plotters devoted');
+  assert.ok(!F1.factionProfile(F0.getEntity(won, ids.guild)).memories.some((m) => m.aboutId), 'never a wrong to answer');
+  const weak = F8P.updateFactionBloc(f8Plotters(h.c, ids.guild), ids.guild, 'b_plot', 'strength', 1);
+  const lost = F8P.coupMutator({ ...item, success: false })(JSON.parse(JSON.stringify(weak)), { eventId: 'e2', turn: 1 });
+  assert.deepEqual(F8P.factionPolitics(F0.getEntity(lost, ids.guild)).blocs.map((b) => b.id), ['b_loyal'], 'a bloc at strength 1 is broken up');
+});
+
+test('Factions F8: resource pools move on their own only at Advanced', () => {
+  const { h, ids } = f3World();
+  let c = F8R.addFactionPool(h.c, ids.guild, { id: 'p_coin', name: 'Coin', cap: 'wealth', value: 0, max: 5, income: 2 });
+  c = F8R.addFactionPool(c, ids.guild, { id: 'p_men', name: 'Retainers', cap: 'force', value: 1, income: -3 });
+  assert.equal(F8R.factionPools(F0.getEntity(c, ids.guild)).length, 2);
+  assert.deepEqual(F8R.poolIncomePlan(c, F0.listEntities(c, ['faction'])), [], 'Standard: no income');
+  assert.equal(F8R.poolResolutionFactor(c, F0.getEntity(c, ids.guild), 'wealth'), null);
+  c = F1.setFactionProfile(c, ids.guild, 'modeOverride', 'advanced');
+  const plan = F8R.poolIncomePlan(c, F0.listEntities(c, ['faction']));
+  assert.deepEqual(plan.map((s) => [s.name, s.from, s.to]), [['Coin', 0, 2], ['Retainers', 1, 0]], 'income and upkeep, within 0..max');
+  assert.equal(F8R.poolResolutionFactor(c, F0.getEntity(c, ids.guild), 'wealth').mod, -1, 'an empty tied pool costs the move');
+  // The run carries the income; the commit records it as one undoable event.
+  c = F3.startFactionTurn(c, { seed: 2 }).campaign;
+  const run = F3.previewRun(c);
+  assert.equal(run.income.length, 2);
+  const r = F3.commitFactionRun(c, run.id);
+  const ev = r.campaign.factions.events.find((e) => e.action && e.action.verb === 'income');
+  assert.ok(ev && ev.status === 'applied');
+  const pool = (x, id) => F8R.factionPools(F0.getEntity(x, ids.guild)).find((p) => p.id === id).value;
+  assert.equal(pool(r.campaign, 'p_coin'), 2, 'nothing to spend at 0, then +2');
+  assert.equal(pool(r.campaign, 'p_men'), 0);
+  const undone = F2.undoEvent(r.campaign, ev.id).campaign;
+  assert.equal(pool(undone, 'p_coin'), 0, 'undo takes the income back');
+  // Spending: a move draws on the pool tied to its capability, and income
+  // later in the same commit adds on top rather than overwriting it.
+  let s = F8R.updateFactionPool(c, ids.guild, 'p_coin', 'value', 3);
+  s = F8R.spendPoolInPlace(JSON.parse(JSON.stringify(s)), ids.guild, 'wealth');
+  assert.equal(pool(s, 'p_coin'), 2);
+  s = F8R.applyPoolIncomeInPlace(s, [{ factionId: ids.guild, poolId: 'p_coin', from: 3, to: 5, delta: 2 }]);
+  assert.equal(pool(s, 'p_coin'), 4);
+  // Presets by flavor, added once.
+  let pr = F8R.addPresetPools(h.c, ids.cult);
+  pr = F8R.addPresetPools(pr, ids.cult);
+  assert.equal(F8R.factionPools(F0.getEntity(pr, ids.cult)).length, 4);
+});
+
+test('Factions F8: who knows what, and moves that learn and spread it', () => {
+  const { h, ids } = f3World();
+  const r = F8K.addKnowledge(h.c, { text: 'The Choir’s prophet is a fraud', claim: 'suspicion', aboutIds: [ids.cult], knownBy: [ids.cult] });
+  let c = r.campaign;
+  const kid = r.id;
+  assert.equal(F8K.knowledgeList(c, { aboutId: ids.cult }).length, 1);
+  assert.equal(F8K.knowledgeList(c, { playerView: true }).length, 0, 'GM only by default');
+  // The party (or a PC) knowing it makes it player-known.
+  const pc = F0.createEntity(c, { type: 'npc', name: 'Kestrel' }); c = F0.addEntityTag(pc.campaign, pc.id, 'character');
+  c = F8K.setKnower(c, kid, pc.id, true);
+  assert.equal(F8K.knowledgeList(c, { playerView: true }).length, 1);
+  assert.deepEqual(F8K.knowerNames(c, c.factions.knowledge[0]).sort(), ['Ashen Choir', 'Kestrel']);
+  c = F8K.updateKnowledge(c, kid, 'visibility', 'hidden');
+  assert.equal(F8K.knowledgeList(c, { playerView: true }).length, 0, 'hidden never shows');
+  c = F8K.setKnower(F8K.updateKnowledge(c, kid, 'visibility', 'gm'), kid, pc.id, false);
+  // Investigate: the guild learns it. Expose: the guild makes it public.
+  const inv = F3.actionMutator({ factionId: ids.guild, family: 'investigate', target: { kind: 'faction', id: ids.cult }, intent: 'look into the Choir' }, 'partial');
+  const after = inv(JSON.parse(JSON.stringify(c)), { eventId: 'e1', turn: 1 });
+  const k1 = after.factions.knowledge[0];
+  assert.ok(k1.knownBy.includes(ids.guild));
+  assert.equal(k1.visibility, 'faction');
+  const miss = F3.actionMutator({ factionId: ids.guild, family: 'investigate', target: { kind: 'faction', id: ids.cult }, intent: 'look into the Choir' }, 'failure');
+  assert.ok(!miss(JSON.parse(JSON.stringify(c)), { eventId: 'e3', turn: 1 }).factions.knowledge[0].knownBy.includes(ids.guild), 'a failure learns nothing');
+  const exp = F3.actionMutator({ factionId: ids.guild, family: 'expose', target: { kind: 'faction', id: ids.cult }, intent: 'expose the Choir' }, 'decisive');
+  const out = exp(JSON.parse(JSON.stringify(after)), { eventId: 'e2', turn: 1 });
+  assert.equal(out.factions.knowledge[0].visibility, 'public');
+  assert.ok(out.factions.knowledge[0].knownBy.includes('party'));
+  // The change lands in the move's change set, so it is described and undoable.
+  const ch = F2.diffChanges(after, out).find((x) => x.target.collection === 'factions.knowledge');
+  assert.match(F2.describeChange(out, ch), /the party learn/);
+  assert.equal(F8K.removeKnowledge(c, kid).factions.knowledge.length, 0);
+  assert.equal(F8K.addKnowledge(c, { text: '  ' }).id, '', 'text is required');
+  const round = JSON.parse(JSON.stringify(out));
+  assert.equal(F8K.knowledgeList(round, { aboutId: ids.cult })[0].id, kid, 'stable ids across export and import');
+});
+
+test('Factions F8: map turf on Hexcrawl hexes and Location pins', () => {
+  const { c: c0, ids } = f6Meridian();
+  const m = f8CreateHexMap(c0, 'Belt');
+  let c = f8SetHexTurf(m.campaign, m.id, 0, 0, ids.helios);
+  c = f8SetHexLocation(c, m.id, 1, 0, ids.port);
+  assert.deepEqual(F8T.hexTurf(c, f8GetHex(c, m.id, 0, 0)), { factionId: ids.helios, source: 'painted' });
+  assert.deepEqual(F8T.hexTurf(c, f8GetHex(c, m.id, 1, 0)), { factionId: ids.miners, source: 'location' }, 'a pin shows who holds the place');
+  assert.equal(F8T.hexTurf(c, f8GetHex(c, m.id, 2, 2)), null);
+  assert.equal(F8T.hexTurfCounts(c).get(ids.helios), 1);
+  const colors = F8T.factionTurfColors(c);
+  assert.equal(colors.size, 4);
+  assert.equal(new Set(colors.values()).size, 4, 'distinct colors');
+  c = f8SetHexTurf(c, m.id, 0, 0, '');
+  assert.equal(f8GetHex(c, m.id, 0, 0).turfFactionId, undefined, 'cleared');
+  assert.equal(F8T.locationHolder(c, ids.port).id, ids.miners);
+});
+
+test('Factions F8: per-PC standing, analytics and the retell prompt', () => {
+  const { h, ids } = f3World();
+  let c = h.c;
+  const pc = F0.createEntity(c, { type: 'npc', name: 'Kestrel' }); c = F0.addEntityTag(pc.campaign, pc.id, 'character');
+  assert.equal(F3.factionSettings(c).perPcStanding, false, 'off by default');
+  assert.equal(F3.factionSettings(F3.setFactionSetting(c, 'perPcStanding', true)).perPcStanding, true);
+  c = F2.recordGmEvent(c, { title: 'Kestrel saves a Guild barge', actorId: ids.guild, towardId: pc.id, stanceDelta: 2 }).campaign;
+  const rows = F1.pcStandingRows(c, ids.guild);
+  assert.deepEqual(rows.map((r) => [r.pc.id, r.stance]), [[pc.id, 2]]);
+  assert.equal(F1.stanceOf(c, ids.guild, 'party'), 0, 'kept apart from the party as a whole');
+  // Analytics: wins, losses and pacing from committed turns.
+  for (const seed of [1, 2, 3]) {
+    c = F3.startFactionTurn(c, { seed }).campaign;
+    const run = F3.previewRun(c);
+    if (run) c = F3.commitFactionRun(c, run.id).campaign;
+  }
+  const a = F8A.factionAnalytics(c);
+  assert.equal(a.runs, 3);
+  assert.ok(a.moves > 0 && a.movesPerTurn > 0);
+  const total = a.perFaction.reduce((s, r) => s + r.wins + r.losses + r.stalemates, 0);
+  assert.equal(total, a.moves, 'every move is a win, a loss or a stalemate');
+  assert.equal(a.perFaction.find((r) => r.id === ids.idle).moves, 0);
+  assert.equal(a.pacing[a.pacing.length - 1].turn, F1.currentFactionTurn(c));
+  assert.equal(a.sessions, 1, 'one day of play');
+  // Retell: off by default, and only a prompt; it keeps the facts.
+  assert.equal(F3.factionSettings(c).retell, false);
+  const prompt = F6S.retellDigestPrompt(c);
+  assert.match(prompt, /do not add events/);
+  assert.match(prompt, /Kestrel saves a Guild barge/);
+  assert.equal(F6S.retellDigestPrompt(f0Default()), '', 'nothing to retell');
+});

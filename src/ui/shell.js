@@ -71,7 +71,7 @@ import {
 } from '../domain/battlemaps.js';
 import {
   listHexMaps, getHexMap, getActiveHexMap, getHex, createHexMap, renameHexMap, deleteHexMap, setActiveHexMap,
-  setHexGeography, setHexLocation, clearHexLocation, setHexThreat, clearHexThreat, setHexNotes,
+  setHexGeography, setHexLocation, clearHexLocation, setHexThreat, clearHexThreat, setHexNotes, setHexTurf,
   axialToPixel, pixelToAxial, HEX_SIZE, nextOpenThreatVertex,
   addHexRiverSegment, clearHexRivers, removeHexRiverSegment, setHexLake, edgeNeighbor,
   addHexRoadSegment, clearHexRoads, removeHexRoadSegment,
@@ -154,6 +154,9 @@ import { proposeFactionFate } from '../domain/factionFates.js';
 import { promoteHook, rollHookOracle, acceptHookOracle, forgetHookOracle, setHookStatus } from '../domain/factionHooks.js';
 import { setLocationState, recordTerritoryChange, territoryEdges } from '../domain/territory.js';
 import { sessionStartRoll, skipSessionRoll, dismissAwayDigest } from '../domain/factionSessions.js';
+import { addFactionBloc, updateFactionBloc, removeFactionBloc, setFactionPolitics, resolveSuccession, successionCandidates } from '../domain/factionPolitics.js';
+import { addFactionPool, addPresetPools, updateFactionPool, stepFactionPool, removeFactionPool } from '../domain/factionPools.js';
+import { addKnowledge, updateKnowledge, setKnower, removeKnowledge } from '../domain/factionKnowledge.js';
 import {
   setFactionProfile, addFactionMemory, removeFactionMemory, changeStanding, pinStanding, generateFaction, generateStartingTrio,
   addFactionObjective, advanceFactionProject, addFactionFace, removeFactionFace, factionProfile,
@@ -1385,6 +1388,8 @@ let factionsSearch = '';
 let factionsWebPair = '';
 let factionsOpenSections = new Set(['identity', 'motivation']);
 let factionsClassicOpen = false;
+// F8: whether the ✨ Retell prompt box is open under the digest.
+let factionsRetellOpen = false;
 let peekEntityId = '';
 let peekPinned = false;
 let peekConfirm = ''; // a quick action waiting for its inline confirm (F2)
@@ -2436,6 +2441,80 @@ function onClick(ev) {
     return openInlinePrompt('fx-objective', { label: 'Objective', placeholder: 'e.g. Control the river toll', meta: { factionId: fxObjAdd.dataset.fxObjectiveAdd }, anchorRect: fxObjAdd.getBoundingClientRect() });
   }
   if (hit('[data-fx-classic-toggle]')) { factionsClassicOpen = !factionsClassicOpen; return; }
+  // F8: internal politics, resource pools, who knows what, per-PC
+  // standing and the digest retell.
+  const fxBlocAdd = hit('[data-fx-bloc-add]');
+  if (fxBlocAdd) return store.update((doc) => addFactionBloc(doc, fxBlocAdd.dataset.fxBlocAdd, {}));
+  const fxBlocRemove = hit('[data-fx-bloc-remove]');
+  if (fxBlocRemove) {
+    const [fid, bid] = fxBlocRemove.dataset.fxBlocRemove.split('::');
+    if (!window.confirm('Remove this bloc?')) return;
+    return store.update((doc) => removeFactionBloc(doc, fid, bid));
+  }
+  const fxSuccession = hit('[data-fx-succession]');
+  if (fxSuccession) {
+    const fid = fxSuccession.dataset.fxSuccession;
+    const cur = store.get();
+    const next = successionCandidates(cur, fid)[0];
+    const who = next ? (getEntity(cur, next.npcId) || {}).name || 'the next candidate' : '';
+    if (!window.confirm(next ? `The leader is gone. ${who} takes over (${next.why}). Record it? You can undo it from History.` : 'The leader is gone and no bloc has anyone to put forward: the faction is left leaderless and its Stability drops. Record it?')) return;
+    store.update((doc) => resolveSuccession(doc, fid, { seed: Date.now() >>> 0 }).campaign);
+    return toast(next ? `${who} now leads. Undo it from History.` : 'Recorded: leaderless. Undo it from History.');
+  }
+  const fxPoolAdd = hit('[data-fx-pool-add]');
+  if (fxPoolAdd) return store.update((doc) => addFactionPool(doc, fxPoolAdd.dataset.fxPoolAdd, { name: 'New pool' }));
+  const fxPoolPresets = hit('[data-fx-pool-presets]');
+  if (fxPoolPresets) return store.update((doc) => addPresetPools(doc, fxPoolPresets.dataset.fxPoolPresets));
+  const fxPoolStep = hit('[data-fx-pool-step]');
+  if (fxPoolStep) {
+    const [fid, pid, d] = fxPoolStep.dataset.fxPoolStep.split('::');
+    return store.update((doc) => stepFactionPool(doc, fid, pid, Number(d)));
+  }
+  const fxPoolRemove = hit('[data-fx-pool-remove]');
+  if (fxPoolRemove) {
+    const [fid, pid] = fxPoolRemove.dataset.fxPoolRemove.split('::');
+    if (!window.confirm('Remove this pool?')) return;
+    return store.update((doc) => removeFactionPool(doc, fid, pid));
+  }
+  const fxKnowAdd = hit('[data-fx-know-add]');
+  if (fxKnowAdd) {
+    const form = fxKnowAdd.closest('[data-fx-know-form]');
+    const val = (k) => { const el = form && form.querySelector(`[data-fx-know-new="${k}"]`); return el ? el.value : ''; };
+    if (!String(val('text')).trim()) return toast('Say what is known first.');
+    store.update((doc) => addKnowledge(doc, { text: val('text'), claim: val('claim'), aboutIds: val('about') ? [val('about')] : [], knownBy: val('knower') ? [val('knower')] : [] }).campaign);
+    renderDrawerBody();
+    return toast('Recorded.');
+  }
+  const fxKnowRemove = hit('[data-fx-know-remove]');
+  if (fxKnowRemove) {
+    if (!window.confirm('Delete this record of what is known?')) return;
+    return store.update((doc) => removeKnowledge(doc, fxKnowRemove.dataset.fxKnowRemove));
+  }
+  const fxKnowerRemove = hit('[data-fx-knower-remove]');
+  if (fxKnowerRemove) {
+    const [kid, who] = fxKnowerRemove.dataset.fxKnowerRemove.split('::');
+    return store.update((doc) => setKnower(doc, kid, who, false));
+  }
+  const fxPcStanding = hit('[data-fx-pc-standing]');
+  if (fxPcStanding) {
+    const [fid, pcId, d] = fxPcStanding.dataset.fxPcStanding.split('::');
+    const cur = store.get();
+    const fn = (getEntity(cur, fid) || {}).name || 'A faction';
+    const pn = (getEntity(cur, pcId) || {}).name || 'a character';
+    const delta = Number(d) || 0;
+    store.update((doc) => recordGmEvent(doc, { title: `${fn} thinks ${delta > 0 ? 'better' : 'worse'} of ${pn}`, actorId: fid, towardId: pcId, stanceDelta: delta }).campaign);
+    return toast('Recorded. Undo it from History.');
+  }
+  if (hit('[data-fx-retell]')) { factionsRetellOpen = !factionsRetellOpen; return renderDrawerBody(); }
+  if (hit('[data-fx-retell-copy]')) {
+    const ta = root.querySelector('[data-fx-retell-text]');
+    const text = ta ? ta.value : '';
+    const done = () => toast('Copied. Paste it into an AI tool of your own.');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, () => { if (ta) { ta.select(); document.execCommand('copy'); } done(); });
+    } else if (ta) { ta.select(); document.execCommand('copy'); done(); }
+    return;
+  }
   const docSortPick = hit('[data-doc-sort-pick]');
   if (docSortPick) { docSort = docSortPick.dataset.docSortPick; docSortMenuOpen = false; return renderDrawerBody(); }
 
@@ -3589,6 +3668,10 @@ function onClick(ev) {
     if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'geography') {
       return store.update((d) => setHexGeography(d, mapId, qn, rn, hexcrawlPlacingIcon.key));
     }
+    // F8: an armed Turf paints (or clears) the faction's turf on the hex.
+    if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'turf') {
+      return store.update((d) => setHexTurf(d, mapId, qn, rn, hexcrawlPlacingIcon.key === '__clear' ? '' : hexcrawlPlacingIcon.key));
+    }
     // Armed Lake tool toggles a lake on/off this hex (direct follow-up
     // request) — same click-anywhere-on-the-hex posture as Geography.
     if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'lake') {
@@ -3617,6 +3700,10 @@ function onClick(ev) {
     // data-hex-center's own Geography branch just above.
     if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'geography') {
       return store.update((d) => setHexGeography(d, mapId, qn, rn, hexcrawlPlacingIcon.key));
+    }
+    // F8: an armed Turf paints (or clears) the faction's turf on the hex.
+    if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'turf') {
+      return store.update((d) => setHexTurf(d, mapId, qn, rn, hexcrawlPlacingIcon.key === '__clear' ? '' : hexcrawlPlacingIcon.key));
     }
     if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'threat') {
       return placeArmedEncounter(mapId, qn, rn);
@@ -7439,6 +7526,11 @@ function onChange(ev) {
     const [mapId, q, r] = hexDetailGeo.dataset.hexDetailGeography.split('::');
     return store.update((d) => setHexGeography(d, mapId, Number(q), Number(r), t.value || null));
   }
+  const hexDetailTurf = t.closest('[data-hex-detail-turf]');
+  if (hexDetailTurf) {
+    const [mapId, q, r] = hexDetailTurf.dataset.hexDetailTurf.split('::');
+    return store.update((d) => setHexTurf(d, mapId, Number(q), Number(r), t.value || ''));
+  }
   const hexDetailNotes = t.closest('[data-hex-detail-notes]');
   if (hexDetailNotes) {
     const [mapId, q, r] = hexDetailNotes.dataset.hexDetailNotes.split('::');
@@ -7914,6 +8006,30 @@ function onChange(ev) {
     return store.update((d) => recordTerritoryChange(d, { factionId: fid, locationId: lid, type, hold: t.value }).campaign);
   }
   if (t.closest('[data-fx-terr-new]')) return undefined;
+  // F8: blocs, leader/heir/succession, pools and knowledge records.
+  const fxBloc = t.closest('[data-fx-bloc]');
+  if (fxBloc) {
+    const [fid, bid, key] = fxBloc.dataset.fxBloc.split('::');
+    return store.update((d) => updateFactionBloc(d, fid, bid, key, t.value));
+  }
+  const fxPolitics = t.closest('[data-fx-politics]');
+  if (fxPolitics) {
+    const [fid, key] = fxPolitics.dataset.fxPolitics.split('::');
+    return store.update((d) => setFactionPolitics(d, fid, key, t.value));
+  }
+  const fxPool = t.closest('[data-fx-pool]');
+  if (fxPool) {
+    const [fid, pid, key] = fxPool.dataset.fxPool.split('::');
+    return store.update((d) => updateFactionPool(d, fid, pid, key, t.value));
+  }
+  const fxKnow = t.closest('[data-fx-know]');
+  if (fxKnow) {
+    const [kid, key] = fxKnow.dataset.fxKnow.split('::');
+    return store.update((d) => updateKnowledge(d, kid, key, t.value));
+  }
+  const fxKnowerAdd = t.closest('[data-fx-knower-add]');
+  if (fxKnowerAdd && t.value) return store.update((d) => setKnower(d, fxKnowerAdd.dataset.fxKnowerAdd, t.value, true));
+  if (t.closest('[data-fx-know-new]')) return undefined;
   // The Review Queue (F4): partial approval, Modify and Defer.
   const fxRvChange = t.closest('[data-fx-rv-change]');
   if (fxRvChange) {
@@ -13215,7 +13331,7 @@ function hasPendingAdvisorDecision(doc) {
 
 function factionsPanelUi() {
   return {
-    factionsTab, factionsDetailId, factionsSearch, factionsWebPair, factionsOpenSections, factionsClassicOpen,
+    factionsTab, factionsDetailId, factionsSearch, factionsWebPair, factionsOpenSections, factionsClassicOpen, factionsRetellOpen,
     factionsHistFilter, factionsRecordOpen, runSkip, factionsFilter,
     factionsHookFilter, factionsOracleRoll, factionsHookClaim,
     reviewSkip, reviewTab, reviewModifyId, reviewRejectId,

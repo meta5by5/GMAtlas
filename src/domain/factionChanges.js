@@ -141,7 +141,7 @@ export function slotEntityIds(t, before, after) {
 // by field, list-of-records fields item by item, relationships edge by
 // edge), the factions record collections, threads and the journal.
 
-const RECORD_COLLECTIONS = ['factions.ledger', 'factions.objectives', 'factions.projects', 'factions.operations', 'factions.hooks', 'factions.asks', 'factions.oracleResults', 'threads', 'journal', 'missions'];
+const RECORD_COLLECTIONS = ['factions.ledger', 'factions.objectives', 'factions.projects', 'factions.operations', 'factions.hooks', 'factions.asks', 'factions.oracleResults', 'factions.knowledge', 'threads', 'journal', 'missions'];
 const isRecordList = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => isObj(x) && x.id);
 
 function diffRecords(before, after, coll, out, typeFor) {
@@ -582,6 +582,24 @@ export function describeChange(campaign, c) {
     const h = c.after || c.before || {};
     if (c.before && c.after && c.before.status !== c.after.status) return `Hook ${c.after.status}: ${h.summary || ''}`;
     return `Hook: ${h.summary || ''}`;
+  }
+  if (t.kind === 'record' && t.collection === 'factions.knowledge') {
+    const k = c.after || c.before || {};
+    const short = String(k.text || '').slice(0, 60);
+    if (!c.before) return `Known: ${short}`;
+    if (!c.after) return `Forgotten: ${short}`;
+    const learned = (c.after.knownBy || []).filter((id) => !(c.before.knownBy || []).includes(id));
+    if (learned.length) return `${learned.map(name).join(', ')} learn${learned.length === 1 && learned[0] !== 'party' ? 's' : ''}: ${short}`;
+    if (c.before.visibility !== c.after.visibility) return `Now ${c.after.visibility}: ${short}`;
+    return `Knowledge changed: ${short}`;
+  }
+  if (t.kind === 'entity-item' && (t.path === 'pools' || t.path === 'blocs')) {
+    const a = c.before || {}; const b = c.after || {};
+    const label = b.name || a.name || (t.path === 'pools' ? 'a pool' : 'a bloc');
+    if (!c.before) return `${name(t.id)}: ${t.path === 'pools' ? 'new pool' : 'new bloc'} ${label}`;
+    if (!c.after) return `${name(t.id)}: ${label} ${t.path === 'pools' ? 'removed' : 'broken up'}`;
+    const keys = ['value', 'strength', 'loyalty'].filter((k) => a[k] !== b[k]);
+    return `${name(t.id)}: ${label} ${keys.map((k) => `${t.path === 'pools' ? '' : `${k} `}${a[k]} → ${b[k]}`).join(', ') || 'changed'}`;
   }
   if (t.kind === 'record' && t.collection === 'missions') return `${c.after ? (c.before ? 'Mission changed' : 'Mission') : 'Mission removed'}: ${(c.after || c.before || {}).title || ''}`;
   if (t.kind === 'record' && t.collection === 'threads') return `${c.after ? (c.before ? 'Thread changed' : 'Thread') : 'Thread removed'}: ${(c.after || c.before || {}).name || ''}`;

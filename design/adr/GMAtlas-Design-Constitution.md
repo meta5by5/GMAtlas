@@ -295,7 +295,21 @@ The main modules by area (54 files in `src/domain/`):
   - `factionLens.js`, the Graph's Factions lens and health check
     (design/adr/faction-modes-scheduling.md).
 
-  The advanced options (F8) are unbuilt (design/FACTION-ROADMAP.md).
+  F8 adds the optional advanced features (design/adr/faction-advanced.md),
+  content in `data/factionAdvanced.js`:
+  - `factionPolitics.js`: blocs, leader, heir and succession rule on the
+    faction entity, coup risk, seeded coup checks in the Faction Turn and
+    succession as an undoable event;
+  - `factionKnowledge.js`: who knows what (`factions.knowledge`, five
+    kinds of claim), learned and spread by Investigate, Observe and Expose;
+  - `factionPools.js`: named resource pools, with income, spending and an
+    empty-pool penalty;
+  - `factionAnalytics.js`: wins, losses and pacing, derived;
+  - per-PC standing (the Ledger toward a character's id), the digest
+    retell prompt, and Hexcrawl turf (`hexcrawls.js` `setHexTurf`,
+    `territory.js` `hexTurf`).
+  Automation (coups, income, spending) runs only for factions at Advanced
+  Mode. The multiplayer table's player view waits for ACCOUNTS-SYNC S5.
 - **Economy & jobs**: `trade.js` (Merchant Rules Lens pricing + contracts),
   `missions.js`, `enhancements.js` (Strain/capacity augmentation),
   `expeditions.js`.
@@ -416,6 +430,15 @@ actually present on disk). Two non-game data files sit beside them:
     enemy's plan;
   - Classic SWN Step and Full Round show only where Classic SWN data
     exists.
+
+  Since F8:
+  - a faction page adds Internal politics, Resources and What it knows;
+  - Knowledge and Analytics tabs appear once they have something to show;
+  - the turn preview lists coup attempts and income and upkeep;
+  - Settings › Factions adds Standing toward each character and ✨ Retell
+    this digest, both off by default;
+  - the Hexcrawl palette gains Turf, and Hex Detail a Turf select;
+  - wiki pages show what is known, filtered in Player View.
 - **`src/ui/portal/index.js`** — the portal surface (rule 4): the Help
   centre at `#/help`, shown instead of the campaign, in its own layout
   and stylesheet (`styles/portal.css`, sharing only `tokens.css`).
@@ -667,6 +690,9 @@ codebase, as of this audit. This list states absence only — see
   faction creation.
 - Automatic inclusion of every faction present in a location's full
   containment chain (system down to site) in every faction-turn calculation.
+- The multiplayer table's faction player view (FACTION-ROADMAP F8, waiting
+  on ACCOUNTS-SYNC S5); today players see faction material only through
+  the wiki's Player View.
 
 **Content pipeline**
 - Battlemap encounter overlays (initiative/round tracking, spawn zones),

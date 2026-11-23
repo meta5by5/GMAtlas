@@ -4075,3 +4075,37 @@ input[type="number"] { -moz-appearance: textfield; }
 @media (max-width: 640px) {
   .fx-hook .action-bar select, .fx-hook .action-bar .btn, .fx-roll-offer .btn { min-height: 44px; flex: 1 1 40%; max-width: none; }
 }
+
+/* ---- Factions F8: internal politics, resources, knowledge, analytics,
+   the digest retell and map turf (design/FACTION-ROADMAP.md F8). ---- */
+.fx-bloc, .fx-pool { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); padding: var(--sp-1) 0; border-bottom: 1px dashed var(--border); }
+.fx-bloc-name, .fx-pool-name { flex: 1 1 10em; min-width: 8em; }
+.fx-pool-value { display: inline-flex; align-items: center; gap: 2px; }
+.fx-pool input[type="number"], .fx-bloc select { width: auto; max-width: 9em; }
+.fx-pool-value input[type="number"] { width: 4em; }
+.fx-coup-risk { margin-top: var(--sp-2); padding: var(--sp-1) var(--sp-2); border-left: 3px solid var(--border); }
+.fx-coup-real { border-left-color: var(--warn); }
+.fx-coup-high { border-left-color: var(--danger); }
+.fx-know { padding: var(--sp-1) 0; border-bottom: 1px dashed var(--border); }
+.fx-know.player { border-left: 3px solid var(--accent); padding-left: var(--sp-2); }
+.fx-knower { display: inline-flex; align-items: center; gap: 2px; margin-right: var(--sp-1); }
+.fx-know-form { flex-wrap: wrap; margin: var(--sp-2) 0; }
+.fx-know-form input[type="text"] { flex: 1 1 14em; min-width: 10em; }
+.fx-retell { margin-top: var(--sp-2); }
+.fx-retell-text { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 0.85em; background: var(--bg-inset); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.fx-stat-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.fx-stat { display: flex; flex-direction: column; align-items: flex-start; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-raised); min-width: 6em; }
+.fx-stat b { font-size: 1.3em; }
+.fx-stat span { font-size: 0.8em; color: var(--text-dim); }
+.fx-pace { display: flex; align-items: flex-end; gap: 4px; height: 110px; padding: var(--sp-1); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow-x: auto; }
+.fx-pace-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 22px; flex: 1 0 22px; }
+.fx-pace-bar { width: 100%; max-width: 26px; min-height: 2px; background: var(--accent); border-radius: 2px 2px 0 0; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+.fx-pace-loud { display: block; width: 100%; background: var(--accent-strong); }
+.fx-pace-n, .fx-pace-t { font-size: 0.7em; color: var(--text-dim); line-height: 1.2; }
+.fx-table-wrap { overflow-x: auto; }
+.fx-table { border-collapse: collapse; width: 100%; font-size: 0.85em; }
+.fx-table th, .fx-table td { text-align: left; padding: 2px var(--sp-1); border-bottom: 1px solid var(--border); vertical-align: top; }
+.hex-turf { fill-opacity: 0.28; stroke-width: 3; stroke-opacity: 0.85; pointer-events: none; }
+.hex-turf-location { fill-opacity: 0.12; stroke-dasharray: 5 3; }
+.hex-turf-badge { position: absolute; top: 18%; left: 50%; transform: translateX(-50%); min-width: 14px; height: 14px; padding: 0 2px; border-radius: 3px; color: #fff; font-size: 10px; font-weight: bold; line-height: 14px; text-align: center; pointer-events: none; box-shadow: 0 0 0 1px rgba(0,0,0,0.4); }
+.hex-turf-badge-location { border: 1px dashed #fff; }
