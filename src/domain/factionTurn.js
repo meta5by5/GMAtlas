@@ -36,6 +36,7 @@ import {
   RETALIATION_TWISTS, RETALIATION_SIGNS,
 } from '../data/retaliation.js';
 import { conflictsBetween, bumpConflictPressure, proposeConflictsForRun, proposeFullPressureEscalations, livingFactions } from './conflictEngine.js';
+import { territoryEffectFor, applyTerritoryEffectInPlace } from './territory.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -490,12 +491,13 @@ function targetName(campaign, target) {
 
 /** The impact of an action and the rules that raised it (IMPACT_RULES).
  *  A retaliation's warning sign is always a brief (moderate). */
-function impactFor(fam, band, target, retaliation) {
+function impactFor(fam, band, target, retaliation, territory = false) {
   if (retaliation && retaliation.phase === 'warning') return { impact: 'moderate', why: ['a warning sign, before the blow'] };
   let impact = fam.impact || 'low';
   const why = [];
   for (const r of IMPACT_RULES) {
     const w = r.when || {};
+    if (w.territory !== undefined && territory !== w.territory) continue;
     if (w.loud !== undefined && !!fam.loud !== w.loud) continue;
     if (w.target && (!target || target.kind !== w.target)) continue;
     if (w.bands && !w.bands.includes(band)) continue;
@@ -578,6 +580,8 @@ export function actionMutator(action, band) {
     if (['consolidate', 'defend', 'recruit'].includes(fam.id) && SUCCESS_BANDS.includes(band)) stability += 1;
     if (stability && Number.isFinite(st.stability)) x = setFactionProfile(x, actor.id, 'state.stability', st.stability + stability);
     if (band === 'catastrophic' && tgt.kind === 'faction') x = addFactionMemory(x, actor.id, { kind: 'defeat', aboutId: tgt.id, severity: 2, text: `${actorName} failed to ${action.intent}`, turn, eventId, id: `mem_${eventId}_a` });
+    // Territory and the state of the place (F6).
+    if (!action.retaliation) x = applyTerritoryEffectInPlace(x, action, band);
     return x;
   };
 }
@@ -626,7 +630,8 @@ function buildAction(campaign, f, cand, { rng, style, candidates, relevance }) {
 function finishAction(campaign, action) {
   const fam = FAMILY.get(action.family);
   const band = action.resolution.band || '';
-  const imp = impactFor(fam, band, action.target, action.retaliation);
+  const terr = band && !action.retaliation ? territoryEffectFor(campaign, action, band) : null;
+  const imp = impactFor(fam, band, action.target, action.retaliation, !!(terr && (terr.edge || terr.release)));
   action.impact = imp.impact;
   action.impactWhy = imp.why;
   action.involvement = involvementFor(action.impact);
@@ -640,6 +645,8 @@ function finishAction(campaign, action) {
     action.changes = changes.map((c) => describeChange(after, c));
   } else action.changes = [];
   const hook = band ? hookFor(campaign, fam, action, band) : null;
+  if (hook && terr && !hook.locationId) hook.locationId = terr.locationId;
+  action.locationId = action.target.kind === 'location' ? action.target.id : (terr ? terr.locationId : '');
   action.hooks = hook ? [hook] : [];
   return action;
 }
@@ -826,7 +833,7 @@ export function commitFactionRun(campaign, runId, { skip = [], at = new Date().t
       trigger: { kind: 'faction-turn', summary: `Faction Turn ${turn}`, refs: [a.factionId] },
       action: { kind: 'faction-turn', verb: a.family, actorId: a.factionId, targetIds: a.target.id ? [a.target.id] : [], method: a.method },
       actorIds: [a.factionId], targetRefs: a.target.id ? [a.target.id] : [],
-      locationId: a.target.kind === 'location' ? a.target.id : '',
+      locationId: a.locationId || (a.target.kind === 'location' ? a.target.id : ''),
       visibility: a.visibility, impact: a.impact,
       significance: a.impact === 'critical' ? 'major' : a.impact === 'high' ? 'significant' : 'minor',
       hookSpecs: a.hooks || [], idempotencyKey: `${run.id}:${a.id}`, turn, at,

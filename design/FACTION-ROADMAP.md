@@ -539,6 +539,37 @@ Deviations:
   story (SRS phase 5).
 
 ### F6: Playable content
+*Built 2026-11-23.* `domain/factionHooks.js`, `domain/territory.js`,
+`domain/factionSessions.js`, `data/factionHooks.js` and `data/territory.js`
+(design/adr/playable-content.md); 7 tests, including SRS 14.2 end to end,
+and a smoke run.
+
+What F6 delivers:
+- Hooks promote to a Mission, an Encounter (opened in the Composer), a
+  rumor note, a discovery (Lore) or an open Thread, each one undoable
+  event that keeps its links to the Hook and its event;
+- seven oracle questions offered in a Hook's context, whose kept answers
+  travel into whatever it becomes;
+- territory edges with their hold, Location state bands, territory
+  effects for six action families, and the Assets & Territory tab;
+- the session-start relationship roll and the "While you were away"
+  digest.
+
+Deviations:
+- **SRS 14.2 step 9:** the Miners' opposition is a Ledger stance change
+  and the blockade is a `blockades` edge; no `opposed_to` or
+  `dependent_on` edge is written, because stance lives in the Ledger
+  since F0.
+- **SRS 14.2 step 11:** each move raises at most one Hook, so the
+  blockade gives one complication Hook (the Miners as patron, Helios as
+  opposition) rather than four mission Hooks.
+- **Impact:** every change in a move's change set carries the move's
+  impact, so the colony's access change is high because the move is.
+- **One edge per faction and place**, as for every relationship: a
+  faction that blockades a place it influenced now only blockades it.
+- **An unset state band** that a move changes starts from the middle (3).
+- **A session** is a calendar day, as for Defer's "next session" (F4).
+
 - **Promoting Hooks:**
   - to a **Mission**, through `generateMission` with the inherited
     context;

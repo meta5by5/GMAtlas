@@ -6,7 +6,8 @@
 // History tab. Tabs appear progressively: Overview, Factions and History
 // always; Web with two or more factions; Plans once an objective exists;
 // Conflicts once a Conflict exists; Review (F4) while anything waits for a
-// decision or the last turn left briefs. Assets & Territory arrives with F7.
+// decision or the last turn left briefs; Hooks (F6) once any exist; Assets &
+// Territory (F6) in Advanced mode or once any territory or asset exists.
 //
 // Pure render: every control is a data-* attribute handled by shell.js.
 
@@ -34,6 +35,13 @@ import { attentionBadge } from '../attentionBadge.js';
 import { tensionPairs, conflictPressureTrack, conflictMoveResult, conflictAsks, livingFactions } from '../../domain/conflictEngine.js';
 import { CONFLICT_MOVES, FACTION_FATES, TENSION_PROPOSE_AT, TENSION_MAX } from '../../data/factionFates.js';
 import { CONFLICT_RESOLUTION_PATHS } from '../../data/conflictLadder.js';
+import { hookList, hookContext, hookOracleSuggestions, hookTypeLabel } from '../../domain/factionHooks.js';
+import { HOOK_PROMOTIONS, CLAIM_KINDS } from '../../data/factionHooks.js';
+import { territoryEdges, placesInPlay, factionHoldings, locationStateText } from '../../domain/territory.js';
+import { TERRITORY_EDGE_TYPES, LOCATION_STATE_KEYS, LOCATION_STATE_BANDS } from '../../data/territory.js';
+import { TERRITORY_HOLDS, VISIBILITY_STATES } from '../../data/factionRelations.js';
+import { awayDigest, sessionRollDue } from '../../domain/factionSessions.js';
+import { factionSettings } from '../../domain/factionTurn.js';
 
 const esc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -53,6 +61,9 @@ export function factionsPanelTabs(doc) {
   if (factionsState(doc).objectives.length) tabs.push({ id: 'plans', label: 'Plans' });
   const nConf = listEntities(doc, ['faction-conflict']).filter((c) => c.conflictStatus !== 'resolved').length;
   if (nConf || livingFactions(doc).length >= 2 || listEntities(doc, ['faction-conflict']).length) tabs.push({ id: 'conflicts', label: nConf ? `Conflicts (${nConf})` : 'Conflicts' });
+  const nHooks = hookList(doc).length;
+  if (nHooks || factionsState(doc).hooks.length) tabs.push({ id: 'hooks', label: nHooks ? `Hooks (${nHooks})` : 'Hooks' });
+  if (factionSettings(doc).mode === 'advanced' || territoryEdges(doc).length || factions.some((f) => factionHoldings(doc, f.id).length)) tabs.push({ id: 'territory', label: 'Assets & Territory' });
   tabs.push({ id: 'history', label: 'History' });
   return tabs;
 }
@@ -285,10 +296,14 @@ function overviewHtml(doc) {
   const preview = previewRun(doc);
   const likely = preview ? [] : likelyNext(doc, 3);
   const needs = reviewQueue(doc);
+  const hooks = hookList(doc);
   return `
     <div class="fx-ov-head"><span class="dim small">Faction turn ${currentFactionTurn(doc)}</span>
       <span class="fx-ov-actions">${factionTurnButton(doc)}<button type="button" class="btn ghost sm" data-fx-generate-one>🎲 Generate</button><button type="button" class="btn ghost sm" data-fx-new>＋ New</button></span></div>
+    ${digestHtml(doc)}
     ${due.reason ? `<div class="fx-due small${due.due ? ' due' : ''}">${due.due ? '◆ Faction Turn due' : '○'} · ${esc(due.reason)}</div>` : ''}
+    ${hooks.length ? section(`New opportunities (${hooks.length})`, hooks.slice(0, 3).map((h) => `<div class="fx-row small">★ <span class="chip sm">${esc(hookTypeLabel(h.type))}</span> ${esc(h.summary)} ${promoteSelect(h.id)}</div>`).join('')
+      + (hooks.length > 3 ? `<button type="button" class="btn ghost sm" data-fx-tab="hooks">All Hooks (${hooks.length})</button>` : '')) : ''}
     ${needs.length ? section(`Needs you (${needs.length})`, needs.slice(0, 5).map((i) => `<div class="fx-row small fx-needs">${impactChip(i.impact)} ${esc(i.title)}${i.conflicted ? ' <span class="chip sm">changed since proposed</span>' : ''}
       <button type="button" class="btn ghost sm" data-fx-tab="review">${esc(verb('review'))}</button></div>`).join('')) : ''}
     ${likely.length ? section('Likely next', likely.map((a) => `<div class="fx-row small">${impactChip(a.impact)} <button type="button" class="entity-chip" data-entity-peek="${esc(a.factionId)}">${esc((getEntity(doc, a.factionId) || {}).name || 'A faction')}</button> ${esc(a.label)}
@@ -506,12 +521,147 @@ function conflictsHtml(doc) {
 }
 
 // --------------------------------------------------------------------------
+// Playable content (F6): the digest, Hooks and their promotion, territory.
+
+const chipFor = (doc, id) => { const e = getEntity(doc, id); return e ? `<button type="button" class="entity-chip" data-entity-peek="${esc(id)}">${esc(e.name || 'Unnamed')}</button>` : ''; };
+
+/** "While you were away" and the session-start roll, at the top of the
+ *  Overview. It only shows; nothing runs until the GM acts. */
+function digestHtml(doc) {
+  const d = awayDigest(doc);
+  const roll = sessionRollDue(doc);
+  if (!d.show && !roll) return '';
+  const lines = [];
+  if (d.eventCount) lines.push(`${d.eventCount} faction event${d.eventCount === 1 ? '' : 's'}${d.since ? ' since you last looked' : ''}: ${d.events.slice(0, 3).map((e) => esc(e.title)).join(' · ')}${d.eventCount > 3 ? ' …' : ''}`);
+  if (d.pending) lines.push(`${d.pending} decision${d.pending === 1 ? '' : 's'} waiting in Review${d.deferredDue ? ` (${d.deferredDue} back from Defer)` : ''} <button type="button" class="btn ghost sm" data-fx-tab="review">Review</button>`);
+  if (d.hookCount) lines.push(`${d.hookCount} open Hook${d.hookCount === 1 ? '' : 's'} to bring into play <button type="button" class="btn ghost sm" data-fx-tab="hooks">Hooks</button>`);
+  for (const k of d.hot) lines.push(`⚔ ${chipFor(doc, k.id)} is close to escalating (pressure ${k.filled}/${k.segments})`);
+  for (const p of d.near) lines.push(`${chipFor(doc, p.factionId)} is one step from “${esc(p.title)}” (${p.filled}/${p.segments})`);
+  return `<section class="fx-digest" aria-label="While you were away">
+    <div class="fx-digest-head"><b>While you were away</b>${d.show ? '<button type="button" class="btn ghost sm" data-fx-digest-dismiss title="Hide until something new happens on a later day">Dismiss</button>' : ''}</div>
+    ${d.show ? lines.map((l) => `<div class="fx-row small">• ${l}</div>`).join('') : ''}
+    ${roll ? `<div class="fx-row small fx-roll-offer">🎲 Session-start roll: a d6 for each faction whose standing with the party isn’t 0; a 6 surfaces a Hook.
+      <button type="button" class="btn primary sm" data-fx-session-roll>Roll</button><button type="button" class="btn ghost sm" data-fx-session-skip>Not today</button></div>` : ''}
+  </section>`;
+}
+
+/** The Promote ▾ select for an open Hook. */
+function promoteSelect(hookId) {
+  return `<select class="fx-promote" data-fx-hook-promote="${esc(hookId)}" aria-label="Promote this Hook"><option value="">Promote to…</option>${HOOK_PROMOTIONS.map((p) => `<option value="${p.id}" title="${esc(p.help)}">${esc(p.label)}</option>`).join('')}</select>`;
+}
+
+function hookCard(doc, h, ui) {
+  const ctx = hookContext(doc, h.id);
+  const roll = ui.factionsOracleRoll && ui.factionsOracleRoll.hookId === h.id ? ui.factionsOracleRoll : null;
+  const claim = (ui.factionsHookClaim && ui.factionsHookClaim[h.id]) || '';
+  const open = h.status === 'open';
+  const where = ctx.locationId ? ` · at ${chipFor(doc, ctx.locationId)}` : '';
+  const sugg = open ? hookOracleSuggestions(doc, h.id) : [];
+  const promoted = h.promotedTo ? (() => {
+    const p = HOOK_PROMOTIONS.find((x) => x.id === h.promotedTo.kind);
+    const ent = getEntity(doc, h.promotedTo.id);
+    return `<div class="small">→ Promoted to ${esc(p ? p.label.toLowerCase() : h.promotedTo.kind)}${ent ? `: ${chipFor(doc, ent.id)}${ent.type === 'conflict' ? ` <button type="button" class="btn ghost sm" data-encounter-to-composer="${esc(ent.id)}">Open in Composer</button>` : ''}` : ''}</div>`;
+  })() : '';
+  return `<div class="fx-hook fx-hook-${esc(h.urgency)}${open ? '' : ' fx-hook-closed'}">
+    <div class="fx-hook-head"><span class="chip sm">${esc(hookTypeLabel(h.type))}</span> <b>${esc(h.summary)}</b>
+      <span class="dim small">${esc(h.urgency === 'urgent' ? '⚠ urgent' : h.urgency)}${open ? '' : ` · ${esc(h.status)}`}</span></div>
+    <div class="dim small">${h.eventTitle ? `From: ${esc(h.eventTitle)}` : 'From the GM'}${where}</div>
+    <details class="fx-run-more"><summary class="small">What it passes on</summary>
+      ${ctx.patronId ? `<div class="small"><b>Patron:</b> ${chipFor(doc, ctx.patronId)}${ctx.patronNpcId ? ` (face: ${chipFor(doc, ctx.patronNpcId)})` : ''}</div>` : ''}
+      ${ctx.opposedId ? `<div class="small"><b>Against:</b> ${chipFor(doc, ctx.opposedId)}${ctx.opposedNpcId ? ` (face: ${chipFor(doc, ctx.opposedNpcId)})` : ''}</div>` : ''}
+      ${ctx.why.length ? `<div class="small"><b>Why now:</b> ${esc(ctx.why.join('. '))}</div>` : ''}
+      ${ctx.reward ? `<div class="small"><b>Reward:</b> ${esc(ctx.reward)}</div>` : ''}
+      <div class="small"><b>If it fails:</b> ${esc(ctx.failure)}</div>
+      <div class="small"><b>Deadline:</b> ${ctx.deadlineDays} days</div>
+    </details>
+    ${ctx.oracles.length ? `<ul class="fx-chain">${ctx.oracles.map((r) => `<li class="small">🔮 ${esc(r.question)} <b>${esc(r.result)}</b> <button type="button" class="icon-btn" data-fx-hook-oracle-forget="${esc(r.id)}" title="Forget this answer">✕</button></li>`).join('')}</ul>` : ''}
+    ${roll ? `<div class="fx-oracle-roll small">🔮 ${esc(roll.question)} <b>${esc(roll.result)}</b>
+      <button type="button" class="btn primary sm" data-fx-hook-oracle-keep="${esc(h.id)}">Keep</button>
+      <button type="button" class="btn ghost sm" data-fx-hook-oracle="${esc(h.id)}::${esc(roll.oracleId)}">Roll again</button>
+      <button type="button" class="btn ghost sm" data-fx-hook-oracle-drop>Discard</button></div>` : ''}
+    ${sugg.length ? `<div class="action-bar fx-oracle-asks"><span class="dim small">Ask the oracle:</span>${sugg.map((s) => `<button type="button" class="chip sm" data-fx-hook-oracle="${esc(h.id)}::${esc(s.id)}">${esc(s.question)}</button>`).join('')}</div>` : ''}
+    ${promoted}
+    ${open ? `<div class="action-bar">${promoteSelect(h.id)}
+      <select data-fx-hook-claim="${esc(h.id)}" aria-label="For a rumor or discovery: how true it is" title="For a rumor or discovery: how true it is"><option value="">Claim: default</option>${CLAIM_KINDS.map((k) => `<option value="${k.id}" ${claim === k.id ? 'selected' : ''} title="${esc(k.help)}">${esc(k.label)}</option>`).join('')}</select>
+      <button type="button" class="btn ghost sm" data-fx-hook-status="${esc(h.id)}::resolved" title="It played out at the table">Resolved</button>
+      <button type="button" class="btn ghost sm" data-fx-hook-status="${esc(h.id)}::dismissed" title="Not using it">Dismiss</button></div>`
+    : (h.status === 'dismissed' || h.status === 'resolved' ? `<button type="button" class="btn ghost sm" data-fx-hook-status="${esc(h.id)}::open">Reopen</button>` : '')}
+  </div>`;
+}
+
+function hooksHtml(doc, ui) {
+  const filt = ui.factionsHookFilter || {};
+  const status = filt.status === undefined ? 'open' : filt.status;
+  const list = hookList(doc, { status, type: filt.type || '', factionId: filt.factionId || '' });
+  const factions = listEntities(doc, ['faction']);
+  const sel = (key, opts, val) => `<select data-fx-hook-filter="${key}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(val) === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  return `<div class="fx-filters">
+      ${sel('status', [['open', 'Open'], ['promoted', 'Promoted'], ['resolved', 'Resolved'], ['dismissed', 'Dismissed'], ['', 'Any status']], status)}
+      ${sel('type', [['', 'Any type'], ...['mission', 'encounter', 'rumor', 'discovery', 'complication', 'open-thread'].map((t) => [t, hookTypeLabel(t)])], filt.type || '')}
+      ${sel('factionId', [['', 'Any faction'], ...factions.map((f) => [f.id, f.name || 'Unnamed'])], filt.factionId || '')}
+    </div>
+    <p class="dim small">A Hook is what a faction event offers the table. Promote it into play: a Mission, an Encounter (opened in the Composer), a rumor or discovery, or an open thread. Each promotion is undoable from History.</p>
+    ${list.map((h) => hookCard(doc, h, ui)).join('') || '<p class="dim small">No Hooks here. Faction Turns, Conflicts and the session-start roll surface them.</p>'}`;
+}
+
+function holdSelect(attr, value, withEmpty) {
+  return `<select ${attr} aria-label="How firmly it holds">${withEmpty ? '<option value="">Hold: —</option>' : ''}${TERRITORY_HOLDS.map((h) => `<option value="${h.id}" ${value === h.id ? 'selected' : ''}>${esc(h.label)}</option>`).join('')}</select>`;
+}
+function edgeSelect(attr, value) {
+  return `<select ${attr} aria-label="Territory edge">${TERRITORY_EDGE_TYPES.map((t) => `<option value="${t.id}" ${value === t.id ? 'selected' : ''} title="${esc(t.help)}">${esc(t.label)}</option>`).join('')}</select>`;
+}
+
+/** A Location's state bands, as selects (editable) or as text. */
+export function locationStateHtml(doc, loc, { editable = true } = {}) {
+  const st = (loc && loc.locationState) || {};
+  if (!editable) {
+    const set = LOCATION_STATE_KEYS.filter((k) => Number.isFinite(Number(st[k.key])) && st[k.key] !== '' && st[k.key] !== null && st[k.key] !== undefined);
+    return set.length ? `<div class="fx-locstate small">${set.map((k) => `<span class="fx-locstate-item"><b>${esc(k.label)}</b> ${esc(locationStateText(k.key, Number(st[k.key])))}</span>`).join('')}</div>` : '';
+  }
+  return `<div class="fx-bands">${LOCATION_STATE_KEYS.map((k) => `<label class="fx-field fx-field-sm" title="${esc(k.low)} … ${esc(k.high)}"><span>${esc(k.label)}</span><select data-fx-locstate="${esc(loc.id)}::${k.key}">
+    <option value="">—</option>${LOCATION_STATE_BANDS.map((b) => `<option value="${b.n}" ${Number(st[k.key]) === b.n ? 'selected' : ''}>${esc(locationStateText(k.key, b.n))}</option>`).join('')}</select></label>`).join('')}</div>`;
+}
+
+function territoryHtml(doc) {
+  const places = placesInPlay(doc);
+  const factions = livingFactions(doc);
+  const locations = listEntities(doc, ['location']).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+  const label = (id) => (TERRITORY_EDGE_TYPES.find((t) => t.id === id) || { label: id }).label;
+  const placeCards = places.map((p) => `<div class="fx-place">
+      <div class="fx-card-head">📍 ${chipFor(doc, p.location.id)}${p.contested ? ' <span class="chip sm fx-contested">⚔ Contested</span>' : ''}</div>
+      ${p.edges.map((e) => `<div class="fx-row small">${chipFor(doc, e.factionId)}
+        ${edgeSelect(`data-fx-terr-type="${esc(e.factionId)}::${esc(e.locationId)}"`, e.type)}
+        ${holdSelect(`data-fx-terr-hold="${esc(e.factionId)}::${esc(e.locationId)}::${esc(e.type)}"`, e.hold, true)}
+        <button type="button" class="icon-btn" data-fx-terr-remove="${esc(e.factionId)}::${esc(e.locationId)}" title="${esc(label(e.type))}: give it up (recorded, undoable)">✕</button></div>`).join('')}
+      <details class="fx-run-more"${Object.values(p.state).some((v) => v != null) ? ' open' : ''}><summary class="small">State of the place</summary>${locationStateHtml(doc, p.location)}</details>
+    </div>`).join('');
+  const assets = factions.map((f) => ({ f, list: factionHoldings(doc, f.id) })).filter((x) => x.list.length)
+    .map((x) => `<div class="fx-row small">${chipFor(doc, x.f.id)}: ${x.list.map((a) => `${chipFor(doc, a.id)} <span class="dim">(${esc(a.kind)}${a.type === 'controls' ? ', controls' : ''})</span>`).join(' ')}</div>`).join('');
+  const swn = listEntities(doc, ['faction']).reduce((n, f) => n + (Array.isArray(f.factionAssets) ? f.factionAssets.length : 0), 0);
+  return `<section class="fx-ov-section"><h4>Places in play</h4>
+      ${placeCards || '<p class="dim small">No territory yet. Give a faction a place below, or let its moves claim one.</p>'}
+      <div class="fx-terr-form action-bar" data-fx-terr-form>
+        <select data-fx-terr-new="factionId" aria-label="Faction"><option value="">Faction…</option>${factions.map((f) => `<option value="${esc(f.id)}">${esc(f.name || 'Unnamed')}</option>`).join('')}</select>
+        ${edgeSelect('data-fx-terr-new="type"', 'controls')}
+        <select data-fx-terr-new="locationId" aria-label="Place"><option value="">Place…</option>${locations.map((l) => `<option value="${esc(l.id)}">${esc(l.name || 'Unnamed')}</option>`).join('')}</select>
+        ${holdSelect('data-fx-terr-new="hold"', 'permanent', false)}
+        <button type="button" class="btn primary sm" data-fx-terr-add>＋ Add</button>
+      </div>
+      <p class="dim small">Control and ownership are different: many factions can claim or contest one place. Each change is recorded and undoable from History.</p>
+    </section>
+    <section class="fx-ov-section"><h4>Assets</h4>
+      ${assets || '<p class="dim small">No faction owns an Asset or Item yet. Link one with Owns from Cast.</p>'}
+      ${swn ? `<p class="dim small">${swn} Classic SWN asset${swn === 1 ? '' : 's'} stay under History › Classic SWN.</p>` : ''}
+    </section>`;
+}
+
+// --------------------------------------------------------------------------
 // Faction detail (SRS 4.5's order; the first two sections start open).
 
 const DETAIL_SECTIONS = [
   ['identity', 'Identity'], ['motivation', 'Motivation & Behavior'], ['faces', 'Leadership & Faces'], ['objectives', 'Objectives'],
   ['capabilities', 'Capabilities & State'], ['relationships', 'Relationships'], ['territory', 'Territory & Assets'],
-  ['memory', 'Memory'], ['history', 'History'], ['controls', 'Turn controls'],
+  ['memory', 'Memory'], ['history', 'History'], ['hooks', 'Hooks'], ['controls', 'Turn controls'],
 ];
 
 function textRow(id, path, label, value, placeholder = '') {
@@ -578,9 +728,19 @@ function detailSectionBody(doc, f, key) {
   }
   if (key === 'territory') {
     const terr = (f.relationships || []).filter((r) => TERRITORY.includes(r.type)).map((r) => ({ r, e: getEntity(doc, r.to) })).filter((x) => x.e);
-    return terr.length
-      ? terr.map(({ r, e }) => `<div class="fx-row"><span class="small">${esc(r.type.replace('_', ' '))}</span> <button type="button" class="entity-chip" data-entity-peek="${esc(e.id)}">${esc(e.name || 'Unnamed')}</button> <span class="dim small">${esc(entityTypeLabel(e.type))}${r.hold ? ` · ${esc(r.hold)}` : ''}</span></div>`).join('')
-      : '<p class="dim small">No territory yet. Link a Location from Cast (Controls, Claims, Occupies…).</p>';
+    const owned = factionHoldings(doc, id);
+    return `${terr.length
+      ? terr.map(({ r, e }) => `<div class="fx-row"><span class="small">${esc(r.type.replace('_', ' '))}</span> <button type="button" class="entity-chip" data-entity-peek="${esc(e.id)}">${esc(e.name || 'Unnamed')}</button> <span class="dim small">${esc(entityTypeLabel(e.type))}${r.hold ? ` · ${esc(r.hold)}` : ''}</span>
+        ${e.type === 'location' ? locationStateHtml(doc, e, { editable: false }) : ''}</div>`).join('')
+      : '<p class="dim small">No territory yet. Add it under Assets & Territory, or link a Location from Cast (Controls, Claims, Occupies…).</p>'}
+      ${owned.length ? `<div class="fx-sub">Assets</div><div class="entity-chips">${owned.map((a) => chipFor(doc, a.id)).join('')}</div>` : ''}
+      <button type="button" class="btn ghost sm" data-fx-tab="territory">Assets & Territory</button>`;
+  }
+  if (key === 'hooks') {
+    const list = hookList(doc, { status: '', factionId: id }).filter((h) => h.status !== 'proposed').slice(0, 8);
+    return list.length
+      ? list.map((h) => `<div class="fx-row small"><span class="chip sm">${esc(hookTypeLabel(h.type))}</span> ${esc(h.summary)} <span class="dim">· ${esc(h.status)}</span> ${h.status === 'open' ? promoteSelect(h.id) : ''}</div>`).join('')
+      : '<p class="dim small">No Hooks yet. Its moves, Conflicts and the session-start roll surface them.</p>';
   }
   if (key === 'memory') {
     return `${p.memories.map((m) => `<div class="fx-row"><span class="small">${esc((MEMORY_KINDS.find((k) => k.id === m.kind) || {}).label || m.kind)}</span> ${esc(m.text)} <span class="dim small">turn ${m.turn}</span>
@@ -758,6 +918,8 @@ export function renderFactionsPanel(doc, ui = {}) {
   else if (tab === 'web') body = webHtml(doc, ui);
   else if (tab === 'plans') body = plansHtml(doc);
   else if (tab === 'conflicts') body = conflictsHtml(doc);
+  else if (tab === 'hooks') body = hooksHtml(doc, ui);
+  else if (tab === 'territory') body = territoryHtml(doc, ui);
   else if (tab === 'history') body = `${historyHtml(doc, ui)}<details class="fx-classic" ${ui.factionsClassicOpen ? 'open' : ''}><summary data-fx-classic-toggle>Classic SWN turn, roster and event log</summary>${renderFactionEvents(doc, ui.factionEventsOpts || {})}</details>`;
   else body = overviewHtml(doc);
   return `<div class="fx-panel">${strip}<div class="fx-body">${body}</div></div>`;
@@ -793,6 +955,10 @@ export function entityPeekHtml(doc, id, { pinned = false, confirm = '' } = {}) {
   } else if (e.type === 'location') {
     const here = factionsPresentAt(doc, e.id);
     if (here.length) lines.push(`<div class="small">Factions here: <span class="entity-chips">${here.map((f) => factionStanceChip(doc, f)).join('')}</span></div>`);
+    const held = territoryEdges(doc, { locationId: e.id });
+    if (held.length) lines.push(`<div class="small">${held.map((x) => `${esc((getEntity(doc, x.factionId) || {}).name || 'A faction')} ${esc(((TERRITORY_EDGE_TYPES.find((t) => t.id === x.type) || {}).label || x.type).toLowerCase())} it${x.hold ? ` (${esc(x.hold)})` : ''}`).join('; ')}</div>`);
+    const st = locationStateHtml(doc, e, { editable: false });
+    if (st) lines.push(st);
   } else if (e.type === 'faction-conflict') {
     const st = e.stage || 1;
     lines.push(`<div class="small">${esc((CONFLICT_STAGES[st - 1] || {}).label || '')} (${st}/${CONFLICT_MAX_STAGE}) · ${esc(e.conflictStatus || 'active')}</div>`);
