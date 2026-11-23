@@ -59,4 +59,47 @@ Continue the processing for "For logging, I don't want to change any of the log 
 
 #### Response
 
-All 945 tests pass. Before committing, I'll refresh the daily prompt and response copy so it includes this turn's prompt, then commit F5 on `main`.
+Your prompts and responses are now kept as daily markdown files, and F5 (Conflicts) is finished. Both are committed. F5 is merged into `server` and deployed to dev, which now serves v0.116.0. Nothing is pushed.
+
+**Prompt and response copy**
+- **Files:** one per day in [design/prompt_output/](design/prompt_output/), named `prompt_output_YYYY-MM-DD.md`. There are 54 so far, covering every session back to July. Each entry is your prompt followed by my final reply; the short progress notes I write between steps are left out.
+- **Script:** [scripts/prompt-output.js](scripts/prompt-output.js) only reads the session transcripts, and the existing log tooling is untouched. Re-running it rebuilds the files, and email addresses are replaced with `<email>` because the files are committed.
+- **Commits:** 5a68f75, plus 9a963d7 for this session's existing log file.
+- **Going forward:** I'll run `node scripts/prompt-output.js` at the end of each turn and commit the result with the work. To make it fully automatic, add a Stop hook running that command through `/hooks`; my earlier attempts to add hooks myself were refused.
+
+**F5: what you can do now**
+- **Tension shows as "Brewing"** on the Overview and the Conflicts tab, with its reasons (score out of 10).
+  - At 6 or more, a Faction Turn proposes a Conflict in Review.
+  - You can also open one yourself with **Open a Conflict**.
+- **Each Conflict card** shows its stage and a pressure clock. Its moves are escalate, de-escalate, pause, resume, resolve along a path, reignite and branch, and each one can be undone from History.
+  - Hostile wins between its sides fill the clock; failures never do.
+  - A full clock proposes the next stage in Review.
+- **Asks:** when a Conflict starts, each side asks the party for help. **Take this side** shows the pending standing changes, which only land when you mark **Came through** or **Fell short**.
+- **Fates:** a faction's page can propose **Collapse**, **Split** or **Merge**. Each is a critical Review item, so it's never part of Accept all.
+  - The item lists the knock-on effects before anything changes: on allies, enemies, territory and people. One Undo reverses the whole thing.
+  - Fallen and merged factions keep their history and stop taking turns.
+- **Retaliation against the party** now needs a real grudge: stance −2 or worse, Attention 3 or more, and Pressure Steady or Dire.
+  - It stays in proportion to the wrong and fits the faction's methods.
+  - It never repeats the same kind twice in a row, and often hits the party's allies, contacts or property instead of the party.
+  - On Calm or Steady a warning sign comes the turn before.
+
+**Testing:**
+- **Tests:** all pass. There are 945 on `main` (11 new) and 956 on `server`, plus the 43 server tests.
+- **Simulated-browser checks:** a new check covering every Conflict and fate control passes with no console errors. The other checks pass too, apart from the six sync checks on `server` that were already failing before.
+
+**Changes you may want to review:**
+- **Retaliation is now stricter.** Two older retaliation tests had to be set up to meet the new rule.
+- **Choices I made where the design left room:**
+  - **Reignite** returns a Conflict to stage 2, Interference.
+  - **An ask that falls short** costs standing with the other side but gains nothing with the side you helped.
+  - **A collapsed faction's holdings** get one Hook for you to decide what happens, rather than a proposed transfer for each item.
+
+The design is written up in [conflicts-and-fates.md](design/adr/conflicts-and-fates.md). Next is F6: turning Hooks into Missions and Encounters, territory, and the session-start roll.
+
+### 4. Prompt (13:21)
+
+continue
+
+#### Response
+
+Every day file was rewritten, which looks like line endings rather than content. Checking.

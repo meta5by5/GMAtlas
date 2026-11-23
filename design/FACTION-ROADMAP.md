@@ -590,6 +590,37 @@ Deviations:
   its context inherited (SRS phase 6).
 
 ### F7: Modes and scheduling
+*Built 2026-11-23.* `domain/factionLens.js`, plus changes in
+`domain/factionTurn.js`, `domain/factionState.js` and
+`domain/factionTurnEngine.js` (`swnContest`)
+(design/adr/faction-modes-scheduling.md); 9 tests and a smoke run.
+
+What F7 delivers:
+- each faction's own Mode, and Freeze all;
+- a paused faction's events kept waiting for it;
+- workflow steps named "Faction Events" or "Faction Turn" offering the
+  turn;
+- the older pacing read once;
+- an immediate reaction to quick actions, within the turn;
+- large runs always previewed;
+- Campaign ruleset resolution as the SWN contest;
+- the Five Leagues named enemy and its plan;
+- the Graph's Factions lens and health check.
+
+Deviations:
+- **The Classic SWN controls** are retired only for campaigns with no
+  Classic SWN assets, events or drafts. A campaign that used them keeps
+  Step and Full Round, because the SWN contest covers the roll but not
+  SWN's asset-by-asset moves (buying, attacking with a named asset).
+- **No turn-step list gained a new step.** Any step named "Faction
+  Events" (or marked `action: 'factionTurn'`) counts instead, so saved
+  step progress doesn't move.
+- **"Read once" from `factionPacing`** happens for a document that never
+  stored its own value, with no marker field. This keeps the schema
+  unchanged, as this phase's exit asks.
+- **The Five Leagues link** shows and advances the enemy's plan. It
+  doesn't write the Enemy Threat or Enemy Plans party trackers.
+
 - **Modes:** Passive, Standard and Advanced, with per-faction overrides,
   and pause, exclude, mute and freeze-all (SRS 12.4).
 - **Triggers** (B4.7):

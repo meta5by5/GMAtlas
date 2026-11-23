@@ -84,6 +84,16 @@ function getFaction(campaign, id) {
 // --- dice --------------------------------------------------------------
 function rollD10(rng) { return Math.floor(rng() * 10) + 1; }
 
+/** The SWN faction contest the attack above uses, on its own: 1d10 + the
+ *  attacker's attribute against 1d10 + the defender's. The Faction Turn's
+ *  Campaign ruleset style (factionTurn.js, FACTION-ROADMAP F7) reads its
+ *  margin as a band. Pure, RNG-injectable. */
+export function swnContest(attackStat, defenseStat, rng = Math.random) {
+  const a = rollD10(rng); const d = rollD10(rng);
+  const attack = a + (Number(attackStat) || 0); const defense = d + (Number(defenseStat) || 0);
+  return { attackDie: a, defenseDie: d, attack, defense, margin: attack - defense };
+}
+
 /** Parses a transcribed dice expression ("2d6+4", "1d4-1", "special", null)
  *  into a rolled total. "special"/null/unparseable expressions roll 0 —
  *  the caller surfaces the raw text for the GM instead (see

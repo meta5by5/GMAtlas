@@ -29,7 +29,9 @@ import {
   GMATLAS_CURVE, RESOLUTION_MOD_MIN, RESOLUTION_MOD_MAX, UNRATED_BAND, ACTION_FAMILIES, DEFAULT_FAMILIES,
   RELEVANCE_WEIGHTS, DECISION_WEIGHTS, PRESSURE_LOUD_BIAS, RUN_BUDGETS, CANDIDATES_MIN, CANDIDATES_MAX,
   PROPAGATION_DEPTH, RUNS_KEPT, INVOLVEMENT, IMPACT_RULES, APPROVAL_POLICIES,
+  LARGE_RUN_ACTIONS, SWN_CAPABILITY_STATS, SWN_CONTEST_BANDS, SWN_DEFAULT_DEFENSE, FACTION_TURN_STEPS,
 } from '../data/factionActions.js';
+import { swnContest } from './factionTurnEngine.js';
 import { IMPACT_LEVELS } from '../data/factionEventKinds.js';
 import {
   RETALIATION_RULES, RETALIATION_FAMILIES, RETALIATION_MOVES, RETALIATION_TARGETS, RETALIATION_CHANNELS,
@@ -72,6 +74,11 @@ export function factionSettings(campaign) {
     stageCap: clamp(Math.round(Number(s.stageCap)) || 7, 1, 7),
     retaliation: s.retaliation !== false,
     relationshipRoll: s.relationshipRoll !== false,
+    // F7: freeze every faction at once; react at once to the party's quick
+    // actions (Standard and Advanced); the Five Leagues named enemy.
+    frozen: s.frozen === true,
+    reactions: s.reactions !== false,
+    enemyFactionId: typeof s.enemyFactionId === 'string' ? s.enemyFactionId : '',
     approval: {
       low: 'routine', moderate: 'brief', high: 'approve',
       ...Object.fromEntries(Object.entries(s.approval || {}).filter(([k, v]) => ['low', 'moderate', 'high'].includes(k) && APPROVAL_POLICIES.some((p) => p.id === v))),
@@ -82,7 +89,7 @@ export function factionSettings(campaign) {
 
 /** Sets one Settings › Factions value, validated. Keys: mode, pressure,
  *  resolution, triggerKind, everyEncounters, autoApplyQuiet, stageCap,
- *  retaliation, relationshipRoll. */
+ *  retaliation, relationshipRoll, frozen, reactions, enemyFactionId. */
 export function setFactionSetting(campaign, key, value) {
   const next = normalizeFactionsState(clone(campaign));
   const s = next.factions.settings;
@@ -93,7 +100,8 @@ export function setFactionSetting(campaign, key, value) {
   else if (key === 'triggerKind' && FACTION_TURN_TRIGGERS.some((t) => t.id === value)) s.trigger = { ...(s.trigger || {}), kind: value };
   else if (key === 'everyEncounters') { const n = Math.round(Number(value)); if (Number.isFinite(n)) s.trigger = { ...(s.trigger || {}), everyEncounters: clamp(n, 1, 20) }; }
   else if (key === 'stageCap') { const n = Math.round(Number(value)); if (Number.isFinite(n)) s.stageCap = clamp(n, 1, 7); }
-  else if (['autoApplyQuiet', 'retaliation', 'relationshipRoll'].includes(key)) s[key] = on;
+  else if (['autoApplyQuiet', 'retaliation', 'relationshipRoll', 'frozen', 'reactions'].includes(key)) s[key] = on;
+  else if (key === 'enemyFactionId') { const e = value ? getEntity(next, value) : null; s.enemyFactionId = e && e.type === 'faction' ? value : ''; }
   else if (/^approval\.(low|moderate|high)$/.test(key) && APPROVAL_POLICIES.some((p) => p.id === value)) {
     // Critical always needs approval; it has no setting (B4.6).
     s.approval = { ...(s.approval || {}), [key.slice(9)]: value };
@@ -121,6 +129,7 @@ export function encountersSinceTurn(campaign) {
 /** Whether a Faction Turn is due under the trigger setting, and why. */
 export function factionTurnDue(campaign) {
   const s = factionSettings(campaign);
+  if (s.frozen) return { due: false, reason: 'All factions are frozen: nothing moves until you unfreeze them (Settings › Factions). Events still queue.' };
   if (s.trigger.kind === 'button') return { due: false, reason: '' };
   const n = encountersSinceTurn(campaign);
   if (n >= s.trigger.everyEncounters) return { due: true, reason: `${n} Encounter${n === 1 ? '' : 's'} since the last Faction Turn` };
@@ -176,7 +185,8 @@ function wrongsAgainst(campaign, f, turn) {
 /** Relevance of one faction (B4.5): { score, reasons[3], parts, skip }. */
 export function factionRelevance(campaign, f, { triggers, mode, others } = {}) {
   const p = factionProfile(f);
-  const w = RELEVANCE_WEIGHTS[mode] || RELEVANCE_WEIGHTS.standard;
+  // A faction's own Mode overrides the campaign's (F7).
+  const w = RELEVANCE_WEIGHTS[p.modeOverride || mode] || RELEVANCE_WEIGHTS.standard;
   if (p.lifeStatus !== 'active') return { score: 0, reasons: [], parts: [], skip: p.lifeStatus === 'merged' ? 'merged into another faction' : 'fallen' };
   if (p.paused) return { score: 0, reasons: [], parts: [], skip: 'paused' };
   if (p.muted) return { score: 0, reasons: [], parts: [], skip: 'muted' };
@@ -228,7 +238,7 @@ export function factionRelevance(campaign, f, { triggers, mode, others } = {}) {
   const score = Math.round(parts.reduce((s, x) => s + x.value, 0) * 100) / 100;
   const reasons = parts.filter((x) => x.value > 0).sort((a, b) => b.value - a.value).slice(0, 3).map((x) => x.text);
   let skip = '';
-  if (w.triggerOnly && !parts.some((x) => x.key === 'trigger')) skip = 'no trigger fired for it (Passive mode)';
+  if (w.triggerOnly && !parts.some((x) => x.key === 'trigger')) skip = `no trigger fired for it (Passive mode${p.modeOverride ? ', its own setting' : ''})`;
   else if (score < w.threshold && p.stage !== 'on') skip = `not relevant enough this turn (${score} < ${w.threshold})`;
   return { score, reasons, parts, skip };
 }
@@ -473,11 +483,37 @@ export function resolveAction(campaign, f, fam, target, { style = 'gmatlas', rng
     else band = 'setback';
     return { style, band, roll: { d100: roll, chance }, mod, factors: [...factors, `Oracle: ${chance}% likely, rolled ${roll}`] };
   }
+  if (style === 'ruleset') {
+    // The SWN faction engine's contest (F7): its attribute numbers, its dice.
+    const attr = SWN_CAPABILITY_STATS[fam.cap] || 'force';
+    const vs = SWN_CAPABILITY_STATS[fam.defend] || 'force';
+    const def = swnDefender(campaign, target);
+    const own = Number(f[attr]); const theirs = def ? Number(def[vs]) : SWN_DEFAULT_DEFENSE;
+    const atk = Number.isFinite(own) ? own : SWN_DEFAULT_DEFENSE;
+    const dfn = Number.isFinite(theirs) ? theirs : SWN_DEFAULT_DEFENSE;
+    const c = swnContest(atk, dfn, rng);
+    const band = SWN_CONTEST_BANDS.find((r) => c.margin >= r.min).band;
+    const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+    return {
+      style, band, roll: { d10: [c.attackDie, c.defenseDie], attack: c.attack, defense: c.defense, margin: c.margin }, mod,
+      factors: [`SWN contest: ${cap(attr)} ${atk} against ${def ? `${def.name || 'the defender'}’s ${cap(vs)}` : 'a flat defense'} ${dfn}`,
+        `1d10 ${c.attackDie} + ${atk} = ${c.attack} vs 1d10 ${c.defenseDie} + ${dfn} = ${c.defense} (margin ${c.margin >= 0 ? '+' : ''}${c.margin})`],
+    };
+  }
   const d1 = 1 + Math.floor(rng() * 6); const d2 = 1 + Math.floor(rng() * 6);
   const total = d1 + d2 + mod;
   const band = GMATLAS_CURVE.find((r) => total >= r.min).band;
-  const note = style === 'ruleset' ? ['The campaign ruleset’s faction rules arrive in a later phase; GMAtlas style stood in'] : [];
-  return { style, band, roll: { dice: [d1, d2], total }, mod, factors: [...factors, ...note, `2d6 ${d1}+${d2} ${mod >= 0 ? '+' : '−'} ${Math.abs(mod)} = ${total}`] };
+  return { style, band, roll: { dice: [d1, d2], total }, mod, factors: [...factors, `2d6 ${d1}+${d2} ${mod >= 0 ? '+' : '−'} ${Math.abs(mod)} = ${total}`] };
+}
+
+/** Who resists in the SWN contest: the target faction, or whoever holds a
+ *  target place; null for the party, the task itself or an unheld place. */
+function swnDefender(campaign, target) {
+  if (!target || !target.id || target.kind === 'self' || target.kind === 'party') return null;
+  const e = getEntity(campaign, target.id);
+  if (!e) return null;
+  if (e.type === 'faction') return e;
+  return listEntities(campaign, ['faction']).find((x) => (x.relationships || []).some((r) => r.to === e.id && ['controls', 'owns', 'occupies'].includes(r.type))) || null;
 }
 
 // ---------------------------------------------------------------------------
@@ -656,17 +692,25 @@ function finishAction(campaign, action) {
 
 /** Runs the pipeline and returns a run, without changing the campaign.
  *  `cause` is 'button', 'encounters', 'workflow', 'player-action'… */
-export function proposeFactionTurn(campaign, { seed = Date.now(), cause = 'button', at, onlyFactionIds } = {}) {
+export function proposeFactionTurn(campaign, { seed = Date.now(), cause = 'button', at, onlyFactionIds, reaction = false } = {}) {
   const settings = factionSettings(campaign);
   const { mode, pressure, resolution: style } = settings;
-  const budget = RUN_BUDGETS[mode] || RUN_BUDGETS.standard;
+  const base = RUN_BUDGETS[mode] || RUN_BUDGETS.standard;
+  // A reaction run (F7) is as small as the factions it answers for.
+  const budget = reaction && onlyFactionIds ? { ...base, factions: onlyFactionIds.length, events: onlyFactionIds.length } : base;
   const loudCap = budget.loud[pressure];
-  const triggers = pendingTriggers(campaign);
+  const all = pendingTriggers(campaign);
+  // A reaction answers only the triggers that name its factions.
+  const triggers = reaction && onlyFactionIds ? all.filter((t) => (t.refs || []).some((r) => onlyFactionIds.includes(r))) : all;
   const facs = livingFactions(campaign);
   const considered = listEntities(campaign, ['faction'])
     .filter((f) => !onlyFactionIds || onlyFactionIds.includes(f.id))
-    .map((f) => ({ f, rel: factionRelevance(campaign, f, { triggers, mode, others: facs }) }))
+    .map((f) => ({ f, rel: settings.frozen ? { score: 0, reasons: [], parts: [], skip: 'all factions are frozen' } : factionRelevance(campaign, f, { triggers, mode, others: facs }) }))
     .sort((a, b) => b.rel.score - a.rel.score || String(a.f.name).localeCompare(String(b.f.name)) || a.f.id.localeCompare(b.f.id));
+  // A trigger that names a paused faction stays queued for when it resumes
+  // (SRS 14.3); a frozen run answers none.
+  const held = new Set(listEntities(campaign, ['faction']).filter((f) => factionProfile(f).paused).map((f) => f.id));
+  const answers = settings.frozen ? [] : triggers.filter((t) => !(t.refs || []).some((r) => held.has(r)));
   const acting = considered.filter((x) => !x.rel.skip).slice(0, budget.factions);
   const actingIds = new Set(acting.map((x) => x.f.id));
   const actions = [];
@@ -687,10 +731,10 @@ export function proposeFactionTurn(campaign, { seed = Date.now(), cause = 'butto
   }
   return {
     id: rid('frun'), seed: String(seed), cause, mode, pressure, style,
-    turn: currentFactionTurn(campaign) + 1, createdAt: at || new Date().toISOString(),
-    status: 'preview', rerollOf: '',
+    turn: reaction ? currentFactionTurn(campaign) : currentFactionTurn(campaign) + 1, createdAt: at || new Date().toISOString(),
+    status: 'preview', rerollOf: '', reaction: !!reaction, frozen: settings.frozen,
     budget: { factions: budget.factions, events: budget.events, loud: Number.isFinite(loudCap) ? loudCap : null, loudUsed: loud },
-    triggerIds: triggers.map((t) => t.id),
+    triggerIds: answers.map((t) => t.id),
     considered: considered.map(({ f, rel }) => ({ factionId: f.id, score: rel.score, reasons: rel.reasons, acting: actingIds.has(f.id), skip: rel.skip || (actingIds.has(f.id) ? '' : 'over this run’s faction budget') })),
     actions,
     eventIds: [],
@@ -706,6 +750,8 @@ function trimRuns(f) {
  *  taps", FACTION-ROADMAP section 1). Every action needs a band. */
 export function runIsQuiet(campaign, run) {
   if (!run || !run.actions.length) return false;
+  // A large run is always previewed first (B4.7), however quiet.
+  if (run.actions.length > LARGE_RUN_ACTIONS) return false;
   return run.actions.every((a) => a.resolution && a.resolution.band && policyFor(campaign, a.impact) === 'routine');
 }
 
@@ -815,8 +861,10 @@ export function commitFactionRun(campaign, runId, { skip = [], at = new Date().t
   let next = normalizeFactionsState(clone(campaign));
   const run = next.factions.runs.find((r) => r.id === runId);
   if (!run || run.status !== 'preview') return { campaign: next, eventIds: [], skipped: [], conflicts: [] };
-  const turn = currentFactionTurn(next) + 1;
-  next.factions.lastProcessed = { ...next.factions.lastProcessed, turn };
+  // A reaction run (F7) happens within the current turn; it doesn't move
+  // the faction clock on.
+  const turn = run.reaction ? currentFactionTurn(next) : currentFactionTurn(next) + 1;
+  if (!run.reaction) next.factions.lastProcessed = { ...next.factions.lastProcessed, turn };
   const eventIds = []; const skipped = []; const conflicts = []; const followOns = [];
   const applied = []; const queued = [];
   for (const a of run.actions) {
@@ -830,7 +878,7 @@ export function commitFactionRun(campaign, runId, { skip = [], at = new Date().t
     const r = recordEvent(next, {
       title: a.title,
       summary: `${b.label}. ${a.intent.charAt(0).toUpperCase()}${a.intent.slice(1)}${b.cost ? `: ${b.cost}` : '.'}${b.backfire ? ` ${a.failure.charAt(0).toUpperCase()}${a.failure.slice(1)}.` : ''}`,
-      trigger: { kind: 'faction-turn', summary: `Faction Turn ${turn}`, refs: [a.factionId] },
+      trigger: { kind: 'faction-turn', summary: run.reaction ? `A reaction, during Faction Turn ${turn}` : `Faction Turn ${turn}`, refs: [a.factionId] },
       action: { kind: 'faction-turn', verb: a.family, actorId: a.factionId, targetIds: a.target.id ? [a.target.id] : [], method: a.method },
       actorIds: [a.factionId], targetRefs: a.target.id ? [a.target.id] : [],
       locationId: a.locationId || (a.target.kind === 'location' ? a.target.id : ''),
@@ -909,6 +957,61 @@ export function likelyNext(campaign, n = 3) {
     .map((a) => ({ factionId: a.factionId, title: a.title, family: a.family, label: FAMILY.get(a.family).label, impact: a.impact, reasons: a.relevance.reasons, why: a.why }));
   if (campaign && typeof campaign === 'object') likelyCache.set(campaign, out);
   return out.slice(0, n);
+}
+
+// ---------------------------------------------------------------------------
+// Modes and scheduling (F7).
+
+/** Whether a faction reacts at once to something the party did (B4.7
+ *  event-driven): the reactions setting is on, nothing is frozen, and its
+ *  own or the campaign's Mode isn't Passive. */
+export function reactsImmediately(campaign, factionId) {
+  const s = factionSettings(campaign);
+  const f = getEntity(campaign, factionId);
+  if (!s.reactions || s.frozen || !f || f.type !== 'faction') return false;
+  const p = factionProfile(f);
+  if (p.paused || p.excluded || p.lifeStatus !== 'active') return false;
+  return (p.modeOverride || s.mode) !== 'passive';
+}
+
+/** A small run of its own for the factions a player action touched, within
+ *  the current turn. A quiet result applies itself (Auto-apply quiet
+ *  moves); anything bigger waits as the turn preview. Never replaces a
+ *  preview already waiting. Returns startFactionTurn's result plus
+ *  `skipped` (why nothing ran). */
+export function reactToPlayerAction(campaign, factionIds, { seed = Date.now(), at } = {}) {
+  const ids = (factionIds || []).filter((id) => reactsImmediately(campaign, id));
+  if (!ids.length) return { campaign, runId: '', autoCommitted: false, eventIds: [], skipped: 'no faction reacts at once' };
+  if (previewRun(campaign)) return { campaign, runId: '', autoCommitted: false, eventIds: [], skipped: 'a Faction Turn preview is already waiting' };
+  const r = startFactionTurn(campaign, { seed, at, cause: 'player-action', onlyFactionIds: ids, reaction: true, autoApply: true });
+  const run = r.campaign.factions.runs.find((x) => x.id === r.runId);
+  if (run && !run.actions.length) {
+    // Nothing worth doing: drop the empty run rather than leave a preview.
+    run.status = 'discarded';
+    return { ...r, runId: '', skipped: 'nobody had a reason to act' };
+  }
+  return { ...r, skipped: '' };
+}
+
+/** Whether a campaign-turn workflow step is where the factions move: one
+ *  of the built-in steps (FACTION_TURN_STEPS), a step marked
+ *  `action: 'factionTurn'`, or any step a GM names "Faction Events" or
+ *  "Faction Turn" in a shared workflow. */
+export function isFactionTurnStep(step) {
+  if (!step) return false;
+  if (typeof step === 'string') return FACTION_TURN_STEPS.includes(step);
+  if (FACTION_TURN_STEPS.includes(step.id) || step.action === 'factionTurn') return true;
+  return /\bfaction (events|turn)\b/i.test(String(step.text || step.label || ''));
+}
+
+/** Five Leagues (F7): the named enemy faction and the plan it is pushing,
+ *  so the Enemy Threat and Enemy Plans steps show its project clock. */
+export function enemyFactionProject(campaign) {
+  const id = factionSettings(campaign).enemyFactionId;
+  const f = id ? getEntity(campaign, id) : null;
+  if (!f || f.type !== 'faction') return null;
+  const obj = activeObjective(campaign, f.id);
+  return { faction: f, objective: obj, thread: obj ? obj.thread : null };
 }
 
 // ---------------------------------------------------------------------------

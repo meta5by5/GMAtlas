@@ -28,7 +28,7 @@ import { renderFactionEvents } from './factionEvents.js';
 import { factionEventList, describeChange, entityHistory } from '../../domain/factionChanges.js';
 import { QUICK_ACTIONS, TRIGGER_KINDS, EVENT_SIGNIFICANCE, IMPACT_LEVELS } from '../../data/factionEventKinds.js';
 import { previewRun, likelyNext, factionTurnDue, familyDef, bandDef, filterFactions, FACTION_FILTERS } from '../../domain/factionTurn.js';
-import { OUTCOME_BANDS, FACTION_MODES, FACTION_PRESSURES, RESOLUTION_STYLES, INVOLVEMENT, DEFER_PRESETS, APPROVAL_POLICIES } from '../../data/factionActions.js';
+import { OUTCOME_BANDS, FACTION_MODES, FACTION_PRESSURES, RESOLUTION_STYLES, INVOLVEMENT, DEFER_PRESETS, APPROVAL_POLICIES, LARGE_RUN_ACTIONS } from '../../data/factionActions.js';
 import { policyFor } from '../../domain/factionChanges.js';
 import { reviewQueue, reviewBriefs, deferredReviews, factionAttention, reviewActorName } from '../../domain/factionReview.js';
 import { attentionBadge } from '../attentionBadge.js';
@@ -103,6 +103,7 @@ export function impactChip(impact) {
 /** ▶ Faction Turn, or "Open preview" when one is waiting. */
 export function factionTurnButton(doc) {
   if (!listEntities(doc, ['faction']).length) return '';
+  if (factionSettings(doc).frozen) return '<button type="button" class="btn ghost sm" disabled title="All factions are frozen (Settings › Factions)">❄ Frozen</button>';
   return previewRun(doc)
     ? '<button type="button" class="btn primary sm" data-fx-tab="turn" title="A Faction Turn is waiting for you to review it">▶ Open turn preview</button>'
     : '<button type="button" class="btn primary sm" data-fx-turn-start title="Propose what the factions do next. Nothing changes until you commit.">▶ Faction Turn</button>';
@@ -148,9 +149,11 @@ function turnPreviewHtml(doc, ui) {
   const kept = keptList.length;
   const waits = keptList.filter((a) => policyFor(doc, a.impact) === 'approve').length;
   return `<div class="fx-run">
-    <div class="fx-run-top"><b>Faction Turn ${esc(String(run.turn))}</b>
+    <div class="fx-run-top"><b>${run.reaction ? `A reaction, within Faction Turn ${esc(String(run.turn))}` : `Faction Turn ${esc(String(run.turn))}`}</b>
       <span class="dim small">${esc(lab(FACTION_MODES, run.mode))} · ${esc(lab(FACTION_PRESSURES, run.pressure))} · ${esc(lab(RESOLUTION_STYLES, run.style))} · ${run.actions.length} action${run.actions.length === 1 ? '' : 's'}${run.budget.loud !== null ? ` · loud moves ${run.budget.loudUsed}/${run.budget.loud}` : ''}${run.rerollOf ? ' · rerolled' : ''}</span></div>
     <p class="dim small">Nothing has changed yet. Untick anything you don't want, set or override a band, then commit. Routine and brief moves apply when you commit; high-impact and critical moves wait in the Review Queue for their own decision. Everything applied is recorded in History and can be undone.</p>
+    ${run.reaction ? '<p class="dim small">The party just did something that touched these factions, and they respond at once. Committing doesn’t move the faction clock on.</p>' : ''}
+    ${run.actions.length > LARGE_RUN_ACTIONS ? `<p class="dim small">A large turn (${run.actions.length} moves) is always shown here first, even when every move is routine.</p>` : ''}
     ${run.actions.map((a) => runActionCard(doc, run, a, ui)).join('') || '<p class="dim small">No faction is moved to act this turn. Committing still moves the faction clock on.</p>'}
     ${idle.length ? `<details class="fx-run-idle"><summary class="small">Not acting (${idle.length})</summary>${idle.map((x) => `<div class="small">${esc((getEntity(doc, x.factionId) || {}).name || 'A faction')}: <span class="dim">${esc(x.skip)}</span></div>`).join('')}</details>` : ''}
     <div class="action-bar fx-run-bar">
@@ -353,7 +356,7 @@ function directoryHtml(doc, ui) {
       <div class="fx-card-head"><button type="button" class="fx-card-name" data-fx-detail="${esc(f.id)}">${esc(f.name || 'Unnamed faction')}</button>${stanceBadge(doc, f.id, 'party')}</div>
       <div class="dim small">${esc([p.factionType, p.drive && `Drive: ${p.drive}`, p.motivation].filter(Boolean).join(' · ') || 'No profile yet')}</div>
       ${obj ? `<div class="small">${esc(obj.title)} <span class="dim">${esc(progressText(obj.thread))}</span></div>` : ''}
-      ${p.muted || p.paused || p.excluded ? `<div class="dim small">${[p.muted && 'muted', p.paused && 'paused', p.excluded && 'excluded'].filter(Boolean).join(' · ')}</div>` : ''}
+      ${p.muted || p.paused || p.excluded || p.modeOverride ? `<div class="dim small">${[p.muted && 'muted', p.paused && 'paused', p.excluded && 'excluded', p.modeOverride && `${(FACTION_MODES.find((m) => m.id === p.modeOverride) || {}).label} mode`].filter(Boolean).join(' · ')}</div>` : ''}
       ${lifeNote(doc, p)}
     </div>`;
   }).join('');
@@ -759,7 +762,10 @@ function detailSectionBody(doc, f, key) {
     const chk = (k, label, hint) => `<label class="fx-method" title="${esc(hint)}"><input type="checkbox" data-fx-flag="${esc(id)}::${k}" ${p[k] ? 'checked' : ''}> ${esc(label)}</label>`;
     return `<label class="fx-field fx-field-sm"><span>On stage</span><select data-fx-profile="${esc(id)}::stage">
         ${[['auto', 'Automatic'], ['on', 'On stage'], ['off', 'Off stage']].map(([v, l]) => `<option value="${v}" ${p.stage === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      <div class="fx-methods">${chk('paused', 'Paused', 'Takes no turns until unpaused')}${chk('excluded', 'Excluded from automatic turns', 'Acts only when you run it by hand')}${chk('muted', 'Muted', 'Acts, but its routine moves stay out of the digest')}</div>
+      <label class="fx-field fx-field-sm" title="Overrides the campaign Mode for this faction alone"><span>Its Mode</span><select data-fx-profile="${esc(id)}::modeOverride">
+        <option value="" ${!p.modeOverride ? 'selected' : ''}>As the campaign (${esc((FACTION_MODES.find((m) => m.id === factionSettings(doc).mode) || {}).label || '')})</option>
+        ${FACTION_MODES.map((m) => `<option value="${m.id}" ${p.modeOverride === m.id ? 'selected' : ''} title="${esc(m.help)}">${esc(m.label)}</option>`).join('')}</select></label>
+      <div class="fx-methods">${chk('paused', 'Paused', 'Takes no turns until unpaused; events that name it wait for it')}${chk('excluded', 'Excluded from automatic turns', 'Acts only when you run it by hand')}${chk('muted', 'Muted', 'Acts, but its routine moves stay out of the digest')}</div>
       ${fateControls(doc, f, p)}`;
   }
   return '';

@@ -75,6 +75,7 @@ for (const [day, items] of [...byDay].sort()) {
   // These files are committed, so email addresses are masked.
   body = body.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, (m) => (/@(anthropic\.com|users\.noreply\.github\.com)$/.test(m) ? m : '<email>'));
   const file = join(OUT, `prompt_output_${day}.md`);
-  if (!existsSync(file) || readFileSync(file, 'utf8') !== body) { writeFileSync(file, body); written += 1; }
+  // Git may check the files out with CRLF line endings; those aren't changes.
+  if (!existsSync(file) || readFileSync(file, 'utf8').replace(/\r\n/g, '\n') !== body) { writeFileSync(file, body); written += 1; }
 }
 console.log(`${byDay.size} day files (${written} updated) in design/prompt_output`);
