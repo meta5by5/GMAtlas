@@ -12,6 +12,8 @@ import { referenceDocSource } from '../../domain/permissions.js';
 import { oracleLinkTagsFor } from '../../data/entityFieldOracleLinks.js';
 import { campaignHistory, TIMELINE_KINDS } from '../../domain/factionChanges.js';
 import { factionSettings } from '../../domain/factionTurn.js';
+import { factionLensGraph, factionHealthCheck } from '../../domain/factionLens.js';
+import { stanceLabel } from '../../domain/factionProfile.js';
 import { FACTION_MODES, FACTION_PRESSURES, RESOLUTION_STYLES, FACTION_TURN_TRIGGERS, APPROVAL_POLICIES } from '../../data/factionActions.js';
 import { IMPACT_LEVELS } from '../../data/factionEventKinds.js';
 import { CONFLICT_STAGES, CONFLICT_STATUSES, CONFLICT_STAKES, CONFLICT_RESOLUTION_PATHS, CONFLICT_SIDE_ROLES, CONFLICT_PRESSURES, CONFLICT_PRESSURE_MAX } from '../../data/conflictLadder.js';
@@ -3641,7 +3643,9 @@ function factionTurnSettingsGroup(doc, ui) {
       <label class="fx-field"><span>Resolution style</span>${select('resolution', RESOLUTION_STYLES, s.resolution)}</label><p class="dim small">${help(RESOLUTION_STYLES, s.resolution)} Outcome bands and what they change stay the same.</p>
       <label class="fx-field"><span>When a turn is offered</span>${select('triggerKind', FACTION_TURN_TRIGGERS, s.trigger.kind)}</label><p class="dim small">${help(FACTION_TURN_TRIGGERS, s.trigger.kind)} The ▶ Faction Turn button always works.</p>
       ${s.trigger.kind === 'button' ? '' : `<label class="fx-field fx-field-sm"><span>N Encounters</span><input type="number" min="1" max="20" data-fx-setting="everyEncounters" value="${s.trigger.everyEncounters}"></label>`}
-      ${check('autoApplyQuiet', s.autoApplyQuiet, 'Auto-apply quiet moves', 'A turn with only routine moves applies itself when you press ▶ Faction Turn: no preview, no taps. Everything is still recorded under Review › Briefs and History, and can be undone.')}
+      ${check('autoApplyQuiet', s.autoApplyQuiet, 'Auto-apply quiet moves', 'A turn with only routine moves (and no more than four of them) applies itself when you press ▶ Faction Turn: no preview, no taps. A bigger turn is always previewed. Everything is still recorded under Review › Briefs and History, and can be undone.')}
+      ${check('reactions', s.reactions, 'React at once to the party', 'In Standard and Advanced, a quick action (Helped, Hurt, Betrayed…) lets the faction it touched respond straight away, as a small run within the current turn. Off: it responds at the next Faction Turn instead.')}
+      ${check('frozen', s.frozen, 'Freeze all factions', 'No faction moves, by turn or reaction, until you unfreeze. Quick actions and events are still recorded and wait for the next turn. A faction’s own Mode, pause and mute are on its page under Turn controls.')}
       <h4>What needs your approval</h4>
       <p class="dim small">Each impact level's default. Needs approval: waits in the Review Queue. Brief: applies when you commit the turn, can be unticked first. Routine: applies with no review item.</p>
       ${['low', 'moderate', 'high'].map((lvl) => `<label class="fx-field"><span>${esc((IMPACT_LEVELS.find((l) => l.id === lvl) || {}).label || lvl)}</span>${select(`approval.${lvl}`, APPROVAL_POLICIES, s.approval[lvl])}</label>`).join('')}
@@ -5499,16 +5503,77 @@ function mechanicsIndexList(doc) {
 // SVG's viewBox (not these dimensions) is what actually zooms/pans; see
 // shell.js's GRAPH_W/GRAPH_H (kept in sync with these two numbers), onWheel,
 // onGraphMouseDown/Move/Up, and the data-graph-zoom buttons below.
+// The lens switch (F7, U6): every linked entity, or factions with their
+// faces and turf. Shown once the campaign has a faction.
+function graphLensBar(doc, lens) {
+  if (!listEntities(doc, ['faction']).length) return '';
+  const b = (id, label) => `<button type="button" class="chip sm${lens === id ? ' active' : ''}" data-graph-lens="${id}" aria-pressed="${lens === id}">${label}</button>`;
+  return `<div class="graph-lens" role="group" aria-label="Graph lens">${b('all', 'Everything')}${b('factions', '⚑ Factions')}</div>`;
+}
+
+function factionLensSvgParts(doc, g, pos) {
+  const edges = g.edges.map((e) => {
+    const a = pos.get(e.a); const b = pos.get(e.b);
+    if (!a || !b) return '';
+    const mx = (a.x + b.x) / 2; const my = (a.y + b.y) / 2;
+    const s = e.kind === 'hostile' || e.kind === 'friendly' || e.kind === 'neutral' ? stanceLabel(e.stance) : null;
+    const text = s ? `${s.glyph} ${e.stance > 0 ? '+' : ''}${e.stance}` : e.kind === 'turf' ? e.label : '';
+    return `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" class="graph-edge fx-lens-${esc(e.kind)}" style="stroke-width:${1 + e.weight}"/>
+      ${text ? `<text x="${mx.toFixed(1)}" y="${my.toFixed(1)}" class="graph-edge-label">${esc(text)}</text>` : ''}`;
+  }).join('');
+  const nodes = g.nodes.map((n) => {
+    const p = pos.get(n.id); if (!p) return '';
+    const fallen = n.lifeStatus && n.lifeStatus !== 'active';
+    const shape = n.role === 'faction'
+      ? `<rect x="${(p.x - 11).toFixed(1)}" y="${(p.y - 11).toFixed(1)}" width="22" height="22" fill="${nodeColor(n.type)}"/>`
+      : `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="8" fill="${nodeColor(n.type)}"/>`;
+    return `<g class="graph-node${fallen ? ' graph-node-dim' : ''}" data-graph-node="${esc(n.id)}" tabindex="0">
+      <title>${esc(n.name)} · ${esc(n.role === 'faction' ? 'Faction' : n.role === 'face' ? 'a face' : 'turf')}${fallen ? ` · ${esc(n.lifeStatus)}` : ''}</title>
+      ${shape}<text x="${p.x.toFixed(1)}" y="${(p.y + 22).toFixed(1)}" class="graph-node-label">${fallen ? '✝ ' : ''}${esc(clip(n.name, 18))}</text></g>`;
+  }).join('');
+  return { edges, nodes };
+}
+
+function factionHealthHtml(doc) {
+  const issues = factionHealthCheck(doc);
+  if (!issues.length) return '<div class="graph-health"><b>Health check</b> <span class="dim small">✓ Every faction has a tie, a face, a place and a plan.</span></div>';
+  return `<div class="graph-health"><b>Health check</b> <span class="dim small">(${issues.length})</span>
+    ${issues.map((i) => `<div class="fx-row small">⚠ ${esc(i.text)} <button type="button" class="btn ghost sm" data-graph-fix="${esc(i.fix.action)}::${esc(i.fix.id)}">${esc(i.fix.label)}</button></div>`).join('')}</div>`;
+}
+
 function graph(doc, ui = {}) {
+  const lens = ui.graphLens === 'factions' && listEntities(doc, ['faction']).length ? 'factions' : 'all';
   // Direct follow-up request: "do not display any entities unless they
   // have an existing relationship" — buildGraph's own `degree` (a node's
   // relationship count) is already exactly what's needed; filtered here,
   // before computeLayout, so an isolated entity never enters the
-  // force-directed layout at all (not just hidden after the fact).
-  const gRaw = buildGraph(doc);
-  const g = { nodes: gRaw.nodes.filter((n) => n.degree > 0), edges: gRaw.edges };
+  // force-directed layout at all (not just hidden after the fact). The
+  // Factions lens keeps every faction, linked or not: an isolated one is
+  // exactly what its health check is for.
+  const gRaw = lens === 'factions' ? factionLensGraph(doc) : buildGraph(doc);
+  const g = lens === 'factions' ? gRaw : { nodes: gRaw.nodes.filter((n) => n.degree > 0), edges: gRaw.edges };
   if (!g.nodes.length) {
-    return '<p class="ws-placeholder">No entities with a relationship yet. Link two entities (drag one onto another, or use "Find entity to link" in the Entity Editor) and they\'ll appear here as a graph.</p>';
+    return `${graphLensBar(doc, lens)}<p class="ws-placeholder">No entities with a relationship yet. Link two entities (drag one onto another, or use "Find entity to link" in the Entity Editor) and they'll appear here as a graph.</p>`;
+  }
+  if (lens === 'factions') {
+    const W = 600, H = 520;
+    const pos = computeLayout(g, { width: W, height: H });
+    const view = ui.graphView || { scale: 1, x: 0, y: 0 };
+    const viewBox = `${view.x.toFixed(1)} ${view.y.toFixed(1)} ${(W / view.scale).toFixed(1)} ${(H / view.scale).toFixed(1)}`;
+    const parts = factionLensSvgParts(doc, g, pos);
+    return `
+      ${graphLensBar(doc, lens)}
+      <p class="dim small">Factions are squares, faces and places circles. A line between factions shows the colder of their two stances (glyph and number); a thicker line is more strongly felt. Click a node to open it.</p>
+      <div class="graph-toolbar">
+        <button class="icon-btn" data-graph-zoom="in" title="Zoom in">＋</button>
+        <button class="icon-btn" data-graph-zoom="out" title="Zoom out">－</button>
+        <button class="icon-btn" data-graph-zoom="reset" title="Reset zoom/pan">⟲</button>
+      </div>
+      <svg class="graph-svg" viewBox="${viewBox}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Factions graph: factions, their faces and their turf">
+        <g class="graph-edges">${parts.edges}</g>
+        <g class="graph-nodes">${parts.nodes}</g>
+      </svg>
+      ${factionHealthHtml(doc)}`;
   }
   const W = 600, H = 520;
   const pos = computeLayout(g, { width: W, height: H });
@@ -5546,6 +5611,7 @@ function graph(doc, ui = {}) {
   const legend = ENTITY_TYPES.map((t) => `<span class="graph-legend-item"><span class="dot" style="background:${nodeColor(t)}"></span>${entityTypeLabel(t, doc.settings.genrePack)}</span>`).join('');
 
   return `
+    ${graphLensBar(doc, lens)}
     <p class="dim small">Click a node to open it.</p>
     <div class="graph-legend">${legend}</div>
     <div class="graph-toolbar">

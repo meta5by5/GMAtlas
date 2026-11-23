@@ -13,8 +13,24 @@ import { imageSrc } from '../imageSrc.js';
 import { isSameDistrict, getEntity, listEntities, LOCATION_OBJECT_TYPES, getSystemForLocation, getStarForLocation, getHexZoneForLocation, getEntityFaction } from '../../domain/entities.js';
 import { getCurrentWhereLocations, factionsInRegion, factionPresenceReasons } from '../../domain/factionTurnEngine.js';
 import { standing, stanceLabel } from '../../domain/factionProfile.js';
-import { likelyNext, factionTurnDue, previewRun, factionSettings } from '../../domain/factionTurn.js';
-import { FACTION_TURN_STEPS } from '../../data/factionActions.js';
+import { likelyNext, factionTurnDue, previewRun, factionSettings, isFactionTurnStep, enemyFactionProject } from '../../domain/factionTurn.js';
+
+// Five Leagues' Enemy Threat and Enemy Plans steps (F7): the named enemy
+// faction and the plan it is pushing, with its project clock.
+const ENEMY_STEPS = ['fl10', 'fl20'];
+function enemyProjectHtml(doc) {
+  const facs = listEntities(doc, ['faction']);
+  if (!facs.length) return '';
+  const ep = enemyFactionProject(doc);
+  const sel = `<select data-fx-setting="enemyFactionId" aria-label="The named enemy faction"><option value="">Name the enemy faction…</option>${facs.map((f) => `<option value="${esc(f.id)}" ${ep && ep.faction.id === f.id ? 'selected' : ''}>${esc(f.name || 'Unnamed')}</option>`).join('')}</select>`;
+  if (!ep) return `<div class="fx-nav-step fx-enemy small">${sel} <span class="dim">Link this step to a faction’s plan.</span></div>`;
+  const t = ep.thread;
+  const pips = t ? `<span class="fx-pips" aria-label="${t.filled} of ${t.segments}">${Array.from({ length: t.segments }, (_, i) => `<span class="${i < t.filled ? 'on' : ''}"></span>`).join('')}</span> ${t.filled}/${t.segments}` : '';
+  return `<div class="fx-nav-step fx-enemy small">${sel}
+    ${ep.objective ? `<span>Plan: <b>${esc(ep.objective.title)}</b> ${pips}</span>${t && !t.done ? ` <button type="button" class="btn ghost sm" data-fx-advance-project="${esc(t.id)}" title="Advance: fill the next segment and reveal its Sign">Advance</button>` : ''}`
+      : `<span class="dim">${esc(ep.faction.name || 'This faction')} has no plan yet.</span> <button type="button" class="btn ghost sm" data-fx-objective-add="${esc(ep.faction.id)}">＋ add an objective</button>`}
+  </div>`;
+}
 import { impactChip, factionTurnButton } from '../drawers/factions.js';
 import { factionAttention } from '../../domain/factionReview.js';
 import { attentionBadge } from '../attentionBadge.js';
@@ -1183,7 +1199,8 @@ function navigatorWorkflowStepCard(doc, ui, def) {
         ${oracleBtn}
       </div>
       ${helpfulOraclesHtml(doc, stepId)}
-      ${FACTION_TURN_STEPS.includes(stepId) && factionSettings(doc).trigger.kind === 'auto' && listEntities(doc, ['faction']).length ? `<div class="fx-nav-step">${previewRun(doc) ? '<button type="button" class="btn primary sm" data-fx-open-turn>▶ Open turn preview</button>' : '<button type="button" class="btn primary sm" data-fx-turn-start>▶ Run Faction Turn</button>'} <span class="dim small">The other powers move at this step.</span></div>` : ''}
+      ${isFactionTurnStep(current.step) && factionSettings(doc).trigger.kind === 'auto' && listEntities(doc, ['faction']).length ? `<div class="fx-nav-step">${factionSettings(doc).frozen ? '<span class="dim small">❄ All factions are frozen (Settings › Factions).</span>' : previewRun(doc) ? '<button type="button" class="btn primary sm" data-fx-open-turn>▶ Open turn preview</button>' : '<button type="button" class="btn primary sm" data-fx-turn-start>▶ Run Faction Turn</button>'} <span class="dim small">The other powers move at this step.</span></div>` : ''}
+      ${ENEMY_STEPS.includes(stepId) ? enemyProjectHtml(doc) : ''}
       ${mapRow}
       <button type="button" class="btn ghost sm" ${def.start}>＋ Add to Journal</button>
     </div>`;

@@ -405,6 +405,24 @@ export function renderFactionEvents(doc, { factionEventsDrafts, factionEventsFac
     ? `<div class="faction-events-dock-row"><h3>⚔ Faction Events</h3><button type="button" class="icon-btn" data-faction-events-undock title="Pop back to the Factions panel" aria-label="Pop back to the Factions panel">⬆</button></div>`
     : `<div class="faction-events-dock-row"><button type="button" class="icon-btn" data-faction-events-dock title="Move to the WHERE workspace" aria-label="Move to the WHERE workspace">⬇</button></div>`;
 
+  // F7: ▶ Faction Turn with Resolution style "Campaign ruleset (SWN)" now
+  // runs the SWN contest, so Step and Full Round are retired for campaigns
+  // that never used them. A campaign with Classic SWN assets, events or
+  // drafts keeps them (no campaign loses a feature it relies on).
+  const classicInUse = allFactions.some((f) => Array.isArray(f.factionAssets) && f.factionAssets.length)
+    || (Array.isArray(doc.factionEvents) && doc.factionEvents.length) || (factionEventsDrafts && factionEventsDrafts.length);
+  if (!classicInUse) {
+    return `
+    ${dockRow}
+    <p class="dim small">Faction turns run from ▶ Faction Turn in the Factions panel. For SWN-style rolls, set Settings › Factions › Resolution style to Campaign ruleset (SWN).</p>
+    <button type="button" class="btn primary sm" data-fx-turn-start>▶ Faction Turn</button>
+    <hr class="field-divider">
+    ${renderFactionRoster(doc, factionEventsFactionFilterId, activeFactions, activeLocation ? activeLocation.id : null)}
+    <hr class="field-divider">
+    ${renderMissionsSection(doc)}
+    <hr class="field-divider">
+    ${renderConflictsSection(doc)}`;
+  }
   return `
     ${dockRow}
     <div class="faction-events-controls">

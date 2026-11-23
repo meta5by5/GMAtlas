@@ -29,6 +29,23 @@ export function normalizeFactionsState(campaign) {
   return campaign;
 }
 
+/** Reads the older Faction Events pacing (`settings.factionPacing.
+ *  scenesPerRound`) into the Faction Turn's "every N Encounters"
+ *  (FACTION-ROADMAP F7), in place. `original` is the document as stored,
+ *  before defaults were filled: only a document that has never stored its
+ *  own Faction Turn value is read, so this happens once, and a value either
+ *  setting holds afterwards is never overwritten. The old setting is kept. */
+export function adoptFactionPacing(campaign, original) {
+  const raw = original && isObject(original.factions) && isObject(original.factions.settings) ? original.factions.settings.trigger : undefined;
+  if (isObject(raw) && raw.everyEncounters !== undefined) return campaign;
+  const n = Math.round(Number(campaign.settings && campaign.settings.factionPacing && campaign.settings.factionPacing.scenesPerRound));
+  if (!Number.isFinite(n) || n < 1) return campaign;
+  normalizeFactionsState(campaign);
+  const s = campaign.factions.settings;
+  s.trigger = { ...(isObject(s.trigger) ? s.trigger : {}), everyEncounters: Math.min(20, n) };
+  return campaign;
+}
+
 /** The read-only view of the subtree, defaults filled, without cloning. */
 export function factionsState(campaign) {
   const f = campaign && campaign.factions;

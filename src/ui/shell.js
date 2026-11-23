@@ -146,7 +146,7 @@ import {
 import { renderFactionEvents } from './drawers/factionEvents.js';
 import { renderFactionsPanel, entityPeekHtml } from './drawers/factions.js';
 import { recordQuickAction, recordGmEvent, undoEvent, applyChangeSet, quickActionDef } from '../domain/factionChanges.js';
-import { startFactionTurn, rerollFactionTurn, discardFactionTurn, commitFactionRun, setRunActionBand, setFactionSetting, previewRun } from '../domain/factionTurn.js';
+import { startFactionTurn, rerollFactionTurn, discardFactionTurn, commitFactionRun, setRunActionBand, setFactionSetting, previewRun, reactToPlayerAction, factionSettings } from '../domain/factionTurn.js';
 import { acceptReview, acceptAllReviews, rejectReview, deferReview, modifyReviewChange, convertReviewToHook, resolveReviewManually, liftSuppression, factionAttention } from '../domain/factionReview.js';
 import { attentionBadge } from './attentionBadge.js';
 import { proposeConflict, moveConflict, advanceConflictPressure, branchConflict, answerAsk, settleAsk } from '../domain/conflictEngine.js';
@@ -558,6 +558,7 @@ let oracleFilter = '';
 let expandedOracleGroups = new Set(); // ephemeral UI state — never persisted
 let docFilter = '';
 let graphFilter = ''; // ephemeral — highlights/dims graph-svg nodes by name substring, never removes them
+let graphLens = 'all'; // ephemeral — 'all' or 'factions' (FACTION-ROADMAP U6, F7)
 let helpOpen = new Set(); // ephemeral — which collapsible "?" tip icons are currently expanded, keyed by a stable per-instance string
 let syncConflictsOpen = false; // ephemeral — the header conflict chip's panel (paintSyncIndicators)
 let settingsMenuOpen = false; // ephemeral — the header gear's Settings/About dropdown (New Campaign lives only in the Settings drawer now, not this menu)
@@ -2123,7 +2124,17 @@ function onClick(ev) {
     peekConfirm = '';
     renderEntityPeek();
     const def = quickActionDef(act);
-    return toast(title ? `Recorded: ${title}. Undo it from Factions › History.` : `Could not record ${def ? def.label : 'that'}`);
+    if (!title) return toast(`Could not record ${def ? def.label : 'that'}`);
+    // F7: in Standard and Advanced the faction responds at once.
+    let re = { runId: '', autoCommitted: false, eventIds: [], skipped: 'off' };
+    store.update((doc) => { re = reactToPlayerAction(doc, [fid], { seed: Date.now() >>> 0 }); return re.campaign; });
+    if (re.autoCommitted) return toast(`Recorded: ${title}. ${(getEntity(store.get(), fid) || {}).name || 'The faction'} responded at once (${re.eventIds.length} quiet move${re.eventIds.length === 1 ? '' : 's'}). Undo from Factions › History.`);
+    if (re.runId) {
+      factionsTab = 'turn'; factionsDetailId = '';
+      openFactionsPanel('');
+      return toast(`Recorded: ${title}. ${(getEntity(store.get(), fid) || {}).name || 'The faction'} wants to respond: its reaction waits in the turn preview.`);
+    }
+    return toast(`Recorded: ${title}. Undo it from Factions › History.`);
   }
   const fxUndo = hit('[data-fx-undo-event]');
   if (fxUndo) {
@@ -2141,6 +2152,7 @@ function onClick(ev) {
   }
   // The Faction Turn (F3): propose, review, commit, reroll, discard.
   if (hit('[data-fx-turn-start]')) {
+    if (factionSettings(store.get()).frozen) return toast('All factions are frozen. Unfreeze them in Settings › Factions first.');
     runSkip = new Set();
     let s = { autoCommitted: false, eventIds: [] };
     store.update((doc) => { s = startFactionTurn(doc, { seed: Date.now() >>> 0, cause: 'button', autoApply: true }); return s.campaign; });
@@ -3285,6 +3297,20 @@ function onClick(ev) {
   // --- graph zoom buttons (wheel-zoom/drag-pan are onWheel/onGraphMouse* below,
   // both bypass a full render for smoothness — these buttons are the discrete,
   // low-frequency counterpart, so a plain updateGraphViewBox() call is enough). ---
+  // The Graph's lens (F7, U6): everything, or factions with faces and turf;
+  // and the health check's fix-it buttons.
+  const gLens = hit('[data-graph-lens]');
+  if (gLens) { graphLens = gLens.dataset.graphLens === 'factions' ? 'factions' : 'all'; graphView = { scale: 1, x: 0, y: 0 }; return renderDrawerBody(); }
+  const gFix = hit('[data-graph-fix]');
+  if (gFix) {
+    const [action, id] = gFix.dataset.graphFix.split('::');
+    factionsDetailId = ''; factionsWebPair = '';
+    if (action === 'faces' || action === 'objective') { factionsDetailId = id; factionsTab = 'factions'; factionsOpenSections = new Set([...factionsOpenSections, action === 'faces' ? 'faces' : 'objectives']); }
+    else if (action === 'territory') factionsTab = 'territory';
+    else if (action === 'web') factionsTab = 'web';
+    else if (action === 'open') { factionsDetailId = id; factionsTab = 'factions'; }
+    return openFactionsPanel('');
+  }
   const gZoom = hit('[data-graph-zoom]');
   if (gZoom) {
     const action = gZoom.dataset.graphZoom;
@@ -13006,7 +13032,7 @@ function buildDrawerUi() {
     expandedGuideNodes, guideRenameOpen,
     partyTrackerAddOpen, partyTrackerDraftKind, partyTrackerDraftName, partyTrackersEditOpen, collapsedPartySections,
     tradeLocationId, tradeContractAddOpen,
-    journalEditOpen, graphFilter, helpOpen, settingsMenuOpen, settingsTab, rulesetsSubTab, aboutOpen,
+    journalEditOpen, graphFilter, graphLens, helpOpen, settingsMenuOpen, settingsTab, rulesetsSubTab, aboutOpen,
     galleryFilter, galleryTagFilters, galleryTagListOpen, galleryUploadDraft,
     battlemapPlacingIcon, battlemapCamera,
     hexcrawlPlacingIcon, hexcrawlPaletteMenu, battlemapSpan, hexcrawlCamera, hexcrawlSelectedHex, hexcrawlRange, hexcrawlRiverStart, hexcrawlRoadStart,

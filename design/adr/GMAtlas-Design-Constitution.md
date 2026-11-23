@@ -285,9 +285,17 @@ The main modules by area (54 files in `src/domain/`):
   Location state bands, and the effect of a Faction Turn move on a place)
   and `factionSessions.js` (the session-start relationship roll and the
   "While you were away" digest), with content in `data/territory.js` and
-  `data/factionHooks.js` (design/adr/playable-content.md). Modes and
-  scheduling (F7) and the advanced options (F8) are unbuilt
-  (design/FACTION-ROADMAP.md).
+  `data/factionHooks.js` (design/adr/playable-content.md). F7 adds:
+  - each faction's own Mode, Freeze all, and a paused faction's queued
+    triggers;
+  - immediate reaction runs after quick actions;
+  - "Campaign ruleset" resolution as the SWN engine's `swnContest`;
+  - workflow steps named Faction Events;
+  - the Five Leagues named enemy;
+  - `factionLens.js`, the Graph's Factions lens and health check
+    (design/adr/faction-modes-scheduling.md).
+
+  The advanced options (F8) are unbuilt (design/FACTION-ROADMAP.md).
 - **Economy & jobs**: `trade.js` (Merchant Rules Lens pricing + contracts),
   `missions.js`, `enhancements.js` (Strain/capacity augmentation),
   `expeditions.js`.
@@ -398,6 +406,16 @@ actually present on disk). Two non-game data files sit beside them:
     presses each, its state bands, and each faction's assets;
   - faction pages gain a Hooks section; faction and Location wiki pages
     and the Location peek show territory and state.
+
+  Since F7:
+  - Settings › Factions adds React at once to the party and Freeze all;
+  - a faction's Turn controls set its own Mode;
+  - the Graph drawer switches between Everything and a Factions lens,
+    with a health check;
+  - Five Leagues' Enemy Threat and Enemy Plans steps show the named
+    enemy's plan;
+  - Classic SWN Step and Full Round show only where Classic SWN data
+    exists.
 - **`src/ui/portal/index.js`** — the portal surface (rule 4): the Help
   centre at `#/help`, shown instead of the campaign, in its own layout
   and stylesheet (`styles/portal.css`, sharing only `tokens.css`).

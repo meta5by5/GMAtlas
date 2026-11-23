@@ -14931,3 +14931,151 @@ test('Factions F6: older campaigns gain the new records without losing any', () 
   const round = JSON.parse(JSON.stringify(p.campaign));
   assert.equal(F6H.findHook(round, 'fhk_old').promotedTo.id, p.createdId, 'stable ids across export and import');
 });
+
+// ---- Factions F7: modes and scheduling — per-faction Mode, freeze-all,
+// reactions, the large-run preview, the SWN contest, pacing, workflow
+// steps, the Five Leagues enemy, and the Graph's Factions lens.
+import * as F7L from '../src/domain/factionLens.js';
+import { swnContest as f7SwnContest } from '../src/domain/factionTurnEngine.js';
+
+test('Factions F7: a faction’s own Mode overrides the campaign’s', () => {
+  const { h, ids } = f3World();
+  let c = F3.setFactionSetting(h.c, 'mode', 'passive');
+  const guildIn = (camp) => F3.proposeFactionTurn(camp, { seed: 3 }).considered.find((x) => x.factionId === ids.guild);
+  assert.match(guildIn(c).skip, /Passive mode/, 'Passive: no trigger, no move');
+  c = F1.setFactionProfile(c, ids.guild, 'modeOverride', 'standard');
+  assert.equal(guildIn(c).acting, true, 'its own Standard Mode lets it act');
+  c = F1.setFactionProfile(F3.setFactionSetting(c, 'mode', 'standard'), ids.guild, 'modeOverride', 'passive');
+  assert.match(guildIn(c).skip, /Passive mode, its own setting/);
+});
+
+test('Factions F7: Freeze all stops every move and keeps events queued', () => {
+  const { h, ids } = f3World();
+  let c = F2.recordGmEvent(h.c, { title: 'The Guild is insulted', actorId: ids.cult, towardId: ids.guild, stanceDelta: -1 }).campaign;
+  c = F3.setFactionSetting(c, 'frozen', true);
+  const run = F3.proposeFactionTurn(c, { seed: 1 });
+  assert.equal(run.actions.length, 0);
+  assert.ok(run.considered.every((x) => x.skip === 'all factions are frozen'));
+  assert.deepEqual(run.triggerIds, [], 'it answers no trigger');
+  assert.match(F3.factionTurnDue(c).reason, /frozen/);
+  assert.equal(F3.reactsImmediately(c, ids.guild), false);
+  c = F3.setFactionSetting(c, 'frozen', false);
+  assert.equal(F3.pendingTriggers(c).length, 1, 'the event still waits');
+  assert.ok(F3.proposeFactionTurn(c, { seed: 1 }).actions.length > 0);
+});
+
+test('Factions F7: a paused faction doesn’t act, and events that name it wait for it', () => {
+  const { h, ids } = f3World();
+  let c = F1.setFactionProfile(h.c, ids.guild, 'paused', true);
+  c = F2.recordGmEvent(c, { title: 'The Choir burns a Guild warehouse', actorId: ids.cult, towardId: ids.guild, stanceDelta: -1 }).campaign;
+  c = F3.startFactionTurn(c, { seed: 2 }).campaign;
+  const run = F3.previewRun(c);
+  assert.ok(!run.actions.some((a) => a.factionId === ids.guild));
+  c = F3.commitFactionRun(c, run.id).campaign;
+  const t = F3.pendingTriggers(c).find((x) => /warehouse/.test(x.summary));
+  assert.ok(t, 'the trigger is queued, not answered');
+  c = F1.setFactionProfile(c, ids.guild, 'paused', false);
+  const guild = F3.proposeFactionTurn(c, { seed: 2 }).considered.find((x) => x.factionId === ids.guild);
+  assert.ok(guild.reasons.some((r) => /warehouse/.test(r)), 'once resumed it responds to it');
+});
+
+test('Factions F7: a quick action gets an immediate reaction within the turn', () => {
+  const { h, ids } = f3World();
+  const turn0 = F1.currentFactionTurn(h.c);
+  let c = F2.recordQuickAction(h.c, ids.cult, 'hurt').campaign;
+  assert.equal(F3.reactsImmediately(c, ids.cult), true);
+  const r = F3.reactToPlayerAction(c, [ids.cult], { seed: 5 });
+  assert.equal(r.skipped, '');
+  c = r.campaign;
+  const run = c.factions.runs.find((x) => x.id === r.runId);
+  assert.ok(run.reaction && run.actions.length >= 1 && run.actions.every((a) => a.factionId === ids.cult), 'only the faction it touched');
+  if (!r.autoCommitted) c = F3.commitFactionRun(c, r.runId).campaign;
+  assert.equal(F1.currentFactionTurn(c), turn0, 'the faction clock doesn’t move');
+  const evs = c.factions.events.filter((e) => e.runId === r.runId);
+  assert.ok(evs.length && evs.every((e) => e.turn === turn0));
+  assert.ok(!F3.pendingTriggers(c).some((t) => t.kind === 'player-action'), 'the quick action is answered');
+  // Passive, reactions off, or a preview already waiting: no reaction.
+  assert.equal(F3.reactToPlayerAction(F3.setFactionSetting(c, 'mode', 'passive'), [ids.cult]).runId, '');
+  assert.equal(F3.reactToPlayerAction(F3.setFactionSetting(c, 'reactions', false), [ids.cult]).runId, '');
+  const waiting = F3.startFactionTurn(c, { seed: 9 }).campaign;
+  assert.match(F3.reactToPlayerAction(waiting, [ids.cult]).skipped, /preview is already waiting/);
+});
+
+test('Factions F7: a large run is always previewed, however quiet', () => {
+  const { h } = f3World();
+  const act = { resolution: { band: 'partial' }, impact: 'low' };
+  assert.equal(F3.runIsQuiet(h.c, { actions: [act, act] }), true);
+  assert.equal(F3.runIsQuiet(h.c, { actions: [act, act, act, act, act] }), false, 'five moves: previewed');
+});
+
+test('Factions F7: Campaign ruleset style resolves with the SWN faction contest', () => {
+  const { h, ids } = f3World();
+  let c = F0.updateEntity(h.c, ids.guild, { force: 5 });
+  c = F0.updateEntity(c, ids.cult, { force: 2 });
+  const tens = () => 0.95; // every d10 rolls 10
+  const r = F3.resolveAction(c, F0.getEntity(c, ids.guild), F3.familyDef('attack'), { kind: 'faction', id: ids.cult }, { style: 'ruleset', rng: tens });
+  assert.deepEqual([r.roll.attack, r.roll.defense, r.roll.margin], [15, 12, 3]);
+  assert.equal(r.band, 'cost', 'a margin of 3 is a success with cost');
+  assert.ok(r.factors.some((f) => /SWN contest: Force 5/.test(f)));
+  const tie = F3.resolveAction(F0.updateEntity(c, ids.cult, { force: 5 }), F0.getEntity(c, ids.guild), F3.familyDef('attack'), { kind: 'faction', id: ids.cult }, { style: 'ruleset', rng: tens });
+  assert.equal(tie.band, 'partial', 'a tie lands blows both ways');
+  assert.deepEqual(f7SwnContest(4, 1, () => 0).margin, 3, 'the engine’s own contest');
+  // A whole run under the style: every action carries an SWN roll.
+  const run = F3.proposeFactionTurn(F3.setFactionSetting(c, 'resolution', 'ruleset'), { seed: 4 });
+  assert.ok(run.actions.length && run.actions.every((a) => a.resolution.roll && Number.isFinite(a.resolution.roll.margin)));
+});
+
+test('Factions F7: the older Encounter pacing is read once into the trigger', () => {
+  // A document from before the Faction Turn stored no value of its own.
+  const stored = f0Default();
+  delete stored.factions;
+  stored.settings.factionPacing = { scenesPerRound: 5, scenesSinceLastRound: 1 };
+  const old = JSON.parse(JSON.stringify(stored));
+  F0S.adoptFactionPacing(old, stored);
+  assert.equal(F3.factionSettings(old).trigger.everyEncounters, 5);
+  assert.deepEqual(old.settings.factionPacing, { scenesPerRound: 5, scenesSinceLastRound: 1 }, 'the old setting is kept');
+  // Once stored, it is never read again.
+  const saved = JSON.parse(JSON.stringify(old));
+  saved.settings.factionPacing.scenesPerRound = 8;
+  const again = JSON.parse(JSON.stringify(saved));
+  F0S.adoptFactionPacing(again, saved);
+  assert.equal(F3.factionSettings(again).trigger.everyEncounters, 5, 'only once');
+  const chosen = f0Default();
+  chosen.factions.settings.trigger.everyEncounters = 4;
+  chosen.settings.factionPacing = { scenesPerRound: 6 };
+  F0S.adoptFactionPacing(chosen, JSON.parse(JSON.stringify(chosen)));
+  assert.equal(F3.factionSettings(chosen).trigger.everyEncounters, 4, 'a value the GM chose is kept');
+});
+
+test('Factions F7: workflow steps that move the factions, and the Five Leagues enemy', () => {
+  assert.equal(F3.isFactionTurnStep('fl10'), true);
+  assert.equal(F3.isFactionTurnStep({ id: 'custom1', text: 'Faction Events: the powers move' }), true);
+  assert.equal(F3.isFactionTurnStep({ id: 'custom2', text: 'Roll', action: 'factionTurn' }), true);
+  assert.equal(F3.isFactionTurnStep({ id: 'ms1', text: 'Upkeep and repairs' }), false);
+  const { h, ids } = f3World();
+  assert.equal(F3.enemyFactionProject(h.c), null);
+  const c = F3.setFactionSetting(h.c, 'enemyFactionId', ids.guild);
+  const ep = F3.enemyFactionProject(c);
+  assert.equal(ep.faction.id, ids.guild);
+  assert.equal(ep.objective.title, 'Corner the salt trade');
+  assert.ok(ep.thread && ep.thread.segments > 0, 'its project clock');
+  assert.equal(F3.factionSettings(F3.setFactionSetting(c, 'enemyFactionId', 'nope')).enemyFactionId, '', 'only a faction');
+});
+
+test('Factions F7: the Graph’s Factions lens and its health check', () => {
+  const { c: c0, ids } = f6Meridian();
+  let c = F0.addRelationship(c0, ids.helios, ids.miners, 'rival', 'rival_of');
+  const g = F7L.factionLensGraph(c);
+  const role = (id) => (g.nodes.find((n) => n.id === id) || {}).role;
+  assert.deepEqual([role(ids.helios), role(ids.face), role(ids.port)], ['faction', 'face', 'turf']);
+  const e = g.edges.find((x) => [x.a, x.b].sort().join() === [ids.helios, ids.miners].sort().join());
+  assert.deepEqual([e.kind, e.stance, e.weight], ['hostile', -2, 2]);
+  assert.ok(g.nodes.some((n) => n.id === ids.drift), 'an isolated faction is still drawn');
+  const issues = F7L.factionHealthCheck(c);
+  const of = (id) => issues.filter((i) => i.factionId === id).map((i) => i.kind).sort();
+  assert.deepEqual(of(ids.drift), ['isolated', 'no-face', 'no-objective', 'no-turf']);
+  assert.ok(issues.every((i) => i.fix && i.fix.action && i.fix.label));
+  c = F1.setFactionProfile(c, ids.miners, 'lifeStatus', 'fallen');
+  assert.ok(F7L.factionHealthCheck(c).some((i) => i.factionId === ids.helios && i.kind === 'stale-edge' && /fallen/.test(i.text)), 'a link to a fallen faction is stale');
+  assert.ok(!F7L.factionHealthCheck(c).some((i) => i.factionId === ids.miners), 'fallen factions are left out');
+});

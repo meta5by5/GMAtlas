@@ -41,7 +41,9 @@ resolution curve) is data in `src/data/factionActions.js`.
   - **GMAtlas:** 2d6 on its own seven-band curve.
   - **Oracle:** a d100 yes/no with the likelihood set by the modifier.
   - **GM decides:** the band is left empty until the GM picks it.
-  - **Campaign ruleset:** stands in with GMAtlas style until F7 wraps SWN.
+  - **Campaign ruleset (SWN):** the SWN faction engine's contest
+    (`swnContest`), whose margin picks the band
+    (design/adr/faction-modes-scheduling.md).
   An unrated capability counts as band 2, so a faction with no ratings
   still resolves, at the narrative level (SRS 14.3).
 - **Effects** are one pure mutator per action and band:
@@ -75,10 +77,14 @@ resolution curve) is data in `src/data/factionActions.js`.
 - `abandon` gives up the active objective. `split` and `merge` are recorded
   as critical events with an open-thread hook but change no records. F5
   adds their ripple bundles.
-- The classic SWN turn engine (`factionTurnEngine.js`) is untouched and
-  stays under History › Classic SWN turn. Its `commitFactionTurn` export is
-  why the new commit is named `commitFactionRun`: the bundler puts both in
-  shell.js's scope.
-- The workflow steps that offer **Run Faction Turn** inline are listed by id
-  in `FACTION_TURN_STEPS`. No turn-step list was edited, so saved step
-  progress (which is index-based) doesn't move.
+- The classic SWN turn engine (`factionTurnEngine.js`) keeps its own
+  behaviour and tests. Its roster, missions and log stay under History ›
+  Classic SWN turn; its Step and Full Round controls show only for a
+  campaign that already has Classic SWN assets, events or drafts (F7). Its
+  `commitFactionTurn` export is why the new commit is named
+  `commitFactionRun`: the bundler puts both in shell.js's scope.
+- The workflow steps that offer **Run Faction Turn** inline are the ids in
+  `FACTION_TURN_STEPS`, any step marked `action: 'factionTurn'`, and any
+  step named "Faction Events" or "Faction Turn" (`isFactionTurnStep`, F7).
+  No turn-step list was edited, so saved step progress (which is
+  index-based) doesn't move.

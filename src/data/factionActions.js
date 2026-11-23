@@ -9,7 +9,7 @@
 export const FACTION_MODES = [
   { id: 'passive', label: 'Passive', help: 'Only factions a trigger fired for act, and only to suggest. Nothing moves on its own.' },
   { id: 'standard', label: 'Standard', help: 'Relevant factions act each turn and routine activity resolves itself.' },
-  { id: 'advanced', label: 'Advanced', help: 'More factions act, with no cap on loud moves. Assets and territory arrive in a later phase.' },
+  { id: 'advanced', label: 'Advanced', help: 'More factions act, with no cap on loud moves, and the Assets & Territory tab is always shown.' },
 ];
 export const FACTION_PRESSURES = [
   { id: 'calm', label: 'Calm', help: 'Fewer loud moves; factions prefer quiet methods.' },
@@ -18,7 +18,7 @@ export const FACTION_PRESSURES = [
 ];
 export const RESOLUTION_STYLES = [
   { id: 'gmatlas', label: 'GMAtlas', help: 'Capability against opposition, adjusted, then 2d6 on a seven-band curve.' },
-  { id: 'ruleset', label: 'Campaign ruleset', help: 'The campaign’s own faction rules decide the band. Until those are wrapped (a later phase), GMAtlas style stands in.' },
+  { id: 'ruleset', label: 'Campaign ruleset (SWN)', help: 'The SWN faction engine’s contest decides the band: 1d10 + the faction’s Force, Cunning or Wealth against 1d10 + the defender’s.' },
   { id: 'oracle', label: 'Oracle', help: 'A yes/no oracle roll with a likelihood set by the same factors.' },
   { id: 'gm', label: 'GM decides', help: 'You pick each action’s band in the preview.' },
 ];
@@ -184,6 +184,32 @@ export const CANDIDATES_MAX = 5;
 export const PROPAGATION_DEPTH = 2;
 /** Runs kept in the campaign; older ones are trimmed. */
 export const RUNS_KEPT = 12;
+/** A run with more actions than this is always previewed, even when every
+ *  move is routine (B4.7 "a preview before a large run"). */
+export const LARGE_RUN_ACTIONS = 4;
+
+/** The Campaign ruleset style (F7) wraps the SWN faction engine's contest:
+ *  1d10 + the actor's attribute against 1d10 + the defender's. Each
+ *  capability maps to the SWN attribute that drives it, and the margin
+ *  (attack − defense) to a band: the first row whose `min` it reaches. A
+ *  tie is SWN's "both sides land a blow", read as a partial success. */
+export const SWN_CAPABILITY_STATS = {
+  force: 'force', resilience: 'force',
+  cunning: 'cunning', influence: 'cunning',
+  wealth: 'wealth', logistics: 'wealth', diplomacy: 'wealth',
+};
+export const SWN_CONTEST_BANDS = [
+  { min: 5, band: 'decisive' },
+  { min: 2, band: 'cost' },
+  { min: 0, band: 'partial' },
+  { min: -1, band: 'stalemate' },
+  { min: -4, band: 'setback' },
+  { min: -7, band: 'failure' },
+  { min: -Infinity, band: 'catastrophic' },
+];
+/** Against the party, the task itself or an unheld place, the defense is
+ *  this flat attribute. */
+export const SWN_DEFAULT_DEFENSE = 3;
 
 /** Campaign-turn workflow steps where the world's other powers move, so the
  *  Navigator's workflow card offers ▶ Run Faction Turn inline (B4.7). Step
