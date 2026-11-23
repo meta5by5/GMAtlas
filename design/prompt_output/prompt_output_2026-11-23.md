@@ -148,4 +148,40 @@ continue with f7
 
 #### Response
 
-Both suites pass on `server`. Committing the merge and deploying to dev.
+F7 (Modes and scheduling) is built and committed on `main` (933cc25). It's merged into `server` and deployed to dev, which now serves v0.118.0. Nothing is pushed.
+
+**What you can do now**
+- **A faction's own Mode:** each faction can be Passive, Standard or Advanced regardless of the campaign setting. You set it under Turn controls on its page.
+- **Freeze all factions** (Settings › Factions): nothing moves, by turn or reaction, until you turn it off. Events recorded meanwhile wait for the next turn.
+  - **Paused factions:** events that name a paused faction now also wait for it, instead of being answered without it.
+- **Immediate reactions:** after a quick action such as Helped, Hurt or Betrayed, the faction it touched responds at once in Standard and Advanced. This happens within the current turn, so the turn counter doesn't advance.
+  - A quiet response applies itself; anything bigger waits in the turn preview.
+  - You can turn it off in Settings › Factions.
+- **Large turns:** a Faction Turn with more than four moves is always shown as a preview first, even when every move is routine.
+- **SWN resolution:** "Campaign ruleset (SWN)" now really uses the SWN faction contest. It rolls 1d10 + Force, Cunning or Wealth against the defender's 1d10 + attribute, and the margin decides the outcome.
+- **Workflows:** any campaign-turn step you name "Faction Events" or "Faction Turn" offers ▶ Run Faction Turn. The old Encounter pacing setting carries over into "every N Encounters" once.
+- **Five Leagues:** the Enemy Threat and Enemy Plans steps let you pick the enemy faction, then show its plan's progress with Advance.
+- **Graph:**
+  - **Factions view:** factions, their faces and their places. Lines show stance with a glyph and number, and get thicker the more strongly it's felt.
+  - **Health check:** lists isolated factions, missing faces, places or plans, and out-of-date links, each with a button to fix it.
+
+**Testing:**
+- **Tests:** all pass. There are 961 on `main` (9 new) and 972 on `server`, plus the 43 server tests.
+- **Simulated-browser checks:** a new check covering every new control, including a reload, passes with no console errors.
+  - Two older faction checks counted events exactly. They now turn reactions off, because a reaction adds its own events.
+  - The other failing checks are the same server-only ones that already failed on `main`.
+
+**Where I departed from the roadmap**
+- **Classic SWN Step and Full Round** are retired only in campaigns that never used Classic SWN data. Campaigns that did keep them, because the new SWN roll doesn't cover SWN's asset-by-asset moves, such as buying an asset or attacking with a named one.
+- **No new workflow steps:** I didn't add a step to the built-in turn-step lists. Naming a step "Faction Events" is enough, so saved step progress doesn't shift.
+- **Five Leagues trackers:** the enemy link shows and advances the enemy's plan, but it doesn't write the party's Enemy Threat or Enemy Plans trackers.
+
+The design is in [faction-modes-scheduling.md](design/adr/faction-modes-scheduling.md). Today's prompt/response copy is committed (f69f887). Only F8 remains: the optional advanced features.
+
+### 6. Prompt (16:47)
+
+continue with f8
+
+#### Response
+
+Dev serves v0.119.0 with the F8 code. Last step: back to `main` to refresh and commit today's prompt/response copy.
