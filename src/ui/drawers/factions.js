@@ -31,6 +31,9 @@ import { OUTCOME_BANDS, FACTION_MODES, FACTION_PRESSURES, RESOLUTION_STYLES, INV
 import { policyFor } from '../../domain/factionChanges.js';
 import { reviewQueue, reviewBriefs, deferredReviews, factionAttention, reviewActorName } from '../../domain/factionReview.js';
 import { attentionBadge } from '../attentionBadge.js';
+import { tensionPairs, conflictPressureTrack, conflictMoveResult, conflictAsks, livingFactions } from '../../domain/conflictEngine.js';
+import { CONFLICT_MOVES, FACTION_FATES, TENSION_PROPOSE_AT, TENSION_MAX } from '../../data/factionFates.js';
+import { CONFLICT_RESOLUTION_PATHS } from '../../data/conflictLadder.js';
 
 const esc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -48,7 +51,8 @@ export function factionsPanelTabs(doc) {
   tabs.push({ id: 'factions', label: `Factions (${factions.length})` });
   if (factions.length >= 2) tabs.push({ id: 'web', label: 'Web' });
   if (factionsState(doc).objectives.length) tabs.push({ id: 'plans', label: 'Plans' });
-  if (listEntities(doc, ['faction-conflict']).length) tabs.push({ id: 'conflicts', label: 'Conflicts' });
+  const nConf = listEntities(doc, ['faction-conflict']).filter((c) => c.conflictStatus !== 'resolved').length;
+  if (nConf || livingFactions(doc).length >= 2 || listEntities(doc, ['faction-conflict']).length) tabs.push({ id: 'conflicts', label: nConf ? `Conflicts (${nConf})` : 'Conflicts' });
   tabs.push({ id: 'history', label: 'History' });
   return tabs;
 }
@@ -289,6 +293,7 @@ function overviewHtml(doc) {
       <button type="button" class="btn ghost sm" data-fx-tab="review">${esc(verb('review'))}</button></div>`).join('')) : ''}
     ${likely.length ? section('Likely next', likely.map((a) => `<div class="fx-row small">${impactChip(a.impact)} <button type="button" class="entity-chip" data-entity-peek="${esc(a.factionId)}">${esc((getEntity(doc, a.factionId) || {}).name || 'A faction')}</button> ${esc(a.label)}
       <div class="dim small">because: ${esc(a.reasons.slice(0, 3).join(' · ') || 'it has a plan')}</div></div>`).join('')) : ''}
+    ${brewing(doc, 3, 4).length ? section('Brewing', brewing(doc, 3, 4).map((t) => brewingRow(doc, t)).join('')) : ''}
     ${conflicts.length ? section('Escalating', conflicts.slice(0, 4).map((c) => `<div class="fx-row">⚔ <button type="button" class="entity-chip" data-entity-peek="${esc(c.id)}">${esc(c.name || 'Unnamed conflict')}</button>
       <span class="dim small">${esc((CONFLICT_STAGES[(c.stage || 1) - 1] || {}).label || '')} (${c.stage || 1}/${CONFLICT_MAX_STAGE})</span></div>`).join('')) : ''}
     ${plans.length ? section('Plans in motion', plans.slice(0, 5).map((o) => `<div class="fx-row">
@@ -334,6 +339,7 @@ function directoryHtml(doc, ui) {
       <div class="dim small">${esc([p.factionType, p.drive && `Drive: ${p.drive}`, p.motivation].filter(Boolean).join(' · ') || 'No profile yet')}</div>
       ${obj ? `<div class="small">${esc(obj.title)} <span class="dim">${esc(progressText(obj.thread))}</span></div>` : ''}
       ${p.muted || p.paused || p.excluded ? `<div class="dim small">${[p.muted && 'muted', p.paused && 'paused', p.excluded && 'excluded'].filter(Boolean).join(' · ')}</div>` : ''}
+      ${lifeNote(doc, p)}
     </div>`;
   }).join('');
   return `<div class="fx-dir-head"><input type="search" class="fx-search" data-fx-search value="${esc(ui.factionsSearch || '')}" placeholder="Search factions…" aria-label="Search factions">
@@ -417,18 +423,86 @@ function plansHtml(doc) {
   }).join('') || '<p class="dim small">No objectives yet.</p>';
 }
 
+// --------------------------------------------------------------------------
+// Conflicts (F5): Brewing tension, the ladder, pressure, moves and asks.
+
+function lifeNote(doc, p) {
+  if (p.lifeStatus === 'fallen') return '<div class="small fx-life">✝ Fallen: takes no turns; its history is kept</div>';
+  if (p.lifeStatus === 'merged') return `<div class="small fx-life">⇥ Merged into ${esc((getEntity(doc, p.mergedIntoId) || {}).name || 'another faction')}</div>`;
+  if (p.splinterOfId) return `<div class="dim small">Splinter of ${esc((getEntity(doc, p.splinterOfId) || {}).name || 'another faction')}</div>`;
+  return '';
+}
+
+function brewing(doc, n, min) {
+  return tensionPairs(doc, { min }).filter((t) => !t.hasConflict && !t.suppressed).slice(0, n);
+}
+
+function brewingRow(doc, t) {
+  const name = (id) => (getEntity(doc, id) || {}).name || 'A faction';
+  const hot = t.score >= TENSION_PROPOSE_AT;
+  return `<div class="fx-row small fx-brew">
+    <b>${esc(name(t.aId))} ⇄ ${esc(name(t.bId))}</b>
+    <span class="fx-tension${hot ? ' hot' : ''}" title="Tension ${t.score} of ${TENSION_MAX}">${hot ? '◆' : '◇'} tension ${esc(String(t.score))}/${TENSION_MAX}</span>
+    ${t.pending ? '<span class="chip sm">proposed, in Review</span>' : `<button type="button" class="btn ghost sm" data-fx-conflict-open="${esc(t.aId)}::${esc(t.bId)}" title="Open a Conflict between them now">⚔ Open a Conflict</button>`}
+    <div class="dim small">${esc(t.reasons.map((r) => r.text).join(' · '))}</div>
+  </div>`;
+}
+
+function pressureClock(doc, c) {
+  const t = conflictPressureTrack(doc, c.id);
+  const filled = t ? t.filled : 0; const segs = t ? t.segments : 4;
+  return `<div class="fx-pressure small"><span>Pressure</span>
+    <span class="fx-pips" aria-label="Pressure ${filled} of ${segs}">${Array.from({ length: segs }, (_, i) => `<span class="${i < filled ? 'on' : ''}"></span>`).join('')}</span>
+    <button type="button" class="btn ghost sm" data-fx-pressure="${esc(c.id)}::-1" ${filled ? '' : 'disabled'} aria-label="Ease pressure">−</button>
+    <button type="button" class="btn ghost sm" data-fx-pressure="${esc(c.id)}::1" ${c.conflictStatus === 'active' ? '' : 'disabled'} aria-label="Raise pressure" title="When the clock fills, the next stage is proposed in Review">＋</button></div>`;
+}
+
+function askRows(doc, c) {
+  const name = (id) => (getEntity(doc, id) || {}).name || 'A faction';
+  const asks = conflictAsks(doc, c.id);
+  if (!asks.length) return '';
+  const taken = asks.some((a) => a.status === 'accepted' || a.status === 'settled' || a.status === 'failed');
+  return `<div class="fx-asks"><div class="dim small">Asks of the party</div>${asks.map((a) => {
+    let ctl = `<span class="chip sm">${esc(a.status)}</span>`;
+    if (a.status === 'offered' && !taken) ctl = `<button type="button" class="btn ghost sm" data-fx-ask="${esc(a.id)}::accept" title="Take this side: +1 with them, −1 with the other once it settles">Take this side</button><button type="button" class="btn ghost sm" data-fx-ask="${esc(a.id)}::decline">Decline</button>`;
+    if (a.status === 'accepted') ctl = `<span class="dim">pending: ${a.pending.map((p) => `${p.delta > 0 ? '+' : ''}${p.delta} ${esc(name(p.fromId))}`).join(', ')}</span>
+      <button type="button" class="btn ghost sm" data-fx-ask-settle="${esc(a.id)}::settled">Came through</button><button type="button" class="btn ghost sm" data-fx-ask-settle="${esc(a.id)}::failed">Fell short</button>`;
+    return `<div class="fx-row small">${esc(name(a.factionId))} asks for help against ${esc(a.againstIds.map(name).join(', '))} ${ctl}</div>`;
+  }).join('')}</div>`;
+}
+
+function conflictCard(doc, c) {
+  const stage = c.stage || 1;
+  const sides = (c.sides || []).map((sd) => getEntity(doc, sd.factionId)).filter(Boolean);
+  const parent = c.parentConflictId ? getEntity(doc, c.parentConflictId) : null;
+  const moves = CONFLICT_MOVES.filter((m) => m.id !== 'resolve' && conflictMoveResult(c, m.id));
+  const canResolve = !!conflictMoveResult(c, 'resolve');
+  return `<div class="fx-card fx-conflict-card">
+    <div class="fx-card-head"><button type="button" class="fx-card-name" data-entity-peek="${esc(c.id)}">${esc(c.name || 'Unnamed conflict')}</button>
+      <span class="dim small">${esc((CONFLICT_STAGES[stage - 1] || {}).label || '')} (${stage}/${CONFLICT_MAX_STAGE}) · ${esc(c.conflictStatus || 'active')}${c.resolutionPath ? ` · ${esc((CONFLICT_RESOLUTION_PATHS.find((p) => p.id === c.resolutionPath) || {}).label || '')}` : ''}</span></div>
+    ${parent ? `<div class="dim small">Branch of <button type="button" class="entity-chip" data-entity-peek="${esc(parent.id)}">${esc(parent.name || 'a Conflict')}</button></div>` : ''}
+    <div class="fx-ladder-mini" aria-label="Stage ${stage} of ${CONFLICT_MAX_STAGE}">${CONFLICT_STAGES.map((s) => `<span class="${s.n <= stage ? 'on' : ''}" title="${s.n}. ${esc(s.label)}"></span>`).join('')}</div>
+    ${c.conflictStatus === 'resolved' ? '' : pressureClock(doc, c)}
+    ${c.stakes ? `<div class="small">Stakes: ${esc(c.stakes)}</div>` : ''}
+    ${sides.length ? `<div class="entity-chips">${sides.map((f) => factionStanceChip(doc, f)).join('')}</div>` : ''}
+    ${askRows(doc, c)}
+    <div class="action-bar fx-conflict-moves">
+      ${moves.map((m) => `<button type="button" class="btn ghost sm" data-fx-conflict-move="${esc(c.id)}::${m.id}" title="${esc(m.help)}">${esc(m.label)}</button>`).join('')}
+      ${canResolve ? `<select data-fx-conflict-resolve="${esc(c.id)}" aria-label="Resolve"><option value="">Resolve ▾</option>${CONFLICT_RESOLUTION_PATHS.map((p) => `<option value="${p.id}">${esc(p.label)}</option>`).join('')}</select>` : ''}
+      ${c.conflictStatus !== 'resolved' && sides.length >= 2 ? `<button type="button" class="btn ghost sm" data-fx-conflict-branch="${esc(c.id)}" title="Open a related Conflict: a new front">Branch</button>` : ''}
+    </div>
+  </div>`;
+}
+
 function conflictsHtml(doc) {
-  return listEntities(doc, ['faction-conflict']).map((c) => {
-    const stage = c.stage || 1;
-    const sides = (c.sides || []).map((sd) => getEntity(doc, sd.factionId)).filter(Boolean);
-    return `<div class="fx-card">
-      <div class="fx-card-head"><button type="button" class="fx-card-name" data-entity-peek="${esc(c.id)}">${esc(c.name || 'Unnamed conflict')}</button>
-        <span class="dim small">${esc((CONFLICT_STAGES[stage - 1] || {}).label || '')} (${stage}/${CONFLICT_MAX_STAGE}) · ${esc(c.conflictStatus || 'active')}</span></div>
-      <div class="fx-ladder-mini" aria-label="Stage ${stage} of ${CONFLICT_MAX_STAGE}">${CONFLICT_STAGES.map((s) => `<span class="${s.n <= stage ? 'on' : ''}"></span>`).join('')}</div>
-      ${c.stakes ? `<div class="small">Stakes: ${esc(c.stakes)}</div>` : ''}
-      ${sides.length ? `<div class="entity-chips">${sides.map((f) => factionStanceChip(doc, f)).join('')}</div>` : ''}
-    </div>`;
-  }).join('');
+  const all = listEntities(doc, ['faction-conflict']);
+  const live = all.filter((c) => c.conflictStatus !== 'resolved').sort((a, b) => (b.stage || 1) - (a.stage || 1));
+  const done = all.filter((c) => c.conflictStatus === 'resolved');
+  const brew = brewing(doc, 6, 3);
+  return `<p class="dim small">Every move is recorded in History and can be undone. A full pressure clock proposes the next stage; tension of ${TENSION_PROPOSE_AT} or more lets a Faction Turn propose a new Conflict. Both wait in Review.</p>
+    ${live.map((c) => conflictCard(doc, c)).join('') || '<p class="dim small">No active Conflicts.</p>'}
+    ${brew.length ? `<section class="fx-ov-section"><h4>Brewing</h4>${brew.map((t) => brewingRow(doc, t)).join('')}</section>` : ''}
+    ${done.length ? `<details class="fx-run-idle"><summary class="small">Resolved (${done.length})</summary>${done.map((c) => conflictCard(doc, c)).join('')}</details>` : ''}`;
 }
 
 // --------------------------------------------------------------------------
@@ -525,9 +599,24 @@ function detailSectionBody(doc, f, key) {
     const chk = (k, label, hint) => `<label class="fx-method" title="${esc(hint)}"><input type="checkbox" data-fx-flag="${esc(id)}::${k}" ${p[k] ? 'checked' : ''}> ${esc(label)}</label>`;
     return `<label class="fx-field fx-field-sm"><span>On stage</span><select data-fx-profile="${esc(id)}::stage">
         ${[['auto', 'Automatic'], ['on', 'On stage'], ['off', 'Off stage']].map(([v, l]) => `<option value="${v}" ${p.stage === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      <div class="fx-methods">${chk('paused', 'Paused', 'Takes no turns until unpaused')}${chk('excluded', 'Excluded from automatic turns', 'Acts only when you run it by hand')}${chk('muted', 'Muted', 'Acts, but its routine moves stay out of the digest')}</div>`;
+      <div class="fx-methods">${chk('paused', 'Paused', 'Takes no turns until unpaused')}${chk('excluded', 'Excluded from automatic turns', 'Acts only when you run it by hand')}${chk('muted', 'Muted', 'Acts, but its routine moves stay out of the digest')}</div>
+      ${fateControls(doc, f, p)}`;
   }
   return '';
+}
+
+/** Collapse, split or merge (F5): each is proposed as a critical decision
+ *  in Review, with its ripple bundle listed there before anything changes. */
+function fateControls(doc, f, p) {
+  if (p.lifeStatus !== 'active') return lifeNote(doc, p);
+  const others = livingFactions(doc).filter((o) => o.id !== f.id);
+  const help = (id) => esc((FACTION_FATES.find((x) => x.id === id) || {}).help || '');
+  return `<div class="fx-fates"><div class="dim small">Fate (each waits in Review as a critical decision)</div>
+    <div class="action-bar">
+      <button type="button" class="btn ghost sm" data-fx-fate="collapse::${esc(f.id)}" title="${help('collapse')}">✝ Collapse…</button>
+      <button type="button" class="btn ghost sm" data-fx-fate="split::${esc(f.id)}" title="${help('split')}">⑂ Split…</button>
+      ${others.length ? `<select data-fx-fate-merge="${esc(f.id)}" aria-label="Merge into" title="${help('merge')}"><option value="">⇥ Merge into…</option>${others.map((o) => `<option value="${esc(o.id)}">${esc(o.name || 'Unnamed')}</option>`).join('')}</select>` : ''}
+    </div></div>`;
 }
 
 function detailHtml(doc, f, ui) {

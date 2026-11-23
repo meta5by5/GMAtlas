@@ -493,6 +493,31 @@ Deviations:
 - **Exit:** no major change can alter records silently (SRS phase 4).
 
 ### F5: Conflicts
+*Built 2026-11-23.* `domain/conflictEngine.js`, `domain/factionFates.js`,
+`data/factionFates.js` and `data/retaliation.js`
+(design/adr/conflicts-and-fates.md); 11 tests and a smoke run.
+
+What F5 delivers:
+- tension with reasons, and Conflicts proposed for review at 6 or more
+  (or opened by the GM from Brewing);
+- each Conflict's pressure clock, which proposes the next stage when it
+  fills;
+- ladder moves (escalate, skip, de-escalate, pause, resume, resolve
+  along a path, reignite) and branches, all as undoable events;
+- asks, with the cost of taking a side held until it settles;
+- collapse, split and merge as critical proposals with their ripple
+  bundles;
+- retaliation that is eligible only under B4.8.5's conditions, in
+  proportion, in character, varied and warned first, built from
+  fingerprinted original tables.
+
+Deviations:
+- **Reignite** returns a Conflict to Interference (stage 2) rather than
+  its last stage.
+- **An ask that fell short** keeps only the cost of having taken a side.
+- **A collapse's assets** get one Hook for the GM to decide (captured,
+  transferred or lost) rather than a proposed transfer each.
+
 - **Conflict entities:** `faction-conflict` with the full fields
   (B4.8.1), the seven-stage ladder, and pressure Threads.
 - **Movement on the ladder:** de-escalate, pause, branch and reignite.

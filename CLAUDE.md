@@ -120,14 +120,14 @@ src/
     store.js       the ONLY persistence access (IndexedDB); pubsub via subscribe()
     migrate.js     legacy key absorption, lossless
     buildInfo.js   hand-maintained phase/version/changelog (Settings → Build)
-  data/            65 files — every game-content catalog (oracle tables x3 genre
+  data/            67 files — every game-content catalog (oracle tables x3 genre
                    packs, genre pack registry, rulesets, statblock/gear templates,
                    gear catalog, Rules Constitution provider registry, two
                    interchangeable faction content catalogs, trade economy/
                    commodities/biomes, UWP tables, suggestion lenses, enhancement
                    types, battlemap icons, Reference Library manifest). All content
                    is data — no ruleset vocabulary belongs in src/domain/.
-  domain/          67 files, pure/DOM-free, covered by tests/domain.test.js.
+  domain/          69 files, pure/DOM-free, covered by tests/domain.test.js.
                    session.js/context.js/scenes.js/copilot.js/recap.js orchestrate
                    the WHO/WHERE/WHAT/WHY/HOW model and Co-Pilot; oracles.js is the
                    roll engine; entities.js/statblocks.js/threads.js/graph.js/
@@ -138,7 +138,9 @@ src/
                    F0), factionProfile.js its profile/standing/generator (F1),
                    factionChanges.js its events/change sets/undo (F2) and
                    factionTurn.js the Faction Turn pipeline and runs (F3),
-                   factionReview.js the Review Queue and attention (F4); trade.js/missions.js/
+                   factionReview.js the Review Queue and attention (F4),
+                   conflictEngine.js/factionFates.js Conflicts in motion and
+                   collapse/split/merge (F5); trade.js/missions.js/
                    enhancements.js/expeditions.js are economy & jobs;
                    documents.js/guide.js/mechanicsIndex.js/toc.js/worldbuilding.js/
                    hostileLocations.js are content & reference; party.js/colony.js/
@@ -177,7 +179,7 @@ styles/
   cockpit.css      layout + component styles (campaign surface)
   portal.css       portal surface layout (shares tokens.css only)
 tests/
-  domain.test.js   907 tests — domain modules, incl. sync-merge convergence
+  domain.test.js   918 tests — domain modules, incl. sync-merge convergence
   migrate.test.js  27 tests — legacy-key absorption + round-trip
 scripts/
   build.js         zero-dependency bundler (see below) — re-run after any src/ edit;

@@ -271,8 +271,14 @@ The main modules by area (54 files in `src/domain/`):
   Modify, Reject (optionally suppressing the proposal), Defer, Resolve
   manually and Convert to hook decide them, and only Accept changes
   records. `factionAttention` feeds the one attention badge
-  (design/adr/faction-review-queue.md). The rest of the Factions design
-  is unbuilt (design/FACTION-ROADMAP.md).
+  (design/adr/faction-review-queue.md). F5 adds `conflictEngine.js`:
+  tension between factions, which proposes Conflicts at 6 or more; each
+  Conflict's pressure clock; ladder moves and branches as events; and
+  asks. It also adds `factionFates.js`: collapse, split and merge, each a
+  critical proposal with its ripple bundle. Retaliation against the party
+  follows B4.8.5, built from `data/retaliation.js`
+  (design/adr/conflicts-and-fates.md). The rest of the Factions design is
+  unbuilt (design/FACTION-ROADMAP.md).
 - **Economy & jobs**: `trade.js` (Merchant Rules Lens pricing + contracts),
   `missions.js`, `enhancements.js` (Strain/capacity augmentation),
   `expeditions.js`.
@@ -366,6 +372,13 @@ actually present on disk). Two non-game data files sit beside them:
     lists suppressed proposals;
   - `src/ui/attentionBadge.js` is the generic badge, shown on the
     right-nav Factions button and the Navigator card.
+
+  Since F5:
+  - the Conflicts tab holds each Conflict's card (ladder, pressure clock,
+    moves, asks), Brewing tension and the resolved list;
+  - the Overview shows Brewing;
+  - a faction page's Turn controls propose Collapse, Split or Merge, and
+    fallen and merged factions are marked as such.
 - **`src/ui/portal/index.js`** — the portal surface (rule 4): the Help
   centre at `#/help`, shown instead of the campaign, in its own layout
   and stylesheet (`styles/portal.css`, sharing only `tokens.css`).

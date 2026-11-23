@@ -59,4 +59,4 @@ Continue the processing for "For logging, I don't want to change any of the log 
 
 #### Response
 
-Your email address appears in one day file. These files will be committed to a repo that lives on GitHub, so I'll have the script replace email addresses with `<email>`. Nothing else is altered.
+All 945 tests pass. Before committing, I'll refresh the daily prompt and response copy so it includes this turn's prompt, then commit F5 on `main`.

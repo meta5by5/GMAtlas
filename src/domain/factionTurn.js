@@ -31,6 +31,11 @@ import {
   PROPAGATION_DEPTH, RUNS_KEPT, INVOLVEMENT, IMPACT_RULES, APPROVAL_POLICIES,
 } from '../data/factionActions.js';
 import { IMPACT_LEVELS } from '../data/factionEventKinds.js';
+import {
+  RETALIATION_RULES, RETALIATION_FAMILIES, RETALIATION_MOVES, RETALIATION_TARGETS, RETALIATION_CHANNELS,
+  RETALIATION_TWISTS, RETALIATION_SIGNS,
+} from '../data/retaliation.js';
+import { conflictsBetween, bumpConflictPressure, proposeConflictsForRun, proposeFullPressureEscalations, livingFactions } from './conflictEngine.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -138,9 +143,20 @@ function activeObjective(campaign, factionId) {
   return list[0] || null;
 }
 
+/** Retaliation events by a faction (or any, with no id) that actually
+ *  struck: applied or waiting for review, warnings left out. */
+function retaliationStrikes(campaign, factionId = '') {
+  const f = factionsState(campaign);
+  const trig = new Map(f.triggers.map((t) => [t.id, t]));
+  return f.events.filter((e) => e.action && e.action.verb === 'retaliate' && (trig.get(e.triggerId) || {}).kind === 'faction-turn'
+    && (e.status === 'applied' || (e.review && e.review.state === 'pending'))
+    && (!factionId || e.action.actorId === factionId)
+    && !(e.explain && e.explain.retaliation && e.explain.retaliation.phase === 'warning'));
+}
+
 function wrongsAgainst(campaign, f, turn) {
   const p = factionProfile(f);
-  const answered = new Set(turnEvents(campaign).filter((e) => e.action.actorId === f.id && e.action.verb === 'retaliate').flatMap((e) => (e.action.targetIds || []).map((t) => `${t}@${e.turn}`)));
+  const answered = new Set(retaliationStrikes(campaign, f.id).flatMap((e) => (e.action.targetIds || []).map((t) => `${t}@${e.turn}`)));
   const out = [];
   for (const m of p.memories) {
     if (!['grievance', 'betrayal', 'defeat'].includes(m.kind) || !m.aboutId) continue;
@@ -160,6 +176,7 @@ function wrongsAgainst(campaign, f, turn) {
 export function factionRelevance(campaign, f, { triggers, mode, others } = {}) {
   const p = factionProfile(f);
   const w = RELEVANCE_WEIGHTS[mode] || RELEVANCE_WEIGHTS.standard;
+  if (p.lifeStatus !== 'active') return { score: 0, reasons: [], parts: [], skip: p.lifeStatus === 'merged' ? 'merged into another faction' : 'fallen' };
   if (p.paused) return { score: 0, reasons: [], parts: [], skip: 'paused' };
   if (p.muted) return { score: 0, reasons: [], parts: [], skip: 'muted' };
   if (p.excluded) return { score: 0, reasons: [], parts: [], skip: 'excluded from automatic turns' };
@@ -285,12 +302,12 @@ function scoreFamily(fam, p, ctx) {
 /** The candidate actions for one faction, best first (3–5, SRS 7.3). */
 export function candidateActions(campaign, f, { pressure = 'steady', rng = Math.random, facs, settings } = {}) {
   const p = factionProfile(f);
-  const list = facs || listEntities(campaign, ['faction']);
+  const list = facs || livingFactions(campaign);
   const turn = currentFactionTurn(campaign);
   const ctx = factionTargets(campaign, f, list);
   ctx.pressure = pressure;
   ctx.retaliation = !settings || settings.retaliation !== false;
-  ctx.wrong = wrongsAgainst(campaign, f, turn)[0] || null;
+  ctx.wrong = eligibleWrong(campaign, f, wrongsAgainst(campaign, f, turn), pressure);
   const recent = turnEvents(campaign).filter((e) => e.action.actorId === f.id && (Number(e.turn) || 0) >= turn - 1);
   ctx.recentFamilies = new Set(recent.map((e) => e.action.verb));
   const suppressed = new Set(factionsState(campaign).suppressed.map((x) => x.fingerprint));
@@ -330,6 +347,75 @@ export function candidateActions(campaign, f, { pressure = 'steady', rng = Math.
     family: c.family, target: c.target, score: c.score,
     why: c.parts.slice().sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 3).map((x) => x.t),
   }));
+}
+
+/** The wrong a faction may answer now: against the party only when its
+ *  stance is −2 or worse, its Attention 3 or more and Pressure Steady or
+ *  Dire (B4.8.5); against a faction always. */
+function eligibleWrong(campaign, f, wrongs, pressure) {
+  const R = RETALIATION_RULES;
+  const p = factionProfile(f);
+  const partyOk = stanceOf(campaign, f.id, 'party') <= R.stanceAtMost && p.attention >= R.attentionAtLeast && R.pressures.includes(pressure);
+  return wrongs.find((w) => w.targetId !== 'party' || partyOk) || null;
+}
+
+// ---------------------------------------------------------------------------
+// Retaliation against the party (B4.8.5): in proportion, in character,
+// varied, and warned first. Built from data/retaliation.js.
+
+function pick(list, rng) { return list[Math.floor(rng() * list.length) % list.length]; }
+
+/** Plans a retaliation: a move within one severity band of its cause,
+ *  preferring the faction's own methods; never the family last used
+ *  against the party, and penalizing recent ones; a target, channel and
+ *  twist whose combination hasn't been used in this campaign. */
+export function planRetaliation(campaign, f, wrong, { rng = Math.random } = {}) {
+  const p = factionProfile(f);
+  const cause = Math.max(1, Math.min(3, Number(wrong.severity) || 1));
+  const past = retaliationStrikes(campaign).filter((e) => (e.action.targetIds || []).includes('party') && e.explain && e.explain.retaliation)
+    .sort((a, b) => (b.turn - a.turn) || ((b.seq || 0) - (a.seq || 0)) || String(b.at).localeCompare(String(a.at)));
+  const last = past[0] ? past[0].explain.retaliation.family : '';
+  const recent = new Set(past.slice(0, RETALIATION_RULES.recentWindow).map((e) => e.explain.retaliation.family));
+  const used = new Set(factionsState(campaign).events.map((e) => e.explain && e.explain.retaliation && e.explain.retaliation.combo).filter(Boolean));
+  const scored = RETALIATION_MOVES.filter((m) => Math.abs(m.severity - cause) <= 1 && m.family !== last).map((m) => {
+    let s = 0;
+    if (m.methods.some((x) => p.methods.includes(x))) s += 2;
+    if (m.severity === cause) s += 1;
+    if (recent.has(m.family)) s -= 1.5;
+    return { m, s: s + rng() * 0.5 };
+  }).sort((a, b) => b.s - a.s || a.m.id.localeCompare(b.m.id));
+  const move = scored[0].m;
+  const fam = RETALIATION_FAMILIES.find((x) => x.id === move.family);
+  let combo = null;
+  for (let i = 0; i < 24 && !combo; i += 1) {
+    const target = pick(move.targets, rng); const channel = pick(fam.channels, rng); const twist = Math.floor(rng() * RETALIATION_TWISTS.length);
+    const key = `${move.id}|${target}|${channel}|${twist}`;
+    if (!used.has(key) || i === 23) combo = { target, channel, twist, key };
+  }
+  const tText = RETALIATION_TARGETS.find((t) => t.id === combo.target).text;
+  const cText = RETALIATION_CHANNELS.find((c) => c.id === combo.channel).text;
+  return {
+    family: move.family, moveId: move.id, severity: move.severity, causeSeverity: cause,
+    target: combo.target, channel: combo.channel, twist: RETALIATION_TWISTS[combo.twist], sign: pick(RETALIATION_SIGNS, rng),
+    combo: combo.key, inCharacter: move.methods.some((x) => p.methods.includes(x)),
+    memoryId: wrong.memoryId || '', cause: wrong.text || '',
+    text: `${move.text.replace('{target}', tText)}, ${cText}, ${RETALIATION_TWISTS[combo.twist]}`,
+  };
+}
+
+/** The retaliation an action carries: a warning first on Calm or Steady,
+ *  then the strike the next turn (with the plan the warning announced,
+ *  unless its family has since been used against the party). */
+function retaliationFor(campaign, f, { rng, pressure }) {
+  const turn = currentFactionTurn(campaign);
+  const wrong = eligibleWrong(campaign, f, wrongsAgainst(campaign, f, turn), pressure);
+  if (!wrong || wrong.targetId !== 'party') return null;
+  const warned = factionsState(campaign).events.filter((e) => e.status === 'applied' && e.action && e.action.actorId === f.id && e.explain && e.explain.retaliation
+    && e.explain.retaliation.phase === 'warning' && e.explain.retaliation.memoryId === wrong.memoryId).pop();
+  if (!warned && RETALIATION_RULES.warnOn.includes(pressure)) return { ...planRetaliation(campaign, f, wrong, { rng }), phase: 'warning' };
+  const lastFamily = (retaliationStrikes(campaign).filter((e) => (e.action.targetIds || []).includes('party') && e.explain && e.explain.retaliation).pop() || { explain: { retaliation: {} } }).explain.retaliation.family;
+  const plan = warned && warned.explain.retaliation.family !== lastFamily ? warned.explain.retaliation : planRetaliation(campaign, f, wrong, { rng });
+  return { ...plan, phase: 'strike', warnedBy: warned ? warned.id : '' };
 }
 
 // ---------------------------------------------------------------------------
@@ -402,8 +488,10 @@ function targetName(campaign, target) {
   return (getEntity(campaign, target.id) || {}).name || 'someone';
 }
 
-/** The impact of an action and the rules that raised it (IMPACT_RULES). */
-function impactFor(fam, band, target) {
+/** The impact of an action and the rules that raised it (IMPACT_RULES).
+ *  A retaliation's warning sign is always a brief (moderate). */
+function impactFor(fam, band, target, retaliation) {
+  if (retaliation && retaliation.phase === 'warning') return { impact: 'moderate', why: ['a warning sign, before the blow'] };
   let impact = fam.impact || 'low';
   const why = [];
   for (const r of IMPACT_RULES) {
@@ -429,6 +517,9 @@ function hookFor(campaign, fam, action, band) {
   const actor = (getEntity(campaign, action.factionId) || {}).name || 'A faction';
   const tn = targetName(campaign, action.target);
   const refs = [action.factionId, action.target.kind === 'faction' || action.target.kind === 'location' ? action.target.id : ''].filter(Boolean);
+  const rt = action.retaliation;
+  if (rt && rt.phase === 'warning') return { type: 'rumor', summary: `A sign: ${rt.sign}`, refs, urgency: 'soon' };
+  if (rt) return { type: 'complication', summary: `${actor} ${rt.text}. Because: ${rt.cause || 'an old wrong'}`, refs, urgency: 'urgent' };
   if (action.target.kind === 'party') return { type: 'complication', summary: `${actor} moves against the party: ${action.intent}`, refs, urgency: 'urgent' };
   if (!fam.loud && action.impact === 'low') return null;
   if (['attack', 'blockade', 'threaten', 'expand', 'retaliate'].includes(fam.id)) return { type: 'complication', summary: `${actor} ${fam.verb} ${tn} (${BAND.get(band).label.toLowerCase()})`, refs, urgency: band === 'decisive' ? 'urgent' : 'soon' };
@@ -447,6 +538,12 @@ export function actionMutator(action, band) {
     let x = c;
     const actor = getEntity(x, action.factionId);
     if (!actor) return x;
+    if (action.retaliation && action.retaliation.phase === 'warning') return x;
+    // A hostile success against the other side of a Conflict raises its
+    // pressure one step; nothing else moves the ladder (a failure never does).
+    if (action.target.kind === 'faction' && fam.stance < 0 && SUCCESS_BANDS.includes(band)) {
+      for (const k of conflictsBetween(x, actor.id, action.target.id)) if (k.conflictStatus === 'active') x = bumpConflictPressure(x, k.id, 1);
+    }
     const actorName = actor.name || 'A faction';
     const tgt = action.target;
     const tgtFaction = tgt.kind === 'faction' ? getEntity(x, tgt.id) : null;
@@ -487,6 +584,7 @@ export function actionMutator(action, band) {
 
 function actionTitle(campaign, fam, action) {
   const actor = (getEntity(campaign, action.factionId) || {}).name || 'A faction';
+  if (action.retaliation) return action.retaliation.phase === 'warning' ? `${actor}: a warning sign (${action.retaliation.sign})` : `${actor} ${action.retaliation.text}`;
   if (action.target.kind === 'self') return `${actor} moves to ${action.intent}`;
   return `${actor} ${fam.verb} ${targetName(campaign, action.target)}`;
 }
@@ -512,6 +610,15 @@ function buildAction(campaign, f, cand, { rng, style, candidates, relevance }) {
     loud: !!fam.loud,
     score: cand.score, why: cand.why, candidates, relevance,
   };
+  if (fam.id === 'retaliate' && cand.target.kind === 'party') {
+    action.retaliation = retaliationFor(campaign, f, { rng, pressure: factionSettings(campaign).pressure });
+    if (action.retaliation && action.retaliation.phase === 'warning') {
+      action.intent = 'warn the party before it strikes';
+      action.resolution = { style, band: 'partial', roll: null, mod: 0, factors: ['A warning sign comes a turn before the blow (Pressure is Calm or Steady); no roll'] };
+      return action;
+    }
+    if (action.retaliation) action.intent = `answer "${action.retaliation.cause || 'a wrong'}" in proportion`;
+  }
   action.resolution = resolveAction(campaign, f, fam, cand.target, { style, rng });
   return action;
 }
@@ -519,7 +626,7 @@ function buildAction(campaign, f, cand, { rng, style, candidates, relevance }) {
 function finishAction(campaign, action) {
   const fam = FAMILY.get(action.family);
   const band = action.resolution.band || '';
-  const imp = impactFor(fam, band, action.target);
+  const imp = impactFor(fam, band, action.target, action.retaliation);
   action.impact = imp.impact;
   action.impactWhy = imp.why;
   action.involvement = involvementFor(action.impact);
@@ -548,8 +655,8 @@ export function proposeFactionTurn(campaign, { seed = Date.now(), cause = 'butto
   const budget = RUN_BUDGETS[mode] || RUN_BUDGETS.standard;
   const loudCap = budget.loud[pressure];
   const triggers = pendingTriggers(campaign);
-  const facs = listEntities(campaign, ['faction']);
-  const considered = facs
+  const facs = livingFactions(campaign);
+  const considered = listEntities(campaign, ['faction'])
     .filter((f) => !onlyFactionIds || onlyFactionIds.includes(f.id))
     .map((f) => ({ f, rel: factionRelevance(campaign, f, { triggers, mode, others: facs }) }))
     .sort((a, b) => b.rel.score - a.rel.score || String(a.f.name).localeCompare(String(b.f.name)) || a.f.id.localeCompare(b.f.id));
@@ -650,6 +757,7 @@ function actionExplain(a) {
     reasons: (a.relevance && a.relevance.reasons) || [], why: a.why || [],
     factors: (a.resolution && a.resolution.factors) || [], style: (a.resolution && a.resolution.style) || '',
     impactWhy: a.impactWhy || [], fingerprint: a.fingerprint || '', risk: a.risk, failure: a.failure,
+    retaliation: a.retaliation || null,
   };
 }
 
@@ -673,10 +781,10 @@ export function queueEventFollowOn(campaign, eventId, at = new Date().toISOStrin
   const next = normalizeFactionsState(clone(campaign));
   const f = next.factions;
   const ev = f.events.find((e) => e.id === eventId);
-  if (!ev || !ev.followOn) return next;
-  const run = f.runs.find((r) => r.id === ev.runId) || { id: ev.runId, mode: factionSettings(next).mode };
-  queueFollowOn(f, ev.followOn, run, currentFactionTurn(next), at);
-  delete ev.followOn;
+  if (!ev || (!ev.followOn && !ev.followOns)) return next;
+  const run = f.runs.find((r) => r.id === ev.runId) || { id: ev.runId || `ev_${ev.id}`, mode: factionSettings(next).mode };
+  for (const fo of [ev.followOn, ...(ev.followOns || [])].filter(Boolean)) queueFollowOn(f, { ...fo, eventId: fo.eventId || ev.id }, run, currentFactionTurn(next), at);
+  delete ev.followOn; delete ev.followOns;
   return next;
 }
 
@@ -693,7 +801,9 @@ export function queueEventFollowOn(campaign, eventId, at = new Date().toISOStrin
  *  Follow-on reactions to applied events are queued as triggers for the
  *  next run (depth ≤ 2, within the Mode's follow-on budget); a waiting
  *  event's follow-on is held until it is accepted.
- *  Returns { campaign, eventIds, applied, queued, skipped, conflicts }. */
+ *  Then (F5) tension may propose a Conflict and a full pressure clock the
+ *  next stage, both waiting in the Review Queue (`proposals`).
+ *  Returns { campaign, eventIds, applied, queued, proposals, skipped, conflicts }. */
 export function commitFactionRun(campaign, runId, { skip = [], at = new Date().toISOString(), decision = 'commit' } = {}) {
   let next = normalizeFactionsState(clone(campaign));
   const run = next.factions.runs.find((r) => r.id === runId);
@@ -765,7 +875,15 @@ export function commitFactionRun(campaign, runId, { skip = [], at = new Date().t
   live.status = 'committed'; live.committedAt = at; live.eventIds = eventIds; live.skipped = skipped;
   live.queued = queued; live.autoCommitted = decision === 'auto';
   f.lastProcessed = { ...f.lastProcessed, turn: Math.max(Number(f.lastProcessed.turn) || 0, turn) };
-  return { campaign: next, eventIds, applied, queued, skipped, conflicts };
+  // F5: tension may open a Conflict, and a full pressure clock proposes the
+  // next stage; both wait in the Review Queue.
+  const pc = proposeConflictsForRun(next, { at, turn, runId });
+  const pe = proposeFullPressureEscalations(pc.campaign, { at, turn });
+  next = pe.campaign;
+  const proposals = [...pc.eventIds, ...(pe.proposedEventId ? [pe.proposedEventId] : [])];
+  const live2 = next.factions.runs.find((r) => r.id === runId);
+  if (live2) live2.proposals = proposals;
+  return { campaign: next, eventIds, applied, queued, proposals, skipped, conflicts };
 }
 
 /** The run currently in preview, if any. */

@@ -4021,3 +4021,21 @@ input[type="number"] { -moz-appearance: textfield; }
   .fx-rv-actions .btn, .fx-rv-defer { min-height: 44px; flex: 1 1 40%; }
   .fx-rv-versions { grid-template-columns: 1fr; }
 }
+
+/* Factions F5: Conflicts (pressure clock, Brewing tension, asks) and fates. */
+.fx-conflict-card { display: flex; flex-direction: column; gap: var(--sp-1); }
+.fx-pressure { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; }
+.fx-pips { display: inline-flex; gap: 3px; }
+.fx-pips > span { width: 14px; height: 14px; border: 1px solid var(--border); border-radius: 50%; }
+.fx-pips > span.on { background: var(--accent); border-color: var(--accent); }
+.fx-conflict-moves { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; }
+.fx-conflict-moves select { max-width: 12em; }
+.fx-brew { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: baseline; }
+.fx-brew > .dim { flex-basis: 100%; }
+.fx-tension { font-weight: 600; padding: 0 var(--sp-1); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.fx-tension.hot { border-color: var(--warn); border-width: 2px; }
+.fx-asks { display: flex; flex-direction: column; gap: var(--sp-1); }
+.fx-asks .fx-row { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; }
+.fx-fates { margin-top: var(--sp-2); }
+.fx-fates select { max-width: 14em; }
+.fx-life { font-weight: 600; }

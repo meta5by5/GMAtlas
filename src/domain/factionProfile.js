@@ -34,6 +34,8 @@ const SIZE_IDS = FACTION_SIZES.map((s) => s.id);
 export const FACTION_STAGES = ['auto', 'on', 'off'];
 export const FACTION_MODE_OVERRIDES = ['', 'passive', 'standard', 'advanced'];
 export const ATTENTION_MAX = 9;
+/** A faction's life status (F5): fallen and merged factions take no turns. */
+export const LIFE_STATUS_IDS = ['active', 'fallen', 'merged'];
 
 /** A legacy 0–10 force/cunning/wealth value as a capability band 1–4. */
 function bandFromStat(v) {
@@ -66,6 +68,9 @@ export function factionProfile(e) {
     paused: !!f.paused, excluded: !!f.excluded, muted: !!f.muted,
     modeOverride: FACTION_MODE_OVERRIDES.includes(f.modeOverride) ? f.modeOverride : '',
     memories: Array.isArray(f.memories) ? f.memories.slice() : [],
+    lifeStatus: LIFE_STATUS_IDS.includes(f.lifeStatus) ? f.lifeStatus : 'active',
+    mergedIntoId: typeof f.mergedIntoId === 'string' ? f.mergedIntoId : '',
+    splinterOfId: typeof f.splinterOfId === 'string' ? f.splinterOfId : '',
   };
 }
 
@@ -109,6 +114,8 @@ export function setFactionProfile(campaign, factionId, path, value) {
     if (FACTION_STAGES.includes(value)) e.stage = value;
   } else if (['paused', 'excluded', 'muted'].includes(group) && !key) {
     e[group] = value === true || value === 'true' || value === 'on';
+  } else if (group === 'lifeStatus' && !key) {
+    if (LIFE_STATUS_IDS.includes(value)) e.lifeStatus = value;
   } else if (group === 'modeOverride' && !key) {
     if (FACTION_MODE_OVERRIDES.includes(empty ? '' : value)) e.modeOverride = empty ? '' : value;
   }

@@ -14192,6 +14192,10 @@ test('Factions F3: a wronged faction retaliates against the party with a high-im
   const id = h.mk('faction', 'Iron Wardens');
   let c = F1.addFactionObjective(h.c, id, { title: 'Make the watch answer to it', stake: 'control' });
   for (const [axis, v] of Object.entries({ aggression: 2, compromise: -2 })) c = F1.setFactionProfile(c, id, `behavior.${axis}`, v);
+  // B4.8.5 (F5): it strikes at the party only with Attention 3+ and Pressure
+  // Steady or Dire; Dire skips the warning sign.
+  c = F1.setFactionProfile(c, id, 'attention', 3);
+  c = F3.setFactionSetting(c, 'pressure', 'dire');
   c = F2.recordQuickAction(c, id, 'betrayed').campaign;
   const run = F3.proposeFactionTurn(c, { seed: 11 });
   const a = run.actions.find((x) => x.factionId === id);
@@ -14236,6 +14240,8 @@ function f4Wardens(band = 'decisive') {
   const id = h.mk('faction', 'Iron Wardens');
   let c = F1.addFactionObjective(h.c, id, { title: 'Make the watch answer to it', stake: 'control' });
   for (const [axis, v] of Object.entries({ aggression: 2, compromise: -2 })) c = F1.setFactionProfile(c, id, `behavior.${axis}`, v);
+  c = F1.setFactionProfile(c, id, 'attention', 3);
+  c = F3.setFactionSetting(c, 'pressure', 'dire');
   c = F2.recordQuickAction(c, id, 'betrayed').campaign;
   c = F3.setFactionSetting(c, 'resolution', 'gm');
   c = F3.startFactionTurn(c, { seed: 11 }).campaign;
@@ -14386,7 +14392,7 @@ test('Factions F4: a follow-on reaction is queued for the next run, not run recu
   assert.ok(fos.length >= 1, 'a reaction is queued');
   assert.ok(fos.length <= 3, 'within the Standard follow-on budget');
   // Nothing in this run answers it: every event of the run is a faction-turn event.
-  const evs = c.factions.events.filter((e) => e.runId === run.id);
+  const evs = c.factions.events.filter((e) => e.runId === run.id && e.action.kind === 'faction-turn');
   assert.equal(evs.length, r.eventIds.length, 'no extra events were made');
   assert.ok(fos.every((t) => !t.processedRunId));
   // The next run answers it, with the reason shown.
@@ -14410,4 +14416,277 @@ test('Factions F4: attention states and approval settings', () => {
   assert.equal(s.moderate, 'approve');
   assert.equal(s.low, 'routine', 'an unknown policy is ignored');
   assert.equal(F2.policyFor(c, 'moderate'), 'approve');
+});
+
+// ---- Factions F5: Conflicts (tension, the ladder, pressure, asks), fates
+// (collapse, split, merge) and retaliation (design/FACTION-ROADMAP.md F5).
+import * as F5 from '../src/domain/conflictEngine.js';
+import * as F5F from '../src/domain/factionFates.js';
+
+/** Two factions primed for a Conflict: −2 both ways, the same turf, and
+ *  objectives that collide. */
+function f5Feud() {
+  const { h, ids } = f3World();
+  let c = h.c;
+  const loc = F0.createEntity(c, { type: 'location', name: 'Saltgate' }); c = loc.campaign;
+  c = F0.addRelationship(c, ids.guild, loc.id, 'controls', 'controls');
+  c = F0.addRelationship(c, ids.cult, loc.id, 'claims', 'claims');
+  c = F1.addFactionObjective(c, ids.cult, { title: 'Take Saltgate', stake: 'territory', targetRefs: [loc.id, ids.guild] });
+  return { c, ids, locId: loc.id };
+}
+
+test('Factions F5: tension between two factions proposes a Conflict for review, with asks', () => {
+  const { c: c0, ids } = f5Feud();
+  const t = F5.tensionBetween(c0, ids.guild, ids.cult);
+  assert.ok(t.score >= 6 && t.score <= 10, `tension ${t.score}`);
+  assert.ok(t.reasons.some((r) => /stance/.test(r.text)) && t.reasons.some((r) => /Saltgate/.test(r.text)) && t.reasons.some((r) => /collide/.test(r.text)));
+  assert.ok(F5.tensionBetween(c0, ids.guild, ids.idle).score < 6);
+  // A Faction Turn commit proposes it; it waits as a high-impact decision.
+  let c = F3.startFactionTurn(c0, { seed: 4 }).campaign;
+  const run = F3.previewRun(c);
+  const r = F3.commitFactionRun(c, run.id, { skip: run.actions.map((a) => a.id) });
+  c = r.campaign;
+  const item = F4.reviewQueue(c).find((i) => /A Conflict begins/.test(i.title));
+  assert.ok(item, 'the Conflict waits in the Review Queue');
+  assert.equal(item.impact, 'high');
+  assert.equal(F0.listEntities(c, ['faction-conflict']).length, 0, 'nothing exists until accepted');
+  c = F4.acceptReview(c, item.eventId).campaign;
+  const k = F0.listEntities(c, ['faction-conflict'])[0];
+  assert.ok(k && k.sides.length === 2 && k.stage === 1);
+  assert.ok(F5.conflictPressureTrack(c, k.id), 'it has a pressure clock');
+  const asks = F5.conflictAsks(c, k.id);
+  assert.equal(asks.length, 2);
+  assert.ok(asks.every((a) => a.status === 'offered' && c.factions.hooks.find((h2) => h2.id === a.hookId).status === 'open'), 'each side asks the party, as a Hook');
+  // Another run doesn't propose the same pair again.
+  const again = F3.startFactionTurn(c, { seed: 5 }).campaign;
+  const run2 = F3.previewRun(again);
+  const r2 = F3.commitFactionRun(again, run2.id, { skip: run2.actions.map((a) => a.id) });
+  assert.ok(!F4.reviewQueue(r2.campaign).some((i) => /A Conflict begins/.test(i.title)));
+});
+
+test('Factions F5: rejecting a Conflict with "don’t propose again" keeps it from coming back', () => {
+  const { c: c0 } = f5Feud();
+  let c = F3.startFactionTurn(c0, { seed: 4 }).campaign;
+  let run = F3.previewRun(c);
+  c = F3.commitFactionRun(c, run.id, { skip: run.actions.map((a) => a.id) }).campaign;
+  const item = F4.reviewQueue(c).find((i) => /A Conflict begins/.test(i.title));
+  c = F4.rejectReview(c, item.eventId, { suppress: true });
+  c = F3.startFactionTurn(c, { seed: 6 }).campaign;
+  run = F3.previewRun(c);
+  c = F3.commitFactionRun(c, run.id, { skip: run.actions.map((a) => a.id) }).campaign;
+  assert.ok(!F4.reviewQueue(c).some((i) => /A Conflict begins/.test(i.title)));
+});
+
+test('Factions F5: a Conflict climbs the ladder, reaches a new status quo and can reignite', () => {
+  const { c: c0, ids } = f5Feud();
+  let c = F5.proposeConflict(c0, ids.guild, ids.cult, { waits: false, cause: 'gm' }).campaign;
+  const id = F0.listEntities(c, ['faction-conflict'])[0].id;
+  const stage = () => F0.getEntity(c, id).stage;
+  c = F5.moveConflict(c, id, 'escalate').campaign;
+  assert.equal(stage(), 2);
+  c = F5.moveConflict(c, id, 'deescalate').campaign;
+  assert.equal(stage(), 1, 'it can de-escalate');
+  c = F5.moveConflict(c, id, 'escalate', { to: 3 }).campaign;
+  assert.equal(stage(), 3, 'a minor Conflict may skip a stage');
+  c = F5.moveConflict(c, id, 'pause').campaign;
+  assert.equal(F5.moveConflict(c, id, 'escalate').eventId, '', 'a paused Conflict does not escalate');
+  c = F5.moveConflict(c, id, 'resume').campaign;
+  const res = F5.moveConflict(c, id, 'resolve', { path: 'negotiation' });
+  c = res.campaign;
+  assert.equal(stage(), 7);
+  assert.equal(F0.getEntity(c, id).conflictStatus, 'resolved');
+  assert.equal(F0.getEntity(c, id).resolutionPath, 'negotiation');
+  const re = F5.moveConflict(c, id, 'reignite');
+  c = re.campaign;
+  assert.equal(F0.getEntity(c, id).conflictStatus, 'active');
+  assert.equal(stage(), 2, 'old grievances flare at Interference');
+  // Every move is an undoable event.
+  const u = F2.undoEvent(c, re.eventId);
+  assert.equal(u.conflicts.length, 0);
+  assert.equal(F0.getEntity(u.campaign, id).conflictStatus, 'resolved');
+  // A branch is a child Conflict.
+  const b = F5.branchConflict(c, id, { name: 'The dockside front' });
+  assert.equal(F0.getEntity(b.campaign, b.conflictId).parentConflictId, id);
+});
+
+test('Factions F5: a full pressure clock proposes the next stage', () => {
+  const { c: c0, ids } = f5Feud();
+  let c = F5.proposeConflict(c0, ids.guild, ids.cult, { waits: false, cause: 'gm' }).campaign;
+  const id = F0.listEntities(c, ['faction-conflict'])[0].id;
+  let r;
+  for (let i = 0; i < 4; i += 1) { r = F5.advanceConflictPressure(c, id, 1); c = r.campaign; }
+  assert.ok(r.proposedEventId, 'the full clock proposes Interference');
+  assert.equal(F0.getEntity(c, id).stage, 1, 'nothing moves until accepted');
+  assert.equal(F5.advanceConflictPressure(c, id, 0).proposedEventId, '', 'proposed once');
+  c = F4.acceptReview(c, r.proposedEventId).campaign;
+  assert.equal(F0.getEntity(c, id).stage, 2);
+  assert.equal(F5.conflictPressureTrack(c, id).filled, 0, 'the clock resets');
+});
+
+test('Factions F5: a failed action causes a setback without leaping to war', () => {
+  const { c: c0, ids } = f5Feud();
+  let c = F5.proposeConflict(c0, ids.guild, ids.cult, { waits: false, cause: 'gm' }).campaign;
+  const id = F0.listEntities(c, ['faction-conflict'])[0].id;
+  c = F3.setFactionSetting(c, 'resolution', 'gm');
+  for (const lvl of ['low', 'moderate', 'high']) c = F3.setFactionSetting(c, `approval.${lvl}`, 'brief');
+  c = F3.startFactionTurn(c, { seed: 3 }).campaign;
+  const run = F3.previewRun(c);
+  for (const a of run.actions) c = F3.setRunActionBand(c, run.id, a.id, 'failure');
+  c = F3.commitFactionRun(c, run.id).campaign;
+  assert.equal(F0.getEntity(c, id).stage, 1, 'the stage holds');
+  assert.equal(F5.conflictPressureTrack(c, id).filled, 0, 'a failure adds no pressure');
+  assert.equal(F0.listEntities(c, ['faction-conflict']).length, 1, 'no new Conflict');
+  // A hostile success between the sides adds exactly one step of pressure.
+  let d = F5.proposeConflict(c0, ids.guild, ids.cult, { waits: false, cause: 'gm' }).campaign;
+  d = F3.setFactionSetting(d, 'resolution', 'gm');
+  for (const lvl of ['low', 'moderate', 'high']) d = F3.setFactionSetting(d, `approval.${lvl}`, 'brief');
+  const hostile = (s) => F3.proposeFactionTurn(d, { seed: s }).actions.filter((a) => a.target.kind === 'faction' && [ids.guild, ids.cult].includes(a.target.id) && F3.familyDef(a.family).stance < 0).length;
+  let seed = 1; while (seed < 200 && hostile(seed) !== 1) seed += 1;
+  if (seed < 200) {
+    d = F3.startFactionTurn(d, { seed }).campaign;
+    const run2 = F3.previewRun(d);
+    for (const a of run2.actions) d = F3.setRunActionBand(d, run2.id, a.id, 'decisive');
+    d = F3.commitFactionRun(d, run2.id).campaign;
+    const k = F0.listEntities(d, ['faction-conflict'])[0];
+    assert.equal(k.stage, 1);
+    assert.equal(F5.conflictPressureTrack(d, k.id).filled, 1);
+  }
+});
+
+test('Factions F5: a split keeps the original faction’s history and links the splinter', () => {
+  const { h, ids } = f3World();
+  let c = F2.recordQuickAction(h.c, ids.guild, 'betrayed').campaign;
+  c = F1.addFactionMemory(c, ids.guild, { kind: 'grievance', aboutId: ids.cult, severity: 2, text: 'The salt fire' });
+  const historyBefore = F2.factionEventList(c, { factionId: ids.guild }).length;
+  const memBefore = F1.factionProfile(F0.getEntity(c, ids.guild)).memories.length;
+  const p = F5F.proposeFactionFate(c, 'split', ids.guild, { name: 'Lantern Reform' });
+  c = p.campaign;
+  const item = F4.reviewQueue(c).find((i) => i.eventId === p.eventId);
+  assert.equal(item.impact, 'critical');
+  assert.deepEqual(F4.acceptAllReviews(c).accepted, [], 'never bulk-accepted');
+  assert.ok(!F0.listEntities(c, ['faction']).some((f) => f.name === 'Lantern Reform'), 'nothing happens before Accept');
+  c = F4.acceptReview(c, p.eventId).campaign;
+  const s = F0.listEntities(c, ['faction']).find((f) => f.name === 'Lantern Reform');
+  assert.ok(s);
+  assert.equal(s.splinterOfId, ids.guild);
+  assert.ok(s.relationships.some((r) => r.to === ids.guild && r.type === 'splinter_of'), 'linked to the original');
+  assert.ok(F1.factionProfile(s).memories.length >= 1, 'it inherits some grudges');
+  assert.equal(F1.factionProfile(F0.getEntity(c, ids.guild)).memories.length, memBefore, 'the original keeps its memories');
+  assert.ok(F2.factionEventList(c, { factionId: ids.guild }).length > historyBefore, 'and its history, plus the split');
+  assert.ok(F1.stanceOf(c, s.id, ids.guild) < 0, 'bad blood across the schism');
+  const u = F2.undoEvent(c, p.eventId);
+  assert.equal(u.conflicts.length, 0);
+  assert.ok(!F0.listEntities(u.campaign, ['faction']).some((f) => f.name === 'Lantern Reform'), 'one undo takes it all back');
+});
+
+test('Factions F5: a collapse ripples to allies, enemies and turf; a fallen faction takes no turns', () => {
+  const { c: c0, ids, locId } = f5Feud();
+  let c = F1.changeStanding(c0, { fromId: ids.idle, toId: ids.guild, delta: 2, reason: 'old friends', ripple: false });
+  c = F1.setFactionProfile(c, ids.idle, 'state.stability', 3);
+  const p = F5F.proposeFactionFate(c, 'collapse', ids.guild);
+  c = F4.acceptReview(p.campaign, p.eventId).campaign;
+  const g = F0.getEntity(c, ids.guild);
+  assert.equal(F1.factionProfile(g).lifeStatus, 'fallen');
+  assert.equal(F1.factionProfile(F0.getEntity(c, ids.idle)).state.stability, 2, 'an ally loses support');
+  assert.ok(F1.factionProfile(F0.getEntity(c, ids.idle)).memories.some((m) => m.aboutId === ids.guild));
+  assert.ok(!g.relationships.some((r) => r.to === locId), 'its turf is left');
+  assert.ok(c.factions.hooks.some((x) => x.locationId === locId && x.status === 'open'), 'with a Hook for who takes it');
+  assert.ok(c.factions.triggers.some((t) => t.kind === 'follow-on' && t.refs.includes(ids.cult)), 'its enemy sees an opening next turn');
+  const run = F3.proposeFactionTurn(c, { seed: 2 });
+  assert.equal(run.considered.find((x) => x.factionId === ids.guild).skip, 'fallen');
+});
+
+test('Factions F5: a merger combines stances, turf and faces', () => {
+  const { c: c0, ids, locId } = f5Feud();
+  const x = F0.createEntity(c0, { type: 'faction', name: 'Grey Wardens' }); let c = x.campaign;
+  c = F1.changeStanding(c, { fromId: x.id, toId: ids.idle, delta: 2, reason: 'friends', ripple: false });
+  // Hermits absorb the Guild: Wardens like the Hermits (+2) and not the Guild (0): floor(2/2) = 1.
+  c = F1.changeStanding(c, { fromId: ids.cult, toId: ids.idle, delta: 0.1, reason: 'x', ripple: false });
+  const p = F5F.proposeFactionFate(c, 'merge', ids.guild, { intoId: ids.idle });
+  c = F4.acceptReview(p.campaign, p.eventId).campaign;
+  assert.equal(F1.factionProfile(F0.getEntity(c, ids.guild)).lifeStatus, 'merged');
+  assert.equal(F0.getEntity(c, ids.guild).mergedIntoId, ids.idle);
+  assert.equal(F1.stanceOf(c, x.id, ids.idle), 1, 'an ally of one averages, rounded down');
+  assert.equal(F1.stanceOf(c, ids.cult, ids.idle), -2, 'an enemy of either keeps the worse');
+  assert.ok(F0.getEntity(c, ids.idle).relationships.some((r) => r.to === locId && r.type === 'controls'), 'turf moves over');
+  assert.ok(!F0.getEntity(c, ids.guild).relationships.some((r) => r.to === locId));
+});
+
+/** A faction that has every means of retaliation, ready to strike. */
+function f5Avenger(pressure = 'dire') {
+  const h = f1Campaign();
+  const id = h.mk('faction', 'Night Ledger');
+  let c = F1.addFactionObjective(h.c, id, { title: 'Own the night markets', stake: 'control' });
+  for (const [axis, v] of Object.entries({ aggression: 2, compromise: -2, risk: 1 })) c = F1.setFactionProfile(c, id, `behavior.${axis}`, v);
+  c = F1.setFactionProfile(c, id, 'methods', ['legal', 'trade', 'propaganda', 'espionage', 'intimidation', 'force', 'ritual', 'recruitment', 'sabotage']);
+  c = F1.setFactionProfile(c, id, 'attention', 3);
+  c = F3.setFactionSetting(c, 'pressure', pressure);
+  return { c, id };
+}
+
+test('Factions F5: retaliation stays within one band of its cause and never repeats a family in a row', () => {
+  let { c, id } = f5Avenger('dire');
+  const causes = ['betrayed', 'hurt', 'exposed', 'betrayed', 'hurt', 'exposed', 'betrayed', 'exposed'];
+  const sev = { hurt: 1, exposed: 2, betrayed: 3 };
+  const families = [];
+  causes.forEach((q, i) => {
+    c = F2.recordQuickAction(c, id, q).campaign;
+    c = F3.startFactionTurn(c, { seed: 100 + i, onlyFactionIds: [id] }).campaign;
+    const run = F3.previewRun(c);
+    const a = run.actions.find((x) => x.family === 'retaliate');
+    if (a) {
+      assert.equal(a.retaliation.phase, 'strike', 'Dire: no warning');
+      assert.ok(Math.abs(a.retaliation.severity - sev[q]) <= 1, `severity ${a.retaliation.severity} for a cause of ${sev[q]}`);
+      assert.ok(a.hooks[0].type === 'complication' && a.hooks[0].summary.includes('Because:'), 'it lands as a Hook citing the memory');
+      families.push(a.retaliation.family);
+    }
+    const r = F3.commitFactionRun(c, run.id);
+    c = r.campaign;
+    for (const eid of [...r.queued, ...r.proposals]) c = F4.acceptReview(c, eid).campaign;
+  });
+  assert.ok(families.length >= 3, `retaliated ${families.length} times`);
+  for (let i = 1; i < families.length; i += 1) assert.notEqual(families[i], families[i - 1], `the same family twice in a row: ${families.join(', ')}`);
+  const combos = c.factions.events.map((e) => e.explain && e.explain.retaliation && e.explain.retaliation.combo).filter(Boolean);
+  assert.equal(new Set(combos).size, combos.length, 'no combination repeats');
+});
+
+test('Factions F5: on Steady a retaliation is warned a turn first; ineligible factions only remember', () => {
+  let { c, id } = f5Avenger('steady');
+  c = F2.recordQuickAction(c, id, 'betrayed').campaign;
+  c = F3.startFactionTurn(c, { seed: 7, onlyFactionIds: [id] }).campaign;
+  let run = F3.previewRun(c);
+  const w = run.actions.find((x) => x.family === 'retaliate');
+  assert.ok(w, 'it moves to retaliate');
+  assert.equal(w.retaliation.phase, 'warning');
+  assert.equal(w.impact, 'moderate');
+  assert.equal(w.hooks[0].type, 'rumor');
+  c = F3.commitFactionRun(c, run.id).campaign;
+  c = F3.startFactionTurn(c, { seed: 8, onlyFactionIds: [id] }).campaign;
+  run = F3.previewRun(c);
+  const s = run.actions.find((x) => x.family === 'retaliate');
+  assert.ok(s && s.retaliation.phase === 'strike', 'the blow lands the next turn');
+  assert.equal(s.retaliation.family, w.retaliation.family, 'as the sign foretold');
+  assert.equal(s.impact, 'high');
+  // Calm: not eligible against the party at all.
+  let { c: d, id: did } = f5Avenger('calm');
+  d = F2.recordQuickAction(d, did, 'betrayed').campaign;
+  assert.ok(!F3.proposeFactionTurn(d, { seed: 7, onlyFactionIds: [did] }).actions.some((x) => x.family === 'retaliate'));
+});
+
+test('Factions F5: taking a side holds its costs until the ask settles', () => {
+  const { c: c0, ids } = f5Feud();
+  let c = F5.proposeConflict(c0, ids.guild, ids.cult, { waits: false, cause: 'gm' }).campaign;
+  const k = F0.listEntities(c, ['faction-conflict'])[0];
+  const [ga, ca] = [F5.conflictAsks(c, k.id).find((a) => a.factionId === ids.guild), F5.conflictAsks(c, k.id).find((a) => a.factionId === ids.cult)];
+  const before = [F1.stanceOf(c, ids.guild, 'party'), F1.stanceOf(c, ids.cult, 'party')];
+  c = F5.answerAsk(c, ga.id, 'accept');
+  assert.equal(F5.answerAsk(c, ca.id, 'accept').factions.asks.find((a) => a.id === ca.id).status, 'offered', 'only one side');
+  const pend = F5.conflictAsks(c, k.id).find((a) => a.id === ga.id).pending;
+  assert.deepEqual(pend.map((p) => p.delta), [1, -1]);
+  assert.deepEqual([F1.stanceOf(c, ids.guild, 'party'), F1.stanceOf(c, ids.cult, 'party')], before, 'nothing in the Ledger yet');
+  const s = F5.settleAsk(c, ga.id, 'settled');
+  c = s.campaign;
+  assert.deepEqual([F1.stanceOf(c, ids.guild, 'party'), F1.stanceOf(c, ids.cult, 'party')], [before[0] + 1, before[1] - 1]);
+  assert.equal(c.factions.hooks.find((x) => x.id === ga.hookId).status, 'resolved');
+  assert.deepEqual([F1.stanceOf(F2.undoEvent(c, s.eventId).campaign, ids.guild, 'party')], [before[0]], 'undoable');
 });

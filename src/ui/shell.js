@@ -149,6 +149,8 @@ import { recordQuickAction, recordGmEvent, undoEvent, applyChangeSet, quickActio
 import { startFactionTurn, rerollFactionTurn, discardFactionTurn, commitFactionRun, setRunActionBand, setFactionSetting, previewRun } from '../domain/factionTurn.js';
 import { acceptReview, acceptAllReviews, rejectReview, deferReview, modifyReviewChange, convertReviewToHook, resolveReviewManually, liftSuppression, factionAttention } from '../domain/factionReview.js';
 import { attentionBadge } from './attentionBadge.js';
+import { proposeConflict, moveConflict, advanceConflictPressure, branchConflict, answerAsk, settleAsk } from '../domain/conflictEngine.js';
+import { proposeFactionFate } from '../domain/factionFates.js';
 import {
   setFactionProfile, addFactionMemory, removeFactionMemory, changeStanding, pinStanding, generateFaction, generateStartingTrio,
   addFactionObjective, advanceFactionProject, addFactionFace, removeFactionFace, factionProfile,
@@ -2146,13 +2148,14 @@ function onClick(ev) {
   }
   const fxRunCommit = hit('[data-fx-run-commit]');
   if (fxRunCommit) {
-    let r = { eventIds: [], applied: [], queued: [], conflicts: [] };
+    let r = { eventIds: [], applied: [], queued: [], proposals: [], conflicts: [] };
     store.update((doc) => { r = commitFactionRun(doc, fxRunCommit.dataset.fxRunCommit, { skip: [...runSkip] }); return r.campaign; });
     runSkip = new Set();
-    factionsTab = r.queued.length ? 'review' : 'history';
+    const waiting = r.queued.length + (r.proposals || []).length;
+    factionsTab = waiting ? 'review' : 'history';
     reviewTab = 'needs';
     renderDrawerBody();
-    return toast(`Faction Turn committed: ${r.applied.length} applied${r.queued.length ? `, ${r.queued.length} waiting for your decision in Review` : ''}. Anything applied can be undone from History.`);
+    return toast(`Faction Turn committed: ${r.applied.length} applied${waiting ? `, ${waiting} waiting for your decision in Review` : ''}. Anything applied can be undone from History.`);
   }
   const fxRunReroll = hit('[data-fx-run-reroll]');
   if (fxRunReroll) {
@@ -2168,6 +2171,55 @@ function onClick(ev) {
     return renderDrawerBody();
   }
   if (hit('[data-fx-open-history]')) { factionsTab = 'history'; return openFactionsPanel(''); }
+  // Conflicts (F5): open, pressure, ladder moves, branch, asks; fates.
+  const fxConfOpen = hit('[data-fx-conflict-open]');
+  if (fxConfOpen) {
+    const [a, b] = fxConfOpen.dataset.fxConflictOpen.split('::');
+    store.update((doc) => proposeConflict(doc, a, b, { waits: false, cause: 'gm' }).campaign);
+    renderDrawerBody();
+    return toast('Conflict opened. Each side now asks the party for help (see its card). Undo from History.');
+  }
+  const fxPressure = hit('[data-fx-pressure]');
+  if (fxPressure) {
+    const [id, d] = fxPressure.dataset.fxPressure.split('::');
+    let r = { proposedEventId: '' };
+    store.update((doc) => { r = advanceConflictPressure(doc, id, Number(d)); return r.campaign; });
+    renderDrawerBody();
+    return r.proposedEventId ? toast('The pressure clock is full: the next stage waits for you in Review.') : undefined;
+  }
+  const fxConfMove = hit('[data-fx-conflict-move]');
+  if (fxConfMove) {
+    const [id, move] = fxConfMove.dataset.fxConflictMove.split('::');
+    store.update((doc) => moveConflict(doc, id, move).campaign);
+    return renderDrawerBody();
+  }
+  const fxConfBranch = hit('[data-fx-conflict-branch]');
+  if (fxConfBranch) {
+    store.update((doc) => branchConflict(doc, fxConfBranch.dataset.fxConflictBranch).campaign);
+    renderDrawerBody();
+    return toast('A new front opened as a branch Conflict. Rename it from its page.');
+  }
+  const fxAsk = hit('[data-fx-ask]');
+  if (fxAsk) {
+    const [id, answer] = fxAsk.dataset.fxAsk.split('::');
+    store.update((doc) => answerAsk(doc, id, answer));
+    return renderDrawerBody();
+  }
+  const fxAskSettle = hit('[data-fx-ask-settle]');
+  if (fxAskSettle) {
+    const [id, outcome] = fxAskSettle.dataset.fxAskSettle.split('::');
+    store.update((doc) => settleAsk(doc, id, outcome).campaign);
+    renderDrawerBody();
+    return toast(outcome === 'settled' ? 'Settled: the side you helped warms to the party, the other cools. Undo from History.' : 'Settled: the help fell short, but the other side still remembers you took a side.');
+  }
+  const fxFate = hit('[data-fx-fate]');
+  if (fxFate) {
+    const [kind, id] = fxFate.dataset.fxFate.split('::');
+    store.update((doc) => proposeFactionFate(doc, kind, id).campaign);
+    factionsTab = 'review'; reviewTab = 'needs'; factionsDetailId = '';
+    renderDrawerBody();
+    return toast('Proposed as a critical decision. Check its ripple in Review, then Accept or Reject.');
+  }
   // The Review Queue (F4, U8). Only Accept changes campaign records.
   const fxRvTab = hit('[data-fx-rv-tab]');
   if (fxRvTab) { reviewTab = fxRvTab.dataset.fxRvTab; return renderDrawerBody(); }
@@ -7720,6 +7772,16 @@ function onChange(ev) {
     const id = fxRunKeep.dataset.fxRunKeep;
     if (t.checked) runSkip.delete(id); else runSkip.add(id);
     return renderDrawerBody();
+  }
+  // Conflicts and fates (F5): resolve along a path, merge into a faction.
+  const fxConfResolve = t.closest('[data-fx-conflict-resolve]');
+  if (fxConfResolve && t.value) return store.update((d) => moveConflict(d, fxConfResolve.dataset.fxConflictResolve, 'resolve', { path: t.value }).campaign);
+  const fxFateMerge = t.closest('[data-fx-fate-merge]');
+  if (fxFateMerge && t.value) {
+    store.update((d) => proposeFactionFate(d, 'merge', fxFateMerge.dataset.fxFateMerge, { intoId: t.value }).campaign);
+    factionsTab = 'review'; reviewTab = 'needs'; factionsDetailId = '';
+    renderDrawerBody();
+    return toast('Proposed as a critical decision. Check its ripple in Review, then Accept or Reject.');
   }
   // The Review Queue (F4): partial approval, Modify and Defer.
   const fxRvChange = t.closest('[data-fx-rv-change]');
