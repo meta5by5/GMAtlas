@@ -265,8 +265,14 @@ The main modules by area (54 files in `src/domain/`):
   families, a seeded resolution in one of four styles, and budgets. A
   commit records each kept action as an undoable event and queues
   follow-on triggers for the next run. Its content is all data in
-  `data/factionActions.js` (design/adr/faction-turn-pipeline.md). The rest
-  of the Factions design is unbuilt (design/FACTION-ROADMAP.md).
+  `data/factionActions.js` (design/adr/faction-turn-pipeline.md). F4 adds
+  `factionReview.js`, the Review Queue. A commit applies routine and brief
+  change sets and leaves high-impact and critical ones waiting. Accept,
+  Modify, Reject (optionally suppressing the proposal), Defer, Resolve
+  manually and Convert to hook decide them, and only Accept changes
+  records. `factionAttention` feeds the one attention badge
+  (design/adr/faction-review-queue.md). The rest of the Factions design
+  is unbuilt (design/FACTION-ROADMAP.md).
 - **Economy & jobs**: `trade.js` (Merchant Rules Lens pricing + contracts),
   `missions.js`, `enhancements.js` (Strain/capacity augmentation),
   `expeditions.js`.
@@ -351,6 +357,15 @@ actually present on disk). Two non-game data files sit beside them:
     trigger;
   - the Navigator has a Factions card, and its workflow card offers ▶ Run
     Faction Turn at the steps where enemies move.
+
+  Since F4:
+  - a Review tab holds the decision cards (Needs decision) and what the
+    last turn applied (Briefs);
+  - the Overview opens with Needs you;
+  - Settings › Factions sets the approval policy per impact level and
+    lists suppressed proposals;
+  - `src/ui/attentionBadge.js` is the generic badge, shown on the
+    right-nav Factions button and the Navigator card.
 - **`src/ui/portal/index.js`** — the portal surface (rule 4): the Help
   centre at `#/help`, shown instead of the campaign, in its own layout
   and stylesheet (`styles/portal.css`, sharing only `tokens.css`).

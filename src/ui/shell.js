@@ -147,6 +147,8 @@ import { renderFactionEvents } from './drawers/factionEvents.js';
 import { renderFactionsPanel, entityPeekHtml } from './drawers/factions.js';
 import { recordQuickAction, recordGmEvent, undoEvent, applyChangeSet, quickActionDef } from '../domain/factionChanges.js';
 import { startFactionTurn, rerollFactionTurn, discardFactionTurn, commitFactionRun, setRunActionBand, setFactionSetting, previewRun } from '../domain/factionTurn.js';
+import { acceptReview, acceptAllReviews, rejectReview, deferReview, modifyReviewChange, convertReviewToHook, resolveReviewManually, liftSuppression, factionAttention } from '../domain/factionReview.js';
+import { attentionBadge } from './attentionBadge.js';
 import {
   setFactionProfile, addFactionMemory, removeFactionMemory, changeStanding, pinStanding, generateFaction, generateStartingTrio,
   addFactionObjective, advanceFactionProject, addFactionFace, removeFactionFace, factionProfile,
@@ -1384,7 +1386,12 @@ let factionsHistFilter = {};
 let factionsRecordOpen = false;
 // The Faction Turn preview (F3): actions the GM unticked, and critical ones ticked.
 let runSkip = new Set();
-let runInclude = new Set();
+// The Review Queue (F4): unticked changes ('eventId::changeId'), the
+// Needs decision / Briefs sub-tab, and which card is in Modify or Reject.
+let reviewSkip = new Set();
+let reviewTab = 'needs';
+let reviewModifyId = '';
+let reviewRejectId = '';
 // The Factions directory's filters (U14).
 let factionsFilter = {};
 // The Timeline's filters (FACTION-ROADMAP U7): which kinds show, and one
@@ -2124,34 +2131,92 @@ function onClick(ev) {
   }
   // The Faction Turn (F3): propose, review, commit, reroll, discard.
   if (hit('[data-fx-turn-start]')) {
-    runSkip = new Set(); runInclude = new Set();
-    store.update((doc) => startFactionTurn(doc, { seed: Date.now() >>> 0, cause: 'button' }).campaign);
-    factionsTab = 'turn'; factionsDetailId = '';
+    runSkip = new Set();
+    let s = { autoCommitted: false, eventIds: [] };
+    store.update((doc) => { s = startFactionTurn(doc, { seed: Date.now() >>> 0, cause: 'button', autoApply: true }); return s.campaign; });
+    factionsDetailId = '';
+    if (s.autoCommitted) {
+      // A quiet turn applies itself (Auto-apply quiet moves): zero taps.
+      factionsTab = 'review'; reviewTab = 'briefs';
+      openFactionsPanel('');
+      return toast(`Quiet Faction Turn applied: ${s.eventIds.length} routine move${s.eventIds.length === 1 ? '' : 's'}. Undo any of it from Briefs or History.`);
+    }
+    factionsTab = 'turn';
     return openFactionsPanel('');
   }
   const fxRunCommit = hit('[data-fx-run-commit]');
   if (fxRunCommit) {
-    let r = { eventIds: [], conflicts: [] };
-    store.update((doc) => { r = commitFactionRun(doc, fxRunCommit.dataset.fxRunCommit, { skip: [...runSkip], include: [...runInclude] }); return r.campaign; });
-    runSkip = new Set(); runInclude = new Set();
-    factionsTab = 'history';
+    let r = { eventIds: [], applied: [], queued: [], conflicts: [] };
+    store.update((doc) => { r = commitFactionRun(doc, fxRunCommit.dataset.fxRunCommit, { skip: [...runSkip] }); return r.campaign; });
+    runSkip = new Set();
+    factionsTab = r.queued.length ? 'review' : 'history';
+    reviewTab = 'needs';
     renderDrawerBody();
-    return toast(r.conflicts.length ? `Committed ${r.eventIds.length}; some changes conflicted with edits made since. See History.` : `Faction Turn committed: ${r.eventIds.length} event${r.eventIds.length === 1 ? '' : 's'}. Each can be undone from History.`);
+    return toast(`Faction Turn committed: ${r.applied.length} applied${r.queued.length ? `, ${r.queued.length} waiting for your decision in Review` : ''}. Anything applied can be undone from History.`);
   }
   const fxRunReroll = hit('[data-fx-run-reroll]');
   if (fxRunReroll) {
-    runSkip = new Set(); runInclude = new Set();
+    runSkip = new Set();
     store.update((doc) => rerollFactionTurn(doc, fxRunReroll.dataset.fxRunReroll, { seed: Date.now() >>> 0 }).campaign);
     return renderDrawerBody();
   }
   const fxRunDiscard = hit('[data-fx-run-discard]');
   if (fxRunDiscard) {
-    runSkip = new Set(); runInclude = new Set();
+    runSkip = new Set();
     store.update((doc) => discardFactionTurn(doc, fxRunDiscard.dataset.fxRunDiscard));
     factionsTab = 'overview';
     return renderDrawerBody();
   }
   if (hit('[data-fx-open-history]')) { factionsTab = 'history'; return openFactionsPanel(''); }
+  // The Review Queue (F4, U8). Only Accept changes campaign records.
+  const fxRvTab = hit('[data-fx-rv-tab]');
+  if (fxRvTab) { reviewTab = fxRvTab.dataset.fxRvTab; return renderDrawerBody(); }
+  if (hit('[data-fx-open-review]')) { factionsTab = 'review'; reviewTab = 'needs'; factionsDetailId = ''; return openFactionsPanel(''); }
+  const fxRvAccept = hit('[data-fx-rv-accept]') || hit('[data-fx-rv-force]');
+  if (fxRvAccept) {
+    const id = fxRvAccept.dataset.fxRvAccept || fxRvAccept.dataset.fxRvForce;
+    const skip = [...reviewSkip].filter((k) => k.startsWith(`${id}::`)).map((k) => k.slice(id.length + 2));
+    let r = { accepted: false, conflicts: [] };
+    store.update((doc) => { r = acceptReview(doc, id, { skip, forceAll: !!fxRvAccept.dataset.fxRvForce }); return r.campaign; });
+    reviewSkip = new Set([...reviewSkip].filter((k) => !k.startsWith(`${id}::`)));
+    if (reviewModifyId === id) reviewModifyId = '';
+    renderDrawerBody();
+    return toast(r.accepted ? 'Accepted and applied. Undo it from History if needed.' : 'Not applied: something it changes was edited since it was proposed. Both versions are shown on the card.');
+  }
+  if (hit('[data-fx-rv-accept-all]')) {
+    let r = { accepted: [], left: [] };
+    store.update((doc) => { r = acceptAllReviews(doc); return r.campaign; });
+    renderDrawerBody();
+    return toast(`Accepted ${r.accepted.length}.${r.left.length ? ` ${r.left.length} still need${r.left.length === 1 ? 's' : ''} your own decision (critical, or changed since proposed).` : ''}`);
+  }
+  const fxRvModify = hit('[data-fx-rv-modify-toggle]');
+  if (fxRvModify) { reviewModifyId = reviewModifyId === fxRvModify.dataset.fxRvModifyToggle ? '' : fxRvModify.dataset.fxRvModifyToggle; return renderDrawerBody(); }
+  const fxRvRejectOpen = hit('[data-fx-rv-reject-open]');
+  if (fxRvRejectOpen) {
+    reviewRejectId = fxRvRejectOpen.dataset.fxRvRejectOpen;
+    renderDrawerBody();
+    const input = root.querySelector(`[data-fx-rv-reason="${CSS.escape(reviewRejectId)}"]`);
+    if (input) input.focus();
+    return;
+  }
+  if (hit('[data-fx-rv-reject-cancel]')) { reviewRejectId = ''; return renderDrawerBody(); }
+  const fxRvReject = hit('[data-fx-rv-reject-confirm]');
+  if (fxRvReject) {
+    const id = fxRvReject.dataset.fxRvRejectConfirm;
+    const card = fxRvReject.closest('[data-fx-rv-card]');
+    const reason = card && card.querySelector('[data-fx-rv-reason]') ? card.querySelector('[data-fx-rv-reason]').value : '';
+    const suppress = !!(card && card.querySelector('[data-fx-rv-suppress]') && card.querySelector('[data-fx-rv-suppress]').checked);
+    store.update((doc) => rejectReview(doc, id, { reason, suppress }));
+    reviewRejectId = '';
+    renderDrawerBody();
+    return toast(suppress ? 'Rejected. It won’t be proposed again (lift that in Settings › Factions).' : 'Rejected. Nothing changed.');
+  }
+  const fxRvManual = hit('[data-fx-rv-manual]');
+  if (fxRvManual) { store.update((doc) => resolveReviewManually(doc, fxRvManual.dataset.fxRvManual)); renderDrawerBody(); return toast('Marked as resolved at the table. Nothing was applied.'); }
+  const fxRvHook = hit('[data-fx-rv-hook]');
+  if (fxRvHook) { store.update((doc) => convertReviewToHook(doc, fxRvHook.dataset.fxRvHook)); renderDrawerBody(); return toast('Kept as a Hook. Nothing was applied.'); }
+  const fxLift = hit('[data-fx-lift-suppress]');
+  if (fxLift) return store.update((doc) => liftSuppression(doc, fxLift.dataset.fxLiftSuppress));
   if (hit('[data-fx-filter-clear]')) { factionsFilter = {}; return renderDrawerBody(); }
   if (hit('[data-fx-open-turn]')) { factionsTab = 'turn'; factionsDetailId = ''; return openFactionsPanel(''); }
   if (hit('[data-fx-record-open]')) { factionsRecordOpen = !factionsRecordOpen; return renderDrawerBody(); }
@@ -6945,6 +7010,14 @@ async function performFieldRoll(f, label) {
 // open Universal Search from anywhere, matching the convention comparable
 // tools already use for a search/command action.
 function onKeydown(ev) {
+  // The Review Queue's shortcuts (U8), only with a decision card focused and
+  // not while typing: A accept, M modify, R reject, D defer.
+  const rvCard = ev.target.closest && ev.target.closest('[data-fx-rv-card]');
+  if (rvCard && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !ev.target.closest('input, textarea, select, [contenteditable="true"]')) {
+    const sel = { a: '[data-fx-rv-accept]', m: '[data-fx-rv-modify-toggle]', r: '[data-fx-rv-reject-open]', d: '[data-fx-rv-defer]' }[ev.key.toLowerCase()];
+    const btn = sel && rvCard.querySelector(sel);
+    if (btn) { ev.preventDefault(); if (btn.tagName === 'SELECT') btn.focus(); else btn.click(); return; }
+  }
   // The title row's name input: Enter saves, Escape cancels.
   if (entityNameEditing && ev.target.matches && ev.target.matches('input.drawer-title-name') && (ev.key === 'Enter' || ev.key === 'Escape')) {
     ev.preventDefault();
@@ -7645,11 +7718,27 @@ function onChange(ev) {
   const fxRunKeep = t.closest('[data-fx-run-keep]');
   if (fxRunKeep) {
     const id = fxRunKeep.dataset.fxRunKeep;
-    const run = previewRun(store.get());
-    const a = run && run.actions.find((x) => x.id === id);
-    if (a && a.impact === 'critical') { if (t.checked) runInclude.add(id); else runInclude.delete(id); }
-    else if (t.checked) runSkip.delete(id); else runSkip.add(id);
+    if (t.checked) runSkip.delete(id); else runSkip.add(id);
     return renderDrawerBody();
+  }
+  // The Review Queue (F4): partial approval, Modify and Defer.
+  const fxRvChange = t.closest('[data-fx-rv-change]');
+  if (fxRvChange) {
+    const key = fxRvChange.dataset.fxRvChange;
+    if (t.checked) reviewSkip.delete(key); else reviewSkip.add(key);
+    return renderDrawerBody();
+  }
+  const fxRvValue = t.closest('[data-fx-rv-value]');
+  if (fxRvValue) {
+    const [eventId, changeId] = fxRvValue.dataset.fxRvValue.split('::');
+    return store.update((d) => modifyReviewChange(d, eventId, changeId, t.value));
+  }
+  const fxRvDefer = t.closest('[data-fx-rv-defer]');
+  if (fxRvDefer && t.value) {
+    const [until, triggerKind] = t.value.split(':');
+    store.update((d) => deferReview(d, fxRvDefer.dataset.fxRvDefer, { until, triggerKind: triggerKind || '' }));
+    renderDrawerBody();
+    return toast('Deferred. It returns to the queue when that comes round.');
   }
   const fxRunBand = t.closest('[data-fx-run-band]');
   if (fxRunBand && t.value) {
@@ -11039,7 +11128,9 @@ function render() {
     // data-drawer-open every other tile below uses.
     if (id === 'faction-events') {
       const d = drawerMeta('faction-events');
-      return `<button data-toggle-faction-events aria-expanded="${openDrawers.includes('faction-events')}" title="${factionEventsDockedInWhere ? 'Factions — the event log is docked in the WHERE tab' : 'Factions — overview, directory, web, plans and history'}"><span class="glyph">${d.glyph}</span><b>${d.label}</b>${factionEventsDockedInWhere ? ' <span class="dim small">(in WHERE)</span>' : ''}</button>`;
+      // U4: the one attention badge, with the pending-decision count.
+      const att = doc ? factionAttention(doc) : null;
+      return `<button data-toggle-faction-events aria-expanded="${openDrawers.includes('faction-events')}" title="${factionEventsDockedInWhere ? 'Factions — the event log is docked in the WHERE tab' : `Factions — overview, directory, web, plans and history${att && att.reason ? ` · ${escapeHtml(att.reason)}` : ''}`}"><span class="glyph">${d.glyph}</span><b>${d.label}</b>${attentionBadge(att, { compact: true })}${factionEventsDockedInWhere ? ' <span class="dim small">(in WHERE)</span>' : ''}</button>`;
     }
     const d = drawerMeta(id);
     if (!d) return '';
@@ -12932,7 +13023,8 @@ function hasPendingAdvisorDecision(doc) {
 function factionsPanelUi() {
   return {
     factionsTab, factionsDetailId, factionsSearch, factionsWebPair, factionsOpenSections, factionsClassicOpen,
-    factionsHistFilter, factionsRecordOpen, runSkip, runInclude, factionsFilter,
+    factionsHistFilter, factionsRecordOpen, runSkip, factionsFilter,
+    reviewSkip, reviewTab, reviewModifyId, reviewRejectId,
     factionEventsOpts: { factionEventsDrafts, factionEventsFactionFilterId, factionEventsLocationFilterId, factionEventsStepFactionId, factionRoundHistoryOpen, conflictEscalationSuggestions },
   };
 }

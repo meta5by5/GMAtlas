@@ -10,7 +10,7 @@ import {
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 
 const VISIBILITY_IDS = VISIBILITY_STATES.map((v) => v.id);
-const ARRAY_KEYS = ['objectives', 'projects', 'operations', 'ledger', 'events', 'changeSets', 'triggers', 'hooks', 'runs'];
+const ARRAY_KEYS = ['objectives', 'projects', 'operations', 'ledger', 'events', 'changeSets', 'triggers', 'hooks', 'runs', 'suppressed'];
 
 /** Fills any missing part of `factions` in place, keeping every record
  *  already there. A non-array where an array belongs is parked under

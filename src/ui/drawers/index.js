@@ -12,7 +12,8 @@ import { referenceDocSource } from '../../domain/permissions.js';
 import { oracleLinkTagsFor } from '../../data/entityFieldOracleLinks.js';
 import { campaignHistory, TIMELINE_KINDS } from '../../domain/factionChanges.js';
 import { factionSettings } from '../../domain/factionTurn.js';
-import { FACTION_MODES, FACTION_PRESSURES, RESOLUTION_STYLES, FACTION_TURN_TRIGGERS } from '../../data/factionActions.js';
+import { FACTION_MODES, FACTION_PRESSURES, RESOLUTION_STYLES, FACTION_TURN_TRIGGERS, APPROVAL_POLICIES } from '../../data/factionActions.js';
+import { IMPACT_LEVELS } from '../../data/factionEventKinds.js';
 import { CONFLICT_STAGES, CONFLICT_STATUSES, CONFLICT_STAKES, CONFLICT_RESOLUTION_PATHS, CONFLICT_SIDE_ROLES, CONFLICT_PRESSURES, CONFLICT_PRESSURE_MAX } from '../../data/conflictLadder.js';
 import { wikiPanel, wikiPage, wikiReadButton } from './wiki.js';
 import { lightState, lightRemaining, isLit, formatLight } from '../../domain/torchTimer.js';
@@ -3640,7 +3641,12 @@ function factionTurnSettingsGroup(doc, ui) {
       <label class="fx-field"><span>Resolution style</span>${select('resolution', RESOLUTION_STYLES, s.resolution)}</label><p class="dim small">${help(RESOLUTION_STYLES, s.resolution)} Outcome bands and what they change stay the same.</p>
       <label class="fx-field"><span>When a turn is offered</span>${select('triggerKind', FACTION_TURN_TRIGGERS, s.trigger.kind)}</label><p class="dim small">${help(FACTION_TURN_TRIGGERS, s.trigger.kind)} The ▶ Faction Turn button always works.</p>
       ${s.trigger.kind === 'button' ? '' : `<label class="fx-field fx-field-sm"><span>N Encounters</span><input type="number" min="1" max="20" data-fx-setting="everyEncounters" value="${s.trigger.everyEncounters}"></label>`}
-      ${check('autoApplyQuiet', s.autoApplyQuiet, 'Auto-apply quiet moves', 'Low-impact changes apply without a review item, still recorded and undoable. The Review Queue that uses it arrives with the next phase.')}
+      ${check('autoApplyQuiet', s.autoApplyQuiet, 'Auto-apply quiet moves', 'A turn with only routine moves applies itself when you press ▶ Faction Turn: no preview, no taps. Everything is still recorded under Review › Briefs and History, and can be undone.')}
+      <h4>What needs your approval</h4>
+      <p class="dim small">Each impact level's default. Needs approval: waits in the Review Queue. Brief: applies when you commit the turn, can be unticked first. Routine: applies with no review item.</p>
+      ${['low', 'moderate', 'high'].map((lvl) => `<label class="fx-field"><span>${esc((IMPACT_LEVELS.find((l) => l.id === lvl) || {}).label || lvl)}</span>${select(`approval.${lvl}`, APPROVAL_POLICIES, s.approval[lvl])}</label>`).join('')}
+      <label class="fx-field"><span>Critical</span><select disabled><option>Needs approval</option></select></label><p class="dim small">Critical changes always need your explicit approval and are never part of Accept all. This can't be changed.</p>
+      ${(doc.factions && Array.isArray(doc.factions.suppressed) && doc.factions.suppressed.length) ? `<h4>Never proposed again</h4>${doc.factions.suppressed.map((x) => `<div class="fx-row small">${esc(x.label)}${x.reason ? ` <span class="dim">· ${esc(x.reason)}</span>` : ''} <button type="button" class="btn ghost sm" data-fx-lift-suppress="${esc(x.fingerprint)}">Allow again</button></div>`).join('')}` : ''}
       ${check('retaliation', s.retaliation, 'Factions retaliate', 'A wronged faction may answer the wrong in kind. Off: it remembers but never strikes back on its own.')}
     </div>`;
 }

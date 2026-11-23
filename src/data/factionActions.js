@@ -134,10 +134,48 @@ export const PRESSURE_LOUD_BIAS = { calm: -1.5, steady: 0, dire: 1 };
 
 /** Run budgets per Mode (B4.5). Loud moves per Pressure in Standard. */
 export const RUN_BUDGETS = {
-  passive: { factions: 3, events: 3, loud: { calm: 1, steady: 1, dire: 2 } },
-  standard: { factions: 5, events: 12, loud: { calm: 2, steady: 3, dire: 4 } },
-  advanced: { factions: 8, events: 20, loud: { calm: Infinity, steady: Infinity, dire: Infinity } },
+  passive: { factions: 3, events: 3, followOns: 1, loud: { calm: 1, steady: 1, dire: 2 } },
+  standard: { factions: 5, events: 12, followOns: 3, loud: { calm: 2, steady: 3, dire: 4 } },
+  advanced: { factions: 8, events: 20, followOns: 6, loud: { calm: Infinity, steady: Infinity, dire: Infinity } },
 };
+
+/** Impact rules (B4.6, SRS 9.3). An action starts at its family's impact,
+ *  and each rule that matches raises it to at least `raise`; rules never
+ *  lower it. Conditions, all optional: `loud`; `target` (party, faction,
+ *  location, self); `bands` (outcome band ids); `hostile` (the family's
+ *  stance is negative). */
+export const IMPACT_RULES = [
+  { id: 'loud', when: { loud: true }, raise: 'moderate', label: 'a loud, public move' },
+  { id: 'party', when: { target: 'party' }, raise: 'high', label: 'it moves against the party' },
+  { id: 'disaster', when: { bands: ['catastrophic'] }, raise: 'moderate', label: 'it ends in disaster' },
+  { id: 'loud-disaster', when: { loud: true, bands: ['catastrophic'] }, raise: 'high', label: 'a loud move ends in disaster' },
+  { id: 'hostile-win', when: { loud: true, hostile: true, bands: ['decisive'] }, raise: 'high', label: 'a hostile move succeeds decisively' },
+];
+
+/** What happens to a change at each impact level (B4.6). The GM sets the
+ *  policy for low, moderate and high; critical always needs approval. */
+export const APPROVAL_POLICIES = [
+  { id: 'routine', label: 'Routine', help: 'applied with no review item; recorded and undoable' },
+  { id: 'brief', label: 'Brief', help: 'applied when you commit the turn; can be unticked first' },
+  { id: 'approve', label: 'Needs approval', help: 'waits in the Review Queue' },
+];
+
+/** Defer presets in the Review Queue (U8). A session is a day of play: a
+ *  "next session" item returns once the date has changed. */
+export const DEFER_PRESETS = [
+  { id: 'next-turn', label: 'Next Faction Turn' },
+  { id: 'next-session', label: 'Next session' },
+  { id: 'trigger', label: 'Until a trigger' },
+];
+
+/** The four attention states (U4), lowest first. Each is a glyph and a
+ *  word; color is only a third cue. */
+export const ATTENTION_STATES = [
+  { id: 'normal', label: 'Quiet', glyph: '·' },
+  { id: 'watch', label: 'Watch', glyph: '◔' },
+  { id: 'review', label: 'Review', glyph: '◇' },
+  { id: 'critical', label: 'Critical', glyph: '⬥' },
+];
 /** How many candidate actions a faction considers (SRS 7.3: a small set). */
 export const CANDIDATES_MIN = 3;
 export const CANDIDATES_MAX = 5;

@@ -20,7 +20,7 @@ import {
   factionProfile, stanceOf, currentFactionTurn, changeStanding, setFactionProfile, addFactionMemory,
   advanceFactionProject, factionObjectives,
 } from './factionProfile.js';
-import { recordEvent, describeChange, diffChanges } from './factionChanges.js';
+import { recordEvent, describeChange, diffChanges, policyFor, applyChangeSet } from './factionChanges.js';
 import { listEncounters } from './encounters.js';
 import { makeRng } from './oracles.js';
 import { CAPABILITIES, CAPABILITY_BANDS, METHODS } from '../data/factionOracles.js';
@@ -28,7 +28,7 @@ import {
   FACTION_MODES, FACTION_PRESSURES, RESOLUTION_STYLES, FACTION_TURN_TRIGGERS, OUTCOME_BANDS, SUCCESS_BANDS,
   GMATLAS_CURVE, RESOLUTION_MOD_MIN, RESOLUTION_MOD_MAX, UNRATED_BAND, ACTION_FAMILIES, DEFAULT_FAMILIES,
   RELEVANCE_WEIGHTS, DECISION_WEIGHTS, PRESSURE_LOUD_BIAS, RUN_BUDGETS, CANDIDATES_MIN, CANDIDATES_MAX,
-  PROPAGATION_DEPTH, RUNS_KEPT, INVOLVEMENT,
+  PROPAGATION_DEPTH, RUNS_KEPT, INVOLVEMENT, IMPACT_RULES, APPROVAL_POLICIES,
 } from '../data/factionActions.js';
 import { IMPACT_LEVELS } from '../data/factionEventKinds.js';
 
@@ -66,7 +66,11 @@ export function factionSettings(campaign) {
     stageCap: clamp(Math.round(Number(s.stageCap)) || 7, 1, 7),
     retaliation: s.retaliation !== false,
     relationshipRoll: s.relationshipRoll !== false,
-    approval: { ...(s.approval || {}) },
+    approval: {
+      low: 'routine', moderate: 'brief', high: 'approve',
+      ...Object.fromEntries(Object.entries(s.approval || {}).filter(([k, v]) => ['low', 'moderate', 'high'].includes(k) && APPROVAL_POLICIES.some((p) => p.id === v))),
+      critical: 'approve',
+    },
   };
 }
 
@@ -84,6 +88,10 @@ export function setFactionSetting(campaign, key, value) {
   else if (key === 'everyEncounters') { const n = Math.round(Number(value)); if (Number.isFinite(n)) s.trigger = { ...(s.trigger || {}), everyEncounters: clamp(n, 1, 20) }; }
   else if (key === 'stageCap') { const n = Math.round(Number(value)); if (Number.isFinite(n)) s.stageCap = clamp(n, 1, 7); }
   else if (['autoApplyQuiet', 'retaliation', 'relationshipRoll'].includes(key)) s[key] = on;
+  else if (/^approval\.(low|moderate|high)$/.test(key) && APPROVAL_POLICIES.some((p) => p.id === value)) {
+    // Critical always needs approval; it has no setting (B4.6).
+    s.approval = { ...(s.approval || {}), [key.slice(9)]: value };
+  }
   return next;
 }
 
@@ -285,6 +293,7 @@ export function candidateActions(campaign, f, { pressure = 'steady', rng = Math.
   ctx.wrong = wrongsAgainst(campaign, f, turn)[0] || null;
   const recent = turnEvents(campaign).filter((e) => e.action.actorId === f.id && (Number(e.turn) || 0) >= turn - 1);
   ctx.recentFamilies = new Set(recent.map((e) => e.action.verb));
+  const suppressed = new Set(factionsState(campaign).suppressed.map((x) => x.fingerprint));
   const lastPrints = new Set(recent.filter((e) => (Number(e.turn) || 0) >= turn).map((e) => `${e.action.verb}|${(e.action.targetIds || [])[0] || ''}`));
   // The pool: its methods, its stake, conditions, a little of everything else.
   const pool = new Set();
@@ -302,6 +311,8 @@ export function candidateActions(campaign, f, { pressure = 'steady', rng = Math.
     if (!fam || !conditionMet(fam, p, ctx)) continue;
     const target = resolveTarget(fam, ctx);
     if (!target) continue;
+    // "Don't propose this again" (SRS 5.4).
+    if (suppressed.has(`${f.id}|${fam.id}|${target.id || 'self'}`)) continue;
     const parts = scoreFamily(fam, p, ctx);
     if (lastPrints.has(`${fam.id}|${target.id}`)) parts.push({ v: -DECISION_WEIGHTS.fingerprint, t: 'the same move as last turn' });
     const score = parts.reduce((s, x) => s + x.v, 0);
@@ -391,13 +402,19 @@ function targetName(campaign, target) {
   return (getEntity(campaign, target.id) || {}).name || 'someone';
 }
 
+/** The impact of an action and the rules that raised it (IMPACT_RULES). */
 function impactFor(fam, band, target) {
   let impact = fam.impact || 'low';
-  if (fam.loud) impact = maxImpact(impact, 'moderate');
-  if (target && target.kind === 'party') impact = maxImpact(impact, 'high');
-  if (band === 'catastrophic') impact = maxImpact(impact, fam.loud ? 'high' : 'moderate');
-  if (band === 'decisive' && fam.loud && fam.stance < 0) impact = maxImpact(impact, 'high');
-  return impact;
+  const why = [];
+  for (const r of IMPACT_RULES) {
+    const w = r.when || {};
+    if (w.loud !== undefined && !!fam.loud !== w.loud) continue;
+    if (w.target && (!target || target.kind !== w.target)) continue;
+    if (w.bands && !w.bands.includes(band)) continue;
+    if (w.hostile !== undefined && (fam.stance < 0) !== w.hostile) continue;
+    if (IMPACT_ORDER.indexOf(r.raise) > IMPACT_ORDER.indexOf(impact)) { impact = r.raise; why.push(r.label); }
+  }
+  return { impact, why };
 }
 
 function involvementFor(impact) { return (INVOLVEMENT.find((i) => i.impacts.includes(impact)) || INVOLVEMENT[0]).id; }
@@ -502,7 +519,9 @@ function buildAction(campaign, f, cand, { rng, style, candidates, relevance }) {
 function finishAction(campaign, action) {
   const fam = FAMILY.get(action.family);
   const band = action.resolution.band || '';
-  action.impact = impactFor(fam, band, action.target);
+  const imp = impactFor(fam, band, action.target);
+  action.impact = imp.impact;
+  action.impactWhy = imp.why;
   action.involvement = involvementFor(action.impact);
   action.title = actionTitle(campaign, fam, action);
   action.visibility = visibilityFor(fam, band);
@@ -568,22 +587,36 @@ function trimRuns(f) {
   if (f.runs.length > RUNS_KEPT) f.runs = f.runs.slice(-RUNS_KEPT);
 }
 
+/** Whether a run holds only routine moves, so it can apply itself under
+ *  Auto-apply quiet moves ("a turn with nothing above low impact needs zero
+ *  taps", FACTION-ROADMAP section 1). Every action needs a band. */
+export function runIsQuiet(campaign, run) {
+  if (!run || !run.actions.length) return false;
+  return run.actions.every((a) => a.resolution && a.resolution.band && policyFor(campaign, a.impact) === 'routine');
+}
+
 /** Proposes a run and keeps it as the preview. Any earlier preview is
- *  marked superseded (kept, not deleted). Returns { campaign, runId }. */
+ *  marked superseded (kept, not deleted). With `autoApply`, a quiet run
+ *  (runIsQuiet) is committed at once when Auto-apply quiet moves is on.
+ *  Returns { campaign, runId, autoCommitted, eventIds }. */
 export function startFactionTurn(campaign, opts = {}) {
   const next = normalizeFactionsState(clone(campaign));
   const run = proposeFactionTurn(next, opts);
   for (const r of next.factions.runs) if (r.status === 'preview') r.status = 'superseded';
   next.factions.runs.push(run);
   trimRuns(next.factions);
-  return { campaign: next, runId: run.id };
+  if (opts.autoApply && factionSettings(next).autoApplyQuiet && runIsQuiet(next, run)) {
+    const c = commitFactionRun(next, run.id, { at: opts.at, decision: 'auto' });
+    return { campaign: c.campaign, runId: run.id, autoCommitted: true, eventIds: c.eventIds };
+  }
+  return { campaign: next, runId: run.id, autoCommitted: false, eventIds: [] };
 }
 
 /** A reroll: a new run with a new seed and id; the old one is kept. */
 export function rerollFactionTurn(campaign, runId, { seed = Date.now(), at } = {}) {
   const old = factionsState(campaign).runs.find((r) => r.id === runId);
   if (!old || old.status !== 'preview') return { campaign: clone(campaign), runId: '' };
-  const r = startFactionTurn(campaign, { seed, cause: old.cause, at });
+  const r = startFactionTurn(campaign, { seed, cause: old.cause, at, autoApply: false });
   const run = r.campaign.factions.runs.find((x) => x.id === r.runId);
   run.rerollOf = old.id;
   return r;
@@ -609,24 +642,72 @@ export function setRunActionBand(campaign, runId, actionId, band) {
   return next;
 }
 
-/** Commits a preview: each kept action becomes an event with its own
- *  applied change set, and the faction clock moves on one turn. Critical
- *  actions are kept only when named in `include` (never by default);
- *  others are kept unless named in `skip`. An action whose band is still
- *  unpicked (GM decides) is skipped. Answered triggers are marked processed;
- *  follow-on reactions are queued as triggers for the next run (depth ≤ 2).
- *  Returns { campaign, eventIds, skipped, conflicts }. */
-export function commitFactionRun(campaign, runId, { skip = [], include = [], at = new Date().toISOString() } = {}) {
+/** The explanation an event keeps from its action, for the Review Queue's
+ *  decision card and History (U9). */
+function actionExplain(a) {
+  return {
+    actionId: a.id, family: a.family, intent: a.intent, method: a.method,
+    reasons: (a.relevance && a.relevance.reasons) || [], why: a.why || [],
+    factors: (a.resolution && a.resolution.factors) || [], style: (a.resolution && a.resolution.style) || '',
+    impactWhy: a.impactWhy || [], fingerprint: a.fingerprint || '', risk: a.risk, failure: a.failure,
+  };
+}
+
+/** Queues a follow-on trigger for the next run: at most PROPAGATION_DEPTH
+ *  deep, and at most the Mode's follow-on budget per run. Mutates `f`. */
+function queueFollowOn(f, fo, run, turn, at) {
+  if (!fo) return false;
+  const parent = f.triggers.find((t) => (t.eventIds || []).includes(fo.eventId));
+  const depth = (parent && Number(parent.depth)) || 0;
+  if (depth + 1 > PROPAGATION_DEPTH) return false;
+  const cap = (RUN_BUDGETS[(run && run.mode) || 'standard'] || RUN_BUDGETS.standard).followOns;
+  const used = f.triggers.filter((t) => t.kind === 'follow-on' && run && t.runId === run.id).length;
+  if (used >= cap) return false;
+  f.triggers.push({ id: rid('ftr'), kind: 'follow-on', summary: fo.summary, refs: [fo.factionId], turn, at, eventIds: [], depth: depth + 1, causeEventId: fo.eventId, runId: run ? run.id : '' });
+  return true;
+}
+
+/** Queues an accepted event's stored follow-on: an event that waited in
+ *  the Review Queue provokes its reaction once accepted, never before. */
+export function queueEventFollowOn(campaign, eventId, at = new Date().toISOString()) {
+  const next = normalizeFactionsState(clone(campaign));
+  const f = next.factions;
+  const ev = f.events.find((e) => e.id === eventId);
+  if (!ev || !ev.followOn) return next;
+  const run = f.runs.find((r) => r.id === ev.runId) || { id: ev.runId, mode: factionSettings(next).mode };
+  queueFollowOn(f, ev.followOn, run, currentFactionTurn(next), at);
+  delete ev.followOn;
+  return next;
+}
+
+/** Commits a preview: the faction clock moves on one turn and each kept
+ *  action becomes an event with its own change set. What happens to each
+ *  set follows its approval policy (B4.6):
+ *  - routine and brief sets are applied now;
+ *  - sets that need approval (high by default, critical always) are
+ *    recorded but not applied: they wait in the Review Queue
+ *    (domain/factionReview.js). Committing a turn is a bulk accept, so it
+ *    never applies a critical change.
+ *  Actions named in `skip` are left out, and so is any action whose band is
+ *  still unpicked (GM decides). Answered triggers are marked processed.
+ *  Follow-on reactions to applied events are queued as triggers for the
+ *  next run (depth ≤ 2, within the Mode's follow-on budget); a waiting
+ *  event's follow-on is held until it is accepted.
+ *  Returns { campaign, eventIds, applied, queued, skipped, conflicts }. */
+export function commitFactionRun(campaign, runId, { skip = [], at = new Date().toISOString(), decision = 'commit' } = {}) {
   let next = normalizeFactionsState(clone(campaign));
   const run = next.factions.runs.find((r) => r.id === runId);
   if (!run || run.status !== 'preview') return { campaign: next, eventIds: [], skipped: [], conflicts: [] };
   const turn = currentFactionTurn(next) + 1;
   next.factions.lastProcessed = { ...next.factions.lastProcessed, turn };
   const eventIds = []; const skipped = []; const conflicts = []; const followOns = [];
+  const applied = []; const queued = [];
   for (const a of run.actions) {
     const band = a.resolution && a.resolution.band;
-    const keep = band && (a.impact === 'critical' ? include.includes(a.id) : !skip.includes(a.id));
+    const keep = band && !skip.includes(a.id);
     if (!keep) { skipped.push(a.id); continue; }
+    const policy = policyFor(next, a.impact);
+    const waits = policy === 'approve';
     const fam = FAMILY.get(a.family);
     const b = BAND.get(band);
     const r = recordEvent(next, {
@@ -639,33 +720,52 @@ export function commitFactionRun(campaign, runId, { skip = [], include = [], at 
       visibility: a.visibility, impact: a.impact,
       significance: a.impact === 'critical' ? 'major' : a.impact === 'high' ? 'significant' : 'minor',
       hookSpecs: a.hooks || [], idempotencyKey: `${run.id}:${a.id}`, turn, at,
-      mutate: actionMutator(a, band),
+      mutate: actionMutator(a, band), apply: false,
     });
     next = r.campaign;
-    if (r.conflicts.length) conflicts.push(...r.conflicts);
     eventIds.push(r.eventId);
     const ev = next.factions.events.find((e) => e.id === r.eventId);
-    if (ev) { ev.runId = run.id; ev.band = band; ev.impact = a.impact; ev.involvement = a.involvement; }
+    const cs = next.factions.changeSets.find((s) => s.id === r.changeSetId);
+    if (cs) cs.provenance = { ...cs.provenance, runId: run.id, style: (a.resolution && a.resolution.style) || cs.provenance.style, decision: waits ? '' : (policy === 'routine' ? 'auto' : decision) };
+    if (ev) {
+      ev.runId = run.id; ev.band = band; ev.impact = a.impact; ev.involvement = a.involvement;
+      ev.explain = actionExplain(a);
+      ev.review = { policy, state: waits ? 'pending' : 'applied', queuedAt: waits ? at : '' };
+    }
     const trig = next.factions.triggers.find((t) => t.id === r.triggerId);
     if (trig) trig.processedRunId = run.id;
     // PROPAGATE: the target's reaction waits for the next run.
-    if (a.target.kind === 'faction' && fam.stance < 0 && (SUCCESS_BANDS.includes(band) || b.backfire)) {
-      followOns.push({ factionId: a.target.id, summary: `${(getEntity(next, a.target.id) || {}).name || 'A faction'} reacts to: ${a.title}`, eventId: r.eventId });
+    const fo = a.target.kind === 'faction' && fam.stance < 0 && (SUCCESS_BANDS.includes(band) || b.backfire)
+      ? { factionId: a.target.id, summary: `${(getEntity(next, a.target.id) || {}).name || 'A faction'} reacts to: ${a.title}`, eventId: r.eventId }
+      : null;
+    if (waits) {
+      queued.push(r.eventId);
+      if (ev && fo) ev.followOn = fo;
+      if (ev) for (const h of next.factions.hooks) if ((ev.hookIds || []).includes(h.id) && h.status === 'open') h.status = 'proposed';
+      continue;
     }
+    const ap = applyChangeSet(next, r.changeSetId, { at });
+    next = ap.campaign;
+    if (ap.conflicts.length) {
+      // The GM edited a target meanwhile: it waits in the queue with both versions.
+      conflicts.push(...ap.conflicts);
+      const e2 = next.factions.events.find((e) => e.id === r.eventId);
+      if (e2) { e2.review = { ...(e2.review || {}), state: 'pending', queuedAt: at }; if (fo) e2.followOn = fo; }
+      queued.push(r.eventId);
+      continue;
+    }
+    applied.push(r.eventId);
+    if (fo) followOns.push(fo);
   }
   const f = next.factions;
   const answered = new Set(run.triggerIds || []);
   for (const t of f.triggers) if (answered.has(t.id) && !t.processedRunId) t.processedRunId = run.id;
-  for (const fo of followOns) {
-    const parent = f.triggers.find((t) => (t.eventIds || []).includes(fo.eventId));
-    const depth = (parent && Number(parent.depth)) || 0;
-    if (depth + 1 > PROPAGATION_DEPTH) continue;
-    f.triggers.push({ id: rid('ftr'), kind: 'follow-on', summary: fo.summary, refs: [fo.factionId], turn, at, eventIds: [], depth: depth + 1, causeEventId: fo.eventId });
-  }
   const live = f.runs.find((r) => r.id === runId);
+  for (const fo of followOns) queueFollowOn(f, fo, live, turn, at);
   live.status = 'committed'; live.committedAt = at; live.eventIds = eventIds; live.skipped = skipped;
+  live.queued = queued; live.autoCommitted = decision === 'auto';
   f.lastProcessed = { ...f.lastProcessed, turn: Math.max(Number(f.lastProcessed.turn) || 0, turn) };
-  return { campaign: next, eventIds, skipped, conflicts };
+  return { campaign: next, eventIds, applied, queued, skipped, conflicts };
 }
 
 /** The run currently in preview, if any. */

@@ -446,6 +446,32 @@ What F3 leaves out:
   responses (SRS phase 3).
 
 ### F4: GM review and propagation
+*Built 2026-11-23.* `domain/factionReview.js`, `ui/attentionBadge.js`,
+`IMPACT_RULES` and the approval data in `data/factionActions.js`
+(design/adr/faction-review-queue.md); 7 tests and a smoke run.
+
+What F4 delivers:
+- impact rules as data;
+- approval policies per impact level in Settings › Factions, with
+  critical fixed;
+- the Review tab with Needs decision and Briefs, the decision card, and
+  all of its actions: Accept, Modify, Defer, Reject (with "don't propose
+  again", lifted from Settings), Resolve manually and Convert to hook;
+- partial approval along dependencies;
+- conflicts shown side by side, with Apply anyway or Keep my edit;
+- Accept all, which skips critical and conflicted items;
+- A/M/R/D shortcuts on a focused card, and large buttons on a phone;
+- a quiet turn applying itself;
+- the follow-on budget per run;
+- the attention badge on the right-nav button, the Navigator card and
+  the Overview's Needs you.
+
+Deviations:
+- **"Next session"** means another calendar day, because the campaign
+  has no session counter.
+- **The queue holds Factions events only** for now, which is question
+  3's recommendation.
+
 - **Impact rules** as data (B4.6 table).
 - **The Review Queue:** **U8** and **U9**, with partial approval along
   dependencies.

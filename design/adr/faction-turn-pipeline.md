@@ -59,17 +59,19 @@ resolution curve) is data in `src/data/factionActions.js`.
   run that points back at the old one.
 - **Commit** (`commitFactionRun`) records each kept action through
   `recordEvent`, one change set per action, then:
+  - applies routine and brief sets, and leaves sets that need approval
+    (high by default, critical always) waiting in the Review Queue
+    (design/adr/faction-review-queue.md);
   - moves the faction clock on one turn;
   - marks the answered triggers processed;
-  - queues each target's reaction as a `follow-on` trigger, at most 2
-    deep, for the **next** run.
-  Critical actions are kept only when the GM ticks them.
+  - queues each applied target's reaction as a `follow-on` trigger, at
+    most 2 deep and within the Mode's budget, for the **next** run.
 
 ## Consequences
 
-- F4's Review Queue replaces the preview's tick boxes as the place
-  decisions happen. Its `autoApplyQuiet` setting will commit low-impact
-  actions without asking. The run and event records don't change shape.
+- The Review Queue (F4) is where high-impact and critical decisions
+  happen. The preview's tick boxes only leave an action out. Auto-apply
+  quiet moves commits a run of routine actions without a preview.
 - `abandon` gives up the active objective. `split` and `merge` are recorded
   as critical events with an open-thread hook but change no records. F5
   adds their ripple bundles.

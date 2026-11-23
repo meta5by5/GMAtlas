@@ -14037,7 +14037,9 @@ test('Factions F3: a cautious, peaceable faction does not choose open war', () =
 
 test('Factions F3: the same seed gives the same run; a reroll keeps the earlier run', () => {
   const { h } = f3World();
-  const strip = (r) => JSON.stringify(r.actions.map((a) => [a.factionId, a.family, a.target, a.resolution.band, a.resolution.roll, a.changes]));
+  // An advanced objective is stamped with the wall clock (updatedAt), so
+  // whether that line shows depends on the millisecond; leave it out.
+  const strip = (r) => JSON.stringify(r.actions.map((a) => [a.factionId, a.family, a.target, a.resolution.band, a.resolution.roll, a.changes.filter((t) => t !== 'update in factions.objectives')]));
   const a = F3.proposeFactionTurn(h.c, { seed: 42 });
   const b = F3.proposeFactionTurn(h.c, { seed: 42 });
   assert.equal(strip(a), strip(b));
@@ -14117,23 +14119,28 @@ test('Factions F3: committing records explained, undoable events and queues foll
   assert.equal(r.conflicts.length, 0);
   assert.equal(F1.currentFactionTurn(c), turnBefore + 1, 'the faction clock moves on');
   assert.equal(c.factions.runs.find((x) => x.id === run.id).status, 'committed');
+  assert.equal(r.applied.length + r.queued.length, r.eventIds.length);
   for (const id of r.eventIds) {
     const ev = c.factions.events.find((e) => e.id === id);
-    assert.equal(ev.status, 'applied');
+    // F4: high-impact moves wait in the Review Queue; the rest apply.
+    if (r.queued.includes(id)) { assert.equal(ev.status, 'proposed'); assert.equal(ev.review.state, 'pending'); assert.equal(ev.review.policy, 'approve'); }
+    else assert.equal(ev.status, 'applied');
     assert.equal(ev.runId, run.id);
     assert.equal(ev.band, 'decisive');
+    assert.ok(ev.explain && ev.explain.intent, 'the event keeps its explanation');
     const trig = c.factions.triggers.find((t) => t.id === ev.triggerId);
     assert.equal(trig.kind, 'faction-turn');
   }
   // Projects advanced, and each event undoes cleanly.
+  let guildEvent = c.factions.events.find((e) => e.runId === run.id && e.action.actorId === ids.guild);
+  if (guildEvent.status === 'proposed') { c = F4.acceptReview(c, guildEvent.id).campaign; guildEvent = c.factions.events.find((e) => e.id === guildEvent.id); }
   const guildThread = c.threads.find((t) => t.factionId === ids.guild);
-  const guildEvent = c.factions.events.find((e) => e.runId === run.id && e.action.actorId === ids.guild);
   if (F3.familyDef(guildEvent.action.verb).advances) assert.equal(guildThread.filled, 2, 'decisive moves the project two steps');
   const u = F2.undoEvent(c, guildEvent.id);
   assert.equal(u.conflicts.length, 0);
   assert.equal(u.campaign.threads.find((t) => t.factionId === ids.guild).filled, 0);
   // A hostile success queues the target's reaction for the next run.
-  const hostile = c.factions.events.filter((e) => e.runId === run.id && F3.familyDef(e.action.verb).stance < 0 && (e.action.targetIds || []).length);
+  const hostile = c.factions.events.filter((e) => e.runId === run.id && e.status === 'applied' && F3.familyDef(e.action.verb).stance < 0 && (e.action.targetIds || []).length);
   for (const e of hostile) {
     const fo = c.factions.triggers.find((t) => t.kind === 'follow-on' && t.causeEventId === e.id);
     assert.ok(fo, 'a follow-on trigger is queued');
@@ -14145,27 +14152,39 @@ test('Factions F3: committing records explained, undoable events and queues foll
   assert.equal(again.eventIds.length, 0);
 });
 
-test('Factions F3: a critical action is never committed unless the GM names it', () => {
+function f4BrokenOath() {
   const h = f1Campaign();
   const id = h.mk('faction', 'Broken Oath');
   let c = F1.addFactionObjective(h.c, id, { title: 'Secure a safe haven', stake: 'survival' });
   for (const [k, v] of Object.entries({ 'state.stability': 1, 'state.cohesion': 1, 'behavior.pragmatism': 2, 'behavior.compromise': -2, 'behavior.risk': -1 })) c = F1.setFactionProfile(c, id, k, v);
   c = F3.setFactionSetting(c, 'resolution', 'gm');
-  const s = F3.startFactionTurn(c, { seed: 2 });
+  const s = F3.startFactionTurn(c, { seed: 2, autoApply: true });
   c = s.campaign;
-  let run = F3.previewRun(c);
+  const run = F3.previewRun(c);
   const a = run.actions.find((x) => x.factionId === id);
+  return { c: F3.setRunActionBand(c, run.id, a.id, 'partial'), run, a, id, auto: s.autoCommitted };
+}
+
+test('Factions F3/F4: a critical action is never applied by committing the turn', () => {
+  const { c: c0, run, a, auto } = f4BrokenOath();
+  assert.equal(auto, false);
   assert.ok(['abandon', 'split'].includes(a.family), `endgame move, got ${a.family}`);
   assert.equal(a.impact, 'critical');
-  c = F3.setRunActionBand(c, run.id, a.id, 'partial');
-  const skipped = F3.commitFactionRun(c, run.id);
+  // Unticked: left out entirely.
+  const skipped = F3.commitFactionRun(c0, run.id, { skip: [a.id] });
   assert.deepEqual(skipped.eventIds, []);
   assert.ok(skipped.skipped.includes(a.id));
-  const kept = F3.commitFactionRun(c, run.id, { include: [a.id] });
+  // Kept: recorded, but it waits for an explicit decision.
+  const kept = F3.commitFactionRun(c0, run.id);
   assert.equal(kept.eventIds.length, 1);
+  assert.deepEqual(kept.queued, kept.eventIds);
   const ev = kept.campaign.factions.events.find((e) => e.id === kept.eventIds[0]);
   assert.equal(ev.significance, 'major');
-  assert.ok(kept.campaign.journal.some((j) => j.factionEventId === ev.id), 'a critical event is journaled');
+  assert.equal(ev.status, 'proposed');
+  assert.ok(!kept.campaign.journal.some((j) => j.factionEventId === ev.id), 'nothing is written yet');
+  const acc = F4.acceptReview(kept.campaign, ev.id);
+  assert.ok(acc.accepted);
+  assert.ok(acc.campaign.journal.some((j) => j.factionEventId === ev.id), 'a critical event is journaled once accepted');
 });
 
 test('Factions F3: a wronged faction retaliates against the party with a high-impact decision and a hook', () => {
@@ -14204,4 +14223,191 @@ test('Factions F3: directory filters by type, stance, status, plan, location, Co
   assert.deepEqual(names({ activity: 'recent' }), ['Lantern Guild']);
   assert.deepEqual(names({ q: 'choir' }), ['Ashen Choir']);
   assert.equal(names({}).length, 3);
+});
+
+// ---- Factions F4: the Review Queue, approval policies, attention and
+// propagation (design/FACTION-ROADMAP.md F4).
+import * as F4 from '../src/domain/factionReview.js';
+
+/** Iron Wardens, wronged by the party, retaliate (high impact) and the
+ *  move waits in the queue. */
+function f4Wardens(band = 'decisive') {
+  const h = f1Campaign();
+  const id = h.mk('faction', 'Iron Wardens');
+  let c = F1.addFactionObjective(h.c, id, { title: 'Make the watch answer to it', stake: 'control' });
+  for (const [axis, v] of Object.entries({ aggression: 2, compromise: -2 })) c = F1.setFactionProfile(c, id, `behavior.${axis}`, v);
+  c = F2.recordQuickAction(c, id, 'betrayed').campaign;
+  c = F3.setFactionSetting(c, 'resolution', 'gm');
+  c = F3.startFactionTurn(c, { seed: 11 }).campaign;
+  const run = F3.previewRun(c);
+  for (const a of run.actions) c = F3.setRunActionBand(c, run.id, a.id, band);
+  const r = F3.commitFactionRun(c, run.id, { at: '2026-11-22T12:00:00Z' });
+  const ev = r.campaign.factions.events.find((e) => r.queued.includes(e.id) && e.actorIds[0] === id);
+  return { c: r.campaign, id, ev, run };
+}
+const f4World = (c) => JSON.stringify({ items: c.entities.items, threads: c.threads, ledger: c.factions.ledger, journal: c.journal, objectives: c.factions.objectives });
+
+test('Factions F4: a critical change is never applied by bulk Accept or by auto-apply', () => {
+  const { c: c0, run } = f4BrokenOath();
+  let c = F3.commitFactionRun(c0, run.id).campaign;
+  const item = F4.reviewQueue(c)[0];
+  assert.ok(item.critical);
+  const bulk = F4.acceptAllReviews(c);
+  assert.deepEqual(bulk.accepted, []);
+  assert.deepEqual(bulk.left, [item.eventId]);
+  assert.equal(f4World(bulk.campaign), f4World(c), 'bulk accept changed nothing');
+  // The critical policy can't be changed, so even an all-routine setup asks.
+  for (const lvl of ['low', 'moderate', 'high']) c = F3.setFactionSetting(c, `approval.${lvl}`, 'routine');
+  c = F3.setFactionSetting(c, 'approval.critical', 'routine');
+  assert.equal(F3.factionSettings(c).approval.critical, 'approve');
+  assert.equal(F2.policyFor(c, 'critical'), 'approve');
+  const { c: d0 } = f4BrokenOath();
+  let d = d0;
+  for (const lvl of ['low', 'moderate', 'high']) d = F3.setFactionSetting(d, `approval.${lvl}`, 'routine');
+  const run2 = F3.previewRun(d);
+  assert.equal(F3.runIsQuiet(d, run2), false, 'a run with a critical move is never quiet');
+  // Critical is the top attention state.
+  assert.equal(F4.factionAttention(c).state, 'critical');
+});
+
+test('Factions F4: a quiet turn applies itself under Auto-apply quiet moves', () => {
+  const { h } = f3World();
+  let c = h.c;
+  for (const lvl of ['low', 'moderate', 'high']) c = F3.setFactionSetting(c, `approval.${lvl}`, 'routine');
+  const run = F3.proposeFactionTurn(c, { seed: 42 });
+  assert.ok(run.actions.length && run.actions.every((a) => a.impact !== 'critical'));
+  const s = F3.startFactionTurn(c, { seed: 42, autoApply: true });
+  assert.ok(s.autoCommitted, 'zero taps');
+  assert.equal(F3.previewRun(s.campaign), null);
+  assert.ok(s.eventIds.every((id) => s.campaign.factions.events.find((e) => e.id === id).status === 'applied'));
+  assert.ok(F4.reviewBriefs(s.campaign).auto);
+  assert.equal(F4.reviewBriefs(s.campaign).routine.length, s.eventIds.length);
+  // With the setting off, the same turn waits as a preview.
+  const off = F3.startFactionTurn(F3.setFactionSetting(c, 'autoApplyQuiet', false), { seed: 42, autoApply: true });
+  assert.equal(off.autoCommitted, false);
+  assert.ok(F3.previewRun(off.campaign));
+});
+
+test('Factions F4: rejecting or deferring changes nothing', () => {
+  const { c, ev } = f4Wardens();
+  assert.ok(ev, 'retaliation against the party waits for approval');
+  const item = F4.reviewQueue(c).find((i) => i.eventId === ev.id);
+  assert.ok(item.changes.length >= 1 && item.explain.reasons.length >= 1);
+  assert.ok(item.hooks.length && item.hooks.every((x) => x.status === 'proposed'), 'its hook waits with it');
+  assert.equal(F4.factionAttention(c).state, 'review');
+  const world = f4World(c);
+  // Defer to the next session: gone today, back tomorrow.
+  const d = F4.deferReview(c, ev.id, { until: 'next-session', at: '2026-11-22T13:00:00Z' });
+  assert.equal(f4World(d), world);
+  assert.ok(!F4.reviewQueue(d, { now: '2026-11-22T20:00:00Z' }).some((i) => i.eventId === ev.id));
+  assert.equal(F4.deferredReviews(d, { now: '2026-11-22T20:00:00Z' }).length, 1);
+  const back = F4.reviewQueue(d, { now: '2026-11-23T09:00:00Z' }).find((i) => i.eventId === ev.id);
+  assert.ok(back && back.back, 'it returns the next day');
+  // Defer until a trigger: back once one of that kind is recorded.
+  let t = F4.deferReview(c, ev.id, { until: 'trigger', triggerKind: 'player-action' });
+  assert.ok(!F4.reviewQueue(t).some((i) => i.eventId === ev.id));
+  t = F2.recordQuickAction(t, ev.actorIds[0], 'helped', { at: '2099-01-01T00:00:00Z' }).campaign;
+  assert.ok(F4.reviewQueue(t).some((i) => i.eventId === ev.id));
+  // Reject: the event closes, its hook is dismissed, the world is untouched.
+  const r = F4.rejectReview(c, ev.id, { reason: 'Not their style' });
+  assert.equal(f4World(r), world);
+  const rev = r.factions.events.find((e) => e.id === ev.id);
+  assert.equal(rev.status, 'rejected');
+  assert.equal(rev.review.reason, 'Not their style');
+  assert.ok(r.factions.hooks.filter((x) => rev.hookIds.includes(x.id)).every((x) => x.status === 'dismissed'));
+  assert.equal(F4.reviewQueue(r).length, 0);
+  assert.equal(F4.acceptReview(r, ev.id).accepted, false, 'a rejected item can no longer be accepted');
+  // Resolve manually and Convert to hook change nothing either.
+  assert.equal(f4World(F4.resolveReviewManually(c, ev.id, { note: 'Played out at the table' })), world);
+  const hk = F4.convertReviewToHook(c, ev.id);
+  assert.ok(hk.factions.hooks.filter((x) => ev.hookIds.includes(x.id)).every((x) => x.status === 'open'));
+});
+
+test('Factions F4: a rejection marked "don’t propose again" suppresses the equivalent proposal', () => {
+  const { c, ev, id } = f4Wardens();
+  const fp = ev.explain.fingerprint;
+  const r = F4.rejectReview(c, ev.id, { suppress: true });
+  assert.deepEqual(r.factions.suppressed.map((x) => x.fingerprint), [fp]);
+  // Make the wrong fresh again so the same move would be chosen.
+  const again = F2.recordQuickAction(r, id, 'betrayed').campaign;
+  const run = F3.proposeFactionTurn(again, { seed: 11 });
+  assert.ok(!run.actions.some((a) => a.fingerprint === fp), 'not proposed again');
+  const lifted = F3.proposeFactionTurn(F4.liftSuppression(again, fp), { seed: 11 });
+  assert.ok(lifted.actions.some((a) => a.fingerprint === fp), 'proposed again once lifted');
+});
+
+test('Factions F4: Modify, version checks, partial approval and undo', () => {
+  const { c, ev, id } = f4Wardens();
+  const item = F4.reviewQueue(c).find((i) => i.eventId === ev.id);
+  const att = item.changes.find((x) => x.editable && x.editable.kind === 'number' && /attention/.test(x.text));
+  assert.ok(att, 'the attention change can be modified');
+  const m = F4.modifyReviewChange(c, ev.id, att.id, 4);
+  assert.ok(F4.reviewQueue(m).find((i) => i.eventId === ev.id).changes.find((x) => x.id === att.id).modified);
+  // The GM edits the same field after the proposal: accept pauses with both versions.
+  const edited = F1.setFactionProfile(m, id, 'attention', 2);
+  const r = F4.acceptReview(edited, ev.id);
+  assert.equal(r.accepted, false);
+  assert.ok(r.conflicts.length >= 1);
+  const ci = F4.reviewQueue(r.campaign).find((i) => i.eventId === ev.id);
+  assert.ok(ci.conflicted && ci.conflicts.length && ci.conflicts[0].current !== ci.conflicts[0].proposed, 'both versions shown');
+  assert.equal(F1.factionProfile(F0.getEntity(r.campaign, id)).attention, 2, 'the GM edit stands');
+  assert.deepEqual(F4.acceptAllReviews(r.campaign).accepted, [], 'a conflict is never bulk-accepted');
+  // Apply anyway: the modified value lands; undo restores the GM's edit.
+  const f = F4.acceptReview(r.campaign, ev.id, { forceAll: true });
+  assert.ok(f.accepted);
+  assert.equal(F1.factionProfile(F0.getEntity(f.campaign, id)).attention, 4);
+  const u = F2.undoEvent(f.campaign, ev.id);
+  assert.equal(u.conflicts.length, 0);
+  assert.equal(F1.factionProfile(F0.getEntity(u.campaign, id)).attention, 2);
+  // Partial approval: unticking the attention change keeps it out.
+  const p = F4.acceptReview(c, ev.id, { skip: [att.id] });
+  assert.ok(p.accepted);
+  assert.equal(F1.factionProfile(F0.getEntity(p.campaign, id)).attention, F1.factionProfile(F0.getEntity(c, id)).attention);
+  assert.ok(p.campaign.factions.hooks.filter((x) => ev.hookIds.includes(x.id)).every((x) => x.status === 'open'), 'accepting opens its hook');
+});
+
+test('Factions F4: a follow-on reaction is queued for the next run, not run recursively', () => {
+  const { h, ids } = f3World();
+  let c = F3.setFactionSetting(h.c, 'resolution', 'gm');
+  // Let every move apply so the follow-ons are queued at commit.
+  for (const lvl of ['low', 'moderate', 'high']) c = F3.setFactionSetting(c, `approval.${lvl}`, 'brief');
+  // Faction ids are random per run and seed each faction's stream, so find
+  // a seed whose run has a hostile move against another faction.
+  const hostileRun = (s) => F3.proposeFactionTurn(c, { seed: s }).actions.some((a) => a.target.kind === 'faction' && F3.familyDef(a.family).stance < 0);
+  let seed = 1;
+  while (seed < 200 && !hostileRun(seed)) seed += 1;
+  assert.ok(seed < 200, 'some seed gives a hostile move');
+  c = F3.startFactionTurn(c, { seed }).campaign;
+  const run = F3.previewRun(c);
+  for (const a of run.actions) c = F3.setRunActionBand(c, run.id, a.id, 'decisive');
+  const r = F3.commitFactionRun(c, run.id, { at: '2026-11-22T12:00:00Z' });
+  c = r.campaign;
+  const fos = c.factions.triggers.filter((t) => t.kind === 'follow-on');
+  assert.ok(fos.length >= 1, 'a reaction is queued');
+  assert.ok(fos.length <= 3, 'within the Standard follow-on budget');
+  // Nothing in this run answers it: every event of the run is a faction-turn event.
+  const evs = c.factions.events.filter((e) => e.runId === run.id);
+  assert.equal(evs.length, r.eventIds.length, 'no extra events were made');
+  assert.ok(fos.every((t) => !t.processedRunId));
+  // The next run answers it, with the reason shown.
+  const next = F3.proposeFactionTurn(c, { seed: 10 });
+  const reactor = next.considered.find((x) => x.factionId === fos[0].refs[0]);
+  assert.ok(reactor.reasons.some((t) => /Responding to/.test(t)), 'the reaction is the reason');
+  // A follow-on is held while its event waits for approval.
+  const w = f4Wardens();
+  assert.ok(!w.c.factions.triggers.some((t) => t.kind === 'follow-on' && t.causeEventId === w.ev.id));
+});
+
+test('Factions F4: attention states and approval settings', () => {
+  const { h, ids } = f3World();
+  let c = h.c;
+  assert.equal(F4.factionAttention(c).state, 'normal');
+  c = F2.recordQuickAction(c, ids.guild, 'hurt').campaign;
+  assert.equal(F4.factionAttention(c).state, 'watch', 'an event waits for a response');
+  c = F3.setFactionSetting(c, 'approval.moderate', 'approve');
+  c = F3.setFactionSetting(c, 'approval.low', 'bogus');
+  const s = F3.factionSettings(c).approval;
+  assert.equal(s.moderate, 'approve');
+  assert.equal(s.low, 'routine', 'an unknown policy is ignored');
+  assert.equal(F2.policyFor(c, 'moderate'), 'approve');
 });

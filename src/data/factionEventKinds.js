@@ -51,7 +51,9 @@ export const HOOK_TYPES = [
   { id: 'open-thread', label: 'Open thread' },
 ];
 export const HOOK_URGENCY = ['low', 'soon', 'urgent'];
-export const HOOK_STATUSES = ['open', 'promoted', 'resolved', 'dismissed'];
+/** `proposed`: the hook of an event still waiting in the Review Queue (F4);
+ *  it opens when the event is accepted and is dismissed if it is rejected. */
+export const HOOK_STATUSES = ['open', 'promoted', 'resolved', 'dismissed', 'proposed'];
 
 /** The quick actions on a faction chip (F2): each is a player-action
  *  trigger plus Ledger changes and a memory, recorded through one change

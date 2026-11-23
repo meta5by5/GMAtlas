@@ -127,7 +127,7 @@ src/
                    commodities/biomes, UWP tables, suggestion lenses, enhancement
                    types, battlemap icons, Reference Library manifest). All content
                    is data — no ruleset vocabulary belongs in src/domain/.
-  domain/          66 files, pure/DOM-free, covered by tests/domain.test.js.
+  domain/          67 files, pure/DOM-free, covered by tests/domain.test.js.
                    session.js/context.js/scenes.js/copilot.js/recap.js orchestrate
                    the WHO/WHERE/WHAT/WHY/HOW model and Co-Pilot; oracles.js is the
                    roll engine; entities.js/statblocks.js/threads.js/graph.js/
@@ -137,7 +137,8 @@ src/
                    Factions store (campaign.factions, the Ledger; FACTION-ROADMAP
                    F0), factionProfile.js its profile/standing/generator (F1),
                    factionChanges.js its events/change sets/undo (F2) and
-                   factionTurn.js the Faction Turn pipeline and runs (F3); trade.js/missions.js/
+                   factionTurn.js the Faction Turn pipeline and runs (F3),
+                   factionReview.js the Review Queue and attention (F4); trade.js/missions.js/
                    enhancements.js/expeditions.js are economy & jobs;
                    documents.js/guide.js/mechanicsIndex.js/toc.js/worldbuilding.js/
                    hostileLocations.js are content & reference; party.js/colony.js/
@@ -164,6 +165,7 @@ src/
                         campaign's wiki via portal/wiki.js; later store),
                         own layout in styles/portal.css
     imageSrc.js         a gallery record's displayable src (inline or blob cache)
+    attentionBadge.js   the one attention badge (normal/watch/review/critical, U4)
     mentionEditor.js, searchPanel.js, imageResize.js, mechanicsScan.js, tocScan.js,
     hostileLocationsFetch.js — rich-text editor, search render, and the browser-only
                         impure edges kept out of the domain layer
@@ -175,7 +177,7 @@ styles/
   cockpit.css      layout + component styles (campaign surface)
   portal.css       portal surface layout (shares tokens.css only)
 tests/
-  domain.test.js   900 tests — domain modules, incl. sync-merge convergence
+  domain.test.js   907 tests — domain modules, incl. sync-merge convergence
   migrate.test.js  27 tests — legacy-key absorption + round-trip
 scripts/
   build.js         zero-dependency bundler (see below) — re-run after any src/ edit;
