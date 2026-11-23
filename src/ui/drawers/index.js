@@ -3648,6 +3648,7 @@ function factionTurnSettingsGroup(doc, ui) {
       <label class="fx-field"><span>Critical</span><select disabled><option>Needs approval</option></select></label><p class="dim small">Critical changes always need your explicit approval and are never part of Accept all. This can't be changed.</p>
       ${(doc.factions && Array.isArray(doc.factions.suppressed) && doc.factions.suppressed.length) ? `<h4>Never proposed again</h4>${doc.factions.suppressed.map((x) => `<div class="fx-row small">${esc(x.label)}${x.reason ? ` <span class="dim">· ${esc(x.reason)}</span>` : ''} <button type="button" class="btn ghost sm" data-fx-lift-suppress="${esc(x.fingerprint)}">Allow again</button></div>`).join('')}` : ''}
       ${check('retaliation', s.retaliation, 'Factions retaliate', 'A wronged faction may answer the wrong in kind. Off: it remembers but never strikes back on its own.')}
+      ${check('relationshipRoll', s.relationshipRoll, 'Session-start relationship roll', 'Once a day, a d6 for each faction whose standing with the party isn’t 0; a 6 surfaces a Hook. Off: no roll is offered; nothing else changes.')}
     </div>`;
 }
 

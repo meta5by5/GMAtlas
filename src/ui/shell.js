@@ -151,6 +151,9 @@ import { acceptReview, acceptAllReviews, rejectReview, deferReview, modifyReview
 import { attentionBadge } from './attentionBadge.js';
 import { proposeConflict, moveConflict, advanceConflictPressure, branchConflict, answerAsk, settleAsk } from '../domain/conflictEngine.js';
 import { proposeFactionFate } from '../domain/factionFates.js';
+import { promoteHook, rollHookOracle, acceptHookOracle, forgetHookOracle, setHookStatus } from '../domain/factionHooks.js';
+import { setLocationState, recordTerritoryChange, territoryEdges } from '../domain/territory.js';
+import { sessionStartRoll, skipSessionRoll, dismissAwayDigest } from '../domain/factionSessions.js';
 import {
   setFactionProfile, addFactionMemory, removeFactionMemory, changeStanding, pinStanding, generateFaction, generateStartingTrio,
   addFactionObjective, advanceFactionProject, addFactionFace, removeFactionFace, factionProfile,
@@ -1396,6 +1399,11 @@ let reviewModifyId = '';
 let reviewRejectId = '';
 // The Factions directory's filters (U14).
 let factionsFilter = {};
+// Hooks (F6): the tab's filters, an oracle answer shown but not yet kept,
+// and the claim chosen for a rumor or discovery, by Hook id.
+let factionsHookFilter = {};
+let factionsOracleRoll = null;
+let factionsHookClaim = {};
 // The Timeline's filters (FACTION-ROADMAP U7): which kinds show, and one
 // entity every shown item must involve.
 let timelineKinds = new Set();
@@ -2219,6 +2227,57 @@ function onClick(ev) {
     factionsTab = 'review'; reviewTab = 'needs'; factionsDetailId = '';
     renderDrawerBody();
     return toast('Proposed as a critical decision. Check its ripple in Review, then Accept or Reject.');
+  }
+  // Playable content (F6): the digest, the session-start roll, Hook
+  // oracles and status, territory.
+  if (hit('[data-fx-digest-dismiss]')) { store.update((doc) => dismissAwayDigest(doc)); return renderDrawerBody(); }
+  if (hit('[data-fx-session-skip]')) { store.update((doc) => skipSessionRoll(doc)); return renderDrawerBody(); }
+  if (hit('[data-fx-session-roll]')) {
+    let r = { rolls: [], eventId: '' };
+    store.update((doc) => { r = sessionStartRoll(doc); return r.campaign; });
+    const n = r.rolls.filter((x) => x.text).length;
+    const dice = r.rolls.map((x) => `${(getEntity(store.get(), x.factionId) || {}).name || 'A faction'} ${x.roll}`).join(', ');
+    if (n) factionsTab = 'hooks';
+    renderDrawerBody();
+    return toast(n ? `Session-start roll (${dice}): ${n} Hook${n === 1 ? '' : 's'} surfaced. Undo from History.` : `Session-start roll (${dice}): no 6, nothing stirs.`);
+  }
+  const fxOracle = hit('[data-fx-hook-oracle]');
+  if (fxOracle) {
+    const [hookId, oracleId] = fxOracle.dataset.fxHookOracle.split('::');
+    const roll = rollHookOracle(oracleId);
+    factionsOracleRoll = roll ? { ...roll, hookId } : null;
+    return renderDrawerBody();
+  }
+  const fxOracleKeep = hit('[data-fx-hook-oracle-keep]');
+  if (fxOracleKeep && factionsOracleRoll) {
+    const roll = factionsOracleRoll;
+    store.update((doc) => acceptHookOracle(doc, fxOracleKeep.dataset.fxHookOracleKeep, roll));
+    factionsOracleRoll = null;
+    return renderDrawerBody();
+  }
+  if (hit('[data-fx-hook-oracle-drop]')) { factionsOracleRoll = null; return renderDrawerBody(); }
+  const fxOracleForget = hit('[data-fx-hook-oracle-forget]');
+  if (fxOracleForget) { store.update((doc) => forgetHookOracle(doc, fxOracleForget.dataset.fxHookOracleForget)); return renderDrawerBody(); }
+  const fxHookStatus = hit('[data-fx-hook-status]');
+  if (fxHookStatus) {
+    const [id, status] = fxHookStatus.dataset.fxHookStatus.split('::');
+    store.update((doc) => setHookStatus(doc, id, status));
+    return renderDrawerBody();
+  }
+  const fxTerrAdd = hit('[data-fx-terr-add]');
+  if (fxTerrAdd) {
+    const form = fxTerrAdd.closest('[data-fx-terr-form]');
+    const val = (k) => { const el = form && form.querySelector(`[data-fx-terr-new="${k}"]`); return el ? el.value : ''; };
+    if (!val('factionId') || !val('locationId')) return toast('Pick a faction and a place first.');
+    store.update((doc) => recordTerritoryChange(doc, { factionId: val('factionId'), locationId: val('locationId'), type: val('type'), hold: val('hold') }).campaign);
+    return renderDrawerBody();
+  }
+  const fxTerrRemove = hit('[data-fx-terr-remove]');
+  if (fxTerrRemove) {
+    const [fid, lid] = fxTerrRemove.dataset.fxTerrRemove.split('::');
+    store.update((doc) => recordTerritoryChange(doc, { factionId: fid, locationId: lid, type: '' }).campaign);
+    renderDrawerBody();
+    return toast('Recorded. Undo it from History if that was a mistake.');
   }
   // The Review Queue (F4, U8). Only Accept changes campaign records.
   const fxRvTab = hit('[data-fx-rv-tab]');
@@ -7783,6 +7842,52 @@ function onChange(ev) {
     renderDrawerBody();
     return toast('Proposed as a critical decision. Check its ripple in Review, then Accept or Reject.');
   }
+  // Playable content (F6): promote a Hook, its claim, the Hooks filters,
+  // territory edges and Location state.
+  const fxPromote = t.closest('[data-fx-hook-promote]');
+  if (fxPromote && t.value) {
+    const hookId = fxPromote.dataset.fxHookPromote;
+    const to = t.value;
+    if (to === 'encounter' && composerHoldsUnsaved(store.get())
+      && !window.confirm('Open the new Encounter in the Composer? This replaces the unsaved Encounter Composer. Choose Cancel to make the Encounter without opening it.')) {
+      store.update((d) => promoteHook(d, hookId, to).campaign);
+      renderDrawerBody();
+      return toast('Encounter made from the Hook. Open it from the Hook card or Cast. Undo from History.');
+    }
+    let r = { createdId: '', kind: '' };
+    store.update((d) => { r = promoteHook(d, hookId, to, { claim: factionsHookClaim[hookId] || '' }); return r.campaign; });
+    if (!r.createdId) { renderDrawerBody(); return toast('Only an open Hook can be promoted.'); }
+    if (to === 'encounter') {
+      store.update((d) => loadEncounterIntoComposer(d, r.createdId));
+      showComposerTab('who');
+      render();
+      return toast('Encounter made from the Hook and opened in the Composer, WHO to HOW filled in. Undo from History.');
+    }
+    renderDrawerBody();
+    const where = { mission: 'Missions', rumor: 'the Journal', discovery: 'Cast (Lore)', thread: 'Threads' }[to] || 'the campaign';
+    return toast(`Promoted: it is now in ${where}, linked to its event. Undo from History.`);
+  }
+  const fxClaim = t.closest('[data-fx-hook-claim]');
+  if (fxClaim) { factionsHookClaim = { ...factionsHookClaim, [fxClaim.dataset.fxHookClaim]: t.value }; return undefined; }
+  const fxHookFilter = t.closest('[data-fx-hook-filter]');
+  if (fxHookFilter) { factionsHookFilter = { ...factionsHookFilter, [fxHookFilter.dataset.fxHookFilter]: t.value }; return renderDrawerBody(); }
+  const fxLocState = t.closest('[data-fx-locstate]');
+  if (fxLocState) {
+    const [lid, key] = fxLocState.dataset.fxLocstate.split('::');
+    return store.update((d) => setLocationState(d, lid, key, t.value));
+  }
+  const fxTerrType = t.closest('[data-fx-terr-type]');
+  if (fxTerrType) {
+    const [fid, lid] = fxTerrType.dataset.fxTerrType.split('::');
+    const cur = territoryEdges(store.get(), { factionId: fid, locationId: lid })[0];
+    return store.update((d) => recordTerritoryChange(d, { factionId: fid, locationId: lid, type: t.value, hold: cur ? cur.hold : '' }).campaign);
+  }
+  const fxTerrHold = t.closest('[data-fx-terr-hold]');
+  if (fxTerrHold) {
+    const [fid, lid, type] = fxTerrHold.dataset.fxTerrHold.split('::');
+    return store.update((d) => recordTerritoryChange(d, { factionId: fid, locationId: lid, type, hold: t.value }).campaign);
+  }
+  if (t.closest('[data-fx-terr-new]')) return undefined;
   // The Review Queue (F4): partial approval, Modify and Defer.
   const fxRvChange = t.closest('[data-fx-rv-change]');
   if (fxRvChange) {
@@ -13086,6 +13191,7 @@ function factionsPanelUi() {
   return {
     factionsTab, factionsDetailId, factionsSearch, factionsWebPair, factionsOpenSections, factionsClassicOpen,
     factionsHistFilter, factionsRecordOpen, runSkip, factionsFilter,
+    factionsHookFilter, factionsOracleRoll, factionsHookClaim,
     reviewSkip, reviewTab, reviewModifyId, reviewRejectId,
     factionEventsOpts: { factionEventsDrafts, factionEventsFactionFilterId, factionEventsLocationFilterId, factionEventsStepFactionId, factionRoundHistoryOpen, conflictEscalationSuggestions },
   };

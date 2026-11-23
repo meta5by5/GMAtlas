@@ -14690,3 +14690,244 @@ test('Factions F5: taking a side holds its costs until the ask settles', () => {
   assert.equal(c.factions.hooks.find((x) => x.id === ga.hookId).status, 'resolved');
   assert.deepEqual([F1.stanceOf(F2.undoEvent(c, s.eventId).campaign, ids.guild, 'party')], [before[0]], 'undoable');
 });
+
+// ---- Factions F6: playable content — promoting Hooks, oracles in context,
+// territory and Location state, the session-start roll and the "While you
+// were away" digest (design/FACTION-ROADMAP.md F6).
+import * as F6H from '../src/domain/factionHooks.js';
+import * as F6T from '../src/domain/territory.js';
+import * as F6S from '../src/domain/factionSessions.js';
+
+/** SRS 14.2: Helios, the Free Miners, the Colonial Authority, an idle
+ *  fourth faction, Port Meridian and four assets. */
+function f6Meridian() {
+  const h = f1Campaign();
+  const ids = {
+    helios: h.mk('faction', 'Helios Combine'), miners: h.mk('faction', 'Free Miners'),
+    auth: h.mk('faction', 'Colonial Authority'), drift: h.mk('faction', 'Drifters'),
+    port: h.mk('location', 'Port Meridian'), face: h.mk('npc', 'Director Aune'), foreman: h.mk('npc', 'Foreman Tull'),
+  };
+  const assets = [['Ore haulers', 'helios'], ['Orbital dock', 'helios'], ['Drill rigs', 'miners'], ['Customs cutter', 'auth']]
+    .map(([n, owner]) => [h.mk('asset', n), owner]);
+  let c = h.c;
+  for (const [a, owner] of assets) c = F0.addRelationship(c, ids[owner], a, 'owns', 'owns');
+  c = F0.addRelationship(c, ids.miners, ids.port, 'controls', 'controls');
+  c = F0.addRelationship(c, ids.helios, ids.port, 'influences', 'influences');
+  c = F1.setFactionProfile(c, ids.helios, 'methods', ['legal', 'force', 'trade']);
+  c = F1.setFactionProfile(c, ids.helios, 'behavior.aggression', 1);
+  c = F1.setFactionProfile(c, ids.helios, 'behavior.patience', 1);
+  c = F1.setFactionProfile(c, ids.helios, 'capabilities.logistics', 4);
+  c = F1.setFactionProfile(c, ids.helios, 'faceIds', [ids.face]);
+  c = F1.setFactionProfile(c, ids.miners, 'faceIds', [ids.foreman]);
+  for (const k of ['force', 'cunning', 'wealth']) c = F1.setFactionProfile(c, ids.drift, `capabilities.${k}`, '');
+  c = F1.changeStanding(c, { fromId: ids.helios, toId: ids.miners, delta: -2, reason: 'ore dispute', ripple: false });
+  c = F1.changeStanding(c, { fromId: ids.miners, toId: ids.helios, delta: -2, reason: 'ore dispute', ripple: false });
+  c = F1.addFactionObjective(c, ids.helios, { title: 'Control exports', stake: 'access', targetRefs: [ids.miners, ids.port] });
+  h.c = c;
+  return { c, ids, assets: assets.map(([a]) => a) };
+}
+
+test('Factions F6: the SRS 14.2 corporate blockade, end to end', () => {
+  const { c: c0, ids, assets } = f6Meridian();
+  assert.equal(F6T.factionHoldings(c0, ids.helios).length, 2, 'Helios owns two of the four assets');
+  // 2. The GM records the trigger.
+  let c = F2.recordGmEvent(c0, { title: 'The governor grants Helios emergency authority', actorId: ids.auth, towardId: ids.helios, stanceDelta: 1, significance: 'significant' }).campaign;
+  // 3. The run selects Helios, the governor's Authority and the Miners, and filters out the Drifters.
+  c = F3.startFactionTurn(c, { seed: 11 }).campaign;
+  const run = F3.previewRun(c);
+  const considered = new Map(run.considered.map((x) => [x.factionId, x]));
+  assert.ok(considered.get(ids.helios).acting && considered.get(ids.miners).acting && considered.get(ids.auth).acting);
+  assert.equal(considered.get(ids.drift).acting, false);
+  assert.match(considered.get(ids.drift).skip, /not relevant/);
+  // 4. Helios chooses a blockade, with its reasons.
+  const act = run.actions.find((a) => a.factionId === ids.helios);
+  assert.equal(act.family, 'blockade');
+  assert.equal(act.target.id, ids.miners);
+  assert.ok(considered.get(ids.helios).reasons.some((r) => /emergency authority/.test(r)), 'the trigger is a reason');
+  // 5. It resolves (the GM settles the band), with the place it lands on.
+  c = F3.setRunActionBand(c, run.id, act.id, 'cost');
+  const act2 = F3.previewRun(c).actions.find((a) => a.id === act.id);
+  assert.equal(act2.locationId, ids.port);
+  assert.equal(act2.impact, 'high', 'a blockade that changes access is high impact');
+  assert.ok(act2.impactWhy.some((w) => /holds or can reach a place/.test(w)));
+  // 6–7. An event is created and linked; its change set waits for approval.
+  const others = F3.previewRun(c).actions.filter((a) => a.id !== act.id).map((a) => a.id);
+  c = F3.commitFactionRun(c, run.id, { skip: others }).campaign;
+  const item = F4.reviewQueue(c).find((i) => /blockades/.test(i.title));
+  assert.ok(item, 'the blockade waits in the Review Queue');
+  const ev = c.factions.events.find((e) => e.id === item.eventId);
+  assert.equal(ev.locationId, ids.port);
+  const cs = c.factions.changeSets.find((s) => s.id === ev.changeSetIds[0]);
+  assert.ok(cs.changes.length >= 5, `${cs.changes.length} changes`);
+  const access = cs.changes.find((x) => x.target.kind === 'entity' && x.target.id === ids.port && x.target.path === 'locationState');
+  assert.ok(access && access.impact === 'high', 'the colony access change is marked high');
+  assert.deepEqual(access.after, { access: 2, supply: 2, unrest: 4 });
+  // 8. The GM eases the Miners' grudge before approving.
+  const led = cs.changes.find((x) => x.target.collection === 'factions.ledger' && x.after.fromId === ids.miners);
+  c = F4.modifyReviewChange(c, ev.id, led.id, -1);
+  c = F4.acceptReview(c, ev.id).campaign;
+  // 9. The colony and faction records update, with the territory edge.
+  assert.deepEqual(F6T.locationState(F0.getEntity(c, ids.port)), { security: null, law: null, danger: null, access: 2, supply: 2, unrest: 4 });
+  const edge = F6T.territoryEdges(c, { factionId: ids.helios, locationId: ids.port })[0];
+  assert.equal(edge.type, 'blockades'); assert.equal(edge.hold, 'temporary');
+  assert.equal(F1.stanceOf(c, ids.miners, ids.helios), -3, 'the Miners resent it (−2 eased to −1)');
+  assert.ok(F6T.placesInPlay(c).find((p) => p.location.id === ids.port).contested, 'a held place under blockade is contested');
+  // 10. A journal entry and a Timeline item.
+  assert.ok((c.journal || []).some((j) => j.factionEventId === ev.id));
+  // 11. The Hook surfaces at Port Meridian; promoting it keeps its links.
+  const hook = F6H.hookList(c).find((x) => x.eventId === ev.id);
+  assert.ok(hook && hook.type === 'complication' && hook.locationId === ids.port);
+  const ctx = F6H.hookContext(c, hook.id);
+  assert.equal(ctx.patronId, ids.miners, 'the blockaded side is the one asking for help');
+  assert.equal(ctx.opposedId, ids.helios);
+  assert.equal(ctx.patronNpcId, ids.foreman);
+  const m = F6H.promoteHook(c, hook.id, 'mission', { rng: () => 0.3 });
+  const mission = m.campaign.missions.find((x) => x.id === m.createdId);
+  assert.equal(mission.hookId, hook.id); assert.equal(mission.factionEventId, ev.id);
+  assert.equal(mission.locationId, ids.port); assert.equal(mission.sourceFactionId, ids.miners); assert.equal(mission.targetFactionId, ids.helios);
+  assert.equal(mission.deadlineDays <= 5, true, 'a soon Hook gives five days at most');
+  assert.equal(F6H.findHook(m.campaign, hook.id).status, 'promoted');
+  assert.ok(assets.every((a) => F0.getEntity(m.campaign, a)), 'the assets are untouched');
+});
+
+test('Factions F6: a Hook promotes to an Encounter, a rumor, a discovery or a thread, each undoable', () => {
+  const { c: c0, ids } = f6Meridian();
+  let c = F2.recordEvent(c0, {
+    title: 'Helios tightens the cordon', actorIds: [ids.helios], significance: 'minor',
+    hookSpecs: [{ type: 'mission', summary: 'The Miners need a convoy run past the cordon', refs: [ids.miners, ids.helios], locationId: ids.port, urgency: 'urgent' }],
+  }).campaign;
+  const hook = F6H.hookList(c)[0];
+  // Encounter: WHO/WHERE/WHAT/WHY/HOW filled.
+  const e = F6H.promoteHook(c, hook.id, 'encounter');
+  const enc = F0.getEntity(e.campaign, e.createdId);
+  assert.equal(enc.type, 'conflict');
+  assert.deepEqual(enc.factionIds, [ids.miners, ids.helios]);
+  assert.deepEqual(enc.antagonistIds, [ids.face]); assert.deepEqual(enc.bystanderIds, [ids.foreman]);
+  assert.deepEqual(enc.locationIds, [ids.port]);
+  assert.match(enc.situation, /convoy/); assert.match(enc.objective, /Control exports|Because/); assert.match(enc.encounterMode, /If they fail/);
+  assert.ok(enc.relationships.some((r) => r.to === ids.port && r.type === 'located_at'));
+  assert.ok(enc.relationships.filter((r) => r.type === 'involves').length === 2);
+  // Undo removes the Encounter and reopens the Hook.
+  const u = F2.undoEvent(e.campaign, e.eventId).campaign;
+  assert.equal(F0.getEntity(u, e.createdId), null);
+  assert.equal(F6H.findHook(u, hook.id).status, 'open');
+  // Rumor: a journal note with its claim and who knows it.
+  const r = F6H.promoteHook(c, hook.id, 'rumor', { claim: 'deception' });
+  const note = r.campaign.journal.find((j) => j.id === r.createdId);
+  assert.equal(note.claim, 'deception'); assert.equal(note.visibility, 'player'); assert.equal(note.factionHookId, hook.id);
+  // Discovery: a Lore entity.
+  const d = F6H.promoteHook(c, hook.id, 'discovery', { visibility: 'secret' });
+  const lore = F0.getEntity(d.campaign, d.createdId);
+  assert.equal(lore.type, 'lore'); assert.equal(lore.claim, 'fact'); assert.equal(lore.visibility, 'secret');
+  // Thread: kind faction-hook, linked to the event.
+  const t = F6H.promoteHook(c, hook.id, 'thread');
+  const thr = t.campaign.threads.find((x) => x.id === t.createdId);
+  assert.equal(thr.kind, 'faction-hook'); assert.equal(thr.factionEventId, hook.eventId); assert.equal(thr.priority, 'high');
+  // Only an open Hook promotes.
+  assert.equal(F6H.promoteHook(t.campaign, hook.id, 'mission').eventId, '');
+  c = F6H.setHookStatus(c, hook.id, 'dismissed');
+  assert.equal(F6H.promoteHook(c, hook.id, 'mission').eventId, '');
+  assert.equal(F6H.hookList(c).length, 0);
+});
+
+test('Factions F6: oracle answers are kept with their Hook and carried into what it becomes', () => {
+  const { c: c0, ids } = f6Meridian();
+  const c1 = F2.recordEvent(c0, { title: 'A shipment goes missing', hookSpecs: [{ type: 'rumor', summary: 'Ore is vanishing from the haulers', refs: [ids.helios] }] }).campaign;
+  const hook = F6H.hookList(c1)[0];
+  const sugg = F6H.hookOracleSuggestions(c1, hook.id, { limit: 10 });
+  assert.ok(sugg.some((s) => s.id === 'truth'), 'a rumor is asked how true it is');
+  assert.ok(!sugg.some((s) => s.id === 'real-want'), 'not questions that suit other types');
+  const roll = F6H.rollHookOracle('truth', { rng: () => 0 });
+  assert.equal(roll.result, 'true in every detail');
+  let c = F6H.acceptHookOracle(c1, hook.id, roll);
+  c = F6H.acceptHookOracle(c, hook.id, { oracleId: 'truth', result: 'half true' });
+  assert.equal(c.factions.oracleResults.length, 1, 'one answer per question');
+  assert.equal(c.factions.oracleResults[0].eventId, hook.eventId, 'linked to the event');
+  assert.ok(!F6H.hookOracleSuggestions(c, hook.id, { limit: 10 }).some((s) => s.id === 'truth'), 'answered questions drop out');
+  const p = F6H.promoteHook(c, hook.id, 'rumor');
+  assert.match(p.campaign.journal.find((j) => j.id === p.createdId).text, /How true is it\? Half true\./);
+  assert.equal(F6H.forgetHookOracle(c, c.factions.oracleResults[0].id).factions.oracleResults.length, 0);
+});
+
+test('Factions F6: two factions contest one place; territory changes are events', () => {
+  const { c: c0, ids } = f6Meridian();
+  let c = F6T.recordTerritoryChange(c0, { factionId: ids.auth, locationId: ids.port, type: 'claims', hold: 'disputed' }).campaign;
+  const place = F6T.placesInPlay(c).find((p) => p.location.id === ids.port);
+  assert.ok(place.contested);
+  assert.deepEqual(place.holders.map((x) => x.factionId), [ids.miners]);
+  assert.deepEqual(place.pressing.map((x) => x.factionId), [ids.auth]);
+  const r = F6T.recordTerritoryChange(c, { factionId: ids.auth, locationId: ids.port, type: '' });
+  assert.equal(F6T.territoryEdges(r.campaign, { factionId: ids.auth }).length, 0);
+  assert.equal(F6T.territoryEdges(F2.undoEvent(r.campaign, r.eventId).campaign, { factionId: ids.auth })[0].type, 'claims', 'undo restores the claim');
+  // State bands clamp and clear.
+  c = F6T.setLocationState(c, ids.port, 'danger', 9);
+  assert.equal(F6T.locationState(F0.getEntity(c, ids.port)).danger, 5);
+  assert.equal(F6T.locationStateText('danger', 5), '5 Very high (Deadly)');
+  c = F6T.setLocationState(c, ids.port, 'danger', '');
+  assert.equal(F6T.locationState(F0.getEntity(c, ids.port)).danger, null);
+  // Expand: a decisive success occupies an empty place; a contested one is disputed.
+  const camp = F0.createEntity(c, { type: 'location', name: 'Dust Flats' }); c = camp.campaign;
+  const exp = { family: 'expand', factionId: ids.helios, target: { kind: 'location', id: camp.id } };
+  assert.deepEqual([F6T.territoryEffectFor(c, exp, 'decisive').edge, F6T.territoryEffectFor(c, exp, 'decisive').hold], ['occupies', 'permanent']);
+  assert.equal(F6T.territoryEffectFor(c, { ...exp, target: { kind: 'location', id: ids.port } }, 'partial').hold, 'disputed');
+  assert.equal(F6T.territoryEffectFor(c, exp, 'failure'), null, 'a failure moves no territory');
+  // Retreat gives up a pressing edge.
+  c = F6T.setTerritoryEdgeInPlace(c, ids.helios, ids.port, 'contests');
+  F6T.applyTerritoryEffectInPlace(c, { family: 'retreat', factionId: ids.helios, target: { kind: 'faction', id: ids.miners } }, 'partial');
+  assert.equal(F6T.territoryEdges(c, { factionId: ids.helios, locationId: ids.port }).length, 0);
+});
+
+test('Factions F6: the session-start relationship roll surfaces Hooks on a 6, once a day', () => {
+  const { c: c0, ids } = f6Meridian();
+  let c = F1.changeStanding(c0, { fromId: ids.helios, toId: 'party', delta: -2, reason: 'meddling', ripple: false });
+  c = F1.changeStanding(c, { fromId: ids.miners, toId: 'party', delta: 1, reason: 'a fair deal', ripple: false });
+  const at = '2026-11-23T10:00:00.000Z';
+  assert.deepEqual(F6S.sessionRollFactions(c).map((x) => x.f.id).sort(), [ids.helios, ids.miners].sort(), 'only factions whose standing is not 0');
+  assert.equal(F6S.sessionRollDue(c, { at }), true);
+  const r = F6S.sessionStartRoll(c, { rng: () => 0.99, at });
+  assert.ok(r.rolls.every((x) => x.roll === 6));
+  const hooks = F6H.hookList(r.campaign);
+  assert.equal(hooks.length, 2);
+  assert.equal(hooks.find((h) => h.refs[0] === ids.miners).type, 'mission', 'positive standing: an opportunity');
+  assert.equal(hooks.find((h) => h.refs[0] === ids.helios).type, 'complication', 'negative standing: a complication');
+  assert.match(hooks[0].summary, /Helios Combine|Free Miners/);
+  assert.equal(F6S.sessionRollDue(r.campaign, { at }), false, 'once a day');
+  assert.equal(F6S.sessionRollDue(r.campaign, { at: '2026-11-24T10:00:00.000Z' }), true);
+  const low = F6S.sessionStartRoll(c, { rng: () => 0.1, at });
+  assert.equal(low.eventId, '', 'no 6, no event');
+  assert.equal(F6H.hookList(low.campaign).length, 0);
+  assert.equal(F2.undoEvent(r.campaign, r.eventId).campaign.factions.hooks.length, 2, 'undo keeps the Hook records');
+  assert.equal(F6S.sessionRollDue(F3.setFactionSetting(c, 'relationshipRoll', false), { at }), false, 'off in Settings');
+  assert.equal(F6S.sessionRollDue(F6S.skipSessionRoll(c, { at }), { at }), false);
+});
+
+test('Factions F6: "While you were away" shows what waits, on a new day, until dismissed', () => {
+  const { c: c0, ids } = f6Meridian();
+  const empty = F6S.awayDigest(c0, { at: '2026-11-23T09:00:00.000Z' });
+  assert.equal(empty.show, false, 'nothing to say');
+  let c = F2.recordEvent(c0, { title: 'Helios files a claim', actorIds: [ids.helios], at: '2026-11-22T20:00:00.000Z', hookSpecs: [{ type: 'rumor', summary: 'Word of the claim spreads' }] }).campaign;
+  const d = F6S.awayDigest(c, { at: '2026-11-23T09:00:00.000Z' });
+  assert.equal(d.show, true);
+  assert.equal(d.eventCount, 1); assert.equal(d.hookCount, 1);
+  const before = JSON.stringify(c);
+  F6S.awayDigest(c, { at: '2026-11-23T09:00:00.000Z' });
+  assert.equal(JSON.stringify(c), before, 'it never changes anything');
+  c = F6S.dismissAwayDigest(c, { at: '2026-11-23T09:05:00.000Z' });
+  assert.equal(F6S.awayDigest(c, { at: '2026-11-23T12:00:00.000Z' }).show, false, 'dismissed for today');
+  const next = F6S.awayDigest(c, { at: '2026-11-24T09:00:00.000Z' });
+  assert.equal(next.show, true, 'the open Hook still waits the next day');
+  assert.equal(next.eventCount, 0, 'events are counted since the dismissal');
+});
+
+test('Factions F6: older campaigns gain the new records without losing any', () => {
+  const old = f0Default();
+  delete old.factions.oracleResults; delete old.factions.sessions;
+  old.factions.hooks.push({ id: 'fhk_old', eventId: '', type: 'mission', summary: 'An old job', refs: [], status: 'open' });
+  const st = F0S.factionsState(old);
+  assert.deepEqual(st.oracleResults, []);
+  assert.equal(F6H.hookList(old).length, 1);
+  const p = F6H.promoteHook(old, 'fhk_old', 'thread');
+  assert.equal(p.campaign.threads.find((t) => t.id === p.createdId).hookId, 'fhk_old');
+  const round = JSON.parse(JSON.stringify(p.campaign));
+  assert.equal(F6H.findHook(round, 'fhk_old').promotedTo.id, p.createdId, 'stable ids across export and import');
+});

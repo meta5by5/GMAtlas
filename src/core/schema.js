@@ -19,7 +19,7 @@ export function defaultFactionsState() {
   return {
     objectives: [], projects: [], operations: [],
     ledger: [], events: [], changeSets: [],
-    triggers: [], hooks: [], runs: [], suppressed: [], asks: [],
+    triggers: [], hooks: [], runs: [], suppressed: [], asks: [], oracleResults: [],
     lastProcessed: { turn: 0, seq: 0 },
     settings: {
       mode: 'standard', pressure: 'steady', resolution: 'gmatlas', autoApplyQuiet: true,
@@ -27,6 +27,9 @@ export function defaultFactionsState() {
       approval: { low: 'routine', moderate: 'brief', high: 'approve' },
       stageCap: 7, retaliation: true, relationshipRoll: true,
     },
+    // F6: the day of the last session-start roll, and when the GM last
+    // dismissed the "While you were away" digest.
+    sessions: { lastRollDay: '', digestSeenAt: '' },
   };
 }
 

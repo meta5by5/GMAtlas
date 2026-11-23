@@ -195,7 +195,8 @@ default 5), `entities` (items/activeId/history), `scenes`, `journal`,
 `foreshadowing`, `worldFlags`, `factionEvents` + `factionTurnNumber`,
 `missions`, `factions` (the Factions store, schema version 2:
 objectives/projects/operations, the append-only `ledger`, events,
-changeSets, triggers, hooks, runs, settings), `director` (a largely-inert legacy carry-over, preserved rather
+changeSets, triggers, hooks, runs, suppressed, asks, oracleResults,
+sessions, settings), `director` (a largely-inert legacy carry-over, preserved rather
 than deleted per rule 5), `oracles` (overrides/usage/tags), `documents`
 (library/tabs/reference overrides), `gallery`, `battlemaps`, `party`,
 `colony`, `guide`, `settings` (genre/ruleset/templates/UI state/faction
@@ -277,8 +278,16 @@ The main modules by area (54 files in `src/domain/`):
   asks. It also adds `factionFates.js`: collapse, split and merge, each a
   critical proposal with its ripple bundle. Retaliation against the party
   follows B4.8.5, built from `data/retaliation.js`
-  (design/adr/conflicts-and-fates.md). The rest of the Factions design is
-  unbuilt (design/FACTION-ROADMAP.md).
+  (design/adr/conflicts-and-fates.md). F6 adds `factionHooks.js`: open
+  Hooks, the context each passes on, oracle questions in context, and
+  promotion to a Mission, an Encounter, a rumor, a discovery or a Thread,
+  each an undoable event. It also adds `territory.js` (territory edges,
+  Location state bands, and the effect of a Faction Turn move on a place)
+  and `factionSessions.js` (the session-start relationship roll and the
+  "While you were away" digest), with content in `data/territory.js` and
+  `data/factionHooks.js` (design/adr/playable-content.md). Modes and
+  scheduling (F7) and the advanced options (F8) are unbuilt
+  (design/FACTION-ROADMAP.md).
 - **Economy & jobs**: `trade.js` (Merchant Rules Lens pricing + contracts),
   `missions.js`, `enhancements.js` (Strain/capacity augmentation),
   `expeditions.js`.
@@ -379,6 +388,16 @@ actually present on disk). Two non-game data files sit beside them:
   - the Overview shows Brewing;
   - a faction page's Turn controls propose Collapse, Split or Merge, and
     fallen and merged factions are marked as such.
+
+  Since F6:
+  - the Overview opens with "While you were away" and the session-start
+    roll when either has something to offer, and lists New opportunities;
+  - a Hooks tab holds each Hook's card (what it passes on, oracle
+    questions, Promote to…, Resolved, Dismiss);
+  - an Assets & Territory tab lists the places in play, who holds or
+    presses each, its state bands, and each faction's assets;
+  - faction pages gain a Hooks section; faction and Location wiki pages
+    and the Location peek show territory and state.
 - **`src/ui/portal/index.js`** — the portal surface (rule 4): the Help
   centre at `#/help`, shown instead of the campaign, in its own layout
   and stylesheet (`styles/portal.css`, sharing only `tokens.css`).

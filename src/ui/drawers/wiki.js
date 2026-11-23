@@ -9,9 +9,13 @@ import {
   PLACE_KINDS, PLACE_KIND_LABEL, entityVisibility,
 } from '../../domain/wiki.js';
 import { buildMentionEditorHTML } from '../mentionEditor.js';
-import { listEntities } from '../../domain/entities.js';
+import { listEntities, getEntity } from '../../domain/entities.js';
 import { standing, stanceLabel } from '../../domain/factionProfile.js';
 import { factionEventList } from '../../domain/factionChanges.js';
+import { territoryEdges } from '../../domain/territory.js';
+import { hookList, hookTypeLabel } from '../../domain/factionHooks.js';
+import { TERRITORY_EDGE_TYPES } from '../../data/territory.js';
+import { locationStateHtml } from './factions.js';
 
 const esc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -154,6 +158,27 @@ function engineHistoryHtml(doc, e, playerView) {
   if (!events.length) return '';
   return `<ol class="wiki-sessions">${events.map((ev) => `<li><span class="dim small">Turn ${ev.turn}</span> ${esc(ev.title)}${ev.summary ? `<div class="wiki-snippet">${esc(ev.summary)}</div>` : ''}</li>`).join('')}</ol>`;
 }
+// F6: territory on faction and Location pages, and a faction's Hooks. Player
+// View leaves out secret holdings, the state bands and every Hook.
+function territoryWikiHtml(doc, e, playerView) {
+  if (!['faction', 'location'].includes(e.type)) return '';
+  const edges = territoryEdges(doc, e.type === 'faction' ? { factionId: e.id } : { locationId: e.id }).filter((x) => !playerView || x.hold !== 'secret');
+  const label = (t) => ((TERRITORY_EDGE_TYPES.find((x) => x.id === t) || {}).label || t).toLowerCase();
+  const rows = edges.map((x) => {
+    const other = e.type === 'faction' ? x.locationId : x.factionId;
+    const o = getEntity(doc, other);
+    return `<li>${e.type === 'faction' ? `${esc(label(x.type))} ${entityLink(other, o && o.name)}` : `${entityLink(other, o && o.name)} ${esc(label(x.type))} it`}${x.hold && !playerView ? ` <span class="dim small">(${esc(x.hold)})</span>` : ''}</li>`;
+  });
+  const state = e.type === 'location' && !playerView ? locationStateHtml(doc, e, { editable: false }) : '';
+  if (!rows.length && !state) return '';
+  return `${rows.length ? `<ul class="wiki-list">${rows.join('')}</ul>` : ''}${state}`;
+}
+function hooksWikiHtml(doc, e, playerView) {
+  if (playerView || e.type !== 'faction') return '';
+  const list = hookList(doc, { status: '', factionId: e.id }).filter((h) => ['open', 'promoted'].includes(h.status)).slice(0, 10);
+  if (!list.length) return '';
+  return `<ul class="wiki-list">${list.map((h) => `<li><span class="dim small">${esc(hookTypeLabel(h.type))}</span> ${esc(h.summary)}${h.status === 'promoted' ? ' <span class="dim small">· promoted</span>' : ''}</li>`).join('')}</ul>`;
+}
 const secId = (id) => `wiki-sec-${id}`;
 
 function refHtml(r) {
@@ -216,6 +241,8 @@ function gmParts(doc, e, ui) {
     part('here', 'Here', linkList(page.here)),
     part('relationships', 'Relationships', relationsHtml(page, true)),
     part('standing', 'Standing', factionStandingHtml(doc, e, false)),
+    part('territory', 'Territory', territoryWikiHtml(doc, e, false)),
+    part('hooks', 'Hooks', hooksWikiHtml(doc, e, false)),
     part('history', 'History', engineHistoryHtml(doc, e, false)),
     part('linked-from', 'Linked from', linkedFromHtml),
     part('sessions', 'Appears in sessions', sessionsHtml),
@@ -256,6 +283,7 @@ function playerParts(doc, e, ui) {
     part('here', 'Here', linkList(safe.here)),
     part('relationships', 'Relationships', relationsHtml(safe, false)),
     part('standing', 'Standing', factionStandingHtml(doc, e, true)),
+    part('territory', 'Territory', territoryWikiHtml(doc, e, true)),
     part('history', 'History', engineHistoryHtml(doc, e, true)),
   ].filter(Boolean);
   const html = `<article class="wiki-page wiki-player" data-wiki-page="${esc(e.id)}">

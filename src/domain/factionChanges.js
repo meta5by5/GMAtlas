@@ -141,7 +141,7 @@ export function slotEntityIds(t, before, after) {
 // by field, list-of-records fields item by item, relationships edge by
 // edge), the factions record collections, threads and the journal.
 
-const RECORD_COLLECTIONS = ['factions.ledger', 'factions.objectives', 'factions.projects', 'factions.operations', 'factions.hooks', 'factions.asks', 'threads', 'journal'];
+const RECORD_COLLECTIONS = ['factions.ledger', 'factions.objectives', 'factions.projects', 'factions.operations', 'factions.hooks', 'factions.asks', 'factions.oracleResults', 'threads', 'journal', 'missions'];
 const isRecordList = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => isObj(x) && x.id);
 
 function diffRecords(before, after, coll, out, typeFor) {
@@ -578,7 +578,18 @@ export function describeChange(campaign, c) {
   }
   if (t.kind === 'record' && t.collection === 'journal') return c.after ? 'Journal entry written' : 'Journal entry removed';
   if (t.kind === 'record' && t.collection === 'entities.items') return `${c.after ? 'Created' : 'Removed'} ${(c.after || c.before || {}).name || 'an entity'}`;
-  if (t.kind === 'record' && t.collection === 'factions.hooks') return `Hook: ${(c.after || c.before || {}).summary || ''}`;
+  if (t.kind === 'record' && t.collection === 'factions.hooks') {
+    const h = c.after || c.before || {};
+    if (c.before && c.after && c.before.status !== c.after.status) return `Hook ${c.after.status}: ${h.summary || ''}`;
+    return `Hook: ${h.summary || ''}`;
+  }
+  if (t.kind === 'record' && t.collection === 'missions') return `${c.after ? (c.before ? 'Mission changed' : 'Mission') : 'Mission removed'}: ${(c.after || c.before || {}).title || ''}`;
+  if (t.kind === 'record' && t.collection === 'threads') return `${c.after ? (c.before ? 'Thread changed' : 'Thread') : 'Thread removed'}: ${(c.after || c.before || {}).name || ''}`;
+  if (t.kind === 'entity' && t.path === 'locationState') {
+    const a = c.before || {}; const b = c.after || {};
+    const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => a[k] !== b[k]);
+    return `${name(t.id)}: ${keys.map((k) => `${k} ${a[k] == null ? '—' : a[k]} → ${b[k] == null ? '—' : b[k]}`).join(', ') || 'state unchanged'}`;
+  }
   if (t.kind === 'record') return `${c.type} in ${t.collection}`;
   if (t.kind === 'entity-item') {
     const v = c.after || c.before || {};

@@ -150,6 +150,7 @@ export const IMPACT_RULES = [
   { id: 'disaster', when: { bands: ['catastrophic'] }, raise: 'moderate', label: 'it ends in disaster' },
   { id: 'loud-disaster', when: { loud: true, bands: ['catastrophic'] }, raise: 'high', label: 'a loud move ends in disaster' },
   { id: 'hostile-win', when: { loud: true, hostile: true, bands: ['decisive'] }, raise: 'high', label: 'a hostile move succeeds decisively' },
+  { id: 'territory', when: { territory: true }, raise: 'high', label: 'it changes who holds or can reach a place' },
 ];
 
 /** What happens to a change at each impact level (B4.6). The GM sets the

@@ -4039,3 +4039,27 @@ input[type="number"] { -moz-appearance: textfield; }
 .fx-fates { margin-top: var(--sp-2); }
 .fx-fates select { max-width: 14em; }
 .fx-life { font-weight: 600; }
+
+/* Factions F6: the digest, Hooks and their promotion, territory and the
+   state of a place. Urgency and contest read as words and glyphs too. */
+.fx-digest { border: 1px solid var(--accent); border-radius: var(--radius-sm); padding: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-2); }
+.fx-digest-head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); }
+.fx-roll-offer { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; margin-top: var(--sp-1); }
+.fx-promote { max-width: 11em; }
+.fx-hook { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-2); display: flex; flex-direction: column; gap: var(--sp-1); }
+.fx-hook-urgent { border-color: var(--warn); border-width: 2px; }
+.fx-hook-closed { opacity: 0.7; }
+.fx-hook-head { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: baseline; }
+.fx-hook .action-bar select { max-width: 11em; }
+.fx-oracle-asks { align-items: center; }
+.fx-oracle-roll { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; padding: var(--sp-1) var(--sp-2); border-left: 3px solid var(--accent); }
+.fx-place { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-2); }
+.fx-place .fx-row { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; }
+.fx-place .fx-row select { max-width: 9em; }
+.fx-contested { border-color: var(--warn); }
+.fx-terr-form select { max-width: 11em; }
+.fx-locstate { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }
+.fx-locstate-item b { font-weight: 600; margin-right: 0.25em; }
+@media (max-width: 640px) {
+  .fx-hook .action-bar select, .fx-hook .action-bar .btn, .fx-roll-offer .btn { min-height: 44px; flex: 1 1 40%; max-width: none; }
+}
