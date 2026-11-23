@@ -5,8 +5,8 @@
 // missions, encounters, round history and the event log) lives on under the
 // History tab. Tabs appear progressively: Overview, Factions and History
 // always; Web with two or more factions; Plans once an objective exists;
-// Conflicts once a Conflict exists. Review and Assets & Territory arrive with
-// phases F4 and F7.
+// Conflicts once a Conflict exists; Review (F4) while anything waits for a
+// decision or the last turn left briefs. Assets & Territory arrives with F7.
 //
 // Pure render: every control is a data-* attribute handled by shell.js.
 
@@ -27,7 +27,10 @@ import { renderFactionEvents } from './factionEvents.js';
 import { factionEventList, describeChange, entityHistory } from '../../domain/factionChanges.js';
 import { QUICK_ACTIONS, TRIGGER_KINDS, EVENT_SIGNIFICANCE, IMPACT_LEVELS } from '../../data/factionEventKinds.js';
 import { previewRun, likelyNext, factionTurnDue, familyDef, bandDef, filterFactions, FACTION_FILTERS } from '../../domain/factionTurn.js';
-import { OUTCOME_BANDS, FACTION_MODES, FACTION_PRESSURES, RESOLUTION_STYLES, INVOLVEMENT } from '../../data/factionActions.js';
+import { OUTCOME_BANDS, FACTION_MODES, FACTION_PRESSURES, RESOLUTION_STYLES, INVOLVEMENT, DEFER_PRESETS, APPROVAL_POLICIES } from '../../data/factionActions.js';
+import { policyFor } from '../../domain/factionChanges.js';
+import { reviewQueue, reviewBriefs, deferredReviews, factionAttention, reviewActorName } from '../../domain/factionReview.js';
+import { attentionBadge } from '../attentionBadge.js';
 
 const esc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -40,6 +43,8 @@ export function factionsPanelTabs(doc) {
   const factions = listEntities(doc, ['faction']);
   const tabs = [{ id: 'overview', label: 'Overview' }];
   if (previewRun(doc)) tabs.push({ id: 'turn', label: '▶ Turn preview' });
+  const waiting = reviewQueue(doc).length;
+  if (waiting || deferredReviews(doc).length || reviewBriefs(doc).runId) tabs.push({ id: 'review', label: waiting ? `Review (${waiting})` : 'Review', attention: factionAttention(doc) });
   tabs.push({ id: 'factions', label: `Factions (${factions.length})` });
   if (factions.length >= 2) tabs.push({ id: 'web', label: 'Web' });
   if (factionsState(doc).objectives.length) tabs.push({ id: 'plans', label: 'Plans' });
@@ -91,8 +96,11 @@ export function factionTurnButton(doc) {
 function runActionCard(doc, run, a, ui) {
   const fam = familyDef(a.family) || { label: a.family };
   const band = bandDef(a.resolution.band);
-  const critical = a.impact === 'critical';
-  const kept = critical ? (ui.runInclude && ui.runInclude.has(a.id)) : !(ui.runSkip && ui.runSkip.has(a.id));
+  const kept = !(ui.runSkip && ui.runSkip.has(a.id));
+  const policy = policyFor(doc, a.impact);
+  const policyNote = policy === 'approve'
+    ? `<span class="fx-critical-note">${a.impact === 'critical' ? 'Critical: ' : ''}waits in the Review Queue for your decision</span>`
+    : `<span class="dim small">${policy === 'routine' ? 'Routine: applies with the turn' : 'Brief: applies with the turn'}</span>`;
   const inv = (INVOLVEMENT.find((i) => i.id === a.involvement) || {}).label || '';
   const bandPicker = `<select data-fx-run-band="${esc(run.id)}::${esc(a.id)}" aria-label="Outcome band">
       ${band ? '' : '<option value="" selected>Pick a band…</option>'}${OUTCOME_BANDS.map((b) => `<option value="${b.id}" ${band && band.id === b.id ? 'selected' : ''}>${esc(b.glyph)} ${esc(b.label)}</option>`).join('')}</select>`;
@@ -104,11 +112,12 @@ function runActionCard(doc, run, a, ui) {
     </div>
     <div class="small fx-run-because">Because: ${esc(a.relevance.reasons.join(' · ') || 'it has a plan')}${a.why.length ? ` · chose ${esc(fam.label.toLowerCase())}: ${esc(a.why.join(', '))}` : ''}</div>
     <div class="small fx-run-outcome">${band ? `<b>${esc(band.glyph)} ${esc(band.label)}</b>` : '<b>No band yet</b>'} ${bandPicker}
-      ${critical ? '<span class="fx-critical-note">Critical: never kept unless you tick it.</span>' : ''}</div>
+      ${band ? policyNote : ''}</div>
     <details class="fx-run-more"><summary class="small">Why (${esc(String(a.candidates.length))} options weighed) · Changes (${a.changes.length})${a.hooks.length ? ` · Hooks (${a.hooks.length})` : ''}</summary>
       <div class="small"><b>Intent:</b> ${esc(a.intent)} · <b>Method:</b> ${esc(a.method)} · <b>Uses:</b> ${esc(a.resources)} · <b>Risk:</b> ${esc(a.risk)} · <b>Opposition:</b> ${esc(a.opposition)} · <b>Could fail:</b> ${esc(a.failure)}</div>
       <div class="small"><b>Options weighed:</b> ${a.candidates.map((c) => `${c.chosen ? '<b>' : ''}${esc(c.label)} ${c.score > 0 ? '+' : ''}${esc(String(c.score))}${c.chosen ? '</b>' : ''}`).join(' · ')}</div>
       <div class="small"><b>Resolution (${esc((RESOLUTION_STYLES.find((s) => s.id === a.resolution.style) || {}).label || '')}):</b> ${esc((a.resolution.factors || []).join(' · '))}</div>
+      ${(a.impactWhy || []).length ? `<div class="small"><b>Impact raised because:</b> ${esc(a.impactWhy.join(' · '))}</div>` : ''}
       ${a.changes.length ? `<ul class="fx-chain">${a.changes.map((t) => `<li class="small">→ ${esc(t)}</li>`).join('')}</ul>` : '<div class="small dim">No record changes: this one is told, not tracked.</div>'}
       ${a.hooks.length ? `<div class="small"><b>Hooks:</b> ${a.hooks.map((h) => `${esc(h.type)}: ${esc(h.summary)}`).join(' · ')}</div>` : ''}
     </details>
@@ -120,19 +129,123 @@ function turnPreviewHtml(doc, ui) {
   if (!run) return `<p class="dim small">No turn waiting. ${factionTurnButton(doc)}</p>`;
   const lab = (list, id) => (list.find((x) => x.id === id) || {}).label || id;
   const idle = run.considered.filter((x) => !x.acting);
-  const kept = run.actions.filter((a) => a.resolution.band && (a.impact === 'critical' ? ui.runInclude && ui.runInclude.has(a.id) : !(ui.runSkip && ui.runSkip.has(a.id)))).length;
+  const keptList = run.actions.filter((a) => a.resolution.band && !(ui.runSkip && ui.runSkip.has(a.id)));
+  const kept = keptList.length;
+  const waits = keptList.filter((a) => policyFor(doc, a.impact) === 'approve').length;
   return `<div class="fx-run">
     <div class="fx-run-top"><b>Faction Turn ${esc(String(run.turn))}</b>
       <span class="dim small">${esc(lab(FACTION_MODES, run.mode))} · ${esc(lab(FACTION_PRESSURES, run.pressure))} · ${esc(lab(RESOLUTION_STYLES, run.style))} · ${run.actions.length} action${run.actions.length === 1 ? '' : 's'}${run.budget.loud !== null ? ` · loud moves ${run.budget.loudUsed}/${run.budget.loud}` : ''}${run.rerollOf ? ' · rerolled' : ''}</span></div>
-    <p class="dim small">Nothing has changed yet. Untick anything you don't want, set or override a band, then commit. Every committed action is recorded in History and can be undone.</p>
+    <p class="dim small">Nothing has changed yet. Untick anything you don't want, set or override a band, then commit. Routine and brief moves apply when you commit; high-impact and critical moves wait in the Review Queue for their own decision. Everything applied is recorded in History and can be undone.</p>
     ${run.actions.map((a) => runActionCard(doc, run, a, ui)).join('') || '<p class="dim small">No faction is moved to act this turn. Committing still moves the faction clock on.</p>'}
     ${idle.length ? `<details class="fx-run-idle"><summary class="small">Not acting (${idle.length})</summary>${idle.map((x) => `<div class="small">${esc((getEntity(doc, x.factionId) || {}).name || 'A faction')}: <span class="dim">${esc(x.skip)}</span></div>`).join('')}</details>` : ''}
     <div class="action-bar fx-run-bar">
-      <button type="button" class="btn primary sm" data-fx-run-commit="${esc(run.id)}">Commit (${kept})</button>
+      <button type="button" class="btn primary sm" data-fx-run-commit="${esc(run.id)}">Commit (${kept})${waits ? ` · ${waits} to review` : ''}</button>
       <button type="button" class="btn ghost sm" data-fx-run-reroll="${esc(run.id)}" title="A new roll; this one is kept in the run history">🎲 Reroll</button>
       <button type="button" class="btn ghost sm" data-fx-run-discard="${esc(run.id)}">Discard</button>
     </div>
   </div>`;
+}
+
+// --------------------------------------------------------------------------
+// The Review Queue (F4, U8) and its decision card (U9).
+
+// Every trigger kind except the Faction Turn's own.
+const DEFER_TRIGGERS = ['player-action', 'gm', 'encounter', 'time', 'follow-on'];
+
+function deferSelect(eventId) {
+  const kinds = TRIGGER_KINDS.filter((k) => DEFER_TRIGGERS.includes(k.id));
+  return `<select class="fx-rv-defer" data-fx-rv-defer="${esc(eventId)}" aria-label="Defer" title="Defer (D)">
+    <option value="">Defer ▾</option>
+    ${DEFER_PRESETS.filter((p) => p.id !== 'trigger').map((p) => `<option value="${p.id}">${esc(p.label)}</option>`).join('')}
+    ${kinds.map((k) => `<option value="trigger:${esc(k.id)}">Until: ${esc(k.label)}</option>`).join('')}
+  </select>`;
+}
+
+function deferredText(d) {
+  if (!d) return '';
+  if (d.until === 'trigger') return `until: ${(TRIGGER_KINDS.find((k) => k.id === d.triggerKind) || { label: d.triggerKind }).label}`;
+  return (DEFER_PRESETS.find((p) => p.id === d.until) || { label: d.until }).label.toLowerCase();
+}
+
+function decisionCard(doc, item, ui) {
+  const id = item.eventId;
+  const x = item.explain || {};
+  const skip = ui.reviewSkip || new Set();
+  const skipped = new Set(item.changes.filter((c) => skip.has(`${id}::${c.id}`)).map((c) => c.id));
+  const blocked = new Set(item.changes.filter((c) => skipped.has(c.id)).flatMap((c) => c.dependents));
+  const modifying = ui.reviewModifyId === id;
+  const rejecting = ui.reviewRejectId === id;
+  const name = (cid) => ((item.changes.find((c) => c.id === cid) || {}).text || 'another change');
+  const changeRow = (c) => {
+    if (c.text === 'Journal entry written') return `<li class="small dim">→ Journal entry</li>`;
+    const off = skipped.has(c.id) || blocked.has(c.id);
+    const why = blocked.has(c.id) ? `<span class="dim"> · unticked with “${esc(name(c.dependsOn.find((d) => skipped.has(d) || blocked.has(d)) || ''))}”</span>` : (c.dependsOn.length ? `<span class="dim"> · needs “${esc(name(c.dependsOn[0]))}”</span>` : '');
+    const edit = modifying && c.editable
+      ? ` <input class="fx-rv-value" type="${c.editable.kind === 'number' ? 'number' : 'text'}" value="${esc(String(c.editable.value))}" data-fx-rv-value="${esc(id)}::${esc(c.id)}" aria-label="New value">`
+      : '';
+    return `<li class="small${off ? ' off' : ''}"><label><input type="checkbox" data-fx-rv-change="${esc(id)}::${esc(c.id)}" ${off ? '' : 'checked'} ${blocked.has(c.id) || c.atomic ? 'disabled' : ''}> ${impactChip(c.impact)} ${esc(c.text)}${c.modified ? ' <span class="chip sm">modified</span>' : ''}</label>${why}${edit}</li>`;
+  };
+  const conflicts = item.conflicts.length ? `<div class="fx-conflict small"><b>Changed since it was proposed.</b> Both versions:
+      ${item.conflicts.map((k) => `<div class="fx-rv-versions"><div><span class="dim">Proposed</span> ${esc(k.proposed)}</div><div><span class="dim">Now</span> ${esc(k.current)}</div></div>`).join('')}
+      <div class="action-bar"><button type="button" class="btn ghost sm" data-fx-rv-force="${esc(id)}" title="Apply the proposal over your edit; undo restores your edit">Apply anyway</button>
+      <button type="button" class="btn ghost sm" data-fx-rv-reject-open="${esc(id)}" title="Keep your edit and drop the proposal">Keep my edit</button></div></div>` : '';
+  const rejectForm = rejecting ? `<div class="fx-rv-reject small">
+      <input type="text" class="fx-rv-reason" data-fx-rv-reason="${esc(id)}" placeholder="Reason (optional)" aria-label="Reason">
+      <label><input type="checkbox" data-fx-rv-suppress="${esc(id)}"> Don't propose this again</label>
+      <button type="button" class="btn sm" data-fx-rv-reject-confirm="${esc(id)}">Reject</button>
+      <button type="button" class="btn ghost sm" data-fx-rv-reject-cancel>Cancel</button></div>` : '';
+  return `<div class="fx-rv-card fx-rv-${esc(item.impact)}${item.critical ? ' critical' : ''}" tabindex="0" data-fx-rv-card="${esc(id)}" aria-label="${esc(item.title)}">
+    <div class="fx-rv-head">${impactChip(item.impact)} <b>${esc(item.title)}</b>
+      ${item.back ? `<span class="chip sm">back from defer (${esc(deferredText(item.deferred))})</span>` : ''}
+      ${item.conflicted ? '<span class="chip sm">changed since proposed</span>' : ''}</div>
+    <div class="small fx-run-because">Because: ${esc((x.reasons || []).join(' · ') || item.summary || 'a faction moved')}${x.method ? ` · method: ${esc(x.method)}` : ''}</div>
+    ${item.summary ? `<div class="small">${esc(item.summary)}</div>` : ''}
+    <div class="action-bar fx-rv-actions">
+      <button type="button" class="btn primary sm" data-fx-rv-accept="${esc(id)}" title="Accept (A)">Accept${item.changes.some((c) => skipped.has(c.id)) ? ' selected' : ''}</button>
+      <button type="button" class="btn ghost sm${modifying ? ' active' : ''}" data-fx-rv-modify-toggle="${esc(id)}" title="Modify (M): edit the proposed values">Modify</button>
+      ${deferSelect(id)}
+      <button type="button" class="btn ghost sm" data-fx-rv-reject-open="${esc(id)}" title="Reject (R)">Reject</button>
+      <details class="fx-rv-more"><summary class="btn ghost sm" title="More">⋯</summary>
+        <button type="button" class="btn ghost sm" data-fx-rv-manual="${esc(id)}" title="Settle it at the table; nothing is applied">Resolve manually</button>
+        <button type="button" class="btn ghost sm" data-fx-rv-hook="${esc(id)}" title="Don't apply it, keep it as a Hook">Convert to hook</button>
+      </details>
+    </div>
+    ${item.critical ? '<div class="small fx-critical-note">Critical: always your call, never part of Accept all.</div>' : ''}
+    ${rejectForm}
+    ${conflicts}
+    <details class="fx-run-more"><summary class="small">Why · Changes (${item.changes.filter((c) => c.text !== 'Journal entry written').length})${item.hooks.length ? ` · Hooks (${item.hooks.length})` : ''}</summary>
+      ${x.intent ? `<div class="small"><b>Intent:</b> ${esc(x.intent)}${x.risk ? ` · <b>Risk:</b> ${esc(x.risk)}` : ''}${x.failure ? ` · <b>Could fail:</b> ${esc(x.failure)}` : ''}</div>` : ''}
+      ${(x.why || []).length ? `<div class="small"><b>Chosen because:</b> ${esc(x.why.join(' · '))}</div>` : ''}
+      ${(x.factors || []).length ? `<div class="small"><b>Resolution:</b> ${esc(x.factors.join(' · '))}</div>` : ''}
+      ${(x.impactWhy || []).length ? `<div class="small"><b>Impact raised because:</b> ${esc(x.impactWhy.join(' · '))}</div>` : ''}
+      <ul class="fx-chain fx-rv-changes">${item.changes.map(changeRow).join('')}</ul>
+      ${item.hooks.length ? `<div class="small"><b>Hooks:</b> ${item.hooks.map((h) => `${esc(h.type)}: ${esc(h.summary)}`).join(' · ')}</div>` : ''}
+      <div class="small dim">Provenance: Faction Turn ${esc(String(item.turn))}${item.actorIds.length ? ` · ${esc(reviewActorName(doc, item))}` : ''}${item.band ? ` · ${esc((bandDef(item.band) || {}).label || item.band)}` : ''}</div>
+    </details>
+  </div>`;
+}
+
+function reviewHtml(doc, ui) {
+  const sub = ui.reviewTab === 'briefs' ? 'briefs' : 'needs';
+  const items = reviewQueue(doc);
+  const later = deferredReviews(doc);
+  const briefs = reviewBriefs(doc);
+  const bulk = items.filter((i) => !i.critical && !i.conflicted).length;
+  const head = `<div class="fx-rv-tabs" role="tablist">
+      <button type="button" role="tab" class="fx-tab${sub === 'needs' ? ' active' : ''}" aria-selected="${sub === 'needs'}" data-fx-rv-tab="needs">Needs decision (${items.length})</button>
+      <button type="button" role="tab" class="fx-tab${sub === 'briefs' ? ' active' : ''}" aria-selected="${sub === 'briefs'}" data-fx-rv-tab="briefs">Briefs (${briefs.briefs.length + (briefs.routine.length ? 1 : 0)})</button>
+    </div>`;
+  if (sub === 'briefs') {
+    const routine = briefs.routine.length ? `<div class="fx-row small">· ${briefs.routine.length} routine move${briefs.routine.length === 1 ? '' : 's'} applied${briefs.auto ? ' automatically' : ''}: <span class="dim">${esc(briefs.routine.map((e) => e.title).join(' · '))}</span></div>` : '';
+    return `${head}${briefs.runId ? `<p class="dim small">What Faction Turn ${esc(String(briefs.turn))} applied without asking. Undo any of it here or in History.</p>` : ''}
+      ${briefs.briefs.map((e) => `<div class="fx-row small">${impactChip(e.impact)} ${esc(e.title)} ${e.status === 'applied' ? `<button type="button" class="btn ghost sm" data-fx-undo-event="${esc(e.id)}">Undo</button>` : `<span class="chip sm">${esc(e.status)}</span>`}</div>`).join('')}
+      ${routine || (briefs.briefs.length ? '' : '<p class="dim small">Nothing was applied without asking.</p>')}`;
+  }
+  return `${head}
+    <p class="dim small">Only <b>Accept</b> changes your campaign. Shortcuts with a card focused: A accept, M modify, R reject, D defer.</p>
+    ${items.map((i) => decisionCard(doc, i, ui)).join('') || '<p class="dim small">Nothing needs a decision.</p>'}
+    ${bulk > 1 ? `<div class="action-bar"><button type="button" class="btn ghost sm" data-fx-rv-accept-all title="Accept every item except critical ones and ones changed since proposed">Accept all ${bulk} (not critical)</button></div>` : ''}
+    ${later.length ? `<details class="fx-rv-later"><summary class="small">Deferred (${later.length})</summary>${later.map((i) => `<div class="small">${impactChip(i.impact)} ${esc(i.title)} <span class="dim">· ${esc(deferredText(i.deferred))}</span></div>`).join('')}</details>` : ''}`;
 }
 
 // --------------------------------------------------------------------------
@@ -167,10 +280,13 @@ function overviewHtml(doc) {
   const due = factionTurnDue(doc);
   const preview = previewRun(doc);
   const likely = preview ? [] : likelyNext(doc, 3);
+  const needs = reviewQueue(doc);
   return `
     <div class="fx-ov-head"><span class="dim small">Faction turn ${currentFactionTurn(doc)}</span>
       <span class="fx-ov-actions">${factionTurnButton(doc)}<button type="button" class="btn ghost sm" data-fx-generate-one>🎲 Generate</button><button type="button" class="btn ghost sm" data-fx-new>＋ New</button></span></div>
     ${due.reason ? `<div class="fx-due small${due.due ? ' due' : ''}">${due.due ? '◆ Faction Turn due' : '○'} · ${esc(due.reason)}</div>` : ''}
+    ${needs.length ? section(`Needs you (${needs.length})`, needs.slice(0, 5).map((i) => `<div class="fx-row small fx-needs">${impactChip(i.impact)} ${esc(i.title)}${i.conflicted ? ' <span class="chip sm">changed since proposed</span>' : ''}
+      <button type="button" class="btn ghost sm" data-fx-tab="review">${esc(verb('review'))}</button></div>`).join('')) : ''}
     ${likely.length ? section('Likely next', likely.map((a) => `<div class="fx-row small">${impactChip(a.impact)} <button type="button" class="entity-chip" data-entity-peek="${esc(a.factionId)}">${esc((getEntity(doc, a.factionId) || {}).name || 'A faction')}</button> ${esc(a.label)}
       <div class="dim small">because: ${esc(a.reasons.slice(0, 3).join(' · ') || 'it has a plan')}</div></div>`).join('')) : ''}
     ${conflicts.length ? section('Escalating', conflicts.slice(0, 4).map((c) => `<div class="fx-row">⚔ <button type="button" class="entity-chip" data-entity-peek="${esc(c.id)}">${esc(c.name || 'Unnamed conflict')}</button>
@@ -474,7 +590,7 @@ function eventCardHtml(doc, e) {
       ${e.status === 'applied' ? `<button type="button" class="btn ghost sm" data-fx-undo-event="${esc(e.id)}" title="Undo: record the inverse change set; nothing is erased">Undo</button>` : ''}</div>
     ${e.summary ? `<div class="small">${esc(e.summary)}</div>` : ''}
     ${shown.length ? `<ul class="fx-chain">${shown.map((c) => `<li class="small">→ ${esc(describeChange(doc, c))}</li>`).join('')}${journaled ? '<li class="small dim">→ Journal entry</li>' : ''}</ul>` : ''}
-    ${conflicted.map((s) => `<div class="fx-conflict small"><b>Changed since it was proposed.</b>
+    ${e.review && e.review.state === 'pending' ? '<div class="small">Waiting in the Review Queue. <button type="button" class="btn ghost sm" data-fx-tab="review">Review</button></div>' : conflicted.map((s) => `<div class="fx-conflict small"><b>Changed since it was proposed.</b>
       ${(s.conflicts || []).map((k) => `<div>${esc(describeChange(doc, { target: k.target, before: k.proposedBefore, after: k.after, type: 'update' }))} <span class="dim">· now: ${esc(typeof k.current === 'object' ? JSON.stringify(k.current).slice(0, 60) : String(k.current))}</span></div>`).join('')}
       <button type="button" class="btn ghost sm" data-fx-apply-force="${esc(s.id)}">Apply anyway</button></div>`).join('')}
   </div>`;
@@ -544,11 +660,12 @@ export function renderFactionsPanel(doc, ui = {}) {
   const detail = ui.factionsDetailId ? getEntity(doc, ui.factionsDetailId) : null;
   let tab = tabs.some((t) => t.id === ui.factionsTab) ? ui.factionsTab : 'overview';
   if (detail) tab = 'factions';
-  const strip = `<div class="fx-tabs" role="tablist">${tabs.map((t) => `<button type="button" role="tab" class="fx-tab${t.id === tab ? ' active' : ''}" aria-selected="${t.id === tab}" data-fx-tab="${t.id}">${esc(t.label)}</button>`).join('')}</div>`;
+  const strip = `<div class="fx-tabs" role="tablist">${tabs.map((t) => `<button type="button" role="tab" class="fx-tab${t.id === tab ? ' active' : ''}" aria-selected="${t.id === tab}" data-fx-tab="${t.id}">${t.attention && t.attention.state === 'critical' ? `${attentionBadge(t.attention, { compact: true })} ` : ''}${esc(t.label)}</button>`).join('')}</div>`;
   let body = '';
   if (detail && detail.type === 'faction') body = detailHtml(doc, detail, ui);
   else if (tab === 'factions') body = directoryHtml(doc, ui);
   else if (tab === 'turn') body = turnPreviewHtml(doc, ui);
+  else if (tab === 'review') body = reviewHtml(doc, ui);
   else if (tab === 'web') body = webHtml(doc, ui);
   else if (tab === 'plans') body = plansHtml(doc);
   else if (tab === 'conflicts') body = conflictsHtml(doc);

@@ -16,6 +16,8 @@ import { standing, stanceLabel } from '../../domain/factionProfile.js';
 import { likelyNext, factionTurnDue, previewRun, factionSettings } from '../../domain/factionTurn.js';
 import { FACTION_TURN_STEPS } from '../../data/factionActions.js';
 import { impactChip, factionTurnButton } from '../drawers/factions.js';
+import { factionAttention } from '../../domain/factionReview.js';
+import { attentionBadge } from '../attentionBadge.js';
 import { oracleLinkTagsFor } from '../../data/entityFieldOracleLinks.js';
 import { buildMentionEditorHTML, richToolbarHTML, richToolbarToggleHTML, toolbarCollapsed } from '../mentionEditor.js';
 import { renderFactionEvents } from '../drawers/factionEvents.js';
@@ -1238,9 +1240,11 @@ function navigatorFactionsCard(doc, ui) {
       .map((a) => `<div class="fx-row small">${impactChip(a.impact)} ${esc(a.title)}</div>`)
     : likelyNext(doc, 3).map((a) => `<div class="fx-row small">${impactChip(a.impact)} <button type="button" class="entity-chip" data-entity-peek="${esc(a.factionId)}">${esc((getEntity(doc, a.factionId) || {}).name || 'A faction')}</button> ${esc(a.label)}<div class="dim small">because: ${esc(a.reasons.slice(0, 2).join(' · ') || 'it has a plan')}</div></div>`);
   const helpKey = 'nav:factions';
+  const att = factionAttention(doc);
   return `<div class="navigator-factions">
-    <div class="threads-head"><h3>Factions</h3>${helpToggle(helpKey)}</div>
-    ${wsHelpBody(helpKey, 'What the factions are likely to do next, and the Faction Turn. Pressing ▶ only proposes; nothing changes until you commit the preview in the Factions panel.', ui)}
+    <div class="threads-head"><h3>Factions</h3>${attentionBadge(att)}${helpToggle(helpKey)}</div>
+    ${wsHelpBody(helpKey, 'What the factions are likely to do next, and the Faction Turn. Pressing ▶ only proposes; nothing changes until you commit the preview in the Factions panel. High-impact and critical moves then wait in Review for your decision.', ui)}
+    ${att.items.length ? `<div class="fx-nav-watch"><div class="dim small">Needs you</div>${att.items.map((i) => `<div class="fx-row small">${impactChip(i.impact)} ${esc(i.title)}</div>`).join('')}<button type="button" class="btn ghost sm" data-fx-open-review>Review (${att.count})</button></div>` : ''}
     ${due.reason ? `<div class="fx-due small${due.due ? ' due' : ''}">${due.due ? '◆ Faction Turn due' : '○'} · ${esc(due.reason)}</div>` : ''}
     ${watch.length ? `<div class="fx-nav-watch"><div class="dim small">${run ? 'Waiting in the preview' : 'Likely next'}</div>${watch.join('')}</div>` : ''}
     <div class="action-bar">${factionTurnButton(doc).replace('data-fx-tab="turn"', 'data-fx-open-turn')}</div>

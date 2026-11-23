@@ -19,7 +19,7 @@ export function defaultFactionsState() {
   return {
     objectives: [], projects: [], operations: [],
     ledger: [], events: [], changeSets: [],
-    triggers: [], hooks: [], runs: [],
+    triggers: [], hooks: [], runs: [], suppressed: [],
     lastProcessed: { turn: 0, seq: 0 },
     settings: {
       mode: 'standard', pressure: 'steady', resolution: 'gmatlas', autoApplyQuiet: true,
