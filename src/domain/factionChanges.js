@@ -141,7 +141,7 @@ export function slotEntityIds(t, before, after) {
 // by field, list-of-records fields item by item, relationships edge by
 // edge), the factions record collections, threads and the journal.
 
-const RECORD_COLLECTIONS = ['factions.ledger', 'factions.objectives', 'factions.projects', 'factions.operations', 'factions.hooks', 'threads', 'journal'];
+const RECORD_COLLECTIONS = ['factions.ledger', 'factions.objectives', 'factions.projects', 'factions.operations', 'factions.hooks', 'factions.asks', 'threads', 'journal'];
 const isRecordList = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => isObj(x) && x.id);
 
 function diffRecords(before, after, coll, out, typeFor) {
@@ -429,6 +429,29 @@ export function recordEvent(campaign, opts = {}) {
   if (!apply) return { campaign: next, eventId, triggerId: trig.id, changeSetId: cs.id, conflicts: [], duplicate: false };
   const r = applyChangeSet(next, cs.id, { at });
   return { campaign: r.campaign, eventId, triggerId: trig.id, changeSetId: cs.id, conflicts: r.conflicts, duplicate: false };
+}
+
+/** Records an event that the Review Queue can decide (F4/F5): with
+ *  `waits`, its change set is left proposed and the event waits as a
+ *  pending review item; otherwise it is applied now. `explain` is what the
+ *  decision card shows (reasons, intent, fingerprint for "don't propose
+ *  again"); `followOns` are queued once it is applied (queueEventFollowOn).
+ *  Takes recordEvent's options. Returns recordEvent's result. */
+export function recordReviewedEvent(campaign, { waits = false, explain = {}, followOns = [], policy, ...opts } = {}) {
+  const r = recordEvent(campaign, { ...opts, apply: false });
+  if (r.duplicate) return r;
+  let next = r.campaign;
+  const ev = findEvent(next, r.eventId);
+  ev.impact = opts.impact || 'low';
+  ev.explain = { reasons: [], why: [], factors: [], impactWhy: [], ...explain };
+  ev.review = { policy: policy || (waits ? 'approve' : 'gm'), state: waits ? 'pending' : 'applied', queuedAt: waits ? (opts.at || new Date().toISOString()) : '' };
+  if (followOns.length) ev.followOns = followOns;
+  if (waits) {
+    for (const h of next.factions.hooks) if ((ev.hookIds || []).includes(h.id) && h.status === 'open') h.status = 'proposed';
+    return { ...r, campaign: next };
+  }
+  const a = applyChangeSet(next, r.changeSetId, { at: opts.at });
+  return { ...r, campaign: a.campaign, conflicts: a.conflicts };
 }
 
 /** Builds a Hook record (B4.9). */

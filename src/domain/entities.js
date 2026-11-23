@@ -96,7 +96,7 @@ export function entityTypeLabel(type, genrePackId) {
 export const RELATIONSHIP_TYPES = [
   'linked', 'member_of', 'owns', 'controls', 'located_at', 'contains', 'allied_with', 'rival_of', 'bond', 'involves', 'connects_to', 'appears_in',
   'leads', 'assigned_to', 'opposed_to', 'dependent_on', 'in_debt_to', 'investigating', 'protects', 'attacked', 'encountered',
-  'occupies', 'claims', 'contests', 'influences', 'blockades',
+  'occupies', 'claims', 'contests', 'influences', 'blockades', 'splinter_of', 'merged_into',
 ];
 export const RELATIONSHIP_TYPE_LABEL = {
   linked: 'Linked', member_of: 'Member Of', owns: 'Owns', controls: 'Controls',
@@ -105,7 +105,7 @@ export const RELATIONSHIP_TYPE_LABEL = {
   leads: 'Leads', assigned_to: 'Assigned To', opposed_to: 'Opposed To', dependent_on: 'Dependent On',
   in_debt_to: 'In Debt To', investigating: 'Investigating', protects: 'Protects', attacked: 'Attacked',
   encountered: 'Encountered', occupies: 'Occupies', claims: 'Claims', contests: 'Contests',
-  influences: 'Influences', blockades: 'Blockades',
+  influences: 'Influences', blockades: 'Blockades', splinter_of: 'Splinter Of', merged_into: 'Merged Into',
 };
 // Which entity types a typed relationship's target is expected to be, for
 // "flag, don't delete" (pack 9, below) — null means no constraint (allied_with/
@@ -122,6 +122,7 @@ const RELATIONSHIP_TYPE_TARGETS = {
   involves: ['faction'], appears_in: ['conflict'],
   leads: ['faction'], in_debt_to: ['npc', 'faction'],
   occupies: ['location'], claims: ['location'], contests: ['location'], influences: ['location', 'faction'], blockades: ['location'],
+  splinter_of: ['faction'], merged_into: ['faction'],
 };
 // Rival Of/Allied With/Bond aren't directional (no single fixed target type
 // the way Member Of always points at a faction), but they're still social
