@@ -170,9 +170,9 @@ src/
                         (factionEvents.js is split out only to avoid a circular import;
                         wiki.js holds the Wiki panel and an entity's Read-mode page;
                         factions.js the Factions panel and the entity peek popover)
-    portal/index.js     the portal surface (#/help Help centre, #/account, #/wiki the open
-                        campaign's wiki via portal/wiki.js; later store),
-                        own layout in styles/portal.css
+    portal/index.js     the portal surface: the published site (#/home landing page, #/help
+                        docs from content/site/*.md, styles/site.css), #/account, #/wiki
+                        the open campaign's wiki via portal/wiki.js (styles/portal.css)
     imageSrc.js         a gallery record's displayable src (inline or blob cache)
     attentionBadge.js   the one attention badge (normal/watch/review/critical, U4)
     mentionEditor.js, searchPanel.js, imageResize.js, mechanicsScan.js, tocScan.js,
@@ -184,7 +184,8 @@ src/
 styles/
   tokens.css       three-tier design tokens (colors, spacing vars)
   cockpit.css      layout + component styles (campaign surface)
-  portal.css       portal surface layout (shares tokens.css only)
+  portal.css       portal surface layout: account, sign-in, wiki (shares tokens.css only)
+  site.css         the GMAtlas brand: landing page and docs (design/adr/published-site.md)
 tests/
   domain.test.js   941 tests — domain modules, incl. sync-merge convergence
   migrate.test.js  27 tests — legacy-key absorption + round-trip
@@ -196,6 +197,8 @@ scripts/
                    equipment content packs (assets/content-packs/*-equipment-*)
 dist/
   app.bundle.js    build output, gitignored, regenerate with `npm run build`
+content/site/      the published site's pages as Markdown (README.md there says how to
+                   publish); the build compiles them into the gitignored src/data/siteContent.js
 design/adr/        architecture reference (Constitution, deviations, new ADRs)
 requirements/      the target functional spec + a legacy reference corpus (rarely needed)
 ```

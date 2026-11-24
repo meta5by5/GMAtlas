@@ -12063,8 +12063,8 @@ test('verifyCertificate accepts the signed bytes and rejects edits, other keys a
 });
 
 // Help centre (portal surface, design/ACCOUNTS-SYNC-ROADMAP.md Phase S0).
-import { HELP_ARTICLES, HELP_CATEGORIES } from '../src/data/helpArticles.js';
-import { renderHelpMarkdown, searchHelp, parsePortalRoute } from '../src/domain/helpCentre.js';
+import { SITE_PAGES as HELP_ARTICLES, SITE_SECTIONS as HELP_CATEGORIES, SITE_HOME } from '../src/data/siteContent.js';
+import { renderHelpMarkdown, searchHelp, parsePortalRoute, parseFrontMatter, parseSitePage, publishSite, homeSections } from '../src/domain/helpCentre.js';
 
 test('help Markdown renders headings, lists and inline marks, and lists headings for the page outline', () => {
   const { html, headings } = renderHelpMarkdown('Intro **bold** and `code`.\n\n## First part\n\n- one\n- two\n\n1. step\n\n### Detail\nText.');
@@ -12084,14 +12084,69 @@ test('help Markdown escapes markup and only links to in-app routes or https', ()
   assert.match(html, /bad/, 'the label survives as plain text');
 });
 
-test('every help article is in a real category and every in-app link points at a real article', () => {
+test('every published page is in a real section and every in-app link points at a published page', () => {
   const slugs = new Set(HELP_ARTICLES.map((a) => a.slug));
   assert.equal(slugs.size, HELP_ARTICLES.length, 'unique slugs');
   for (const a of HELP_ARTICLES) {
-    assert.ok(HELP_CATEGORIES.some((c) => c.id === a.category), a.slug);
+    assert.ok(HELP_CATEGORIES.some((c) => c.id === a.section), a.slug);
     for (const [, target] of a.body.matchAll(/\]\(#\/help\/([a-z0-9-]+)\)/g)) assert.ok(slugs.has(target), `${a.slug} -> ${target}`);
   }
-  for (const c of HELP_CATEGORIES) assert.ok(HELP_ARTICLES.some((a) => a.category === c.id), `${c.id} has articles`);
+  for (const c of HELP_CATEGORIES) assert.ok(HELP_ARTICLES.some((a) => a.section === c.id), `${c.id} has articles`);
+});
+
+test('the published site: front matter, drafts, problems, and the generated content', () => {
+  const fm = parseFrontMatter('---\ntitle: "Hello: world"\nsection: faq\norder: 5\n---\n\nBody **here**.\n');
+  assert.deepEqual(fm.meta, { title: 'Hello: world', section: 'faq', order: '5' });
+  assert.equal(fm.body, 'Body **here**.');
+  assert.deepEqual(parseFrontMatter('No front matter').meta, {});
+  const sections = [{ id: 'faq', label: 'FAQ', summary: '' }, { id: 'empty', label: 'Empty', summary: '' }];
+  const files = [
+    { path: 'faq/b.md', text: '---\ntitle: B\nsection: faq\norder: 20\n---\nSee [A](#/help/a).' },
+    { path: 'faq/a.md', text: '---\ntitle: A\nsection: faq\norder: 10\nupdated: 2026-11-23\n---\nA.' },
+    { path: 'faq/wip.md', text: '---\ntitle: WIP\nsection: faq\nstatus: draft\n---\nNot yet.' },
+    { path: 'home.md', text: '---\ntitle: Home\nlayout: home\n---\nLede.\n\n## One\nText [More](#/help/b)\n\n## Two\nOther.' },
+  ];
+  const site = publishSite(files, sections);
+  assert.deepEqual(site.problems, []);
+  assert.deepEqual(site.pages.map((p) => p.slug), ['a', 'b'], 'ordered by order; the draft left out');
+  assert.equal(site.pages[0].updated, '2026-11-23');
+  assert.deepEqual(site.sections.map((x) => x.id), ['faq'], 'an empty section is dropped');
+  assert.equal(site.home.title, 'Home');
+  const hs = homeSections(site.home.body);
+  assert.equal(hs.lede, 'Lede.');
+  assert.deepEqual(hs.cards.map((c) => c.title), ['One', 'Two']);
+  assert.deepEqual(hs.cards[0].link, { label: 'More', href: '#/help/b' });
+  // Problems stop the build: no title, unknown section, duplicate slug,
+  // and a link to a page that is only a draft.
+  const bad = publishSite([
+    { path: 'x/one.md', text: '---\nsection: faq\n---\n' },
+    { path: 'x/two.md', text: '---\ntitle: Two\nsection: nope\n---\n' },
+    { path: 'y/one.md', text: '---\ntitle: Dup\nsection: faq\n---\nSee [WIP](#/help/wip).' },
+    files[2],
+  ], sections);
+  assert.ok(bad.problems.some((p) => /no title/.test(p)));
+  assert.ok(bad.problems.some((p) => /unknown section "nope"/.test(p)));
+  assert.ok(bad.problems.some((p) => /duplicate slug "one"/.test(p)));
+  assert.ok(bad.problems.some((p) => /unpublished page "wip"/.test(p)));
+  // A plans page's call to action: only in-app or https links; empty means pending.
+  const plans = parseSitePage('---\ntitle: P\nsection: faq\nlayout: plans\ncta: Join\nctaHref: javascript:alert(1)\nctaPending: Soon\n---\n', 'p.md', ['faq']).page;
+  assert.deepEqual([plans.layout, plans.ctaLabel, plans.ctaHref, plans.ctaPending], ['plans', 'Join', '', 'Soon']);
+  // The real content: a home page, FAQ and Membership published, and
+  // membership's checkout pending until payment is live.
+  assert.ok(SITE_HOME && SITE_HOME.ctaHref === '#/');
+  assert.ok(HELP_CATEGORIES.some((c) => c.id === 'faq') && HELP_CATEGORIES.some((c) => c.id === 'membership') && HELP_CATEGORIES.some((c) => c.id === 'features'));
+  const membership = HELP_ARTICLES.find((a) => a.slug === 'membership');
+  assert.equal(membership.layout, 'plans');
+  assert.equal(membership.ctaHref, '', 'checkout stays disabled until payment is deployed');
+  for (const c of homeSections(SITE_HOME.body).cards) if (c.link) assert.ok(HELP_ARTICLES.some((a) => `#/help/${a.slug}` === c.link.href), c.link.href);
+});
+
+test('the site Markdown renders tables, callouts, dividers and italics, still escaped', () => {
+  const { html } = renderHelpMarkdown('| Plan | <b>x</b> |\n|---|---|\n| Free | ✓ |\n\n> A *note*.\n\n---\n\n2 * 3 stays.');
+  assert.match(html, /<table><thead><tr><th scope="col">Plan<\/th><th scope="col">&lt;b&gt;x&lt;\/b&gt;<\/th><\/tr><\/thead><tbody><tr><td>Free<\/td><td>✓<\/td><\/tr><\/tbody><\/table>/);
+  assert.match(html, /<blockquote class="md-callout"><p>A <em>note<\/em>\.<\/p><\/blockquote>/);
+  assert.match(html, /<hr>/);
+  assert.match(html, /<p>2 \* 3 stays\.<\/p>/);
 });
 
 test('help search matches every word, title hits first; routes parse from the hash', () => {
@@ -12102,6 +12157,8 @@ test('help search matches every word, title hits first; routes parse from the ha
   assert.deepEqual(parsePortalRoute('#/help'), { view: 'help' });
   assert.deepEqual(parsePortalRoute('#/help/storage'), { view: 'article', slug: 'storage' });
   assert.equal(parsePortalRoute(''), null);
+  assert.deepEqual(parsePortalRoute('#/home'), { view: 'home' });
+  assert.deepEqual(parsePortalRoute('#/help/section/faq'), { view: 'section', section: 'faq' });
   assert.equal(parsePortalRoute('#/'), null);
   assert.deepEqual(parsePortalRoute('#/account'), { view: 'account', section: 'profile' });
   assert.deepEqual(parsePortalRoute('#/account/devices'), { view: 'account', section: 'devices' });

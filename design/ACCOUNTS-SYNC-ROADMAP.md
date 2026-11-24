@@ -107,7 +107,7 @@ src/ui/portal/            portal surface: sign-in, account, devices, licenses, s
 styles/portal.css         portal layout (shares tokens.css)
 admin.html + src/admin/   separate admin entry, own bundle (dist/admin.bundle.js)
 server/                   Worker + Durable Objects + D1 migrations; own package.json (dev deps OK)
-src/data/helpArticles.js  help-centre articles (Markdown subset, rendered by src/domain/helpCentre.js)
+content/site/*.md         the published site's pages (help, guides, FAQ, membership), compiled by the build (design/adr/published-site.md)
 ```
 
 `scripts/build.js` gains a second entry point, `src/admin/main.js` →
@@ -654,7 +654,7 @@ server-side write ACL:
 | **Account → Privacy & data** | Export everything, delete account (30-day grace), recovery key, "Direct connections only" |
 | **Store** | Catalog grid → product page (what it unlocks, listed by license, feature and module) → Add to cart → slide-over cart → Checkout (hosted provider page) → return to "Thanks — unlocked on all your devices" |
 | **Redeem code** | Account → Licenses → "Redeem a code" (Kickstarter backers, gifts, support grants) |
-| **Help centre** | Search box first, categories (Getting started, Campaigns, Sync & devices, Tables, Licenses & billing, Troubleshooting), articles from `help/*.md`. Each campaign panel gets a small "?" that deep-links to its article |
+| **Help centre** | Search box first, categories (Getting started, Campaigns, Sync & devices, Tables, Licenses & billing, Troubleshooting), articles from `content/site/*.md` (built: design/adr/published-site.md). Each campaign panel gets a small "?" that deep-links to its article |
 | **Guides** | Step-by-step walkthroughs ("Run your first session", "Invite your players") as help articles with a progress checklist. The **in-campaign Guide drawer** (rules guides, sourcebook TOCs) stays separate. That one is game content, this one is product help |
 
 Cart contents sync through the `account` partition, so a cart started on a

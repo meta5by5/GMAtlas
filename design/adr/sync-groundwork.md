@@ -60,10 +60,11 @@ having first:
    - `entitlements.js` stays the seam for what an install may activate.
 5. **The portal surface.** `#/help` routes show `src/ui/portal/` instead of
    the campaign, with its own stylesheet (`styles/portal.css`, sharing only
-   `tokens.css`). The Help centre's articles are data
-   (`data/helpArticles.js`), rendered by `domain/helpCentre.js` with every
-   string escaped and only in-app or https links. Gear menu → **Help &
-   guides** opens it.
+   `tokens.css`). The Help centre is now the published site, Markdown
+   files in `content/site/` with its own brand stylesheet
+   (design/adr/published-site.md), rendered by `domain/helpCentre.js` with
+   every string escaped and only in-app or https links. Gear menu → **Help
+   & guides** opens it.
 6. **Constitution amendments.**
    - Rule 4 becomes one delegated listener per event type *per surface
      root*.

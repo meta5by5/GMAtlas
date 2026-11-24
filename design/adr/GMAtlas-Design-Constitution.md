@@ -151,7 +151,8 @@ documented:
    makes `store.update()`'s optimistic-then-rollback persistence model safe.
 4. **Exactly one delegated event listener per browser event type per
    surface root.** There are two surfaces: the campaign shell and the
-   portal (Help centre now; sign-in, account and store later). The portal
+   portal (the published site, sign-in, account and the campaign wiki;
+   store later). The portal
    (`mountPortal()`, `src/ui/portal/index.js`) binds its own `click` and
    `input` on its root, plus the one window `hashchange` listener that
    switches surfaces. The shell's are bound once on its root element in
@@ -331,8 +332,9 @@ The main modules by area (54 files in `src/domain/`):
   the convergent merge, shared with the future server), `licensing.js`
   (which licenses count as owned on this device; `entitlements.js` stays
   the seam for what an install may activate).
-- **Help centre**: `helpCentre.js` (article Markdown rendering, search,
-  portal routes).
+- **The published site**: `helpCentre.js` (front matter, `publishSite`
+  for the build, the Markdown subset, search, the landing page's cards,
+  portal routes); design/adr/published-site.md.
 
 The domain modules are covered by `tests/domain.test.js` (783 tests) and
 `tests/migrate.test.js` (26 tests) — 809 total.
@@ -353,7 +355,8 @@ enhancement types, battlemap icons, and the Reference Library's committed
 manifest (a permanent catalog independent of whether the PDF bytes are
 actually present on disk). Two non-game data files sit beside them:
 `syncPolicy.js` (where each stored path may travel once sync exists) and
-`helpArticles.js` (the Help centre's articles).
+the generated `siteContent.js` (the published site's pages, compiled by
+the build from the Markdown files in `content/site/`).
 
 ### The UI layer
 

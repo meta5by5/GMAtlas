@@ -2836,6 +2836,7 @@ function onClick(ev) {
   if (hit('[data-menu-open-about]')) { settingsMenuOpen = false; aboutOpen = true; return render(); }
   // The Help centre is the portal surface (ui/portal), switched by the hash.
   if (hit('[data-menu-help]')) { settingsMenuOpen = false; render(); location.hash = '#/help'; return; }
+  if (hit('[data-menu-home]')) { settingsMenuOpen = false; render(); location.hash = '#/home'; return; }
   if (hit('[data-menu-account]')) {
     settingsMenuOpen = false; render();
     location.hash = account.getState().status === 'signed-in' ? '#/account' : '#/account/sign-in';
@@ -13563,6 +13564,7 @@ function brandMenuHtml() {
   items.push('<hr>');
   items.push('<button type="button" role="menuitem" data-menu-open-settings>Settings</button>');
   items.push('<button type="button" role="menuitem" data-menu-help>Help &amp; guides</button>');
+  items.push('<button type="button" role="menuitem" data-menu-home>GMAtlas home</button>');
   items.push('<button type="button" role="menuitem" data-menu-open-about>About</button>');
   if (signedIn) items.push('<hr>', '<button type="button" role="menuitem" data-menu-sign-out>Sign out</button>');
   return `<div class="brand-menu-account">${head}</div>${items.join('')}`;
