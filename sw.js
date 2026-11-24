@@ -18,6 +18,7 @@ const SHELL = [
   './styles/genre-scifi.css',
   './styles/genre-fantasy.css',
   './styles/portal.css',
+  './styles/site.css',
   './assets/fonts/lancelot-latin.woff2',
   './assets/fonts/metamorphous-latin.woff2',
   './dist/app.bundle.js',

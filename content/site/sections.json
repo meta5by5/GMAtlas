@@ -1,0 +1,10 @@
+[
+  { "id": "start", "label": "Getting started", "summary": "What GMAtlas is, and how to run it." },
+  { "id": "features", "label": "Feature guides", "summary": "How to use every part of the app, panel by panel." },
+  { "id": "faq", "label": "FAQ", "summary": "Short answers to the questions people ask most." },
+  { "id": "membership", "label": "Membership", "summary": "What's free, what a membership adds, and how billing works." },
+  { "id": "data", "label": "Campaigns & your data", "summary": "Backups, moving devices, and where things are stored." },
+  { "id": "account", "label": "Account & sync", "summary": "Signing in, and keeping your devices in step." },
+  { "id": "licenses", "label": "Licenses & game systems", "summary": "Books you own and how a campaign uses them." },
+  { "id": "trouble", "label": "Troubleshooting", "summary": "When something doesn't look right." }
+]

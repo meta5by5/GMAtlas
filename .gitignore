@@ -14,3 +14,4 @@ requirements/gmatlas-2026-08-15T03-27-04.json
 server/.dev.vars
 server/.wrangler/
 _site/
+src/data/siteContent.js

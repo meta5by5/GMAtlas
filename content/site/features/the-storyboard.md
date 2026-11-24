@@ -1,0 +1,40 @@
+---
+title: The Storyboard: Encounter, Navigator and Advisor
+summary: The screen you run a scene from, and how its three columns work together.
+section: features
+order: 10
+status: published
+updated: 2026-11-23
+---
+
+The Storyboard is the main screen of a campaign. It has three columns:
+
+- **Encounter**: the scene you're running now.
+- **Navigator**: where the story is heading, and what to do next.
+- **Advisor**: suggestions drawn from everything in the campaign.
+
+On a phone or tablet the three are tabs at the top of the panel instead of columns side by side.
+
+## The Encounter
+
+An Encounter is described by five questions, each a section you can open or fold away:
+
+- **WHO** is in the scene: the protagonists, antagonists and bystanders, picked from your Cast.
+- **WHERE** it happens: a Location, its details and its immediate surroundings.
+- **WHAT** is going on.
+- **WHY** it matters: the stakes and motives.
+- **HOW** it plays out.
+
+Drag a person or place from **Cast** into a field, or type a name. Fields with a 🔮 link open the Oracle filtered to tables that suit that field. Every Encounter is saved as its own entry, so you can come back to earlier scenes.
+
+## The Navigator
+
+The Navigator holds the scene summary and the campaign's workflow: the turn steps your game system uses between sessions, with the current step highlighted. When factions are part of your campaign, a **Factions** card shows what they're likely to do next and offers **▶ Run Faction Turn** at the steps where they move.
+
+## The Advisor
+
+The Advisor reads the campaign and offers options: an observation about the scene, story options, a suggested oracle, rules lenses that fit, and relationships you may have overlooked. Nothing it suggests changes your campaign until you choose it.
+
+## Moving things around
+
+Which content fills each column is part of a campaign's Rules Profile. Change it under **Settings → Modules**. See [Settings and modules](#/help/settings-and-modules).
