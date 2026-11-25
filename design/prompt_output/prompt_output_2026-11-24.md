@@ -79,4 +79,46 @@ Nothing else registers help keys, so nothing more is needed there. I'll pick up 
 
 #### Response
 
-Live on dev. Now the log refresh on main.
+Google Drive sign-in is built and WIKI-ROADMAP D1 is done. **It won't work until you create a Google Cloud project** (free, about 15 minutes, steps below): sign-in needs an OAuth client ID only you can make.
+
+It's committed on `main`, merged into `server`, and live on dev as v0.123.0, which I confirmed in the deployed bundle. Nothing is pushed.
+
+**What you get**
+- **Settings › General › Google Drive** connects a device.
+  - Sign-in lasts the session and is never saved. Next time it's one click with no consent screen.
+  - GMAtlas can only open files you choose with it, or files it creates itself.
+- **The status panel** shows:
+  - the account;
+  - Drive storage used;
+  - pending jobs, meaning Drive images still to fetch on this device;
+  - last backup, which reads "none yet" until D2;
+  - the last error.
+- **Reconnect banner:** if access is removed or expires, a **Reconnect Google Drive** banner appears in Settings and the Gallery, and nothing waiting is lost.
+- **Your phone → desktop example now works:**
+  - **☁ From Google Drive** in the Gallery and **☁ Drive** under an entity's photo open Google's file picker.
+  - Each chosen image remembers its Drive file, and every device connected with the same Google account downloads that file from Drive itself.
+  - A desktop that isn't connected yet gets a one-time notice and a **Connect Google Drive** button in the Gallery.
+  - A device on a different Google account can't fetch it and falls back to **Pick this file…**.
+- No image goes through GMAtlas's server.
+
+**Limits**
+- Drive only works when GMAtlas is opened from its web address (GitHub Pages, dev or `npm run serve`). Google doesn't allow sign-in from a file you double-click.
+- A Drive share link pasted with 🔗 still has to be public to display. Picking the file through ☁ is the reliable way.
+- Google's sign-in and picker scripts are loaded from Google when Drive is used. That's a second exception to zero-dependency after PDF.js, and I've recorded it in `CLAUDE.md`.
+
+**What you need to do**
+- Follow [docs/google-setup.md](docs/google-setup.md):
+  - create the project and enable the Drive and Picker APIs;
+  - set up the consent screen with only `drive.file` access;
+  - create a web OAuth client listing your site addresses;
+  - create an API key restricted to the Picker.
+- Put the three values in [src/data/googleDrive.js](src/data/googleDrive.js) so every device gets them. You can also type them per device in Settings.
+- Until you publish the consent screen "In production", only the test accounts you list can sign in. The guide covers publishing.
+
+**Testing**
+- All 977 tests pass on `main`. On `server`, all 988 app tests and 43 server tests pass.
+- A new simulated-browser check of the whole flow passes with no console errors, with Google stubbed out: set up, connect, pick on one device, auto-fetch on a second, revoke and reconnect, disconnect.
+- It can't exercise real Google sign-in, so the first real test is yours once the Cloud project exists.
+- All the older checks pass, except the eight that already failed before this change.
+
+D2 (campaign backups to Drive, with snapshots and restore) is next on the roadmap; tell me when you want it. The design note is [google-drive.md](design/adr/google-drive.md).
