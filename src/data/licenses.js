@@ -9,12 +9,17 @@
 //
 //   systems   Game System / Supplement ids (RULES_PROVIDERS, GAME_SYSTEM_
 //             SUPPLEMENTS, RULESETS) this license grants. Its PDFs show in a
-//             campaign's Docs library only while one of these is in use
-//             there (Module for Profile, or picked in the Rules Constitution).
+//             campaign's Docs library while one of these is in use there
+//             (Module for Profile, or picked in the Rules Constitution), or
+//             when `genres` lists the campaign's genre.
 //   alsoWith  For a license with no game system of its own in this app:
 //             related systems whose use also brings its PDFs along.
 //   open      Openly licensed (CC-BY) — always owned, no checkbox. Still only
-//             shows in a campaign that actually uses it.
+//             shows in a campaign that actually uses it (or lists its genre).
+//   genres    Genre families ('sci-fi') whose every campaign shows this
+//             license's PDFs in the Docs library, whatever game system it
+//             uses (still only when owned). Game rules and content packs
+//             still need the system in use.
 //   docs      Reference Library `file` keys (data/referenceLibraryManifest.js)
 //             — each gets a Load button under its license in Settings.
 //   family    Product-line header the Licenses tab groups entries under.
@@ -23,7 +28,8 @@ export const LICENSES = [
   {
     id: 'starforged', label: 'Ironsworn: Starforged', family: 'Ironsworn', open: true,
     systems: ['starforged'],
-    text: 'Creative Commons (CC-BY 4.0) — the default sci-fi rules. Available to any campaign that designates it.',
+    genres: ['sci-fi'],
+    text: 'Creative Commons (CC-BY 4.0) — the default sci-fi rules. Its books show in every sci-fi campaign.',
     docs: [
       'assets/docs/Starforged/Ironsworn-Starforged-rulebook.pdf',
       'assets/docs/Starforged/Starforged-reference-guide.pdf',
@@ -56,6 +62,7 @@ export const LICENSES = [
   {
     id: 'planetfall', label: 'Planetfall', family: 'Five Parsecs from Home',
     systems: ['planetfall'],
+    genres: ['sci-fi'],
     text: 'I own Five Parsecs: Planetfall — a standalone colony game.',
     docs: ['assets/docs/5PFH/Five Parsecs - Planetfall 1.2.pdf'],
   },

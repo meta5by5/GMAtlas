@@ -314,10 +314,33 @@ export function migrateDocument(doc, now = new Date().toISOString()) {
   adoptFactionPacing(d, doc);
   const fromVersion = typeof (doc && doc.schemaVersion) === 'number' ? doc.schemaVersion : 0;
   if (fromVersion < 2) d = seedMigratedLedger(d, now);
+  // Version 3 (direct request 2026-11-25), once: in a sci-fi campaign, the
+  // stars imported from the two Hostile zone packs (tagged hostile-canon and
+  // star) also become #system, as a fresh import now tags them, so their
+  // worlds resolve a System. Nothing else changes.
+  if (fromVersion < 3) tagHostileStarsAsSystems(d);
 
   d.schemaVersion = SCHEMA_VERSION;
   d.app = APP_NAME;
   return d;
+}
+
+// A sci-fi campaign's Genre Pack ('hostile' is sci-fi-generic's old id; unset
+// means the default, sci-fi).
+function isScifiDoc(d) {
+  const pack = (d && d.settings && d.settings.genrePack) || 'sci-fi-generic';
+  return pack === 'sci-fi-generic' || pack === 'hostile';
+}
+/** Adds #system to every Hostile canon star (tags hostile-canon + star)
+ *  without it, in a sci-fi campaign. Mutates `d` (the migration's own
+ *  working copy). Idempotent. */
+function tagHostileStarsAsSystems(d) {
+  if (!isScifiDoc(d) || !d.entities || !Array.isArray(d.entities.items)) return;
+  for (const e of d.entities.items) {
+    if (!e || !Array.isArray(e.tags)) continue;
+    const has = (t) => e.tags.some((x) => String(x).trim().toLowerCase() === t);
+    if (has('hostile-canon') && has('star') && !has('system')) e.tags.push('system');
+  }
 }
 
 /** One-time upgrade path (design/adr/rules-profiles-multi-campaign.md):
