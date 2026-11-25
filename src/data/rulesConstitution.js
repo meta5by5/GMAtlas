@@ -324,12 +324,32 @@ export function isLicenseInUse(settings, licenseId) {
   return [...lic.systems, ...(lic.alsoWith || [])].some((id) => isDesignated(settings, id));
 }
 
+// The genre family a campaign's Genre Pack belongs to, for a license's
+// `genres` (licenses.js). 'hostile' is the old id of sci-fi-generic; an
+// unset pack is the default, sci-fi.
+const SCIFI_GENRE_PACKS = ['sci-fi-generic', 'hostile'];
+export function campaignGenreFamily(settings) {
+  const pack = (settings && settings.genrePack) || 'sci-fi-generic';
+  return SCIFI_GENRE_PACKS.includes(pack) ? 'sci-fi' : pack;
+}
+
+/** Whether a license's sourcebooks show in this campaign's Docs library:
+ *  owned, and either in use (isLicenseInUse) or listed for the campaign's
+ *  genre (`genres`, e.g. Starforged and Planetfall for every sci-fi
+ *  campaign). Content packs and game rules still follow isLicenseInUse. */
+export function areLicenseDocsInUse(settings, licenseId) {
+  const lic = LICENSES.find((l) => l.id === licenseId);
+  if (!lic || !isLicensed(settings, lic.id)) return false;
+  if (isLicenseInUse(settings, lic.id)) return true;
+  return (lic.genres || []).includes(campaignGenreFamily(settings));
+}
+
 /** Whether a Reference Library `file` belongs in this campaign's Docs
  *  library. A file no license lists (an old flat-path catalog entry, an
  *  uncatalogued local file) never does. */
 export function isReferenceDocInUse(settings, file) {
   const lic = licenseForDoc(file);
-  return !!lic && isLicenseInUse(settings, lic.id);
+  return !!lic && areLicenseDocsInUse(settings, lic.id);
 }
 
 /** Whether a game system's Turn Step walkthrough (Campaign-panel tab,

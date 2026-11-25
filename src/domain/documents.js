@@ -402,7 +402,9 @@ export function listReferenceDocuments(campaign) {
  *  refDocBlobKeys) whose license is owned and whose game system the
  *  campaign's profile designates (data/rulesConstitution.js's
  *  isReferenceDocInUse). No catalog entry shows just because it exists on
- *  the web server — a Traveller campaign never sees Starforged's books, and
+ *  the web server — a Traveller campaign never sees Ironsworn's books (a
+ *  license's `genres` adds every campaign of that genre: Starforged's and
+ *  Planetfall's books show in any sci-fi campaign), and
  *  nothing is listed until it's been pulled into this browser. This is what
  *  the Docs library, @-mention suggestions, search, and tag chips list.
  *  Mention resolution, import matching, and export keep using the full

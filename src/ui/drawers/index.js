@@ -53,7 +53,7 @@ import { buildSessionRecap } from '../../domain/recap.js';
 import { RULESETS, findRuleset, STARFORGED_PROGRESS_DIFFICULTIES, findProgressDifficulty } from '../../data/rulesets.js';
 import { GEAR_TEMPLATE_SYSTEMS, findGearTemplate } from '../../data/gearTemplates.js';
 import { GEAR_CATALOG, findCatalogItem } from '../../data/gearCatalog.js';
-import { RULES_PROVIDERS, GAMEPLAY_AREAS, providerLabel, resolveProviderChoice, resolveActiveProviderChoice, isGameSystemActivated, isTurnStepSystemActive, matchesEnabledModule, isLicensed, isLicenseInUse, isPackInUse, licenseFor, licenseFamilies, licenseForDoc, isSupplementInUse, rulesConstitutionOptionIds, moduleProviderId } from '../../data/rulesConstitution.js';
+import { RULES_PROVIDERS, GAMEPLAY_AREAS, providerLabel, resolveProviderChoice, resolveActiveProviderChoice, isGameSystemActivated, isTurnStepSystemActive, matchesEnabledModule, isLicensed, isLicenseInUse, areLicenseDocsInUse, isPackInUse, licenseFor, licenseFamilies, licenseForDoc, isSupplementInUse, rulesConstitutionOptionIds, moduleProviderId } from '../../data/rulesConstitution.js';
 import { CONTENT_PACKS_MANIFEST } from '../../data/contentPacksManifest.js';
 import { countSourcePackEntities } from '../../domain/contentPack.js';
 import { CSS_TEMPLATES } from '../../data/cssTemplates.js';
@@ -3794,8 +3794,8 @@ function licenseRow(doc, lic, ui) {
   const control = lic.open
     ? '<span class="chip sm license-open-badge">Open license</span>'
     : '<input type="checkbox" data-license-toggle="' + esc(lic.id) + '" ' + (owned ? 'checked' : '') + '>';
-  const inUse = isLicenseInUse(doc.settings, lic.id)
-    ? ' <span class="chip sm" title="This campaign\'s profile designates it — its sourcebooks are in the Docs library">In this campaign</span>'
+  const inUse = areLicenseDocsInUse(doc.settings, lic.id)
+    ? ' <span class="chip sm" title="Its sourcebooks are in this campaign\'s Docs library: its profile designates it, or it covers this campaign\'s genre">In this campaign</span>'
     : '';
   const source = referenceDocSource(lic, ui.refDocLocation);
   // Open books on the hosted site: Load, or Import a copy (some are too big to host).

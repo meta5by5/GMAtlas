@@ -5629,6 +5629,7 @@ test('importHostileLocations creates one Location entity per base, zone, star, a
   const wolf359 = findByName(next, 'Wolf 359');
   assert.ok(wolf359);
   assert.ok(wolf359.tags.includes('star'));
+  assert.ok(wolf359.tags.includes('system'), 'a HOSTILE star is also tagged #system');
   assert.equal(wolf359.starSystem, 'Wolf 359', 'a star self-references its own name');
 
   const earth = HOSTILE_LOCATIONS.find((l) => l.name === 'Earth');
@@ -5679,6 +5680,18 @@ test('importHostileLocations is idempotent — re-running it creates nothing new
   assert.equal(again.createdIds.length, 0);
   assert.equal(findByName(again.campaign, 'Earth').overview, 'GM-edited overview, do not clobber');
   assert.equal((again.campaign.entities.items || []).filter((e) => e.name === 'Earth').length, 1);
+});
+
+test('importHostileLocations: a star imported before stars were also #system gains the tag on re-import; its worlds then resolve a System', () => {
+  let { campaign: next } = importHostileLocations(defaultCampaign(), HOSTILE_PACK);
+  const wolf = findByName(next, 'Wolf 359');
+  next = removeEntityTag(next, wolf.id, 'system');
+  assert.ok(!findByName(next, 'Wolf 359').tags.includes('system'));
+  const again = importHostileLocations(next, HOSTILE_PACK);
+  assert.equal(again.createdIds.length, 0);
+  assert.ok(findByName(again.campaign, 'Wolf 359').tags.includes('system'));
+  const world = HOSTILE_LOCATIONS.find((l) => l.starSystem === 'Wolf 359' && l.name !== 'Wolf 359');
+  if (world) assert.equal(getSystemForLocation(again.campaign, findByName(again.campaign, world.name).id).name, 'Wolf 359');
 });
 
 test('importHostileLocations skips only the already-present name, still importing everything else', () => {
@@ -5750,7 +5763,7 @@ test('importHostileLocations on the FOM pack alone creates every base/zone/star/
   const fomalhaut = findByName(next, 'Fomalhaut');
   const fomStar = findByName(next, 'Fomalhaut System');
   assert.ok(fomalhaut && fomalhaut.type === 'location');
-  assert.ok(fomStar && fomStar.tags.includes('star'));
+  assert.ok(fomStar && fomStar.tags.includes('star') && fomStar.tags.includes('system'));
   assert.equal(fomStar.starSystem, 'Fomalhaut System', 'the star self-references its own name, disambiguated from the world sharing its name');
 
   const zoneRel = zone.relationships.find((r) => r.to === fomStar.id);
@@ -11624,9 +11637,27 @@ test('listCampaignReferenceDocuments lists only sourcebooks stored in this brows
   const travellerCore = 'assets/docs/Traveller/Traveller-2e-Core-Rulebook.pdf';
   const starforged = 'assets/docs/Starforged/Ironsworn-Starforged-rulebook.pdf';
   assert.deepEqual(listCampaignReferenceDocuments(camp).map((r) => r.file), [], 'nothing stored in this browser yet — no default entries');
-  const stored = new Set([travellerCore, starforged]);
-  assert.deepEqual(listCampaignReferenceDocuments(camp, stored).map((r) => r.file), [travellerCore], 'Starforged is stored too, but a Traveller campaign never shows it');
-  assert.ok(!universalSearch(camp, 'starforged', { loadedDocKeys: stored }).some((r) => r.category === 'Documents'));
+  const ironsworn = 'assets/docs/ironsworn/Ironsworn-Rulebook.pdf';
+  const stored = new Set([travellerCore, ironsworn]);
+  assert.deepEqual(listCampaignReferenceDocuments(camp, stored).map((r) => r.file), [travellerCore], 'Ironsworn is stored too, but a Traveller campaign never shows it');
+  assert.ok(!universalSearch(camp, 'ironsworn', { loadedDocKeys: stored }).some((r) => r.category === 'Documents'));
+});
+
+test('Starforged and Planetfall sourcebooks show in every sci-fi campaign (Planetfall only when owned), not in other genres; their rules and packs still need the system', () => {
+  const starforged = 'assets/docs/Starforged/Ironsworn-Starforged-rulebook.pdf';
+  const planetfall = 'assets/docs/5PFH/Five Parsecs - Planetfall 1.2.pdf';
+  const stored = new Set([starforged, planetfall]);
+  const scifi = defaultCampaign();
+  scifi.settings = { ...scifi.settings, statRuleset: 'traveller', genrePack: 'sci-fi-generic', licenses: { traveller: true }, rulesProviderChoices: {} };
+  assert.deepEqual(listCampaignReferenceDocuments(scifi, stored).map((r) => r.file), [starforged], 'Starforged (open) shows; Planetfall waits until owned');
+  scifi.settings.licenses = { traveller: true, planetfall: true };
+  assert.deepEqual(listCampaignReferenceDocuments(scifi, stored).map((r) => r.file).sort(), [planetfall, starforged].sort());
+  assert.equal(isLicenseInUse(scifi.settings, 'planetfall'), false, 'the books show, but Planetfall is not in use as a game system');
+  const old = { ...scifi.settings, genrePack: 'hostile' };
+  assert.ok(isReferenceDocInUse(old, planetfall), 'the old hostile pack id counts as sci-fi');
+  const fantasy = defaultCampaign();
+  fantasy.settings = { ...fantasy.settings, statRuleset: 'fiveleagues', genrePack: 'fantasy', licenses: { fiveleagues: true, planetfall: true }, rulesProviderChoices: {} };
+  assert.deepEqual(listCampaignReferenceDocuments(fantasy, stored).map((r) => r.file), [], 'a fantasy campaign shows neither');
 });
 
 // Crew Tasks table (Campaign panel's Starship/Colony steps that show Crew

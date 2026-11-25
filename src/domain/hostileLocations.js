@@ -40,7 +40,7 @@
 // directions ("Near Earth Zone Contains Wolf 359" / "Wolf 359 Located
 // At Near Earth Zone").
 
-import { createEntity, updateEntity, findByName, addRelationship, updateRelationshipType, updateRelationshipLabel } from './entities.js';
+import { createEntity, updateEntity, findByName, addRelationship, updateRelationshipType, updateRelationshipLabel, addEntityTag } from './entities.js';
 
 function importCatalog(campaign, entries, makeFields) {
   let next = campaign;
@@ -106,8 +106,10 @@ export function importHostileLocations(campaign, pack) {
   next = zones.campaign;
   createdIds = createdIds.concat(zones.createdIds);
 
+  // A HOSTILE star is also its own System (direct request 2026-11-25), so
+  // its worlds (located at it) resolve a System as well as a Star.
   const stars = importCatalog(next, packStars, (entry) => ({
-    tags: ['hostile-canon', 'star'],
+    tags: ['hostile-canon', 'star', 'system'],
     overview: entry.summary,
     hex: entry.hex,
     zone: entry.zone,
@@ -115,6 +117,13 @@ export function importHostileLocations(campaign, pack) {
   }));
   next = stars.campaign;
   createdIds = createdIds.concat(stars.createdIds);
+  // Stars imported before that change get the tag when the pack is
+  // imported again (only a canon #star, never a GM's own Location).
+  for (const star of packStars) {
+    const e = findByName(next, star.name);
+    const tags = (e && e.tags) || [];
+    if (e && tags.includes('hostile-canon') && tags.includes('star') && !tags.includes('system')) next = addEntityTag(next, e.id, 'system');
+  }
 
   const worlds = importCatalog(next, packLocations, (entry) => ({
     tags: ['hostile-canon', entry.zone, entry.locationKind],

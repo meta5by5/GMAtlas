@@ -446,3 +446,32 @@ test('the wiki fields (aliases, visibility, placeKind) survive migrateDocument a
     assert.equal(cellar.relationships[0].type, 'connects_to');
   }
 });
+
+test('version 3, once: a sci-fi campaign\'s Hostile canon stars gain #system; other entities, other genres and later edits are left alone', () => {
+  const make = (genrePack) => {
+    const doc = defaultCampaign();
+    doc.schemaVersion = 2;
+    doc.settings = { ...doc.settings, genrePack };
+    doc.entities.items = [
+      { id: 's1', type: 'location', name: 'Wolf 359', tags: ['hostile-canon', 'star'], relationships: [] },
+      { id: 's2', type: 'location', name: 'Sol', tags: ['hostile-canon', 'star', 'system'], relationships: [] },
+      { id: 's3', type: 'location', name: 'My Star', tags: ['star'], relationships: [] },
+      { id: 'w1', type: 'location', name: 'Earth', tags: ['hostile-canon', 'Near Earth Zone'], relationships: [] },
+    ];
+    return doc;
+  };
+  const tags = (d, id) => d.entities.items.find((e) => e.id === id).tags.filter((x) => x !== 'World');
+  const sys = (d, id) => tags(d, id).filter((x) => x === 'system').length;
+  const m = migrateDocument(make('sci-fi-generic'));
+  assert.equal(m.schemaVersion, SCHEMA_VERSION);
+  assert.equal(sys(m, 's1'), 1);
+  assert.equal(sys(m, 's2'), 1, 'never duplicated');
+  assert.equal(sys(m, 's3'), 0, 'a GM\'s own star is not touched');
+  assert.equal(sys(m, 'w1'), 0);
+  assert.equal(sys(migrateDocument(make('hostile')), 's1'), 1, 'the old hostile pack id is sci-fi');
+  assert.equal(sys(migrateDocument(make('fantasy')), 's1'), 0, 'not a sci-fi campaign');
+  // Once only: a GM who later removes the tag keeps it removed.
+  const later = JSON.parse(JSON.stringify(m));
+  later.entities.items[0].tags = ['hostile-canon', 'star'];
+  assert.equal(sys(migrateDocument(later), 's1'), 0);
+});

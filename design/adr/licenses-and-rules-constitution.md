@@ -55,8 +55,12 @@ covers its rules, its Turn Steps and its sourcebooks.
    (`listCampaignReferenceDocuments`).
    - It lists a sourcebook only when it has been pulled into this browser's
      document store, its license is owned, and one of its game systems is
-     designated in this campaign. Open licenses are included only when
-     designated too. Nothing shows just because it exists on the web server.
+     designated in this campaign, or the license lists the campaign's genre
+     (`genres`, `areLicenseDocsInUse`). Ironsworn: Starforged and Five
+     Parsecs: Planetfall list `sci-fi`, so their books show in every sci-fi
+     campaign (Planetfall still only when owned). Otherwise open licenses
+     are included only when designated too. Nothing shows just because it
+     exists on the web server.
    - The Docs library has no load controls. Pulling books from the web
      server is an admin action that lives only on the Licenses tab (item 6),
      and access controls will isolate it later. Over time a browser can
@@ -99,7 +103,7 @@ covers its rules, its Turn Steps and its sourcebooks.
    book is later un-owned, so existing faction data never switches catalogs.
 9. **Source Data** (Settings → Campaigns, under Plugins) lists the content
    packs and data packs whose sourcebook's license is in use in the campaign
-   (`isPackInUse`, the same test as the Docs library). Each has its own
+   (`isPackInUse`: the Docs library's test without the genre rule). Each has its own
    Import, and each Hostile zone imports separately. This replaces the
    Modules tab's old "Available Packs" list. A pack can be imported only
    while its book is in use in the campaign: the Licenses tab shows a
@@ -121,7 +125,8 @@ covers its rules, its Turn Steps and its sourcebooks.
 ## Consequences
 
 - A campaign shows only the rules, Turn Steps and sourcebooks of the game
-  systems its profile designates.
+  systems its profile designates, plus the sourcebooks of licenses listed
+  for its genre.
 - Each area allows a single pick. Assigning Campaign turn to another game
   replaces the module's own Turn Steps rather than adding to them.
 - The catalog's old flat-path entries (from before `assets/docs/` had

@@ -24,4 +24,4 @@ Only then do its rules, Turn Steps and sourcebooks show up in that campaign.
 
 ## Sourcebooks in the Docs library
 
-A campaign's Docs library lists a sourcebook only when its license is owned, the book is loaded into this browser, and its game system is in use in that campaign. Open-licensed books have **⬇ Load** under their license, which copies the PDF into this browser. Every other publisher's book needs your own copy: see [Adding your own sourcebook PDFs](#/help/import-my-copy).
+A campaign's Docs library lists a sourcebook only when its license is owned, the book is loaded into this browser, and its game system is in use in that campaign. Two lines are wider: the **Ironsworn: Starforged** and **Five Parsecs: Planetfall** books show in every sci-fi campaign, whatever game it plays (Planetfall once you own it). Open-licensed books have **⬇ Load** under their license, which copies the PDF into this browser. Every other publisher's book needs your own copy: see [Adding your own sourcebook PDFs](#/help/import-my-copy).

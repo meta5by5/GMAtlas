@@ -11,7 +11,7 @@ export const APP_NAME = 'GMAtlas';
 
 // Bump this whenever the shape changes; add a matching step in migrate.js.
 // 2: the `factions` subtree, and its Ledger seeded from allied_with/rival_of.
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /** The empty `campaign.factions` subtree (design/Faction-baseline.md B4.12).
  *  Routine faction work needs no confirmation, so autoApplyQuiet is on. */

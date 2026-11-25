@@ -248,7 +248,9 @@ The main modules by area (54 files in `src/domain/`):
   `data/conflictLadder.js`. The Factions foundation (F0) is
   `campaign.factions` (schema version 2) with its append-only Ledger in
   `factionState.js`, seeded once by `migrate.js` from faction
-  `allied_with`/`rival_of` edges, plus the Factions relationship types
+  `allied_with`/`rival_of` edges (schema version 3 adds one more
+  once-only step: a sci-fi campaign's Hostile canon stars gain the
+  `system` tag), plus the Factions relationship types
   and optional faction edge detail (`updateRelationshipMeta`, vocabulary
   in `data/factionRelations.js`). F1 adds `factionProfile.js`: the
   faction profile fields (written only when touched), standing derived
