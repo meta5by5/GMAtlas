@@ -8153,7 +8153,7 @@ test('repairAssetOrFaction heals a damaged asset by the faction\'s rating in tha
   assert.equal(r.event.outcome, 'success');
   let f = getEntity(r.campaign, factionId);
   assert.equal(f.factionAssets[0].hp, 4); // min(catalogHp=4, 1 + force(3))
-  assert.equal(f.facCreds, 5); // 6 - cost(1 increment = 1 FacCred)
+  assert.equal(f.facCreds, 5); // 6 - cost(1 increment = 1 RP)
 
   camp = updateEntity(r.campaign, factionId, { hp: 5 });
   const r2 = repairAssetOrFaction(camp, { factionId, factionAssetId: null });
@@ -8401,7 +8401,7 @@ test('a faction with no viable action names a specific reason — no Homeworld, 
   poorCamp = updateEntity(poorCamp, poorId, { homeworldId: poorLocId, force: 0, cunning: 0, wealth: 0, facCreds: 0 });
   const poor = proposeFactionTurn(poorCamp, poorId, { rng: makeRng(1) });
   assert.equal(poor.action, 'none');
-  assert.match(poor.event.narrative, /not enough FacCreds/);
+  assert.match(poor.event.narrative, /not enough RP/);
 
   // Once a faction has ANY active asset, sellAsset is always a viable
   // fallback (its own autoArgs never fails) — so "no viable action" can

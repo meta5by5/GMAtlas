@@ -87,7 +87,7 @@ function assetsAffectedHtml(doc, faction, impact) {
   ];
   if (!lines.length && !impact.hpDelta && !impact.facCredsDelta) return '';
   const statLine = (impact.hpDelta || impact.facCredsDelta)
-    ? `<span class="dim small">${impact.hpDelta ? `${impact.hpDelta > 0 ? '+' : ''}${impact.hpDelta} HP ` : ''}${impact.facCredsDelta ? `${impact.facCredsDelta > 0 ? '+' : ''}${impact.facCredsDelta} FacCreds` : ''}</span>`
+    ? `<span class="dim small">${impact.hpDelta ? `${impact.hpDelta > 0 ? '+' : ''}${impact.hpDelta} HP ` : ''}${impact.facCredsDelta ? `${impact.facCredsDelta > 0 ? '+' : ''}${impact.facCredsDelta} RP` : ''}</span>`
     : '';
   return `<div class="faction-event-impact">${statLine}${lines.length ? `<ul class="dim small">${lines.map((l) => `<li>${l}</li>`).join('')}</ul>` : ''}</div>`;
 }
@@ -189,7 +189,7 @@ function factionActivitySummaryHtml(doc, f, activeLocationId) {
     ? recent.map((e) => `<p class="dim small">Turn ${e.turnNumber} — ${esc(e.narrative || ACTION_LABEL[e.action] || e.action)}</p>`).join('')
     : '<p class="dim small">No activity logged yet.</p>';
   return `<div class="faction-card">
-    <h4>${esc(f.name || 'Unnamed faction')} <span class="dim small">— ${Number(f.hp) || 0}/${maxHp} HP, ${Number(f.facCreds) || 0} FacCred${Number(f.facCreds) === 1 ? '' : 's'}</span></h4>
+    <h4>${esc(f.name || 'Unnamed faction')} <span class="dim small">— ${Number(f.hp) || 0}/${maxHp} HP, ${Number(f.facCreds) || 0} RP</span></h4>
     ${goal ? `<div class="thread-row thread-status-${esc(goalTrack ? goalTrack.status : '')} ${goalTrack && goalTrack.done ? 'done' : ''}">
       <span class="thread-name">Pursuing: ${esc(goal.name)} <span class="dim small">${esc(goal.description || '')}</span></span>
       ${goalTrack ? `<span class="thread-clock" title="${goalTrack.filled}/${goalTrack.segments}">${goalPips}</span>` : ''}
@@ -228,7 +228,7 @@ function renderFactionRoster(doc, factionEventsFactionFilterId, activeFactions, 
     const maxHp = computeFactionMaxHp(f);
     const goal = f.currentGoalId ? factionProviderFor(doc, f).findGoal(f.currentGoalId) : null;
     return `<div class="thread-row">
-      <span class="thread-name">${esc(f.name || 'Unnamed faction')} <span class="dim small">— ${Number(f.hp) || 0}/${maxHp} HP, ${Number(f.facCreds) || 0} FacCred${Number(f.facCreds) === 1 ? '' : 's'}${goal ? `, pursuing ${esc(goal.name)}` : ''}</span></span>
+      <span class="thread-name">${esc(f.name || 'Unnamed faction')} <span class="dim small">— ${Number(f.hp) || 0}/${maxHp} HP, ${Number(f.facCreds) || 0} RP${goal ? `, pursuing ${esc(goal.name)}` : ''}</span></span>
       <span class="thread-actions"><button class="btn ghost sm" data-faction-events-roster-manage="${esc(f.id)}">Manage →</button></span>
     </div>`;
   }).join('');

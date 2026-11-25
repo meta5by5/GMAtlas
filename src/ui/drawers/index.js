@@ -876,7 +876,7 @@ export function factionTurnSectionHtml(doc, e, ui = {}) {
       </span>
       ${refitOptions.length ? `<select data-faction-fa-refit="${esc(e.id)}::${esc(fa.id)}">
         <option value="">— refit into —</option>
-        ${refitOptions.map((o) => `<option value="${esc(o.id)}">${esc(o.name)} (${fa.statType} ${o.rating}, ${o.cost} FacCred${o.cost === 1 ? '' : 's'})</option>`).join('')}
+        ${refitOptions.map((o) => `<option value="${esc(o.id)}">${esc(o.name)} (${fa.statType} ${o.rating}, ${o.cost} RP)</option>`).join('')}
       </select>` : ''}
     </div>`;
   }).join('');
@@ -889,7 +889,7 @@ export function factionTurnSectionHtml(doc, e, ui = {}) {
       <h4>Faction Turn (${esc(provider.label)})</h4>
       <div class="faction-stats-row">
         <label class="field-label">HP ${numStepper(`<input type="number" min="0" max="${maxHp}" data-faction-field="${esc(e.id)}::hp" value="${Number(e.hp) || 0}">`)} <span class="dim small">/ ${maxHp}</span></label>
-        <label class="field-label">FacCreds ${numStepper(`<input type="number" min="0" data-faction-field="${esc(e.id)}::facCreds" value="${Number(e.facCreds) || 0}">`)}</label>
+        <label class="field-label">Resource points (RP) ${numStepper(`<input type="number" min="0" data-faction-field="${esc(e.id)}::facCreds" value="${Number(e.facCreds) || 0}">`)}</label>
         <label class="field-label">XP ${numStepper(`<input type="number" min="0" data-faction-field="${esc(e.id)}::xp" value="${Number(e.xp) || 0}">`)}</label>
       </div>
       ${busy ? `<p class="dim small">🚀 In transit until turn ${e.busyUntilTurn}.</p>` : ''}
@@ -936,7 +936,7 @@ export function factionTurnSectionHtml(doc, e, ui = {}) {
       ${assetRows || '<p class="dim small">No structured assets yet.</p>'}
       <select data-faction-buyasset-add="${esc(e.id)}">
         <option value="">— buy an asset —</option>
-        ${assetOptions.map((a) => `<option value="${esc(a.statType)}::${esc(a.id)}">${esc(a.name)} (${a.statType} ${a.rating}, ${a.cost} FacCred${a.cost === 1 ? '' : 's'})</option>`).join('')}
+        ${assetOptions.map((a) => `<option value="${esc(a.statType)}::${esc(a.id)}">${esc(a.name)} (${a.statType} ${a.rating}, ${a.cost} RP)</option>`).join('')}
       </select>
       ${!e.homeworldId ? '<p class="dim small">Set a Homeworld above before buying assets.</p>' : ''}
     </div>
@@ -988,7 +988,7 @@ function factionImpactSummary(provider, impact) {
     ...(impact.assetsRemoved || []).map((a) => `− ${esc(nameFor(a.catalogId))} (lost)`),
     ...(impact.assetsChanged || []).map((a) => `${esc(nameFor(a.catalogId))}: ${a.hpBefore}→${a.hpAfter} HP`),
   ];
-  const stat = `${impact.hpDelta ? `${impact.hpDelta > 0 ? '+' : ''}${impact.hpDelta} HP ` : ''}${impact.facCredsDelta ? `${impact.facCredsDelta > 0 ? '+' : ''}${impact.facCredsDelta} FacCreds` : ''}`;
+  const stat = `${impact.hpDelta ? `${impact.hpDelta > 0 ? '+' : ''}${impact.hpDelta} HP ` : ''}${impact.facCredsDelta ? `${impact.facCredsDelta > 0 ? '+' : ''}${impact.facCredsDelta} RP` : ''}`;
   return `<p class="dim small">Impact of this turn: ${stat || 'no change'}${lines.length ? ` — ${lines.join('; ')}` : ''}</p>`;
 }
 

@@ -690,7 +690,7 @@ codebase, as of this audit. This list states absence only — see
   shown — rolling still targets one table or one group at a time).
 
 **Faction/world simulation depth**
-- A faction-size field driving auto-generated FacCreds/stat scaling on
+- A faction-size field driving auto-generated resource points (RP)/stat scaling on
   faction creation.
 - Automatic inclusion of every faction present in a location's full
   containment chain (system down to site) in every faction-turn calculation.
