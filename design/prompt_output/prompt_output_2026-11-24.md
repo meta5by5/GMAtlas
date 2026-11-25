@@ -22,4 +22,61 @@ The commit message is ready; waiting for the smoke run to finish before committi
 
 #### Response
 
-Live on dev and verified. Last step: refreshing today's prompt/response log on main.
+All four requests are built and committed on `main`, merged into `server`, and live on dev as v0.122.0, which I checked by downloading the deployed bundle. Nothing is pushed.
+
+The part to read closely is the third: a desktop can't silently grab a file a phone picked from Google Drive (details below).
+
+**1. Timeline, Entities and linking** (9aaf0df)
+- **Timeline** now shows only Encounters, campaign steps and turn steps. Everything else, including faction events, stays in the Journal; faction events still have their own history in Factions.
+  - I read "campaign step changes" as scenes plus Campaign Turn changes.
+  - A turn step appears once you press ▶ Start on it.
+  - Older entries of these kinds are recognised and still appear.
+- **Cast is now Entities** in every label, hint and help page.
+- **Linking on the Entities list**:
+  - A tap or swipe scrolls and a click opens, so scrolling can no longer create a link by accident.
+  - Double-click, or long-press on a phone, highlights a row, and a bar above the list names it with a Cancel button. Then drag it onto another entity to link, or onto the Journal or a field to mention it.
+  - After a long-press you can drag without lifting your finger. Each activation is good for one drag.
+  - Trade-off: a single click on a row now opens the record about 0.3 seconds later, so a double-click can be told apart from it.
+
+**2. FacCreds is now "resource points (RP)"** (911a0ca) everywhere it's shown. Saved campaigns keep their values.
+
+**3. Images** (4925189)
+- **Exporting entities** (Settings › General): a new "with their images" option, on by default, packs every thumbnail and image that goes with them and relinks them on import. Importing the same pack twice doesn't duplicate them.
+- **Images Only**: ⬇ Export Images / ⬆ Import Images. Import fills in images that synced without their files, and adds new ones linked to their entity by name.
+- **Getting the same file on another device**: every newly added image now remembers where it came from, and your other devices use that. No image goes through the server.
+  - **Added from a link** (new 🔗 From link in the Gallery, 🔗 Link under an entity's photo): each device fetches the link itself.
+    - Google Drive usually blocks that. Those images still appear on every device, loaded straight from the link, but no copy is kept, so they disappear if the link stops being public.
+  - **Picked from a file** (your phone-from-Drive example): the browser never learns where a picked file lives, so the desktop can't fetch it on its own.
+    - Instead, the desktop's Gallery lists it under "Images from your other devices", and a one-time notice points you there.
+    - "Pick this file…" takes the same file, for example from the same Drive folder, and checks it really is the same file before using it.
+    - Fetching straight from your Drive without picking needs a Google sign-in. That's the unbuilt Drive phase (D1–D4) in [WIKI-ROADMAP.md](design/WIKI-ROADMAP.md).
+  - **Images added before today** don't know their source. Use Export/Import Images for those.
+
+**Testing**
+- All 974 tests pass on `main`, and 985 plus the 43 server tests on `server`.
+- New simulated-browser checks for the linking gesture and the image flows pass with no console errors.
+- All the older checks pass, except the eight that already failed before these changes.
+
+The design notes are [timeline-scope.md](design/adr/timeline-scope.md), [entity-link-gesture.md](design/adr/entity-link-gesture.md) and [image-transfer.md](design/adr/image-transfer.md), and the help pages are updated. Today's prompt/response log is committed (2ec29b3).
+
+### 3. Prompt (22:14)
+
+add Google Drive sign-in so devices fetch Drive files directly and start the D1 phase for wiki roadmap
+
+#### Response
+
+Nothing else registers help keys, so nothing more is needed there. I'll pick up once the smoke suite reports back.
+
+### 4. Prompt (22:28)
+
+<task-notification>
+<task-id>bkbm3ak69</task-id>
+<tool-use-id>toolu_019cNg1dw5o9xE4U25A7MqPE</tool-use-id>
+<output-file>C:\Users\bstep\AppData\Local\Temp\claude\d6c0c8ab8aa4cf8a\43364e2d-f97c-4906-8f76-fb5b33358c67\tasks\bkbm3ak69.output</output-file>
+<status>completed</status>
+<summary>Background command "cd "C:/Users/bstep/AppData/Local/Temp/claude/d6c0c8ab8aa4cf8a/43364e2d-f97c-4906-8f76-fb5b33358c67/scratchpad/smoke" &amp;&amp; for f in *smoke.mjs; do timeout 300 node "$f" C:/Dev/GMAtlas &gt;/dev/null 2&gt;&amp;1; echo "$f $?"; done" completed (exit code 0)</summary>
+</task-notification>
+
+#### Response
+
+Live on dev. Now the log refresh on main.
