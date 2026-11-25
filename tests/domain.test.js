@@ -15378,3 +15378,87 @@ test('Factions F8: per-PC standing, analytics and the retell prompt', () => {
   assert.match(prompt, /Kestrel saves a Guild barge/);
   assert.equal(F6S.retellDigestPrompt(f0Default()), '', 'nothing to retell');
 });
+
+// ---- Image transfer (design/adr/image-transfer.md) ----
+import * as IT from '../src/domain/imageTransfer.js';
+import { addGalleryImages as itAddImages } from '../src/domain/gallery.js';
+
+function itCampaign() {
+  let c = defaultCampaign();
+  c.entities.items.push({ id: 'e1', type: 'npc', name: 'Ana Reyes', tags: [], relationships: [] });
+  c.entities.items.push({ id: 'e2', type: 'npc', name: 'Bo Tanaka', tags: [], relationships: [] });
+  c = itAddImages(c, { entityId: 'e1', lockedTag: 'npc', title: 'Ana', thumbDataUrl: 'data:image/png;base64,VEhVTUI=', originalDataUrl: 'data:image/png;base64,T1JJRw==', source: { kind: 'file', name: 'ana.png', size: 5, type: 'image/png', key: 'sha256:orig' } }).campaign;
+  c = itAddImages(c, { entityId: null, title: 'Map', thumbDataUrl: 'data:image/png;base64,TUFQ' }).campaign;
+  return c;
+}
+
+test('Image transfer: a content pack carries its entities’ images and relinks them on import', () => {
+  const c = itCampaign();
+  // Move one record's bytes "out" to the blob store, as store.js does.
+  const thumb = c.gallery.images.find((i) => i.kind === 'thumbnail' && i.entityId === 'e1');
+  thumb.blobKey = 'sha256:thumb'; const thumbBytes = thumb.dataUrl; delete thumb.dataUrl;
+  const pack = exportContentPack(c, { entities: true, images: true, lookup: (k) => (k === 'sha256:thumb' ? thumbBytes : undefined) });
+  assert.equal(pack.images.length, 2, 'thumbnail and original, not the unlinked map');
+  assert.ok(pack.images.every((i) => i.dataUrl && !i.blobKey));
+  assert.ok(pack.entities.find((e) => e.id === 'e1').thumbnailId, 'thumbnail kept');
+  assert.equal(exportContentPack(c, { entities: true }).images, undefined, 'images only when asked');
+  const into = importContentPack(defaultCampaign(), pack);
+  const ana = into.entities.items.find((e) => e.name === 'Ana Reyes');
+  const imgs = into.gallery.images;
+  assert.equal(imgs.length, 2);
+  assert.ok(imgs.every((i) => i.entityId === ana.id && i.id !== thumb.id));
+  assert.equal(imgs.find((i) => i.id === ana.thumbnailId).kind, 'thumbnail');
+  const pair = imgs.find((i) => i.kind === 'original');
+  assert.equal(pair.pairId, ana.thumbnailId, 'the pair is relinked');
+  assert.equal(pair.source.name, 'ana.png', 'the source travels');
+  // Re-importing doesn't duplicate (the entity already exists by name).
+  assert.equal(importContentPack(into, pack).gallery.images.length, 2);
+  // A pack without images never leaves a dangling thumbnail.
+  const bare = importContentPack(defaultCampaign(), { ...pack, images: undefined });
+  assert.equal(bare.entities.items.find((e) => e.name === 'Ana Reyes').thumbnailId, null);
+});
+
+test('Image transfer: the images-only file fills missing bytes, matches by id or content key, and relinks by name', () => {
+  const src = itCampaign();
+  const pack = IT.exportImagePack(src, () => undefined);
+  assert.equal(pack.images.length, 3);
+  assert.ok(IT.isImagePack(pack) && pack.missing === 0);
+  // The same campaign on another device: records synced, bytes not.
+  const other = JSON.parse(JSON.stringify(src));
+  other.gallery.images.forEach((i, n) => { i.blobKey = `sha256:k${n}`; delete i.dataUrl; });
+  const packed = pack.images.map((i, n) => ({ ...i, contentKey: `sha256:k${n}` }));
+  const r = IT.importImagePack(other, { ...pack, images: packed }, { has: () => false });
+  assert.equal(r.filled, 3);
+  assert.equal(r.added, 0);
+  assert.deepEqual(r.fill.map((f) => f.blobKey), ['sha256:k0', 'sha256:k1', 'sha256:k2']);
+  assert.deepEqual(r.campaign.gallery.images, other.gallery.images, 'the document is unchanged; the store saves the bytes');
+  assert.equal(IT.importImagePack(other, pack, { has: () => true }).skipped, 3, 'already here: skipped');
+  // A different campaign: added and relinked by entity name.
+  const fresh = defaultCampaign();
+  fresh.entities.items.push({ id: 'x9', type: 'npc', name: 'ana reyes', tags: [], relationships: [] });
+  const r2 = IT.importImagePack(fresh, pack);
+  assert.equal(r2.added, 3);
+  const ana = r2.campaign.entities.items[0];
+  assert.equal(r2.campaign.gallery.images.find((i) => i.id === ana.thumbnailId).kind, 'thumbnail');
+  assert.equal(r2.campaign.gallery.images.filter((i) => i.entityId === 'x9').length, 2);
+  assert.equal(IT.importImagePack(fresh, { kind: 'nope' }).added, 0);
+});
+
+test('Image transfer: sources, links and what another device can fetch itself', () => {
+  assert.equal(IT.normalizeImageLink('https://drive.google.com/file/d/AbC_12-x/view?usp=sharing'), 'https://drive.google.com/uc?export=download&id=AbC_12-x');
+  assert.equal(IT.normalizeImageLink('https://drive.google.com/open?id=Q1'), 'https://drive.google.com/uc?export=download&id=Q1');
+  assert.equal(IT.normalizeImageLink('http://example.com/a.png'), '', 'https only');
+  assert.equal(IT.normalizeImageLink('javascript:alert(1)'), '');
+  assert.equal(IT.makeImageSource({ kind: 'file', name: 'a.png' }), null, 'a file source needs its content key');
+  let c = itCampaign();
+  c = itAddImages(c, { entityId: 'e2', title: 'Bo', source: { kind: 'link', url: 'https://example.com/bo.png', name: 'bo.png' } }).campaign;
+  const bo = c.gallery.images.find((i) => i.entityId === 'e2');
+  assert.ok(!bo.dataUrl && bo.source.url === 'https://example.com/bo.png', 'a link image may have no bytes yet');
+  c.gallery.images.forEach((i) => { if (i.dataUrl) { i.blobKey = 'sha256:' + i.id; delete i.dataUrl; } });
+  const waiting = IT.imagesAwaitingSource(c, () => false);
+  assert.deepEqual(waiting.map((w) => w.kind), ['link', 'file']);
+  assert.equal(waiting[1].ids.length, 2, 'a thumbnail and its original share one source');
+  assert.deepEqual(IT.imagesAwaitingSource(c, () => true).map((w) => w.kind), ['link'], 'only the link image lacks bytes once the rest are here');
+  assert.equal(IT.imagesMissingNoSource(c, () => false).length, 1, 'the map has no known source');
+  assert.deepEqual([...IT.entityImageIds(c, ['e1'])].length, 2);
+});

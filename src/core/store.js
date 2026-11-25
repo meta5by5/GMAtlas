@@ -348,9 +348,10 @@ function createStore() {
     if (!keys.length) return;
     try {
       const database = await db();
+      const aliases = await loadBlobAliases(database);
       await Promise.all(keys.map(async (k) => {
         try {
-          const blob = await idbGet(database, k, DOC_BLOB_STORE);
+          const blob = (await idbGet(database, k, DOC_BLOB_STORE)) || (aliases[k] ? await idbGet(database, resolveBlobAlias(aliases, k), DOC_BLOB_STORE) : undefined);
           if (blob) blobDataUrls.set(k, await blobToDataUrl(blob));
         } catch (err) {
           console.warn('could not load stored image', k, err);
@@ -1366,6 +1367,27 @@ function createStore() {
     await idbPut(database, key, blob, DOC_BLOB_STORE);
     return key;
   }
+  /** Saves bytes for a gallery record whose bytes aren't on this device
+   *  (an images-only file, or the same file got again from its source;
+   *  design/adr/image-transfer.md). The bytes go under their own content
+   *  key; when that differs from the record's (a thumbnail re-drawn here
+   *  from the same original), a local alias points the record's key at
+   *  them. The document doesn't change. Resolves to the stored key. */
+  async function fillImageBytes(blobKey, dataUrl) {
+    const blob = dataUrlToBlob(dataUrl);
+    const key = await blobKeyFor(blob);
+    const database = await db();
+    await idbPut(database, key, blob, DOC_BLOB_STORE);
+    if (blobKey && key !== blobKey) {
+      const aliases = await loadBlobAliases(database);
+      aliases[blobKey] = key;
+      await idbPut(database, BLOB_ALIASES_KEY, aliases);
+    }
+    blobDataUrls.set(key, dataUrl);
+    if (blobKey) blobDataUrls.set(blobKey, dataUrl);
+    notify();
+    return key;
+  }
   async function getDocBlob(key) {
     const database = await db();
     const aliases = await loadBlobAliases(database);
@@ -1412,7 +1434,7 @@ function createStore() {
     export: exportDocument, import: importDocument, newCampaign,
     supportsFileBinding, bindFile, saveBoundFile,
     storageInfo, restoreBackup,
-    putDocBlob, putContentBlob, contentKeyFor, getDocBlob, deleteDocBlob, listDocBlobKeys, blobDataUrl,
+    putDocBlob, putContentBlob, contentKeyFor, getDocBlob, deleteDocBlob, listDocBlobKeys, blobDataUrl, fillImageBytes,
     listCampaigns, switchCampaign, renameCampaign, setCampaignProfile, deleteCampaign, exportCampaignById,
     loadCampaign, peekCampaign, updateCampaign,
     listProfiles, getActiveProfile, getAppConfig, createProfile, updateProfile, renameProfile,

@@ -8,6 +8,8 @@
 // ui/imageResize.js instead (architectural rule 3) — this module only
 // ever receives already-resized plain data (dataUrl strings).
 
+import { makeImageSource } from './imageTransfer.js';
+
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 
 function ensure(campaign) {
@@ -27,19 +29,27 @@ function newId() { return 'img_' + Date.now().toString(36) + Math.random().toStr
  *  see removeGalleryTag below for why it can never be stripped off.
  *  When `entityId` is given, the entity's `thumbnailId` is pointed at the
  *  new `'thumbnail'` record. Returns `{campaign, thumbnailId, originalId}`
- *  (`originalId` is null when no pair was created). */
-export function addGalleryImages(campaign, { entityId = null, lockedTag, title = '', mimeType = 'image/png', thumbDataUrl, originalDataUrl = null } = {}) {
+ *  (`originalId` is null when no pair was created).
+ *  `source` records where the image came from (a picked file or a link;
+ *  imageTransfer.js's makeImageSource), so another device can get the same
+ *  file. A link image whose bytes couldn't be fetched has no
+ *  `thumbDataUrl`: it shows straight from its link. */
+export function addGalleryImages(campaign, { entityId = null, lockedTag, title = '', mimeType = 'image/png', thumbDataUrl, originalDataUrl = null, source = null } = {}) {
   const next = clone(campaign);
   const gallery = ensure(next);
   const now = new Date().toISOString();
   const thumbId = newId();
   let originalId = null;
   const tags = lockedTag ? [lockedTag] : [];
+  const src = makeImageSource(source);
+  const extra = src ? { source: src } : {};
   if (originalDataUrl) {
     originalId = newId();
-    gallery.images.push({ id: originalId, entityId, kind: 'original', pairId: thumbId, title, tags: [...tags], lockedTag, mimeType, dataUrl: originalDataUrl, createdAt: now, updatedAt: now });
+    gallery.images.push({ id: originalId, entityId, kind: 'original', pairId: thumbId, title, tags: [...tags], lockedTag, mimeType, dataUrl: originalDataUrl, ...extra, createdAt: now, updatedAt: now });
   }
-  gallery.images.push({ id: thumbId, entityId, kind: 'thumbnail', pairId: originalId, title, tags: [...tags], lockedTag, mimeType, dataUrl: thumbDataUrl, createdAt: now, updatedAt: now });
+  const thumb = { id: thumbId, entityId, kind: 'thumbnail', pairId: originalId, title, tags: [...tags], lockedTag, mimeType, ...extra, createdAt: now, updatedAt: now };
+  if (thumbDataUrl) thumb.dataUrl = thumbDataUrl;
+  gallery.images.push(thumb);
   if (entityId) {
     const e = (next.entities.items || []).find((x) => x.id === entityId);
     if (e) e.thumbnailId = thumbId;

@@ -118,6 +118,7 @@ import { generateConflictSeed } from '../domain/factionConflicts.js';
 import { importHostileLocations } from '../domain/hostileLocations.js';
 import { fetchHostileLocationsPack } from './hostileLocationsFetch.js';
 import { exportContentPack, importContentPack, removeSourcePack, stampSourcePackByName, countSourcePackEntities } from '../domain/contentPack.js';
+import { exportImagePack, importImagePack, isImagePack, imagesAwaitingSource, normalizeImageLink, imageHasBytes } from '../domain/imageTransfer.js';
 import { fetchJsonPack } from './contentPacksFetch.js';
 import { CONTENT_PACKS_MANIFEST } from '../data/contentPacksManifest.js';
 import { generateMission, formatMission, addMission, updateMissionStatus, removeMission } from '../domain/missions.js';
@@ -917,7 +918,11 @@ function wtFeatureKindLabel(kind) { return WT_FEATURE_KIND_LABELS[kind] || kind;
 // sections the next "Export Content Pack" click includes; unrelated to
 // campaign data itself (domain/contentPack.js's exportContentPack takes
 // this exact shape as its second argument).
-let contentPackFlags = { entities: false, guide: false, journal: false, journalText: false };
+let contentPackFlags = { entities: false, guide: false, journal: false, journalText: false, images: true };
+// Images whose bytes another device has (design/adr/image-transfer.md):
+// each link source's fetch state this session ('busy' | 'failed' | 'done').
+let linkFetchState = {};
+let awaitingFilesToastShown = false;
 // Direct follow-up request: "Available Packs" list (Settings > General) —
 // which manifest pack ids currently have a fetch in flight, mirroring
 // dataPackImporting's own in-flight-guard role, keyed by id
@@ -1872,6 +1877,8 @@ export function mountShell(el) {
   hookEncounterStore();
   root = el;
   setBlobResolver(store.blobDataUrl);
+  store.subscribe(() => fetchLinkedImages());
+  fetchLinkedImages();
   // The logo menu shows sign-in and sync state: keep it current while open
   // (only then, so a sync status change never re-renders the campaign).
   // Admin status gates the Advisor's nav button, so a change to it (sign
@@ -4227,6 +4234,12 @@ function onClick(ev) {
   // double-click arms it for linking instead, or disarms it if it already
   // is. A keyboard press (detail 0) opens at once.
   if (hit('[data-entity-link-cancel]')) { disarmEntityLink(); return renderDrawerBody(); }
+  const photoLink = hit('[data-entity-photo-link]');
+  if (photoLink) return openInlinePrompt('image-link', { label: 'Image link (https, or a Google Drive share link)', placeholder: 'https://…', meta: { entityId: photoLink.dataset.entityPhotoLink }, anchorRect: photoLink.getBoundingClientRect() });
+  const galleryLink = hit('[data-gallery-link-add]');
+  if (galleryLink) return openInlinePrompt('image-link', { label: 'Image link (https, or a Google Drive share link)', placeholder: 'https://…', meta: { entityId: null }, anchorRect: galleryLink.getBoundingClientRect() });
+  const linkRetry = hit('[data-image-link-retry]');
+  if (linkRetry) { const next = { ...linkFetchState }; delete next[linkRetry.dataset.imageLinkRetry]; linkFetchState = next; fetchLinkedImages(); return renderDrawerBody(); }
   const castRow = hit('[data-entity-list-row]');
   if (castRow) {
     ev.preventDefault();
@@ -5729,7 +5742,7 @@ function onClick(ev) {
     const nameInput = root.querySelector('[data-gallery-upload-name]');
     const name = ((nameInput && nameInput.value) || draft.name || '').trim() || 'Untitled';
     galleryUploadDraft = null;
-    store.update((d) => addGalleryImages(d, { entityId: null, lockedTag: null, title: name, mimeType: draft.mimeType, thumbDataUrl: draft.thumbDataUrl, originalDataUrl: draft.originalDataUrl }).campaign);
+    store.update((d) => addGalleryImages(d, { entityId: null, lockedTag: null, title: name, mimeType: draft.mimeType, thumbDataUrl: draft.thumbDataUrl, originalDataUrl: draft.originalDataUrl, source: draft.source }).campaign);
     return toast('Image added');
   }
   if (hit('[data-gallery-upload-cancel]')) { galleryUploadDraft = null; return renderDrawerBody(); }
@@ -5858,11 +5871,23 @@ function onClick(ev) {
   // Export Selected: a content pack (.json) for any of Entities/Guide/
   // Journal entries, and/or the Journal as plain text (.txt) — the
   // Journal drawer's old Export button, now one more option here.
+  // Images only: every gallery image with its bytes, to carry them to a
+  // device or campaign that has the records but not the files.
+  if (hit('[data-export-image-pack]')) {
+    const pack = exportImagePack(store.get(), store.blobDataUrl);
+    if (!pack.images.length) return toast(pack.missing ? 'None of this campaign’s images are on this device' : 'This campaign has no images');
+    download(`${exportFilePrefix()}-images-${stamp()}.json`, JSON.stringify(pack));
+    return toast(`Exported ${pack.images.length} image${pack.images.length === 1 ? '' : 's'}${pack.missing ? `; ${pack.missing} aren’t on this device and were left out` : ''}`);
+  }
   if (hit('[data-export-content-pack]')) {
     const { journalText, ...packFlags } = contentPackFlags;
     const wantsPack = packFlags.entities || packFlags.guide || packFlags.journal;
     if (!wantsPack && !journalText) return toast('Select at least one section to export');
-    if (wantsPack) download(`${exportFilePrefix()}-content-pack-${stamp()}.json`, JSON.stringify(exportContentPack(store.get(), packFlags), null, 2));
+    if (wantsPack) {
+      const pack = exportContentPack(store.get(), { ...packFlags, images: packFlags.entities && packFlags.images, lookup: store.blobDataUrl });
+      download(`${exportFilePrefix()}-content-pack-${stamp()}.json`, JSON.stringify(pack, null, 2));
+      if (pack.images) toast(`Exported with ${pack.images.length} image${pack.images.length === 1 ? '' : 's'}${pack.imagesMissing ? `; ${pack.imagesMissing} aren’t on this device and were left out` : ''}`);
+    }
     if (journalText) exportJournal();
     return;
   }
@@ -7438,6 +7463,99 @@ function disarmEntityLink() {
   if (banner) banner.remove();
 }
 
+// --- Image sources and transfer (design/adr/image-transfer.md) -------------
+// Where an image came from, recorded so another device can get the same
+// file: a picked file's name, size and content key, or a link.
+function fileImageSource(file, dim) {
+  return store.contentKeyFor(file)
+    .then((key) => ({ kind: 'file', name: file.name || 'image', size: file.size || 0, type: file.type || '', key, dim }))
+    .catch(() => null);
+}
+
+// A link's bytes, when the site allows this page to read them (many image
+// hosts do; Google Drive usually doesn't). Rejects otherwise.
+async function fetchImageBlob(url) {
+  const res = await fetch(url, { mode: 'cors', credentials: 'omit', redirect: 'follow' });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const blob = await res.blob();
+  if (!/^image\//.test(blob.type || '')) throw new Error('not an image');
+  if (blob.size > 20 * 1024 * 1024) throw new Error('over 20 MB');
+  return blob;
+}
+
+// Adds an image from a pasted link: saved here when the site allows it,
+// otherwise shown straight from the link. Either way the link is recorded,
+// and every other device fetches it itself.
+function addImageFromLink(raw, entityId) {
+  const url = normalizeImageLink(raw);
+  if (!url) return toast('That isn’t an https link');
+  const e = entityId ? getEntity(store.get(), entityId) : null;
+  const name = decodeURIComponent((url.split('?')[0].split('/').pop() || 'image')).slice(0, 120);
+  const base = { entityId: entityId || null, lockedTag: e ? e.type : null, title: e ? e.name : titleFromFilename(name) };
+  const dim = 256;
+  fetchImageBlob(url)
+    .then((blob) => loadAndMaybeResize(blob, dim).then((r) => ({ ...r, mimeType: blob.type })))
+    .then(({ thumbDataUrl, originalDataUrl, mimeType }) => {
+      store.update((d) => addGalleryImages(d, { ...base, mimeType, thumbDataUrl, originalDataUrl, source: { kind: 'link', url, name, dim } }).campaign);
+      toast(entityId ? 'Photo added from the link' : 'Image added from the link');
+    })
+    .catch(() => {
+      store.update((d) => addGalleryImages(d, { ...base, mimeType: 'image/*', source: { kind: 'link', url, name, dim } }).campaign);
+      toast('Added. That site doesn’t let GMAtlas keep a copy, so it’s shown from the link (on every device).');
+    });
+}
+
+// Puts bytes rebuilt from an image's source onto each record that shares
+// it: an original gets the exact file, a thumbnail is drawn again at the
+// recorded size. Records already holding bytes are left alone.
+async function fillFromSourceBlob(blob, ids, dim) {
+  const { thumbDataUrl, originalDataUrl } = await loadAndMaybeResize(blob, dim || 256);
+  const doc = store.get();
+  const has = (k) => !!store.blobDataUrl(k);
+  const inline = [];
+  for (const id of ids) {
+    const img = ((doc.gallery && doc.gallery.images) || []).find((x) => x.id === id);
+    if (!img || imageHasBytes(img, has)) continue;
+    const bytes = img.kind === 'original' ? (originalDataUrl || thumbDataUrl) : thumbDataUrl;
+    if (img.blobKey) await store.fillImageBytes(img.blobKey, bytes);
+    else inline.push([id, bytes]);
+  }
+  if (inline.length) {
+    store.update((d) => {
+      for (const [id, bytes] of inline) {
+        const img = ((d.gallery && d.gallery.images) || []).find((x) => x.id === id);
+        if (img && !img.dataUrl && !img.blobKey) img.dataUrl = bytes;
+      }
+      return d;
+    }, { system: true });
+  }
+}
+
+// The other half of "get the same file": for every image another device
+// added from a link whose bytes aren't here, fetch the link here, once a
+// session (Try again resets it). Runs after load and after each change.
+let linkFetchScheduled = false;
+function fetchLinkedImages() {
+  if (linkFetchScheduled) return;
+  linkFetchScheduled = true;
+  setTimeout(() => {
+    linkFetchScheduled = false;
+    const groups = imagesAwaitingSource(store.get(), (k) => !!store.blobDataUrl(k));
+    for (const g of groups) {
+      if (g.kind === 'file') {
+        if (!awaitingFilesToastShown) { awaitingFilesToastShown = true; toast('Images from your other devices need their files here: see Gallery.'); }
+        continue;
+      }
+      if (linkFetchState[g.id]) continue;
+      linkFetchState = { ...linkFetchState, [g.id]: 'busy' };
+      fetchImageBlob(g.source.url)
+        .then((blob) => fillFromSourceBlob(blob, g.ids, g.source.dim))
+        .then(() => { linkFetchState = { ...linkFetchState, [g.id]: 'done' }; })
+        .catch(() => { linkFetchState = { ...linkFetchState, [g.id]: 'failed' }; if (activeDrawer === 'gallery') renderDrawerBody(); });
+    }
+  }, 300);
+}
+
 function onDblClick(ev) {
   const rollTarget = ev.target.closest('[data-statblock-roll]');
   if (!rollTarget) return;
@@ -7556,10 +7674,10 @@ function onChange(ev) {
       t.value = '';
       return toast(`Video too large (${Math.round(file.size / (1024 * 1024))} MB) — battlemap videos are limited to 25 MB`);
     }
-    (video ? loadVideo(file) : loadAndMaybeResize(file, 1600))
-      .then(({ thumbDataUrl, originalDataUrl }) => {
+    Promise.all([video ? loadVideo(file) : loadAndMaybeResize(file, 1600), video ? null : fileImageSource(file, 1600)])
+      .then(([{ thumbDataUrl, originalDataUrl }, source]) => {
         store.update((d) => {
-          const r = addGalleryImages(d, { entityId: null, lockedTag: 'battlemap', title: titleFromFilename(file.name), mimeType: file.type, thumbDataUrl, originalDataUrl });
+          const r = addGalleryImages(d, { entityId: null, lockedTag: 'battlemap', title: titleFromFilename(file.name), mimeType: file.type, thumbDataUrl, originalDataUrl, source });
           return setBattlemapBackground(r.campaign, mapId, r.thumbnailId);
         });
         toast('Background added');
@@ -8831,6 +8949,38 @@ function onChange(ev) {
     if (exportIncludeAttachments && !exportAttachmentsPreview) refreshExportAttachmentsPreview();
     return renderDrawerBody();
   }
+  if (t.closest('[data-import-image-pack]')) {
+    const file = t.files && t.files[0];
+    if (!file) return;
+    t.value = '';
+    file.text().then(async (text) => {
+      let pack;
+      try { pack = JSON.parse(text); } catch { return toast('Import failed — not a valid file'); }
+      if (!isImagePack(pack)) return toast('Import failed — not a GMAtlas images file');
+      let result = null;
+      store.update((d) => { result = importImagePack(d, pack, { has: (k) => !!store.blobDataUrl(k) }); return result.campaign; });
+      for (const f of result.fill) await store.fillImageBytes(f.blobKey, f.dataUrl);
+      renderDrawerBody();
+      toast(`Images: ${result.filled} filled in, ${result.added} added${result.skipped ? `, ${result.skipped} already here` : ''}`);
+    }).catch((err) => toast(`Import failed — ${err.message}`));
+    return;
+  }
+  const sourcePick = t.closest('[data-image-source-pick]');
+  if (sourcePick) {
+    const file = t.files && t.files[0];
+    if (!file) return;
+    t.value = '';
+    const group = imagesAwaitingSource(store.get(), (k) => !!store.blobDataUrl(k)).find((g) => g.id === sourcePick.dataset.imageSourcePick);
+    if (!group) return toast('That image is already here');
+    store.contentKeyFor(file)
+      .then((key) => {
+        if (key !== group.source.key) throw new Error(`that isn’t the same file as “${group.source.name}”`);
+        return fillFromSourceBlob(file, group.ids, group.source.dim);
+      })
+      .then(() => { renderDrawerBody(); toast('Image filled in'); })
+      .catch((err) => toast(`Couldn’t use it — ${err.message}`));
+    return;
+  }
   if (t.closest('[data-import-content-pack]')) {
     const file = t.files && t.files[0];
     if (!file) return;
@@ -8875,9 +9025,9 @@ function onChange(ev) {
     const file = (t.files || [])[0];
     if (!file) return;
     const e = getEntity(store.get(), entityId);
-    loadAndMaybeResize(file, 256)
-      .then(({ thumbDataUrl, originalDataUrl }) => {
-        store.update((d) => addGalleryImages(d, { entityId, lockedTag: e ? e.type : null, title: e ? e.name : '', mimeType: file.type, thumbDataUrl, originalDataUrl }).campaign);
+    Promise.all([loadAndMaybeResize(file, 256), fileImageSource(file, 256)])
+      .then(([{ thumbDataUrl, originalDataUrl }, source]) => {
+        store.update((d) => addGalleryImages(d, { entityId, lockedTag: e ? e.type : null, title: e ? e.name : '', mimeType: file.type, thumbDataUrl, originalDataUrl, source }).campaign);
         toast('Photo added');
       })
       .catch((err) => toast(`Couldn't add photo — ${err.message}`));
@@ -8893,9 +9043,9 @@ function onChange(ev) {
   if (galleryUploadSelect) {
     const file = (t.files || [])[0];
     if (!file) return;
-    loadAndMaybeResize(file, 256)
-      .then(({ thumbDataUrl, originalDataUrl }) => {
-        galleryUploadDraft = { thumbDataUrl, originalDataUrl, mimeType: file.type, name: titleFromFilename(file.name) };
+    Promise.all([loadAndMaybeResize(file, 256), fileImageSource(file, 256)])
+      .then(([{ thumbDataUrl, originalDataUrl }, source]) => {
+        galleryUploadDraft = { thumbDataUrl, originalDataUrl, mimeType: file.type, name: titleFromFilename(file.name), source };
         renderDrawerBody();
       })
       .catch((err) => toast(`Couldn't read image — ${err.message}`));
@@ -11037,6 +11187,10 @@ function commitInlinePrompt() {
   const { kind, meta } = inlinePrompt;
   closeInlinePrompt();
 
+  if (kind === 'image-link') {
+    if (value) addImageFromLink(value, meta && meta.entityId);
+    return;
+  }
   if (kind === 'fx-memory') {
     if (value) store.update((d) => addFactionMemory(d, meta.factionId, { kind: values.kind, text: value }));
     return;
@@ -13258,7 +13412,7 @@ function buildDrawerUi() {
     partyTrackerAddOpen, partyTrackerDraftKind, partyTrackerDraftName, partyTrackersEditOpen, collapsedPartySections,
     tradeLocationId, tradeContractAddOpen,
     journalEditOpen, graphFilter, graphLens, helpOpen, settingsMenuOpen, settingsTab, rulesetsSubTab, aboutOpen,
-    galleryFilter, galleryTagFilters, galleryTagListOpen, galleryUploadDraft,
+    galleryFilter, galleryTagFilters, galleryTagListOpen, galleryUploadDraft, linkFetchState,
     battlemapPlacingIcon, battlemapCamera,
     hexcrawlPlacingIcon, hexcrawlPaletteMenu, battlemapSpan, hexcrawlCamera, hexcrawlSelectedHex, hexcrawlRange, hexcrawlRiverStart, hexcrawlRoadStart,
     dungeonCrawlPending, dungeonCrawlSelected, dungeonCrawlDetailZoom, dungeonCrawlMergeMode, dungeonCrawlMergeSelection, dungeonCrawlArmedDressing,

@@ -9,6 +9,8 @@
 // independently-created campaigns' ids (Date.now()+random, no campaign
 // namespace baked in) are not guaranteed unique against each other.
 
+import { entityImageIds, exportImagePack, placePackImagesInPlace } from './imageTransfer.js';
+
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 function freshId(prefix) { return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
@@ -20,17 +22,26 @@ const PACK_KIND = 'content-pack';
  *  false, so importContentPack can tell "nothing to import here" apart
  *  from "import this empty list" (the latter never happens from this
  *  export path, but importContentPack is defensive about it regardless).
- *  An entity's thumbnailId is stripped — a Gallery image reference that
- *  won't resolve in the destination campaign, since Gallery isn't part of
- *  this export. */
-export function exportContentPack(campaign, { entities = false, guide = false, journal = false } = {}) {
+ *  With `images` (and `entities`), every thumbnail and image that goes with
+ *  the entities travels in `pack.images`, bytes inline (`lookup(blobKey)`
+ *  supplies the ones in the blob store; design/adr/image-transfer.md), and
+ *  each entity keeps its thumbnailId. Without it, thumbnailId is stripped:
+ *  it wouldn't resolve in the destination campaign. */
+export function exportContentPack(campaign, { entities = false, guide = false, journal = false, images = false, lookup } = {}) {
   const pack = { app: PACK_APP, kind: PACK_KIND, schemaVersion: campaign.schemaVersion };
   if (entities) {
+    const withImages = !!images;
     pack.entities = (campaign.entities?.items || []).map((e) => {
       const copy = clone(e);
-      delete copy.thumbnailId;
+      if (!withImages) delete copy.thumbnailId;
       return copy;
     });
+    if (withImages) {
+      const ids = entityImageIds(campaign, pack.entities.map((e) => e.id));
+      const packed = exportImagePack(campaign, lookup, { ids });
+      pack.images = packed.images;
+      if (packed.missing) pack.imagesMissing = packed.missing;
+    }
   }
   if (guide) pack.guide = clone(campaign.guide?.docs || []);
   if (journal) pack.journal = clone(campaign.journal || []);
@@ -87,15 +98,20 @@ export function importContentPack(campaign, pack, { packId } = {}) {
       idMap.set(e.id, freshId('ent_'));
       toCreate.push(e);
     }
+    const created = new Set();
     for (const e of toCreate) {
       const copy = clone(e);
       copy.id = idMap.get(e.id);
+      created.add(copy.id);
       if (packId) copy.sourcePack = packId;
       copy.relationships = (Array.isArray(copy.relationships) ? copy.relationships : [])
         .filter((r) => idMap.has(r.to))
         .map((r) => ({ ...r, to: idMap.get(r.to) }));
       next.entities.items.push(copy);
     }
+    // The pack's images come in with the entities made from it, and each
+    // keeps its thumbnail. A thumbnailId with no image in the pack is dropped.
+    placePackImagesInPlace(next, pack.images, idMap, created);
   }
 
   if (Array.isArray(pack.guide)) {

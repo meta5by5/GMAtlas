@@ -11,6 +11,7 @@ import { ORACLE_TABLE_SOURCES, ORACLE_GROUPS_FANTASY } from '../../data/oracleGr
 import { referenceDocSource } from '../../domain/permissions.js';
 import { oracleLinkTagsFor } from '../../data/entityFieldOracleLinks.js';
 import { campaignHistory, TIMELINE_KINDS } from '../../domain/factionChanges.js';
+import { imagesAwaitingSource, imagesMissingNoSource } from '../../domain/imageTransfer.js';
 import { factionSettings } from '../../domain/factionTurn.js';
 import { factionLensGraph, factionHealthCheck } from '../../domain/factionLens.js';
 import { stanceLabel } from '../../domain/factionProfile.js';
@@ -28,7 +29,7 @@ import { factionTurfColors, hexTurf } from '../../domain/territory.js';
 import { sortStatblockGroups, getStatblockTemplates, isNumberTextfield } from '../../domain/statblocks.js';
 import { listTemplates } from '../../domain/statblockTemplates.js';
 import { buildGraph, computeLayout, nodeColor } from '../../domain/graph.js';
-import { imageSrc } from '../imageSrc.js';
+import { imageSrc, hasLocalBlob } from '../imageSrc.js';
 import { BUILD } from '../../core/buildInfo.js';
 import { getDocument, listDocuments, listDocumentMentions, allDocumentTags, filterDocuments, listCampaignReferenceDocuments, missingDocuments } from '../../domain/documents.js';
 import { listPartyMembers, listPartyTrackers, gaugeWindow, listPartyHeadlineTracks } from '../../domain/party.js';
@@ -1439,6 +1440,7 @@ function entityPhotoHtml(doc, e) {
   // space, which made the layout jump once a photo was added.
   return `<div class="inspector-photo">
     <label class="inspector-photo-empty file-btn">＋ Photo<input type="file" accept="image/*" data-entity-photo-upload="${esc(e.id)}" hidden></label>
+    <button type="button" class="btn ghost sm photo-link-btn" data-entity-photo-link="${esc(e.id)}" title="Add a photo from a link (https, or a Google Drive share link); your other devices fetch the same link">🔗 Link</button>
   </div>`;
 }
 
@@ -3863,13 +3865,14 @@ function gameSystemActivationSection(doc, ui) {
 // Settings -> Campaigns -> Source Data (sourceDataSection); this is just the
 // export/import controls.
 function contentPackSection(ui) {
-  const flags = ui.contentPackFlags || { entities: false, guide: false, journal: false, journalText: false };
+  const flags = ui.contentPackFlags || { entities: false, guide: false, journal: false, journalText: false, images: true };
   return `
     <div class="settings-group">
       ${sectionHeadRow('h3', 'Selective Content Import/Export', 'settings-content-packs')}
-      ${helpBody('settings-content-packs', 'Export just Entities, Guide docs, and/or Journal entries as a portable file, then import it into another campaign — or tick "Journal as text" for a readable .txt of the Journal alongside it — additive, unlike the whole-campaign export above. Entities skip anything that already exists by name (safe to import the same pack twice, or several overlapping packs); Guide docs and Journal entries always import fresh, no dedup.', ui)}
+      ${helpBody('settings-content-packs', 'Export just Entities, Guide docs, and/or Journal entries as a portable file, then import it into another campaign — or tick "Journal as text" for a readable .txt of the Journal alongside it — additive, unlike the whole-campaign export above. With <b>with their images</b> ticked, every thumbnail and image that goes with the entities travels in the file too, and is relinked on import. Entities skip anything that already exists by name (safe to import the same pack twice, or several overlapping packs; a skipped entity keeps its own images); Guide docs and Journal entries always import fresh, no dedup.', ui)}
       <div class="content-pack-checks">
         <label class="chip sm"><input type="checkbox" data-content-pack-flag="entities" ${flags.entities ? 'checked' : ''}> Entities</label>
+        <label class="chip sm" title="Every thumbnail and image that goes with the exported entities travels in the file, so nothing is lost"><input type="checkbox" data-content-pack-flag="images" ${flags.images ? 'checked' : ''} ${flags.entities ? '' : 'disabled'}> with their images</label>
         <label class="chip sm"><input type="checkbox" data-content-pack-flag="guide" ${flags.guide ? 'checked' : ''}> Guide docs</label>
         <label class="chip sm"><input type="checkbox" data-content-pack-flag="journal" ${flags.journal ? 'checked' : ''}> Journal entries</label>
         <label class="chip sm" title="A plain-text .txt of every Journal entry, for reading or printing — not re-importable"><input type="checkbox" data-content-pack-flag="journalText" ${flags.journalText ? 'checked' : ''}> Journal as text (.txt)</label>
@@ -3877,6 +3880,12 @@ function contentPackSection(ui) {
       <div class="btn-col">
         <button class="btn" data-export-content-pack>Export Selected</button>
         <label class="btn ghost file-btn">Import Content Pack<input type="file" accept=".json,application/json" data-import-content-pack hidden></label>
+      </div>
+      ${sectionHeadRow('h3', 'Images Only', 'settings-image-pack')}
+      ${helpBody('settings-image-pack', 'Sync carries each image’s record but never its file. To bring the files across by hand, export every image in this campaign here and import the file on the other device (or into another campaign): images that are already there get their missing file, new ones are added and linked to their entity by name. Images added from a link fetch themselves on your other devices; see Gallery.', ui)}
+      <div class="btn-col">
+        <button class="btn" data-export-image-pack>⬇ Export Images</button>
+        <label class="btn ghost file-btn">⬆ Import Images<input type="file" accept=".json,application/json" data-import-image-pack hidden></label>
       </div>
     </div>`;
 }
@@ -5884,6 +5893,30 @@ function documents(doc, ui = {}) {
 // for); a 'original'-kind image (only exists when its sibling thumbnail
 // needed resizing) renders as a plain rectangular card, so both halves of
 // a resized pair are visibly distinct without needing a text label.
+// Images another device added whose bytes aren't here yet
+// (design/adr/image-transfer.md). A link is fetched here automatically
+// (shell.js's fetchLinkedImages); a picked file has to be picked again on
+// this device, and is checked to be the same file before it's used.
+function imagesAwaitingHtml(doc, ui) {
+  const groups = imagesAwaitingSource(doc, hasLocalBlob);
+  const loose = imagesMissingNoSource(doc, hasLocalBlob).length;
+  if (!groups.length && !loose) return '';
+  const files = groups.filter((g) => g.kind === 'file');
+  const links = groups.filter((g) => g.kind === 'link');
+  const fetching = ui.linkFetchState || {};
+  const row = (g) => g.kind === 'file'
+    ? `<li><span>${esc(g.source.name)}${g.source.size ? ` <span class="dim small">(${Math.max(1, Math.round(g.source.size / 1024))} KB)</span>` : ''}</span>
+        <label class="btn ghost sm file-btn">Pick this file…<input type="file" accept="image/*" data-image-source-pick="${esc(g.id)}" hidden></label></li>`
+    : `<li><span>${esc(g.source.name || g.source.url)}</span> <span class="dim small">${fetching[g.id] === 'failed' ? 'shown from its link (it can’t be saved here)' : fetching[g.id] === 'busy' ? 'fetching…' : 'from a link'}</span>
+        ${fetching[g.id] === 'failed' ? `<button type="button" class="btn ghost sm" data-image-link-retry="${esc(g.id)}">Try again</button>` : ''}</li>`;
+  return `<div class="images-awaiting" role="status">
+    <p><b>Images from your other devices</b>: ${groups.reduce((n, g) => n + g.ids.length, 0) + loose} aren’t on this device yet.</p>
+    ${files.length ? `<p class="dim small">Pick the same file here (from the same place it came from, such as Google Drive). Each is checked to be the same file.</p><ul class="images-awaiting-list">${files.map(row).join('')}</ul>` : ''}
+    ${links.length ? `<ul class="images-awaiting-list">${links.map(row).join('')}</ul>` : ''}
+    ${loose ? `<p class="dim small">${loose} more came without a source: use <b>Import Images</b> (Settings › General) with an images file from the other device.</p>` : ''}
+  </div>`;
+}
+
 function gallery(doc, ui = {}) {
   const search = ui.galleryFilter || '';
   const activeTags = ui.galleryTagFilters || new Set();
@@ -5915,7 +5948,9 @@ function gallery(doc, ui = {}) {
     </div>` : `
     <div class="gallery-toolbar">
       <label class="chip">🖼 Upload image<input type="file" accept="image/*" hidden data-gallery-upload-select></label>
+      <button type="button" class="chip" data-gallery-link-add title="Add an image from a link (https, or a Google Drive share link); your other devices fetch the same link">🔗 From link</button>
     </div>`;
+  const awaitingHtml = imagesAwaitingHtml(doc, ui);
 
   const cards = images.map((img) => {
     const owner = img.entityId ? getEntity(doc, img.entityId) : null;
@@ -5938,6 +5973,7 @@ function gallery(doc, ui = {}) {
 
   return `
     ${uploadForm}
+    ${awaitingHtml}
     <datalist id="gallery-tag-list">${allTags.map((t) => `<option value="${esc(t)}">`).join('')}</datalist>
     <input class="drawer-search" data-gallery-filter value="${esc(search)}" placeholder="Search by title or tag…">
     ${allTags.length ? `
