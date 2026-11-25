@@ -394,7 +394,7 @@ export function renderFactionEvents(doc, { factionEventsDrafts, factionEventsFac
   // Priority: no Faction entities at all beats "no Active Location" beats
   // "Active Location set, but nothing of note is present there yet."
   const controlsNotice = !allFactions.length
-    ? '<p class="dim small">No Faction entities yet — tag an entity as a Faction in Cast first.</p>'
+    ? '<p class="dim small">No Faction entities yet — tag an entity as a Faction in Entities first.</p>'
     : !activeLocation
       ? '<p class="dim small">⚠ Select a Location on the WHERE tab first — Faction Events scopes to whoever\'s active there.</p>'
       : !activeFactions.length

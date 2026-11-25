@@ -1,6 +1,6 @@
 ---
 title: Run the whole campaign from one screen
-summary: GMAtlas is a campaign operating system for solo play and game masters. Cast, places, factions, oracles, maps and rules references live together, so a four-hour session never stops for the software.
+summary: GMAtlas is a campaign operating system for solo play and game masters. People, places, factions, oracles, maps and rules references live together, so a four-hour session never stops for the software.
 layout: home
 cta: Launch GMAtlas
 ctaHref: #/

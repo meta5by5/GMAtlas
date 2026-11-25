@@ -19,13 +19,13 @@ On a phone or tablet the three are tabs at the top of the panel instead of colum
 
 An Encounter is described by five questions, each a section you can open or fold away:
 
-- **WHO** is in the scene: the protagonists, antagonists and bystanders, picked from your Cast.
+- **WHO** is in the scene: the protagonists, antagonists and bystanders, picked from **Entities**.
 - **WHERE** it happens: a Location, its details and its immediate surroundings.
 - **WHAT** is going on.
 - **WHY** it matters: the stakes and motives.
 - **HOW** it plays out.
 
-Drag a person or place from **Cast** into a field, or type a name. Fields with a 🔮 link open the Oracle filtered to tables that suit that field. Every Encounter is saved as its own entry, so you can come back to earlier scenes.
+Drag a person or place from **Entities** into a field, or type a name. Fields with a 🔮 link open the Oracle filtered to tables that suit that field. Every Encounter is saved as its own entry, so you can come back to earlier scenes.
 
 ## The Navigator
 

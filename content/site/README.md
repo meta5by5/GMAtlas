@@ -75,4 +75,4 @@ each `## ` section becomes a feature card; a card's first link becomes its
 section with no published page is hidden.
 
 Keep every UI name exactly as the app shows it (**Settings → Modules**,
-**Cast**, **Factions**…), so a reader can follow along.
+**Entities**, **Factions**…), so a reader can follow along.

@@ -1,13 +1,22 @@
 ---
-title: Cast: people, places and things
+title: Entities: people, places and things
 summary: Every NPC, location, faction, item and creature in one list, each with its own record.
 section: features
 order: 20
 status: published
-updated: 2026-11-23
+updated: 2026-11-24
 ---
 
-**Cast** (☷ in the side navigation) lists everything your campaign knows about: NPCs, Locations, Factions, Assets, Items, Lore, creatures (lifeforms), Encounters and Conflicts. Search it, filter by type or tag, and click any entry to open its record.
+**Entities** (☷ in the side navigation) lists everything your campaign knows about: NPCs, Locations, Factions, Assets, Items, Lore, creatures (lifeforms), Encounters and Conflicts. Search it, filter by type or tag, and click any entry to open its record. On a phone, swipe the list to scroll.
+
+## Linking entities
+
+Linking is deliberate, so scrolling the list never creates one by accident:
+
+1. **Double-click** an entity in the list, or **long-press** it on a touch screen. It lights up, and a bar above the list names it.
+2. **Drag** it onto another entity to link them, or onto the Journal or a field to mention it. After a long-press you can drag straight away, without lifting your finger.
+
+Double-click it again, or choose **Cancel**, to stop. You can also link from a record's **Relationships** with **Find entity to link**.
 
 ## An entity's record
 

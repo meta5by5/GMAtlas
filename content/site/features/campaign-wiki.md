@@ -7,7 +7,7 @@ status: published
 updated: 2026-11-23
 ---
 
-**Wiki** (📜) turns your campaign into a browsable wiki. Every entity in Cast already has a page; you don't write the wiki separately.
+**Wiki** (📜) turns your campaign into a browsable wiki. Every entity already has a page; you don't write the wiki separately.
 
 ## A page
 

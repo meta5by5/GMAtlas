@@ -35,7 +35,7 @@ export function universalSearch(campaign, query, { limit = 40, loadedDocKeys = n
     const haystack = [e.name, ...(e.tags || []), e.overview, e.revealed].join(' ');
     if (matches(haystack, q)) {
       out.push({
-        category: 'Cast', id: e.id, label: e.name || 'Unnamed',
+        category: 'Entities', id: e.id, label: e.name || 'Unnamed',
         sublabel: (e.tags || []).join(', ') || e.type,
         target: { drawer: 'entity-detail', entityId: e.id },
       });

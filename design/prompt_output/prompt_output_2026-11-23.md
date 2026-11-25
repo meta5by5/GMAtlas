@@ -184,4 +184,91 @@ continue with f8
 
 #### Response
 
-Dev serves v0.119.0 with the F8 code. Last step: back to `main` to refresh and commit today's prompt/response copy.
+F8, the last faction phase, is built and committed on `main` (a98eb7c). It's merged into `server` and deployed to dev, which now serves v0.119.0; nothing is pushed. Everything in it does nothing until you use it, and the automatic parts run only for factions set to Advanced Mode.
+
+**What you can do now**
+- **Internal politics:** a faction page has a new Internal politics section.
+  - **Blocs:** groups inside the faction, each with a leaning, a strength (1–3), a loyalty (−2 to +2) and a leader.
+  - **Leader, heir and succession rule:** the rule is the strongest bloc, a named heir, or the blocs choose.
+  - **Coup risk:** shown on the page with the reasons behind it.
+  - **♛ Succession…** picks the next leader and records it, undoable from History.
+  - **Coups (Advanced factions only):** a turn may bring a coup attempt, which appears in the turn preview first. A successful coup waits in Review.
+- **Who knows what:** a new Knowledge tab, plus a "What it knows" section on each faction page.
+  - Each record is a fact, rumor, belief, suspicion or deception about someone. Factions, the party or a single character can know it.
+  - A successful Investigate or Observe move learns what's known about its target, and a successful Expose makes it public.
+  - Wiki pages list what's known. Player View shows only what players are allowed to see, and never anything hidden.
+- **Resource pools:** named pools such as Credits or Retainers, with a per-turn income and the capability each one feeds. "Suggested pools" fills in a set for your genre.
+  - For Advanced factions, each turn adds the income and each move spends 1 from its pool. An empty pool costs that move −1.
+- **Analytics tab:** wins, losses and stalemates, favorite moves, head-to-head records, and a pacing chart.
+- **Settings › Factions** adds two options, both off by default:
+  - **Standing toward each character:** ± buttons for each party member under Relationships, each change recorded and undoable.
+  - **✨ Retell this digest:** turns the "While you were away" news into a prompt you can copy into an AI tool of your own. GMAtlas sends nothing anywhere.
+- **Hexcrawl turf:** a new Turf menu lets you paint hexes with a faction, or clear them. Hex Detail has a Turf picker, and a hex whose Location a faction holds shows that faction as well.
+
+**Testing**
+- **Tests:** all pass: 968 on `main` (7 new) and 979 on `server`, plus the 43 server tests.
+- **Simulated-browser check:** a new check covering every new control, including a reload, passes with no console errors. The earlier faction checks and the wiki check also pass.
+- **Correction:** last time I said the second faction check already turned reactions off, but it didn't. A reaction could randomly add an event and fail its exact count, so it now turns them off, and it passed three runs in a row.
+
+**Where I departed from the roadmap**
+- **Multiplayer player view:** not built, because it depends on the multiplayer server phase (S5), which doesn't exist yet. For now players see faction material through the wiki's Player View.
+- **Blocs don't drift on their own:** you set their loyalty. Only coups are rolled, and succession is a button.
+- **Painted turf is map-only:** painting a hex doesn't create a territory link, because those belong to Locations.
+
+**Also fixed:** I fixed a bug before it shipped where a turn's income could wipe out what a move spent in the same turn.
+
+**Encoding repair on `server`:** its CLAUDE.md had 46 garbled characters such as "â€”" (text double-encoded as UTF-8). I repaired them during the merge, so it now differs from `main` only in its file and test counts.
+
+The design is in [faction-advanced.md](design/adr/faction-advanced.md). Today's prompt/response copy is committed (a5d02ba). With F8 done, the faction roadmap is complete except the multiplayer player view.
+
+### 7. Prompt (17:10)
+
+enhance the wiki so that a version of content can be published from .md file for things like FAQ, Instructions for all the app features, membership information (and payment when depoyed) and so on that is accessible without logging in and linked from the main screen. Make the main screen and those wiki pages use a separate CSS that will be a professional branding of GMAtlas.
+
+#### Response
+
+I've built the published site and checked it, but it isn't committed yet. I'm waiting on a re-run of the older simulated-browser checks, because a brand-new install now opens on the landing page and those checks all start that way.
+
+**What you get**
+- **Landing page (`#/home`):** a branded hero with **Open GMAtlas**, six feature cards, a Membership section and links into the docs.
+  - A brand-new install opens on it. Anyone with a campaign in progress still opens straight into the campaign.
+  - The logo menu gains **GMAtlas home**.
+- **Docs site (`#/help`):** the Help centre is now this site. It has search, a menu (Features, FAQ, Membership, Help), section pages, and articles with "On this page".
+  - Existing help links keep working.
+  - Everything works offline and from `file://`, with no sign-in needed.
+- **Pages:** 25 Markdown files in `content/site/` plus the landing page's own copy.
+  - The 11 existing articles moved over unchanged.
+  - Twelve new feature guides cover every panel. I checked their wording against the app's real labels and fixed the claims that were wrong.
+  - New: an FAQ, a Membership page, and a Billing and payment page.
+- **Membership:** the plans table shows Free, Sync and Tables, with prices "Announced at launch".
+  - The **Become a member** button stays disabled with a "Memberships open soon" note.
+  - To switch checkout on, set `ctaHref` to the checkout address in `membership.md`.
+- **Publishing:** edit or add a `.md` file, then build.
+  - Mark a page `status: draft` to hold it back.
+  - A broken page stops the build instead of being published: no title, an unknown section, a repeated slug, or a link to an unpublished page.
+  - `content/site/README.md` is the authoring guide.
+- **Branding:** a new `styles/site.css` gives the landing page and docs their own look: navy with sky-blue and gold accents.
+  - It's light by default and switches to dark when your device does. It works on a phone and uses no web fonts.
+  - Sign-in, Account and the campaign wiki keep their current style.
+
+**Please review the wording.** The membership and billing pages describe plans you haven't priced or launched yet. I avoided committing you to anything: no promise that things stay free forever, and no cancellation terms.
+
+**Testing so far**
+- **Unit tests:** all 970 pass, including 2 new ones for the publishing step and the new Markdown features.
+- **New site check:** passes all 24 checks with no console errors. It covers a fresh install landing on the home page, the menu, search, the FAQ, the disabled membership button, the account screens keeping their own look, the way back to the campaign, a returning user skipping the landing page, and deep links.
+
+The design is in [published-site.md](design/adr/published-site.md). Once the older checks finish I'll commit on `main`, merge into `server` and deploy to dev.
+
+### 8. Prompt (23:28)
+
+<task-notification>
+<task-id>bw7jgix4j</task-id>
+<tool-use-id>toolu_01UktWFbdWMGB9dCQWN2TWde</tool-use-id>
+<output-file>C:\Users\bstep\AppData\Local\Temp\claude\d6c0c8ab8aa4cf8a\43364e2d-f97c-4906-8f76-fb5b33358c67\tasks\bw7jgix4j.output</output-file>
+<status>completed</status>
+<summary>Background command "Run all smoke scripts after landing change" completed (exit code 0)</summary>
+</task-notification>
+
+#### Response
+
+Dev is serving it. Last step: back to `main` to refresh and commit today's prompt/response copy.

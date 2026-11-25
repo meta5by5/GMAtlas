@@ -21,7 +21,10 @@ function pushTimeline(campaign, crumb) {
   if (campaign.timeline.length > 6) campaign.timeline = campaign.timeline.slice(-6);
 }
 
-function addJournal(campaign, text, source) {
+// `timeline` ('turn-step' | 'campaign-turn') marks an entry the Timeline
+// panel also shows (design/adr/timeline-scope.md); every other entry is
+// Journal-only.
+function addJournal(campaign, text, source, timeline) {
   campaign.journal = campaign.journal || [];
   campaign.journal.push({
     id: 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
@@ -29,6 +32,7 @@ function addJournal(campaign, text, source) {
     source: source || 'Session',
     text,
     isHtml: false,
+    ...(timeline ? { timeline } : {}),
   });
 }
 
@@ -356,10 +360,12 @@ export function formatFieldRoll(path, value, ownerName = '') {
   return `${ownerName ? `${ownerName} — ` : ''}${path[path.length - 1]}: ${value}`;
 }
 
-/** Add a free-form journal note. @mentions auto-create/link entities. */
-export function addNote(campaign, text, source = 'Note') {
+/** Add a free-form journal note. @mentions auto-create/link entities.
+ *  `opts.timeline` ('turn-step' | 'campaign-turn') also puts it on the
+ *  Timeline. */
+export function addNote(campaign, text, source = 'Note', { timeline } = {}) {
   let next = clone(campaign);
-  addJournal(next, text, source);
+  addJournal(next, text, source, timeline);
   // A mention that already resolves to a real document (uploaded or
   // Reference Library — e.g. @[Title#12] from the "which page?" prompt)
   // or a real Battlemap/Hexcrawl/Dungeon Crawl map (Navigator workflow
