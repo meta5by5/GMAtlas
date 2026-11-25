@@ -841,6 +841,13 @@ input.drawer-title-name:focus { border-color: var(--accent); outline: none; }
    right-aligned on the label's own line via margin-left:auto. */
 .field-label-row { display: flex; align-items: center; width: 100%; }
 .field-label-row .icon-btn { margin-left: auto; text-transform: none; letter-spacing: normal; }
+/* A second icon in the row sits right beside the first at the right edge
+   (e.g. 🔮 next to the formatting toggle), rather than the two splitting
+   the free space between them. */
+.field-label-row .icon-btn ~ .icon-btn { margin-left: 2px; }
+.field-label-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; }
+.field-label-actions .icon-btn { margin-left: 0; }
+.inspector-overview-below { margin-top: var(--sp-2); }
 /* WHERE's Site Description/Immediate Surroundings (direct follow-up
    request — "the icons should be right-aligned") — a robust alternative
    to the icon-btn-first-child margin-left:auto trick above for a row that
@@ -2167,6 +2174,22 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
 .rel-block { margin-top: var(--sp-3); border-top: 1px solid var(--border); padding-top: var(--sp-3); }
 .rel-block h4 { margin: 0 0 var(--sp-2); font-size: 0.8rem; color: var(--accent); }
 .rel-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+/* An entity's Relationships: one row each, thumbnail + name + ▸; the type
+   and comment open underneath. */
+.rel-list { display: flex; flex-direction: column; gap: var(--sp-1); margin-bottom: var(--sp-2); }
+.rel-item { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--tier2-bg); }
+.rel-item.rel-flagged { border-color: var(--warn); }
+.rel-item-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2); min-width: 0; }
+.rel-item-head .rel-chip-name { flex: 1 1 auto; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem; }
+.rel-item-head .rel-expand { margin-left: auto; }
+.rel-thumb { flex: 0 0 auto; width: 32px; height: 32px; padding: 0; border: 1px solid var(--border); border-radius: 50%; overflow: hidden; background: var(--bg-inset); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.rel-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rel-thumb-initial { font-weight: 700; color: var(--text-dim); font-size: 0.9rem; }
+.rel-item-body { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-1) var(--sp-2); padding: var(--sp-1) var(--sp-2) var(--sp-2); border-top: 1px solid var(--border); }
+.rel-item-field { display: inline-flex; flex-direction: column; gap: 2px; }
+.rel-item-comment { flex: 1 1 12rem; min-width: 0; }
+.rel-item-comment .rel-label-input { width: 100%; box-sizing: border-box; }
+.rel-unlink { margin-left: auto; }
 .rel-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--tier2-bg); border: 1px solid var(--border); border-radius: 999px; padding: 0.2rem 0.5rem; font-size: 0.78rem; flex-wrap: wrap; }
 .rel-chip-name { background: none; border: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
 .rel-chip-name:hover { color: var(--accent-strong); }
@@ -2415,7 +2438,7 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
 .statblock-row.attr-row {
   display: inline-flex; flex-direction: column; align-items: center; gap: 1px;
   width: fit-content; min-width: 3.2rem; max-width: 100%;
-  padding: 0.25rem 0.5rem; margin-right: var(--sp-2);
+  padding: 0.25rem 0.3rem; margin-right: var(--sp-1);
   border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-inset);
 }
 .attr-row .statblock-key, .attr-row .statblock-key-roll {
@@ -2439,9 +2462,9 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
    instead of always stretching into one full-width bar; max-width keeps
    it from overflowing the drawer. */
 .character-sheet-stats {
-  display: inline-flex; flex-wrap: wrap; gap: var(--sp-1);
+  display: inline-flex; flex-wrap: wrap; gap: 3px;
   width: fit-content; max-width: 100%;
-  padding: var(--sp-2); margin-bottom: var(--sp-3);
+  padding: var(--sp-2) var(--sp-1); margin-bottom: var(--sp-3);
   background: var(--tier2-bg); border: 1px solid var(--border); border-radius: var(--radius-sm);
 }
 /* Same wrap-to-fit posture as .character-sheet-stats above, for every
@@ -2463,7 +2486,7 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
    points. */
 .track-row-compact {
   display: flex; flex-direction: row; align-items: center; gap: var(--sp-2); flex: 0 0 auto;
-  width: fit-content; max-width: 100%; min-width: 0; margin-bottom: 0; padding: 0.25rem 0.5rem;
+  width: fit-content; max-width: 100%; min-width: 0; margin-bottom: 0; padding: 0.25rem 0.3rem;
   border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-inset);
 }
 .track-row-compact .statblock-key { font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.68rem; white-space: nowrap; line-height: 1.2; }
@@ -2486,7 +2509,7 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
    Tracker Size, Navigator workflow cards) keeps its normal inline row. */
 .number-row-compact {
   display: flex; flex-direction: row; align-items: center; gap: var(--sp-2); flex: 0 0 auto;
-  width: fit-content; max-width: 100%; min-width: 0; margin-bottom: 0; padding: 0.25rem 0.5rem;
+  width: fit-content; max-width: 100%; min-width: 0; margin-bottom: 0; padding: 0.25rem 0.3rem;
   border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-inset);
 }
 .number-row-compact .statblock-key { font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.68rem; white-space: nowrap; line-height: 1.2; }
@@ -2640,11 +2663,11 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
    white-space:nowrap instead of the old fixed 5.2rem. */
 .attr-row-compact {
   display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 0 0 auto;
-  width: fit-content; max-width: 100%; margin-bottom: 0; padding: 0.25rem 0.5rem;
+  width: fit-content; max-width: 100%; margin-bottom: 0; padding: 0.25rem 0.3rem;
   border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-inset);
 }
 .statblock-row.attr-row.attr-row-compact {
-  display: flex; width: fit-content; max-width: 100%; padding: 0.25rem 0.5rem; margin-right: 0; gap: 4px;
+  display: flex; width: fit-content; max-width: 100%; padding: 0.25rem 0.3rem; margin-right: 0; gap: 2px;
 }
 .attr-row-compact .statblock-key { display: block; width: 100%; text-align: center; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.68rem; white-space: nowrap; line-height: 1.2; }
 .attr-row-compact .attr-val-input { width: 0; min-width: 100%; box-sizing: border-box; padding: 0; font-size: 0.85rem; }

@@ -433,11 +433,30 @@ function inspector(doc, e, ui) {
       ? `<span class="rel-bond-value" title="Bond progress — tracked on the Character Sheet below, not editable here">${bond.field.value}<small>/${bond.field.max}</small></span>
          <button type="button" class="icon-btn" data-view-bond-track="${bond.gi}" title="View in Character Sheet">↧</button>`
       : numStepper(`<input type="number" class="rel-strength-input" data-entity-rel-strength="${esc(r.to)}" min="0" max="10" value="${Number(r.strength) || 0}" title="Strength/weight 0-10">`));
-    return `<span class="rel-chip ${flagged ? 'rel-flagged' : ''}">${flagged ? `<span class="rel-flag" title="Flagged: ${RELATIONSHIP_TYPE_LABEL[r.type]} doesn't usually apply between ${withArticle(entityTypeLabel(e.type, doc.settings.genrePack))} entity and ${withArticle(entityTypeLabel(other.type, doc.settings.genrePack))} entity — nothing changed, just worth a review">⚠</span>` : ''}<select class="rel-type-select" data-entity-rel-type="${esc(r.to)}" title="Relationship type">${relTypeOptions(r.type)}</select>
-      <button type="button" class="rel-chip-name" data-entity-peek="${esc(other.id)}" title="Peek at ${esc(other.name) || 'Unnamed'} (Open is inside)">${esc(other.name) || 'Unnamed'}</button>
-      <input class="rel-label-input" data-entity-rel-label="${esc(r.to)}" value="${esc(r.label)}" placeholder="note (ally, rival…)" title="Edit this relationship's note">
-      ${strengthOrBond}
-      <button class="icon-btn" data-entity-unlink="${esc(r.to)}" title="Remove link" aria-label="Remove link">✕</button></span>`;
+    // Each relationship is a row: the other entity's thumbnail, its name,
+    // and ▸, which opens the relationship type and comment (with strength
+    // and Remove). Closed by default; ui.expandedRelationships holds the
+    // open ones as "<this id>:<other id>".
+    const relOpenKey = `${e.id}:${r.to}`;
+    const relOpen = !!(ui.expandedRelationships && ui.expandedRelationships.has(relOpenKey));
+    const thumbImg = other.thumbnailId ? getGalleryImage(doc, other.thumbnailId) : null;
+    const thumbSrc = thumbImg ? imageSrc(thumbImg) : '';
+    const otherName = esc(other.name) || 'Unnamed';
+    const flag = flagged ? `<span class="rel-flag" title="Flagged: ${RELATIONSHIP_TYPE_LABEL[r.type]} doesn't usually apply between ${withArticle(entityTypeLabel(e.type, doc.settings.genrePack))} entity and ${withArticle(entityTypeLabel(other.type, doc.settings.genrePack))} entity — nothing changed, just worth a review">⚠</span>` : '';
+    return `<div class="rel-item ${flagged ? 'rel-flagged' : ''} ${relOpen ? 'open' : ''}">
+      <div class="rel-item-head">
+        <button type="button" class="rel-thumb" data-entity-peek="${esc(other.id)}" title="Peek at ${otherName} (Open is inside)" aria-label="Peek at ${otherName}">${thumbSrc ? `<img src="${esc(thumbSrc)}" alt="">` : `<span class="rel-thumb-initial">${esc((other.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>`}</button>
+        <button type="button" class="rel-chip-name" data-entity-peek="${esc(other.id)}" title="Peek at ${otherName} (Open is inside)">${otherName}</button>
+        ${flag}
+        <button type="button" class="icon-btn rel-expand" data-rel-expand="${esc(relOpenKey)}" aria-expanded="${relOpen}" title="${relOpen ? 'Hide' : 'Show'} the relationship type and comment">${relOpen ? '▾' : '▸'}</button>
+      </div>
+      ${relOpen ? `<div class="rel-item-body">
+        <label class="rel-item-field"><span class="dim small">Type</span><select class="rel-type-select" data-entity-rel-type="${esc(r.to)}" title="Relationship type">${relTypeOptions(r.type)}</select></label>
+        <label class="rel-item-field rel-item-comment"><span class="dim small">Comment</span><input class="rel-label-input" data-entity-rel-label="${esc(r.to)}" value="${esc(r.label)}" placeholder="ally, rival, owes a favour…" title="Edit this relationship's comment"></label>
+        ${strengthOrBond ? `<span class="rel-item-field"><span class="dim small">Strength</span>${strengthOrBond}</span>` : ''}
+        <button class="btn ghost sm rel-unlink" data-entity-unlink="${esc(r.to)}" title="Remove link">✕ Remove</button>
+      </div>` : ''}
+    </div>`;
   }).join('');
   // A #character-tagged NPC is a Party member (see the Party tab's own
   // "#character" filter) — Deepen (a from-scratch flavor-roll flourish for
@@ -446,16 +465,18 @@ function inspector(doc, e, ui) {
   // apply to a player character the same way they do to an antagonist or
   // bystander NPC, so both are hidden once this tag is present.
   const isPartyCharacter = e.type === 'npc' && (e.tags || []).some((t) => t.toLowerCase() === 'character');
-  // Overview now defaults COLLAPSED (direct follow-up request: "Default
-  // the character sheet section to be open, but all other sections to be
-  // collapsed when the entity record is opened" — supersedes the earlier
-  // "Overview defaults open" decision below). ui.collapsedOverview's own
-  // toggle handler (shell.js's data-overview-toggle) is a plain has/
-  // delete/add flip either way, so membership now reads as "explicitly
-  // EXPANDED" instead of "explicitly collapsed" — no handler change needed.
-  const overviewOpen = (ui.collapsedOverview || new Set()).has(e.id);
+  // Direct request (2026-11-25): Overview is open by default again (the
+  // set now holds entities whose Overview was explicitly CLOSED), its
+  // formatting buttons closed by default (ui.collapsedToolbars holds the
+  // ones explicitly opened), and once its text runs past 10 words it moves
+  // under the thumbnail, full width, instead of beside it.
+  const overviewOpen = !(ui.collapsedOverview || new Set()).has(e.id);
+  const ovKey = `entity:${e.id}:overview`;
+  const ovToolbarCollapsed = !((ui.collapsedToolbars || new Set()).has(ovKey));
+  const ovWords = String(e.overview || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').trim().split(/\s+/).filter(Boolean).length;
+  const ovBelow = ovWords > 10;
   const relKey = `entityRelationships:${e.id}`;
-  const relCollapsed = isPartySectionCollapsed(ui, relKey, true);
+  const relCollapsed = isPartySectionCollapsed(ui, relKey, false);
   const relAddHtml = others.length
     ? `<div class="rel-add">
         <select data-entity-link-type>${relTypeOptions('linked')}</select>
@@ -467,7 +488,7 @@ function inspector(doc, e, ui) {
     : '<p class="dim small">Add another entity to create relationships.</p>';
   const relBodyHtml = `
       <p class="dim small">Drag another entity's ⠿ handle onto this one (or vice versa), pick one below, or find one to link.</p>
-      <div class="rel-chips">${rels || '<span class="dim small">None yet.</span>'}</div>
+      <div class="rel-list">${rels || '<span class="dim small">None yet.</span>'}</div>
       ${relAddHtml}`;
   const relBlockHtml = `<div class="rel-block">
       ${partySectionHeaderHtml(relKey, 'Relationships', relCollapsed)}
@@ -488,19 +509,18 @@ function inspector(doc, e, ui) {
     </div>`;
     })()}
     ${isFiveLeaguesAberrationEntity(e) ? '<p class="fiveleagues-enemy-subtitle">Aberration</p>' : ''}
-    <div class="inspector-photo-row">
-      ${entityPhotoHtml(doc, e, ui)}
-      <div class="inspector-photo-fields">
-        <div class="field-label">
+    ${(() => {
+      const overviewHtml = `<div class="field-label">
           <span class="field-label-row">
             <button type="button" class="section-toggle" data-overview-toggle="${esc(e.id)}">${overviewOpen ? '▾' : '▸'} Overview</button>
-            ${oracleLinkIcon(e.type, 'overview')}
-            ${overviewOpen ? richToolbarToggleHTML(`entity:${e.id}:overview`, toolbarCollapsed(doc, ui, `entity:${e.id}:overview`)) : ''}
+            <span class="field-label-actions">${oracleLinkIcon(e.type, 'overview')}${overviewOpen ? richToolbarToggleHTML(ovKey, ovToolbarCollapsed) : ''}</span>
           </span>
-          ${overviewOpen ? `<div class="rich-field">${richToolbarHTML(`entity:${e.id}:overview`, toolbarCollapsed(doc, ui, `entity:${e.id}:overview`), { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-entity-field="overview" data-placeholder="What the party knows.">${buildMentionEditorHTML(doc, e.overview)}</div></div>` : ''}
-        </div>
-      </div>
-    </div>
+          ${overviewOpen ? `<div class="rich-field">${richToolbarHTML(ovKey, ovToolbarCollapsed, { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-entity-field="overview" data-placeholder="What the party knows.">${buildMentionEditorHTML(doc, e.overview)}</div></div>` : ''}
+        </div>`;
+      return ovBelow
+        ? `<div class="inspector-photo-row">${entityPhotoHtml(doc, e, ui)}</div><div class="inspector-overview-below">${overviewHtml}</div>`
+        : `<div class="inspector-photo-row">${entityPhotoHtml(doc, e, ui)}<div class="inspector-photo-fields">${overviewHtml}</div></div>`;
+    })()}
     ${e.type === 'conflict' && ui.encounterFormHtml ? ui.encounterFormHtml(doc, e.id, ui) : ''}
     ${characterSheetSectionHtml(e, doc, ui)}
     ${inactiveStatblocksHtml(e, doc)}
@@ -521,8 +541,8 @@ function inspector(doc, e, ui) {
     ${worldProfileSection(doc, e, ui)}
     ${worldDemographicsSection(doc, e, ui)}
     ${dungeonCrawlLinksSection(doc, e)}
-    ${entityConfigurationSectionHtml(doc, e, ui)}
-    ${relBlockHtml}`;
+    ${relBlockHtml}
+    ${entityConfigurationSectionHtml(doc, e, ui)}`;
 }
 
 // The Type <select> + tag editor + tag chip list.
