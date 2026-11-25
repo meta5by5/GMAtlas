@@ -652,18 +652,35 @@ export function entityHistory(campaign, entityId, { playerView = false } = {}) {
 // ---------------------------------------------------------------------------
 // The Timeline as the single history (U7).
 
+// The Timeline shows only Encounters, campaign steps (scenes and Campaign
+// Turn changes) and turn steps; everything else is Journal-only
+// (design/adr/timeline-scope.md). Faction events have their own history in
+// Factions › History.
 export const TIMELINE_KINDS = [
-  { id: 'scene', label: 'Scenes' },
   { id: 'encounter', label: 'Encounters' },
-  { id: 'journal', label: 'Journal' },
-  { id: 'faction', label: 'Faction events' },
+  { id: 'campaign', label: 'Campaign steps' },
+  { id: 'turnstep', label: 'Turn steps' },
 ];
 
-/** Scenes (with their Encounters), loose Encounters, journal entries and
- *  faction events (new-shape and the classic log) in time order, oldest
- *  first. Filters: `kinds` (TIMELINE_KINDS ids; empty means all) and
- *  `entityId` (a faction, Location, Conflict, NPC or mission: keeps only
- *  items that involve it). */
+// Entries written before the `timeline` marker existed, recognised by the
+// exact wording the app logged them with.
+const LEGACY_TURN_STEP_SOURCE = /^Turn Step — /;
+const LEGACY_CAMPAIGN_TURN_TEXT = /^(Campaign Turn changed to|Starship Campaign Turn advanced to|Warband Campaign Turn advanced to) /;
+
+/** 'turn-step', 'campaign-turn' or '' (Journal-only) for one journal entry. */
+export function journalTimelineKind(entry) {
+  if (!entry) return '';
+  if (entry.timeline === 'turn-step' || entry.timeline === 'campaign-turn') return entry.timeline;
+  if (LEGACY_TURN_STEP_SOURCE.test(String(entry.source || ''))) return 'turn-step';
+  if (!entry.isHtml && LEGACY_CAMPAIGN_TURN_TEXT.test(String(entry.text || ''))) return 'campaign-turn';
+  return '';
+}
+
+/** The Timeline, oldest first: scenes (with the Encounters made from them),
+ *  loose Encounters, Campaign Turn changes and turn steps. Filters: `kinds`
+ *  (TIMELINE_KINDS ids; empty means all) and `entityId` (keeps only items
+ *  that involve it). Item kinds: 'scene', 'encounter', 'campaign-turn',
+ *  'turn-step'. */
 export function campaignHistory(campaign, { kinds = [], entityId = '' } = {}) {
   const want = (k) => !kinds.length || kinds.includes(k);
   const involves = (obj) => !entityId || JSON.stringify(obj || {}).includes(entityId);
@@ -672,30 +689,15 @@ export function campaignHistory(campaign, { kinds = [], entityId = '' } = {}) {
     if (it.kind === 'scene') {
       const encounters = want('encounter') ? it.encounters.filter((e) => involves(getEntity(campaign, e.id) || e)) : [];
       const scene = (campaign.scenes || []).find((s) => s.id === it.id) || it;
-      if (want('scene') && (involves(scene) || encounters.length)) items.push({ ...it, encounters });
+      if (want('campaign') && (involves(scene) || encounters.length)) items.push({ ...it, encounters });
       else for (const e of encounters) items.push(e);
     } else if (want('encounter') && involves(getEntity(campaign, it.id) || it)) items.push(it);
   }
-  if (want('journal')) {
-    for (const j of campaign.journal || []) {
-      if (!j || j.factionEventId) continue; // shown on its faction event instead
-      if (!involves(j)) continue;
-      const text = String(j.text || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-      items.push({ kind: 'journal', id: j.id, at: j.createdAt || '', label: text.slice(0, 140) + (text.length > 140 ? '…' : ''), source: j.source || '' });
-    }
-  }
-  if (want('faction')) {
-    for (const e of factionEventList(campaign, { entityId })) {
-      const changes = e.changeSets.flatMap((s) => s.changes.filter((c) => c.status === 'applied' && !(c.target.kind === 'record' && c.target.collection === 'journal')));
-      items.push({
-        kind: 'faction', id: e.id, at: e.at, label: e.title, turn: e.turn, status: e.status, significance: e.significance,
-        consequences: changes.length, factionIds: e.touched.filter((id) => (getEntity(campaign, id) || {}).type === 'faction'),
-      });
-    }
-    for (const e of campaign.factionEvents || []) {
-      if (entityId && !involves(e)) continue;
-      items.push({ kind: 'faction', classic: true, id: e.id, at: e.createdAt || '', label: e.narrative || `${e.factionName || 'A faction'}: ${e.action || 'acted'}`, turn: e.turnNumber || 0, status: e.outcome || '', factionIds: e.factionId ? [e.factionId] : [] });
-    }
+  for (const j of campaign.journal || []) {
+    const kind = journalTimelineKind(j);
+    if (!kind || !want(kind === 'turn-step' ? 'turnstep' : 'campaign') || !involves(j)) continue;
+    const text = String(j.text || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    items.push({ kind, id: j.id, at: j.createdAt || '', label: text.slice(0, 140) + (text.length > 140 ? '…' : ''), source: j.source || '' });
   }
   return items.sort((a, b) => String(a.at).localeCompare(String(b.at)));
 }

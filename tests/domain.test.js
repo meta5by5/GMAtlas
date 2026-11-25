@@ -5171,10 +5171,10 @@ test('universalSearch matches an entity by name and by tag, targeting the Entity
   camp = setEntityTags(camp, id, 'smuggler, veteran');
   const byName = universalSearch(camp, 'calder');
   assert.equal(byName.length, 1);
-  assert.equal(byName[0].category, 'Cast');
+  assert.equal(byName[0].category, 'Entities');
   assert.deepEqual(byName[0].target, { drawer: 'entity-detail', entityId: id });
 
-  const byTag = universalSearch(camp, 'smuggler').filter((r) => r.category === 'Cast');
+  const byTag = universalSearch(camp, 'smuggler').filter((r) => r.category === 'Entities');
   assert.equal(byTag.length, 1);
   assert.equal(byTag[0].id, id);
 });
@@ -14028,12 +14028,30 @@ test('Factions F2: entity history, event filters, and the Timeline merge', () =>
   assert.equal(F2.factionEventList(c, { kind: 'player-action' }).length, 1);
   assert.equal(F2.factionEventList(c, { playerView: true }).length, 1, 'only public events reach players');
   assert.equal(F2.entityHistory(c, a, { playerView: true }).length, 1);
+  // The Timeline leaves faction events and their journal entries to the
+  // Journal and Factions › History.
+  assert.deepEqual(F2.campaignHistory(c), []);
+});
+
+test('Timeline: only Encounters, campaign steps and turn steps; everything else stays in the Journal', async () => {
+  const S = await import('../src/domain/session.js');
+  let c = defaultCampaign();
+  c = S.addNote(c, 'A plain note', 'Note');
+  c = S.logRoll(c, 'Rolled 7', 'Roll');
+  c = S.addNote(c, 'Scout the ridge', 'Turn Step — Upkeep 1/3', { timeline: 'turn-step' });
+  c = S.addNote(c, 'Campaign Turn changed to 4.', 'Planetfall', { timeline: 'campaign-turn' });
+  // Older entries written before the marker existed are still recognised.
+  c.journal.push({ id: 'old1', createdAt: '2020-01-01T00:00:00Z', source: 'Turn Step — Travel 2/5', text: 'Old step', isHtml: false });
+  c.journal.push({ id: 'old2', createdAt: '2020-01-02T00:00:00Z', source: 'Starship', text: 'Starship Campaign Turn advanced to 3.', isHtml: false });
   const tl = F2.campaignHistory(c);
-  const kinds = tl.map((i) => i.kind);
-  assert.ok(kinds.includes('faction'));
-  assert.ok(!tl.some((i) => i.kind === 'journal' && i.label.includes('struck a deal')), 'a faction event\'s own journal entry rides on the event');
-  assert.equal(F2.campaignHistory(c, { kinds: ['faction'], entityId: b }).length, 1);
-  assert.deepEqual(F2.campaignHistory(c, { kinds: ['scene'] }), []);
+  assert.deepEqual(tl.map((i) => i.kind), ['turn-step', 'campaign-turn', 'turn-step', 'campaign-turn']);
+  assert.ok(!tl.some((i) => /plain note|Rolled 7/.test(i.label)));
+  assert.equal(F2.campaignHistory(c, { kinds: ['turnstep'] }).length, 2);
+  assert.equal(F2.campaignHistory(c, { kinds: ['campaign'] }).length, 2);
+  assert.deepEqual(F2.campaignHistory(c, { kinds: ['encounter'] }), []);
+  assert.equal(c.journal.length, 6, 'every entry is still in the Journal');
+  assert.equal(F2.journalTimelineKind({ source: 'Note', text: 'x' }), '');
+  assert.deepEqual(F2.TIMELINE_KINDS.map((k) => k.id), ['encounter', 'campaign', 'turnstep']);
 });
 
 // ---- Factions F3: the Faction Turn pipeline (relevance, candidates,

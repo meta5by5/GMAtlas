@@ -23,7 +23,7 @@ export const DRAWERS = [
   { id: 'journal', glyph: '📖', label: 'Journal' },
   { id: 'oracle', glyph: '🎲', label: 'Oracle' },
   { id: 'party', glyph: '👥', label: 'Party' },
-  { id: 'cast', glyph: '☷', label: 'Cast' },
+  { id: 'cast', glyph: '☷', label: 'Entities' },
   // The campaign wiki (design/WIKI-ROADMAP.md). A GATEABLE_MODULES id, on
   // by default for every profile. Its nav button opens the #/wiki portal
   // page (ui/portal/wiki.js), not a drawer tab.

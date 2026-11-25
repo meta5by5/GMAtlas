@@ -17,7 +17,7 @@ updated: 2026-11-23
 - **Overlays**: rivers and roads (click one border, then another) and lakes.
 - **Turf**: paint hexes with a faction's territory. A hex whose Location a faction holds shows that faction too.
 
-Click a hex's centre to link a Location from Cast, and click elsewhere on a hex to open **Hex Detail**, with its terrain, Location, encounters, turf and notes. Drag to pan; zoom with the buttons.
+Click a hex's centre to link a Location from Entities, and click elsewhere on a hex to open **Hex Detail**, with its terrain, Location, encounters, turf and notes. Drag to pan; zoom with the buttons.
 
 ## Dungeon Crawl
 

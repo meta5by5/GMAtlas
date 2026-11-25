@@ -453,8 +453,8 @@ function logTurnStepToJournal(slot) {
   if (last && last.source === source && last.text === text) return toast('Already logged — this step is the latest Journal entry');
   if (mapLink && mapLink.stepId === current.step.id) navigatorStepMapLink = { ...navigatorStepMapLink, [slot]: null };
   // Adds the entry without switching over to the Journal tab.
-  store.update((d) => addNote(d, text, source));
-  toast('Step logged to Journal');
+  store.update((d) => addNote(d, text, source, { timeline: 'turn-step' }));
+  toast('Step logged to Journal and Timeline');
 }
 
 // Same fallback shape as store.js's own structuredCloneSafe — most runtimes
@@ -1087,11 +1087,20 @@ let oracleTagFilter = null; // ephemeral — array of tags a field's 🔮 link j
 let oracleRouteToNavigator = false;
 let expandedGuideNodes = new Set(); // ephemeral — which Guide tree nodes are expanded (docs/adr/0017)
 let guideRenameOpen = new Set(); // ephemeral — which Guide docs (tree row or the active title) are showing an inline rename input
-let entitySearch = ''; // ephemeral — Cast panel name/tag search
-let entityTypeFilter = 'npc'; // ephemeral — Cast panel type filter (direct follow-up request: NPC is the default on open, '' = all)
-let entityTagFilters = new Set(); // ephemeral — Cast panel cumulative tag sub-filter (ADR 0012), AND semantics, mirrors docTagFilters
+let entitySearch = ''; // ephemeral — Entities panel name/tag search
+// Deliberate linking on the Entities list (design/adr/entity-link-gesture.md):
+// the one row armed as a drag source, by double-click or long-press. Every
+// other row only opens on click and lets a touch scroll the list.
+let entityLinkArmedId = '';
+let castOpenTimer = null; // a single click's open, held back so a double-click can arm instead
+let castLongPress = null; // {id, x, y, timer} while a finger rests on a row
+let suppressCastClickUntil = 0; // the click a long-press leaves behind
+const CAST_DOUBLE_CLICK_MS = 300;
+const CAST_LONG_PRESS_MS = 450;
+let entityTypeFilter = 'npc'; // ephemeral — Entities panel type filter (direct follow-up request: NPC is the default on open, '' = all)
+let entityTagFilters = new Set(); // ephemeral — Entities panel cumulative tag sub-filter (ADR 0012), AND semantics, mirrors docTagFilters
 let entityTagListOpen = false; // ephemeral — collapses the tag sub-filter chip row, mirrors docTagListOpen
-let catalogPickerOpen = false; // ephemeral — the Cast drawer's "+ Item from catalog" (ADR 0012) inline picker, open or not
+let catalogPickerOpen = false; // ephemeral — the Entities drawer's "+ Item from catalog" (ADR 0012) inline picker, open or not
 let enhancementDraft = {}; // ephemeral — entityId -> name text rolled into the Enhancements add-form's name field, overwritten by each 🎲 roll until "Install" commits it (docs/adr/next-request.md, 2026-07-06)
 let expandedEnhancements = new Set(); // ephemeral — entity ids whose Enhancements section is expanded (collapsed by default)
 let expandedSceneFields = new Set(); // ephemeral — "sceneId::field" keys whose Scene Details field is expanded (UX batch, collapsed by default; click the label to expand)
@@ -1903,7 +1912,7 @@ export function mountShell(el) {
             <button type="button" class="btn ghost sm sync-conflict-chip" data-sync-conflicts-toggle aria-expanded="false" aria-haspopup="dialog"></button>
             <div class="sync-conflicts-panel" data-sync-conflicts-panel role="dialog" aria-label="Edits overwritten by another device" hidden></div>
           </div>
-          <button class="btn ghost sm" data-search-toggle title="Search everything (Cast, Journal, Oracle, Documents, Party, Colony) — Ctrl/Cmd+K"><span class="icon-mono">🔍</span> <span class="btn-label">Search</span></button>
+          <button class="btn ghost sm" data-search-toggle title="Search everything (Entities, Journal, Oracle, Documents, Party, Colony) — Ctrl/Cmd+K"><span class="icon-mono">🔍</span> <span class="btn-label">Search</span></button>
           <div class="header-drawer-tabs" data-header-drawer-tabs></div>
         </div>
       </header>
@@ -2007,6 +2016,8 @@ export function mountShell(el) {
   el.addEventListener('dragstart', onDragStart);
   el.addEventListener('dragover', onDragOver);
   el.addEventListener('dragleave', onDragLeave);
+  el.addEventListener('dragend', onDragEnd);
+  el.addEventListener('contextmenu', onContextMenu);
   el.addEventListener('drop', encounterScoped(onDrop));
   // Touch equivalent of the drag-and-drop above (see onTouchStart's comment)
   // — touchmove is NOT passive because it conditionally calls
@@ -4212,49 +4223,35 @@ function onClick(ev) {
   const wikiGuide = hit('[data-wiki-source-guide]');
   if (wikiGuide) { openDrawerTab('guide'); store.update((d) => setActiveGuideId(d, wikiGuide.dataset.wikiSourceGuide)); return; }
 
+  // An Entities list row: one click opens it (held back briefly), a
+  // double-click arms it for linking instead, or disarms it if it already
+  // is. A keyboard press (detail 0) opens at once.
+  if (hit('[data-entity-link-cancel]')) { disarmEntityLink(); return renderDrawerBody(); }
+  const castRow = hit('[data-entity-list-row]');
+  if (castRow) {
+    ev.preventDefault();
+    const id = castRow.dataset.entityListRow;
+    if (Date.now() < suppressCastClickUntil) return;
+    clearTimeout(castOpenTimer); castOpenTimer = null;
+    if (ev.detail >= 2) {
+      if (entityLinkArmedId === id) disarmEntityLink(); else armEntityLink(id);
+      return renderDrawerBody();
+    }
+    if (!ev.detail) return openEntityRecord(id);
+    castOpenTimer = setTimeout(guarded(() => { castOpenTimer = null; openEntityRecord(id); }), CAST_DOUBLE_CLICK_MS);
+    return;
+  }
   const openEnt = hit('[data-open-entity]');
   if (openEnt) {
-    // A link followed from a wiki page or the Wiki panel opens its target
-    // as a page too, so reading carries on as reading.
-    const fromWiki = !!openEnt.closest('.wiki-page, .wiki-index');
-    if (fromWiki) wikiReadIds.add(openEnt.dataset.openEntity);
     // A click inside a contenteditable mention-link would otherwise still
     // run the browser's own default "place the caret here" action after
     // this handler returns, stealing focus right back from the inspector
-    // name field this sets below.
+    // name field openEntityRecord sets.
     ev.preventDefault();
-    openDrawerTab('entity-detail');
-    // A single click both opens AND focuses the name field, ready to read
-    // or rename — editing an inline mention's own label is done a different
-    // way (arrow-key the cursor into it, same as any other inline text;
-    // clicking it is a deliberate "go there" action, matching how mentions
-    // behave in comparable editors like Notion/Google Docs). Must be set
-    // BEFORE store.update() — that call synchronously triggers the render
-    // that reads this flag, so setting it after would always be one render
-    // too late.
-    focusInspectorNameNextRender = !fromWiki;
-    // Living Faction Engine Phase D: a faction-name link from a specific
-    // turn (data-open-entity-event, factionEvents.js) also carries which
-    // event to highlight/expand once the Entity Editor opens — cleared to
-    // '' for every other entity-open trigger so a stale highlight never
-    // leaks in from a previous click.
-    entityDetailFocusEventId = openEnt.dataset.openEntityEvent || '';
-    // Clicking a Location's thumbnail (direct follow-up request: "when
-    // clicking a Location thumbnail, display a list of NPCs and sub-
-    // locations in the Advisor") also refreshes locationProximity — only
-    // the id/name are stored; copilotPanel.js's locationProximityBlock
-    // recomputes proximityToLocation(doc, id) fresh on every render (not
-    // a frozen snapshot) so it stays in sync as items get added to the
-    // scene. Opening anything else clears it — stale "located near X"
-    // results outliving a click to an unrelated NPC/Faction would read as
-    // a bug, not a feature.
-    const openedId = openEnt.dataset.openEntity;
-    const openedEntity = getEntity(store.get(), openedId);
-    locationProximity = (openedEntity && openedEntity.type === 'location')
-      ? { locationId: openedId, locationName: openedEntity.name || 'Unnamed' }
-      : null;
-    store.update((d) => setActiveEntity(d, openedId));
-    return;
+    return openEntityRecord(openEnt.dataset.openEntity, {
+      fromWiki: !!openEnt.closest('.wiki-page, .wiki-index'),
+      eventId: openEnt.dataset.openEntityEvent || '',
+    });
   }
   const delEnt = hit('[data-entity-del]');
   if (delEnt) {
@@ -6840,7 +6837,7 @@ function onClick(ev) {
     const id = campaignDeleteBtn.dataset.campaignDelete;
     const entry = store.listCampaigns().find((c) => c.id === id);
     if (!entry || entry.active) return;
-    if (!window.confirm(`Delete campaign "${entry.title}" and ALL its data (Cast, Journal, scenes, entities — everything)? This cannot be undone.\n\nClick OK to download a backup first, then confirm the final deletion.`)) return;
+    if (!window.confirm(`Delete campaign "${entry.title}" and ALL its data (entities, Journal, scenes — everything)? This cannot be undone.\n\nClick OK to download a backup first, then confirm the final deletion.`)) return;
     return store.exportCampaignById(id).then((json) => {
       if (json) download(`gmatlas-${entry.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-backup-${stamp()}.json`, json);
       if (!window.confirm(`Backup downloaded. Permanently delete "${entry.title}" now? This cannot be undone.`)) return;
@@ -6995,7 +6992,7 @@ function onClick(ev) {
         const withLists = { ...d, turnStepLists: store.get().turnStepLists || [] };
         const { campaign: resultCampaign, turn, changes } = startNextColonyCampaignTurn(withLists);
         const { turnStepLists, ...clean } = resultCampaign;
-        return addNote(clean, formatTurnAdvanceNote(turn, changes), 'Planetfall');
+        return addNote(clean, formatTurnAdvanceNote(turn, changes), 'Planetfall', { timeline: 'campaign-turn' });
       });
     }
     return applyTurnStepMutation('colony', advanceTurnStep);
@@ -7015,7 +7012,7 @@ function onClick(ev) {
         const withLists = { ...d, turnStepLists: store.get().turnStepLists || [] };
         const { campaign: resultCampaign, turn } = startNextStarshipCampaignTurn(withLists);
         const { turnStepLists, ...clean } = resultCampaign;
-        return addNote(clean, `Starship Campaign Turn advanced to ${turn}.`, 'Starship');
+        return addNote(clean, `Starship Campaign Turn advanced to ${turn}.`, 'Starship', { timeline: 'campaign-turn' });
       });
     }
     return applyTurnStepMutation('starship', advanceTurnStep);
@@ -7032,7 +7029,7 @@ function onClick(ev) {
         const withLists = { ...d, turnStepLists: store.get().turnStepLists || [] };
         const { campaign: resultCampaign, turn } = startNextWarbandCampaignTurn(withLists);
         const { turnStepLists, ...clean } = resultCampaign;
-        return addNote(clean, `Warband Campaign Turn advanced to ${turn}.`, 'Warband');
+        return addNote(clean, `Warband Campaign Turn advanced to ${turn}.`, 'Warband', { timeline: 'campaign-turn' });
       });
     }
     return applyTurnStepMutation('warband', advanceTurnStep);
@@ -7384,6 +7381,63 @@ function onKeydown(ev) {
 // never gets a roll button rendered in the first place — see trackRow()/
 // attrRow() in drawers/index.js — so no kind check is needed here either;
 // performFieldRoll itself already no-ops on rollMethod:'none'.
+// Opens an entity's record in Entity Detail: every entity click anywhere
+// (an Entities row, a mention link, a relationship chip, a graph node, ...).
+function openEntityRecord(openedId, { fromWiki = false, eventId = '' } = {}) {
+  // A link followed from a wiki page or the Wiki panel opens its target
+  // as a page too, so reading carries on as reading.
+  if (fromWiki) wikiReadIds.add(openedId);
+  disarmEntityLink();
+  openDrawerTab('entity-detail');
+  // A single click both opens AND focuses the name field, ready to read
+  // or rename — editing an inline mention's own label is done a different
+  // way (arrow-key the cursor into it, same as any other inline text;
+  // clicking it is a deliberate "go there" action, matching how mentions
+  // behave in comparable editors like Notion/Google Docs). Must be set
+  // BEFORE store.update() — that call synchronously triggers the render
+  // that reads this flag, so setting it after would always be one render
+  // too late.
+  focusInspectorNameNextRender = !fromWiki;
+  // Living Faction Engine Phase D: a faction-name link from a specific
+  // turn (data-open-entity-event, factionEvents.js) also carries which
+  // event to highlight/expand once the Entity Editor opens — cleared to
+  // '' for every other entity-open trigger so a stale highlight never
+  // leaks in from a previous click.
+  entityDetailFocusEventId = eventId;
+  // Clicking a Location's thumbnail (direct follow-up request: "when
+  // clicking a Location thumbnail, display a list of NPCs and sub-
+  // locations in the Advisor") also refreshes locationProximity — only
+  // the id/name are stored; copilotPanel.js's locationProximityBlock
+  // recomputes proximityToLocation(doc, id) fresh on every render (not
+  // a frozen snapshot) so it stays in sync as items get added to the
+  // scene. Opening anything else clears it — stale "located near X"
+  // results outliving a click to an unrelated NPC/Faction would read as
+  // a bug, not a feature.
+  const openedEntity = getEntity(store.get(), openedId);
+  locationProximity = (openedEntity && openedEntity.type === 'location')
+    ? { locationId: openedId, locationName: openedEntity.name || 'Unnamed' }
+    : null;
+  store.update((d) => setActiveEntity(d, openedId));
+}
+
+function syncEntityLinkArmDom() {
+  if (typeof document === 'undefined') return;
+  for (const row of document.querySelectorAll('[data-entity-list-row]')) {
+    const on = row.dataset.entityListRow === entityLinkArmedId;
+    row.classList.toggle('link-armed', on);
+    if (on) { row.setAttribute('draggable', 'true'); row.dataset.dragEntity = row.dataset.entityListRow; }
+    else { row.removeAttribute('draggable'); delete row.dataset.dragEntity; }
+  }
+}
+function armEntityLink(id) { entityLinkArmedId = id || ''; syncEntityLinkArmDom(); }
+function disarmEntityLink() {
+  if (!entityLinkArmedId) return;
+  entityLinkArmedId = '';
+  syncEntityLinkArmDom();
+  const banner = typeof document !== 'undefined' && document.querySelector('.entity-link-banner');
+  if (banner) banner.remove();
+}
+
 function onDblClick(ev) {
   const rollTarget = ev.target.closest('[data-statblock-roll]');
   if (!rollTarget) return;
@@ -7971,7 +8025,7 @@ function onChange(ev) {
       && !window.confirm('Open the new Encounter in the Composer? This replaces the unsaved Encounter Composer. Choose Cancel to make the Encounter without opening it.')) {
       store.update((d) => promoteHook(d, hookId, to).campaign);
       renderDrawerBody();
-      return toast('Encounter made from the Hook. Open it from the Hook card or Cast. Undo from History.');
+      return toast('Encounter made from the Hook. Open it from the Hook card or Entities. Undo from History.');
     }
     let r = { createdId: '', kind: '' };
     store.update((d) => { r = promoteHook(d, hookId, to, { claim: factionsHookClaim[hookId] || '' }); return r.campaign; });
@@ -7983,7 +8037,7 @@ function onChange(ev) {
       return toast('Encounter made from the Hook and opened in the Composer, WHO to HOW filled in. Undo from History.');
     }
     renderDrawerBody();
-    const where = { mission: 'Missions', rumor: 'the Journal', discovery: 'Cast (Lore)', thread: 'Threads' }[to] || 'the campaign';
+    const where = { mission: 'Missions', rumor: 'the Journal', discovery: 'Entities (Lore)', thread: 'Threads' }[to] || 'the campaign';
     return toast(`Promoted: it is now in ${where}, linked to its event. Undo from History.`);
   }
   const fxClaim = t.closest('[data-fx-hook-claim]');
@@ -9726,6 +9780,23 @@ function onDragStart(ev) {
   }
 }
 
+// An armed Entities row is a one-shot drag source: once its drag ends,
+// dropped or not, it goes back to a plain row. (A drop that re-renders the
+// list removes the source row, so its dragend never bubbles here; onDrop
+// disarms too.)
+function onDragEnd(ev) {
+  if (entityLinkArmedId && ev.target && ev.target.closest && ev.target.closest('[data-entity-list-row]')) {
+    disarmEntityLink();
+    renderDrawerBody();
+  }
+}
+
+// A long-press on an Entities row arms it; the browser's own long-press
+// menu would otherwise open over it.
+function onContextMenu(ev) {
+  if ((castLongPress || Date.now() < suppressCastClickUntil) && ev.target.closest('[data-entity-list-row]')) ev.preventDefault();
+}
+
 function onDragOver(ev) {
   const types = ev.dataTransfer.types || [];
   if (types.includes(GUIDE_NODE_DRAG_TYPE)) {
@@ -9796,6 +9867,8 @@ function onDragLeave(ev) {
 }
 
 function onDrop(ev) {
+  // An armed Entities row's drag is one-shot (see onDragEnd).
+  if (entityLinkArmedId && ev.dataTransfer.getData(ENTITY_DRAG_TYPE) === entityLinkArmedId) disarmEntityLink();
   const guideNodeId = ev.dataTransfer.getData(GUIDE_NODE_DRAG_TYPE);
   if (guideNodeId) {
     const target = ev.target.closest('[data-drop-guide-node]');
@@ -10518,6 +10591,30 @@ function onTouchStart(ev) {
       renderDrawerBody();
     }, 500);
   }
+  // An Entities row that isn't armed: a resting finger arms it and goes
+  // straight into the drag; moving first is a scroll and cancels this.
+  const castRowTouch = t.closest('[data-entity-list-row]');
+  if (castRowTouch && castRowTouch.dataset.entityListRow !== entityLinkArmedId) {
+    const touch0 = ev.touches[0];
+    const id = castRowTouch.dataset.entityListRow;
+    clearTimeout(castLongPress && castLongPress.timer);
+    castLongPress = {
+      id, x: touch0.clientX, y: touch0.clientY,
+      timer: setTimeout(() => {
+        const press = castLongPress;
+        castLongPress = null;
+        if (!press || press.id !== id) return;
+        armEntityLink(id);
+        suppressCastClickUntil = Date.now() + 60000; // until the finger lifts (onTouchEnd narrows it)
+        touchDrag = {
+          guideNodeId: null, actorRef: null, combatTrackerEntryId: null, entityId: id, documentId: null,
+          startX: press.x, startY: press.y, engaged: false, lastTarget: null, ghostEl: null, hoverKey: null, hoverTimer: null,
+        };
+        if (typeof navigator !== 'undefined' && navigator.vibrate) { try { navigator.vibrate(15); } catch { /* not supported */ } }
+      }, CAST_LONG_PRESS_MS),
+    };
+    return;
+  }
   const guideSrc = t.closest('[data-drag-guide-node]');
   const actorSrc = !guideSrc && t.closest('[data-drag-actor]');
   // Combat Initiative Tracker's own row-reorder handle (direct follow-up
@@ -10580,6 +10677,9 @@ function onTouchMove(ev) {
       dungeonCrawlLongPressTimer = null; dungeonCrawlLongPressTarget = null; dungeonCrawlLongPressStart = null;
     }
   }
+  if (castLongPress && ev.touches[0] && Math.hypot(ev.touches[0].clientX - castLongPress.x, ev.touches[0].clientY - castLongPress.y) >= TOUCH_DRAG_THRESHOLD) {
+    clearTimeout(castLongPress.timer); castLongPress = null; // a scroll, not a press
+  }
   if (!touchDrag) return;
   const touch = ev.touches[0];
   const dx = touch.clientX - touchDrag.startX, dy = touch.clientY - touchDrag.startY;
@@ -10619,12 +10719,20 @@ function onTouchMove(ev) {
 
 function onTouchEnd() {
   if (dungeonCrawlLongPressTimer) { clearTimeout(dungeonCrawlLongPressTimer); dungeonCrawlLongPressTimer = null; dungeonCrawlLongPressTarget = null; dungeonCrawlLongPressStart = null; }
+  if (castLongPress) { clearTimeout(castLongPress.timer); castLongPress = null; }
+  // The click a finished long-press leaves behind must not open the row.
+  if (suppressCastClickUntil > Date.now()) suppressCastClickUntil = Date.now() + 500;
   if (!touchDrag) return;
   const drag = touchDrag;
   touchDrag = null;
   clearTimeout(drag.hoverTimer);
   if (drag.ghostEl) drag.ghostEl.remove();
   if (drag.lastTarget) drag.lastTarget.classList.remove('drop-hover');
+  // An armed row's drag is one-shot, like the mouse path's.
+  if (drag.engaged && drag.entityId && drag.entityId === entityLinkArmedId) {
+    disarmEntityLink();
+    if (!drag.lastTarget) renderDrawerBody();
+  }
   if (!drag.engaged || !drag.lastTarget) return; // a tap, or released off any valid target
   if (drag.guideNodeId) { completeGuideNodeDrop(drag.lastTarget, drag.guideNodeId); return; }
   // Combat Initiative Tracker's own row reorder (direct follow-up report:
@@ -12103,20 +12211,20 @@ function renderEntityPickerOverlay() {
     const scene = scenes[scenes.length - 1];
     const excludeIds = scene ? new Set(scene.assetIds || []) : new Set();
     candidates = listEntities(doc, ['asset']).filter((a) => !excludeIds.has(a.id));
-    emptyMessage = 'No Asset entities yet — add one in Cast first.';
+    emptyMessage = 'No Asset entities yet — add one in Entities first.';
   } else if (entityPicker.entityType === 'party-vehicle') {
     // Party's Shared Assets "+Vehicle" — Asset entities tagged #vehicle
     // (the same tag Vehicle Statblock's own add-choice, drawers/index.js,
     // already keys off), excluding ones already linked.
     const excludeIds = new Set((doc.party && doc.party.sharedAssetIds) || []);
     candidates = listEntities(doc, ['asset']).filter((a) => (a.tags || []).includes('vehicle') && !excludeIds.has(a.id));
-    emptyMessage = 'No #vehicle Asset entities yet — add one in Cast (type Asset, tag #vehicle) first.';
+    emptyMessage = 'No #vehicle Asset entities yet — add one in Entities (type Asset, tag #vehicle) first.';
   } else if (entityPicker.entityType === 'party-item') {
     // Party's Shared Assets "+Item" (direct follow-up request) — every
     // Item entity not already linked.
     const excludeIds = new Set((doc.party && doc.party.sharedAssetIds) || []);
     candidates = listEntities(doc, ['item']).filter((it) => !excludeIds.has(it.id));
-    emptyMessage = 'No Item entities yet — add one in Cast first.';
+    emptyMessage = 'No Item entities yet — add one in Entities first.';
   } else if (entityPicker.entityType === 'party-asset') {
     // Party's Shared Assets "+Asset" (direct follow-up request) — every
     // Asset entity NOT already reachable via "+Vehicle" above (its own
@@ -12124,7 +12232,7 @@ function renderEntityPickerOverlay() {
     // overlap; excludes ones already linked, same as every sibling button.
     const excludeIds = new Set((doc.party && doc.party.sharedAssetIds) || []);
     candidates = listEntities(doc, ['asset']).filter((a) => !(a.tags || []).includes('vehicle') && !excludeIds.has(a.id));
-    emptyMessage = 'No non-vehicle Asset entities yet — add one in Cast first.';
+    emptyMessage = 'No non-vehicle Asset entities yet — add one in Entities first.';
   } else if (entityPicker.entityType === 'party-starship') {
     // Party's Starship section, and the Campaign panel's Starship-tab
     // empty-thumbnail (direct follow-up request — same trigger, same
@@ -12134,7 +12242,7 @@ function renderEntityPickerOverlay() {
     // only one entity may ever hold #starship, enforced by
     // setPartyStarship itself, not by hiding candidates here).
     candidates = listEntities(doc, ['asset']).filter((a) => (a.tags || []).includes('vehicle'));
-    emptyMessage = 'No #vehicle Asset entities yet — add one in Cast (type Asset, tag #vehicle) first.';
+    emptyMessage = 'No #vehicle Asset entities yet — add one in Entities (type Asset, tag #vehicle) first.';
   } else if (entityPicker.entityType === 'colony-crew' || entityPicker.entityType === 'colony-crew-assign') {
     // Colony's Crew Roster "+Crew" (adds a new row) AND its per-row
     // thumbnail (direct follow-up request — assigns an existing row) share
@@ -12145,7 +12253,7 @@ function renderEntityPickerOverlay() {
     // contributes to assignedIds itself — no self-exclusion needed.
     const assignedIds = new Set(listCrewRows(doc).map((r) => r.characterId).filter(Boolean));
     candidates = listEntities(doc, ['npc']).filter((n) => !assignedIds.has(n.id));
-    emptyMessage = 'No available NPCs — every NPC is already assigned, or add one in Cast first.';
+    emptyMessage = 'No available NPCs — every NPC is already assigned, or add one in Entities first.';
   } else if (entityPicker.entityType === 'combat-tracker') {
     // Combat Initiative Tracker's own "+" (direct follow-up request: "a
     // filtered list of #characters, #NPC, and #lifeform entities") —
@@ -12156,13 +12264,13 @@ function renderEntityPickerOverlay() {
     // picker here already uses.
     const trackedIds = new Set(listCombatTrackerEntries(doc).map((e) => e.entityId));
     candidates = listEntities(doc).filter((n) => (n.type === 'npc' || n.type === 'lifeform') && !trackedIds.has(n.id));
-    emptyMessage = 'No available Characters, NPCs, or Lifeforms — everyone is already in the tracker, or add one in Cast first.';
+    emptyMessage = 'No available Characters, NPCs, or Lifeforms — everyone is already in the tracker, or add one in Entities first.';
   } else if (entityPicker.entityType === 'what-conflict') {
     // WHAT's "+" — every Conflict entity not already attached, direct
     // follow-up request.
     const attachedIds = new Set((doc.context.what && doc.context.what.entityIds) || []);
     candidates = listEntities(doc, ['conflict']).filter((c) => !attachedIds.has(c.id));
-    emptyMessage = 'No available Encounters — add one in Cast first.';
+    emptyMessage = 'No available Encounters — add one in Entities first.';
   } else if (entityPicker.entityType === 'colony-encounter') {
     // Colony's Lifeform Encounters row thumbnail/header dice roller — every
     // #lifeform entity (listLifeformEncounters also catches legacy
@@ -12175,7 +12283,7 @@ function renderEntityPickerOverlay() {
     // "Create New Lifeform" option (renderEntityPickerOverlay, below) is
     // prepended only for this entityType.
     candidates = listLifeformEncounters(doc);
-    emptyMessage = 'No Lifeform entities yet — add one in Cast first.';
+    emptyMessage = 'No Lifeform entities yet — add one in Entities first.';
   } else if (entityPicker.entityType === 'location-current') {
     const scenes = doc.scenes || [];
     const scene = scenes[scenes.length - 1];
@@ -12185,7 +12293,7 @@ function renderEntityPickerOverlay() {
     // (direct follow-up request).
     candidates = listEntities(doc, ['location'])
       .filter((l) => !excludeIds.has(l.id) && !(l.tags || []).includes('star') && !(l.tags || []).includes('system'));
-    emptyMessage = 'No other Location entities yet — add one in Cast first.';
+    emptyMessage = 'No other Location entities yet — add one in Entities first.';
   } else if (entityPicker.entityType === 'system') {
     candidates = listEntities(doc, ['location']).filter((l) => (l.tags || []).includes('system'));
     // Direct follow-up request: "all scifi terms should be genre
@@ -12205,7 +12313,7 @@ function renderEntityPickerOverlay() {
       .filter(([k]) => k !== `${scope.q},${scope.r}`)
       .map(([, h]) => h.locationEntityId).filter(Boolean));
     candidates = listEntities(doc, ['location']).filter((l) => !linkedIds.has(l.id));
-    emptyMessage = 'No available Location entities — every one is already linked elsewhere on this map, or add one in Cast first.';
+    emptyMessage = 'No available Location entities — every one is already linked elsewhere on this map, or add one in Entities first.';
   } else if (entityPicker.entityType === 'dungeoncrawl-location') {
     // Direct follow-up request: "link map records to a location using the
     // look up feature with create a location if needed" — unlike Hexcrawl
@@ -12273,7 +12381,7 @@ function renderEntityPickerOverlay() {
     }
     const dismissed = new Set(scene ? (scene.dismissedFactionIds || []) : []);
     candidates = listEntities(doc, ['faction']).filter((f) => !seen.has(f.id) || dismissed.has(f.id));
-    emptyMessage = 'No other Faction entities yet — add one in Cast first.';
+    emptyMessage = 'No other Faction entities yet — add one in Entities first.';
   } else if (entityPicker.entityType === 'contract-patron') {
     // Every NPC and Faction except the current patron. `.name` gets a
     // display-only ⚑/👤 prefix to tell the two apart in one list —
@@ -12283,7 +12391,7 @@ function renderEntityPickerOverlay() {
     candidates = listEntities(doc, ['npc', 'faction'])
       .filter((n) => n.id !== currentId)
       .map((n) => ({ ...n, name: `${n.type === 'faction' ? '⚑' : '👤'} ${n.name || 'Unnamed'}` }));
-    emptyMessage = 'No NPCs or Factions yet — create one below, or add one in Cast.';
+    emptyMessage = 'No NPCs or Factions yet — create one below, or add one in Entities.';
   } else if (entityPicker.entityType === 'turnstep-map') {
     // Navigator workflow manager's "🗺️ Pick or create a map" (direct
     // follow-up request) — every map from whichever of Battlemap/Hexcrawl/
@@ -13140,7 +13248,7 @@ function buildDrawerUi() {
     encounterFormHtml, timelineKinds, timelineEntityId,
     oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleRouteToNavigator: oracleRoutingActive(), navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView,
     fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen,
-    entitySearch, entityTypeFilter, entityTagFilters, entityTagListOpen, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),
+    entitySearch, entityTypeFilter, entityTagFilters, entityTagListOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),
     enhancementDraft, expandedEnhancements, basesOfInfluenceToggled, expandedConflictDepth, expandedSceneFields, collapsedToolbars, expandedPartyMembers, expandedPartyStatField, collapsedOverview, collapsedEntityTags, expandedContracts, tradeLocationTagFilter, mechanicsScanning, tocScanning, tocOfferOpen, tocLibrary: store.getAppConfig().tocLibrary || {}, canScanToc: canScanToc(), lensPickerOpen, lensDraw, whyLensPickerOpen, whyLensDraw, suggestedOracleEntries, dismissedStoryOptionIds, selectedStoryOptionIds, expandedDashboardSections, expandedSceneNpcs, expandedLocationDetails, expandedFactionsNearby, collapsedActorGroups, inspirationDrafts, refDocBlobKeys, refDocBlobKeysLoaded, expandedWhatConflicts,
     factionsActive: isModuleVisible(store.getActiveProfile(), 'faction-events'),
     composerWizardStep, composerTab, composerWizardResults, composerWizardOffset, composerWizardTargets, composerWizardOffer: composerWizardOffer(), guideReorderMode, shadowdarkImportResult,

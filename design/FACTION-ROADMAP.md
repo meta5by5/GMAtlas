@@ -180,18 +180,13 @@ SRS's "managed centrally from the navigator" (conflict C2).
   and missing faces or turf, each with a fix-it action (R16, SRS 10.4).
 - Entity pages use the local graph (U3).
 
-### U7. The Timeline as the single history (F2)
-The **Timeline** panel becomes the one place to see campaign history in
-order:
-- scenes;
-- Encounters;
-- journal entries;
-- campaign turns;
-- faction events, which carry a turn marker and a consequence chip.
-
-It has the SRS 10.2 filters: faction, location, conflict, NPC, mission
-and event type. The Journal stays the narrative record, and the Timeline
-links to it.
+### U7. Faction history (F2)
+Faction events, each with a turn marker and its consequence chain, are
+listed in order in **Factions › History**, with the SRS 10.2 filters
+(faction, location, conflict, NPC, mission and event type). The Journal
+stays the narrative record. The **Timeline** panel was briefly this
+merged history; it now shows only Encounters, campaign steps and turn
+steps (design/adr/timeline-scope.md).
 
 ### U8. The Review Queue (F4)
 The interaction model takes the useful parts of triage inboxes (R17):

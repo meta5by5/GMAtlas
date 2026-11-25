@@ -161,7 +161,7 @@ function dashboardSection(key, title, lead, bodyHtml, doc, ui, headerExtra = '',
 // one remaining button trigger; this restores that trigger here.
 function whoHeaderExtra() {
   return `
-    <button type="button" class="icon-btn" data-entity-picker-open="who-add-npc" title="Add NPC — pick from Cast or create new, then choose a scene role" aria-label="Add NPC">🧑</button>
+    <button type="button" class="icon-btn" data-entity-picker-open="who-add-npc" title="Add NPC — pick from Entities or create new, then choose a scene role" aria-label="Add NPC">🧑</button>
     <button type="button" class="icon-btn" data-entity-add="faction" title="New Faction — opens a blank Entity Editor" aria-label="New Faction">🏛</button>`;
 }
 
@@ -660,7 +660,7 @@ function whereLocationHierarchyBlock(doc, ui) {
         <div class="location-hierarchy-star">${star ? esc(star.name || 'Unnamed') : noStarLabel}</div>
         <div class="location-hierarchy-zonehex dim small">${zoneHex || '—'}</div>
       </div>
-      <button type="button" class="icon-btn" data-location-edit-relationships="${esc(primary.id)}" title="Edit ${esc(terms.system)}/${esc(terms.star)} via Relationships (Cast)">🔗</button>
+      <button type="button" class="icon-btn" data-location-edit-relationships="${esc(primary.id)}" title="Edit ${esc(terms.system)}/${esc(terms.star)} via Relationships (Entities)">🔗</button>
     </div>`;
   } else {
     systemRow = `<div class="location-hierarchy-row">
@@ -689,7 +689,7 @@ function whereLocationHierarchyBlock(doc, ui) {
   const locationDetailsGroup = collapsibleThumbGroup(ui, {
     key: 'where:location-details', label: 'Location details', count: entries.length,
     helpKey: 'where:location-details',
-    hint: `Locations in the current scene, not counting the ${esc(terms.system)} above — one per type (picking a second #district or #site replaces the first). Drag a Location entity in from Cast to add it the same way.`,
+    hint: `Locations in the current scene, not counting the ${esc(terms.system)} above — one per type (picking a second #district or #site replaces the first). Drag a Location entity in from Entities to add it the same way.`,
     headerExtra: `<button type="button" class="icon-btn" data-entity-picker-open="location-current" title="Add a Location">＋</button>`,
     // Direct follow-up request: "allow drag of entities into sections
     // designed to load and list them... Locations to 'WHERE it happens'"
@@ -907,7 +907,7 @@ function composerToolbarHtml(ui, doc) {
     <label class="field-label sm composer-encounter-name">${editing ? 'Encounter' : 'Encounter Composer'}
       <input data-composer-encounter-field="name" value="${esc(enc.name)}" placeholder="${editing ? 'Unnamed' : 'Named from the situation if left blank'}">
     </label>
-    ${editing ? `<button type="button" class="icon-btn" data-open-entity="${esc(enc.id)}" title="Open the Encounter record in Cast" aria-label="Open the Encounter record">📂</button>` : ''}
+    ${editing ? `<button type="button" class="icon-btn" data-open-entity="${esc(enc.id)}" title="Open the Encounter record in Entities" aria-label="Open the Encounter record">📂</button>` : ''}
   </div>`;
   const castNote = !inCast ? ''
     : form.current
@@ -1386,7 +1386,7 @@ function factionDetailBody(faction) {
     </div>
     <div class="npc-scene-card-body">
       ${rows.length ? rows.map(([label, v]) => `<div class="field-label sm">${esc(label)}<div class="dim small">${esc(strip(v))}</div></div>`).join('')
-        : '<p class="dim small">No Agenda/Fear/Need/HQ set yet — add it in Cast.</p>'}
+        : '<p class="dim small">No Agenda/Fear/Need/HQ set yet — add it in Entities.</p>'}
     </div>
   </div>`;
 }

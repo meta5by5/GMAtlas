@@ -2043,17 +2043,17 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
 .entity-list-row { display: flex; align-items: center; gap: var(--sp-2); text-align: left; background: none; border: none; color: var(--text); padding: 0.35rem 0.4rem; border-radius: var(--radius-sm); }
 .entity-list-row:hover { background: var(--tier2-bg); }
 .entity-list-row.sel { background: var(--tier1-bg); outline: 1px solid var(--accent); }
-/* The whole row is draggable="true" (2026-07-04, reverted from a
-   grip-only restriction — a real mouse's tiny jitter between mousedown/
-   mouseup can occasionally get read as a drag instead of a click on a
-   draggable row; explicitly accepted in exchange for "grab it anywhere"
-   being more discoverable than a small icon at the left edge). The ⠿ is
-   now a purely decorative affordance icon, not a separate draggable target.
-   cursor: grab lives on the row itself for the same reason. */
-.entity-list-row { cursor: grab; }
-.entity-list-row:active { cursor: grabbing; }
+/* Linking is deliberate (design/adr/entity-link-gesture.md): a row opens
+   on click and lets a touch scroll the list; only the row armed by a
+   double-click or long-press is draggable, highlighted, and grabs. No
+   text-selection or callout menu on a long-press. */
+.entity-list-row { cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.entity-list-row.link-armed { cursor: grab; touch-action: none; background: color-mix(in srgb, var(--accent) 22%, transparent); outline: 2px solid var(--accent-strong); }
+.entity-list-row.link-armed:active { cursor: grabbing; }
+.entity-link-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); font-size: 0.85rem; padding: var(--sp-1) var(--sp-2); margin-bottom: var(--sp-1); border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--tier1-bg); }
+.entity-link-hint { margin: 0 0 var(--sp-1); }
 .entity-drag-handle {
-  color: var(--text-dim); flex-shrink: 0;
+  color: var(--accent-strong); flex-shrink: 0;
   font-size: 1rem; line-height: 1; padding: 0.15rem 0.3rem; margin-left: -0.15rem;
 }
 .entity-type-tag { font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); border: 1px solid var(--border); border-radius: 999px; padding: 0.05rem 0.4rem; }
@@ -3956,7 +3956,8 @@ input[type="number"] { -moz-appearance: textfield; }
 .fx-lg-label { font-size: 9px; fill: var(--text); text-anchor: middle; }
 .timeline-filters { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; margin-bottom: var(--sp-2); }
 .timeline-filters select { max-width: 100%; }
-.timeline-faction, .timeline-journal { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); align-items: baseline; }
+.timeline-campaign-turn, .timeline-turn-step { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); align-items: baseline; }
+.timeline-campaign-turn .timeline-label { font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .fx-lg-shape { transition: none; } }
 
 /* Factions F3: the Faction Turn preview, impact chips, the due notice,

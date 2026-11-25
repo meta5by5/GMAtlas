@@ -261,7 +261,8 @@ The main modules by area (54 files in `src/domain/`):
   and any pure mutator becomes one through `diffChanges`
   (design/adr/faction-change-sets.md). The module also provides the
   quick actions (`data/factionEventKinds.js`), entity history and
-  `campaignHistory`, the Timeline's merged history. F3 adds
+  `campaignHistory`, the Timeline: Encounters, campaign steps and turn
+  steps only (design/adr/timeline-scope.md). F3 adds
   `factionTurn.js`, the Faction Turn. It proposes a run read-only:
   relevance with reasons, 3–5 scored candidates from the 27 action
   families, a seeded resolution in one of four styles, and budgets. A

@@ -191,10 +191,11 @@ function entityTypesByLabel(genrePackId) {
 // below). Cast is an ordinary drawer tab (docs/adr/0032 removed the anchor-
 // beside-another-drawer mechanism it used to open into). Clicking a row
 // opens Entity Detail (data-open-entity, same as a mention link or a
-// relationship chip); dragging one (from anywhere on the row, not just the
-// ⠿ handle — see the CSS) links/mentions on desktop, and on touch can
-// instead be dragged onto another tab (switches to it) or the header
-// (reveals Mission Control) mid-drag — see shell.js's onTouchMove.
+// relationship chip). Dragging to link or mention needs the row armed first
+// (double-click, or long-press on touch; design/adr/entity-link-gesture.md);
+// an armed row on touch can also be dragged onto another tab (switches to
+// it) or the header (reveals Mission Control) mid-drag — see shell.js's
+// onTouchMove.
 export function entities(doc, ui) {
   const allItems = listEntities(doc);
   const typeFilter = ui.entityTypeFilter || '';
@@ -207,19 +208,29 @@ export function entities(doc, ui) {
   const active = getEntity(doc, doc.entities && doc.entities.activeId);
   const typeChips = ['', ...entityTypesByLabel(doc.settings.genrePack)].map((t) => `
     <button class="chip sm ${typeFilter === t ? 'active' : ''}" data-entity-type-filter="${t}">${t ? entityTypeLabel(t, doc.settings.genrePack) : 'All'}</button>`).join('');
+  // Linking is deliberate (design/adr/entity-link-gesture.md): a row only
+  // becomes a drag source once double-clicked or long-pressed, which
+  // highlights it. Until then a touch scrolls the list and a click opens.
+  const armedId = ui.entityLinkArmedId || '';
+  const armed = armedId ? getEntity(doc, armedId) : null;
   return `
-    <input class="drawer-search" data-entity-search value="${esc(ui.entitySearch || '')}" placeholder="Search Cast by name or tag…">
+    <input class="drawer-search" data-entity-search value="${esc(ui.entitySearch || '')}" placeholder="Search Entities by name or tag…">
     <div class="entity-type-filter-row">${typeChips}</div>
     ${entityTagFilterRow(doc, ui, typeFilter, search)}
     ${catalogPickerBlock(ui)}
+    ${armed ? `<div class="entity-link-banner" role="status">🔗 Linking <b>${esc(armed.name || 'Unnamed')}</b>: drag it onto another entity to link them, or onto the Journal or a field to mention it. <button type="button" class="btn ghost sm" data-entity-link-cancel>Cancel</button></div>`
+      : '<p class="dim small entity-link-hint">Double-click or long-press an entity to link it, then drag.</p>'}
     <div class="entity-list">
-      ${items.length ? items.map((e) => `
-        <button class="entity-list-row ${active && active.id === e.id ? 'sel' : ''}" draggable="true" data-drag-entity="${esc(e.id)}" data-drop-entity="${esc(e.id)}" data-open-entity="${esc(e.id)}" title="Click to open · drag anywhere on the row to link with another entity, or onto Journal/context fields to mention">
-          <span class="entity-drag-handle" aria-hidden="true">⠿</span>
+      ${items.length ? items.map((e) => {
+        const isArmed = armed && armed.id === e.id;
+        return `
+        <button class="entity-list-row ${active && active.id === e.id ? 'sel' : ''}${isArmed ? ' link-armed' : ''}" data-entity-list-row="${esc(e.id)}"${isArmed ? ` draggable="true" data-drag-entity="${esc(e.id)}"` : ''} data-drop-entity="${esc(e.id)}" data-open-entity="${esc(e.id)}" title="${isArmed ? 'Drag onto another entity to link, or onto the Journal or a field to mention · double-click to cancel' : 'Click to open · double-click or long-press to link'}">
+          ${isArmed ? '<span class="entity-drag-handle" aria-hidden="true">⠿</span>' : ''}
           <span class="entity-type-tag">${entityTypeLabel(e.type, doc.settings.genrePack) || 'Entity'}</span>
           <span class="entity-list-name">${esc(e.name) || '<em>Unnamed</em>'}</span>
           ${e.relationships && e.relationships.length ? `<span class="dim">🔗${e.relationships.length}</span>` : ''}
-        </button>`).join('')
+        </button>`;
+      }).join('')
         : (allItems.length ? '<p class="ws-placeholder">No entities match that search/filter.</p>' : '<p class="ws-placeholder">No entities yet. Add one above, or type @Name in a note or situation to create one automatically.</p>')}
     </div>`;
 }
@@ -312,7 +323,7 @@ function relPickerBlock(doc, e, ui) {
 // nav directly; see shell.js's DRAWER_META/openDrawerTab('entity-detail')).
 function entityDetail(doc, ui) {
   const active = getEntity(doc, doc.entities && doc.entities.activeId);
-  if (!active) return '<p class="dim small">Click an entity anywhere (Cast, a mention, a relationship, the graph, ...) to see it here.</p>';
+  if (!active) return '<p class="dim small">Click an entity anywhere (Entities, a mention, a relationship, the graph, ...) to see it here.</p>';
   // Read mode (design/WIKI-ROADMAP.md W2): the same entity as a wiki page.
   if (ui.wikiReadIds && ui.wikiReadIds.has(active.id)) return wikiPage(doc, active, ui);
   // The whole editor is a relationship drop target, not just the
@@ -450,7 +461,7 @@ function inspector(doc, e, ui) {
         <select data-entity-link-target>${others.map((o) => `<option value="${esc(o.id)}">${esc(o.name) || 'Unnamed'}</option>`).join('')}</select>
         <input data-entity-link-label placeholder="label (ally, rival…)">
         <button class="btn sm" data-entity-link-add title="Link" aria-label="Link">🔗 Link</button>
-        <button class="btn ghost sm" data-rel-picker-open title="Search Cast for an entity to link"><span class="icon-mono">🔍</span> Find entity to link</button>
+        <button class="btn ghost sm" data-rel-picker-open title="Search Entities for an entity to link"><span class="icon-mono">🔍</span> Find entity to link</button>
       </div>${relPickerBlock(doc, e, ui)}`
     : '<p class="dim small">Add another entity to create relationships.</p>';
   const relBodyHtml = `
@@ -1519,7 +1530,7 @@ function tagEditorList(doc, e, ui) {
     return `
     <span class="tag-chip ${protectedTag ? 'tag-chip-protected' : ''}">
       ${protectedTag ? '<span class="tag-chip-lock" title="Protected — removing this asks first">🔒</span>' : ''}
-      <button type="button" class="tag-chip-jump" data-entity-tag-jump="${esc(t)}" title="Filter Cast by #${esc(t)}">${esc(t)}</button>
+      <button type="button" class="tag-chip-jump" data-entity-tag-jump="${esc(t)}" title="Filter Entities by #${esc(t)}">${esc(t)}</button>
       <button class="icon-btn" data-entity-tag-remove="${esc(t)}" title="Remove tag">✕</button>
     </span>`;
   }).join('');
@@ -3141,7 +3152,7 @@ function campaignsSection(doc, ui) {
   return `
     <div class="settings-group">
       ${sectionHeadRow('h3', 'Campaigns', 'settings-campaigns')}
-      ${helpBody('settings-campaigns', "Pick the campaign to configure — everything below applies to it, and changes to the active campaign take effect right away. Picking one here doesn't switch campaigns; use the campaign name in the header for that. Each campaign is fully independent (its own Cast, Journal, scenes, ...) and is assigned one Rules Profile — change which one with the Profile dropdown at any time; reassigning never touches that campaign's own data, it only changes which module/visible-plugins/Storyboard-positions it reads. Rename with ✎; start a new one from the campaign name's menu in the header (+ Start New Campaign). Edit a profile's own contents in Modules.", ui)}
+      ${helpBody('settings-campaigns', "Pick the campaign to configure — everything below applies to it, and changes to the active campaign take effect right away. Picking one here doesn't switch campaigns; use the campaign name in the header for that. Each campaign is fully independent (its own entities, Journal, scenes, ...) and is assigned one Rules Profile — change which one with the Profile dropdown at any time; reassigning never touches that campaign's own data, it only changes which module/visible-plugins/Storyboard-positions it reads. Rename with ✎; start a new one from the campaign name's menu in the header (+ Start New Campaign). Edit a profile's own contents in Modules.", ui)}
       ${campaigns.length ? switcherRow : '<p class="dim small">No campaigns yet.</p>'}
       ${profilePicker}
       ${cssTemplatePicker}
@@ -3912,7 +3923,7 @@ function sourceDataSection(doc, ui) {
   return `
     <div class="settings-group">
       ${sectionHeadRow('h3', 'Source Data', 'settings-source-data')}
-      ${helpBody('settings-source-data', "Preload game data into this campaign from the sourcebooks it uses — lifeforms and enemies as Cast entities, weapons and equipment as Items, Hostile's canon worlds and stations as Locations. Only packs whose license you own (Settings → Licenses) and whose game system this campaign's profile designates are listed. Imports add to the campaign and skip anything that already exists by name. Once a pack is in the campaign its button becomes Remove, which deletes every record it added (with any edits made to them) — for when the campaign stops using that book or supplement; a pack stays listed while it has records here, even after its book is no longer in use. Needs the app served over http(s) (npm run serve).", ui)}
+      ${helpBody('settings-source-data', "Preload game data into this campaign from the sourcebooks it uses — lifeforms and enemies as entities, weapons and equipment as Items, Hostile's canon worlds and stations as Locations. Only packs whose license you own (Settings → Licenses) and whose game system this campaign's profile designates are listed. Imports add to the campaign and skip anything that already exists by name. Once a pack is in the campaign its button becomes Remove, which deletes every record it added (with any edits made to them) — for when the campaign stops using that book or supplement; a pack stays listed while it has records here, even after its book is no longer in use. Needs the app served over http(s) (npm run serve).", ui)}
       ${body || '<p class="dim small">No source data for this campaign\'s game systems — own a license in Settings → Licenses and designate its game system in Settings → Modules.</p>'}
     </div>`;
 }
@@ -4558,14 +4569,14 @@ function partyRelationshipsSectionHtml(doc, ui) {
   return `
     ${partySectionHeaderHtml('relationships', 'Relationships', collapsed)}
     ${collapsed ? '' : `
-    <p class="dim small">The Party's own relationships to other Cast entities (direct follow-up request — the Party treated as an entity for mapping purposes). Pick one below to link.</p>
+    <p class="dim small">The Party's own relationships to other entities (direct follow-up request — the Party treated as an entity for mapping purposes). Pick one below to link.</p>
     <div class="rel-chips">${rels || '<span class="dim small">None yet.</span>'}</div>
     ${others.length ? `<div class="rel-add">
       <select data-party-link-type>${relTypeOptions('linked')}</select>
       <select data-party-link-target>${others.map((o) => `<option value="${esc(o.id)}">${esc(o.name) || 'Unnamed'}</option>`).join('')}</select>
       <input data-party-link-label placeholder="label (ally, rival…)">
       <button class="btn sm" data-party-link-add title="Link" aria-label="Link">🔗 Link</button>
-    </div>` : '<p class="dim small">Add an entity in Cast first.</p>'}`}`;
+    </div>` : '<p class="dim small">Add one in Entities first.</p>'}`}`;
 }
 
 // Direct follow-up request: "Remove the arrow opening the Entity Editor in
@@ -4697,7 +4708,7 @@ function party(doc, ui = {}) {
   const activeTab = tabs.some((t) => t.id === ui.partyPanelTab) ? ui.partyPanelTab : 'party';
   const tabRow = `<div class="party-tab-row" role="tablist">${tabs.map((t) => `
     <button type="button" class="party-tab ${t.id === activeTab ? 'active' : ''}" role="tab" data-party-panel-tab="${t.id}" aria-selected="${t.id === activeTab}">${esc(t.label)}</button>`).join('')}
-    ${activeTab === 'party' ? '<button class="icon-btn party-add-member" data-entity-picker-open="party-add-character" title="Add a Character — pick an existing NPC to tag #character, or create a new one already tagged Character. Tagging an NPC #character in Cast, or dragging one in here, does the same.">＋</button>' : ''}
+    ${activeTab === 'party' ? '<button class="icon-btn party-add-member" data-entity-picker-open="party-add-character" title="Add a Character — pick an existing NPC to tag #character, or create a new one already tagged Character. Tagging an NPC #character in Entities, or dragging one in here, does the same.">＋</button>' : ''}
   </div>`;
   if (activeTab !== 'party') return `${tabRow}${(COLONY_PANEL_TAB_RENDERERS[activeTab] || colonyTabHtml)(doc, ui)}`;
   const membersHead = tabRow + (isGameSystemActivated(doc, 'shadowdark') ? torchTimerHtml(doc) : '');
@@ -4705,7 +4716,7 @@ function party(doc, ui = {}) {
   return `
     ${membersHead}
     <div class="party-member-list" data-drop-party>
-      ${memberCards || '<p class="ws-placeholder">No party members yet. Add one with ＋, tag an existing NPC #character in Cast, or drag one in here.</p>'}
+      ${memberCards || '<p class="ws-placeholder">No party members yet. Add one with ＋, tag an existing NPC #character in Entities, or drag one in here.</p>'}
     </div>
     ${partySectionHeaderHtml('trackers', 'Party Trackers', trackersCollapsed, `${ui.partyTrackerAddOpen ? '' : '<button class="icon-btn" data-party-tracker-add-toggle title="Add tracker">＋</button>'}<button class="icon-btn" data-party-trackers-edit-toggle title="${trackersEditOpen ? 'Done editing' : 'Edit trackers (rename, remove)'}">${trackersEditOpen ? '💾' : '✎'}</button>`)}
     ${trackersCollapsed ? '' : `
@@ -5018,9 +5029,9 @@ function colonyTabHtml(doc, ui = {}) {
     <div class="colony-encounter-list">
       ${encounterRows}
     </div>
-    <p class="dim small">All Lifeform entities in Cast:</p>
+    <p class="dim small">All Lifeform entities:</p>
     <div class="entity-chips">
-      ${lifeformRows || '<p class="ws-placeholder">No lifeform encounters tracked yet — tag a Cast entity #lifeform.</p>'}
+      ${lifeformRows || '<p class="ws-placeholder">No lifeform encounters tracked yet — tag an entity #lifeform.</p>'}
     </div>`}`;
 }
 
@@ -5152,10 +5163,10 @@ function partyPanelTabs(doc) {
 // off it, and an Encounter not made from a scene sits on the line at the
 // time it was made. Every Encounter opens its entity record.
 function colony(doc, ui = {}) {
-  // The Timeline as the single history (design/FACTION-ROADMAP.md U7):
-  // scenes and their Encounters, journal entries and faction events (each
-  // with its turn marker and consequence count), filtered by kind and by
-  // one involved entity.
+  // The Timeline (design/adr/timeline-scope.md): only Encounters, campaign
+  // steps (scenes and Campaign Turn changes) and turn steps, filtered by
+  // kind and by one involved entity. Every other entry stays in the Journal;
+  // faction events have Factions › History.
   const kinds = ui.timelineKinds instanceof Set ? [...ui.timelineKinds] : [];
   const entityId = ui.timelineEntityId || '';
   const items = campaignHistory(doc, { kinds, entityId });
@@ -5167,7 +5178,7 @@ function colony(doc, ui = {}) {
       <select data-tl-entity aria-label="Only items involving"><option value="">Anyone, anywhere</option>${filterOpts.map((e) => `<option value="${esc(e.id)}" ${e.id === entityId ? 'selected' : ''}>${esc(entityTypeLabel(e.type, doc.settings.genrePack))}: ${esc(e.name || 'Unnamed')}</option>`).join('')}</select>
     </div>`;
   if (!items.length) {
-    return `${filters}<p class="ws-placeholder">${kinds.length || entityId ? 'Nothing matches these filters.' : 'No scenes, encounters, journal entries or faction events yet. Start a scene from the Navigator, or save one from the Encounter panel (💾, or the ✨ wizard), and it appears here.'}</p>`;
+    return `${filters}<p class="ws-placeholder">${kinds.length || entityId ? 'Nothing matches these filters.' : 'No encounters, campaign steps or turn steps yet. Start a scene from the Navigator, save an Encounter (💾, or the ✨ wizard), or ▶ Start a turn step, and it appears here. Everything else goes to the Journal.'}</p>`;
   }
   const day = (iso) => (iso ? String(iso).slice(0, 10) : '');
   const encounterNode = (e, branch) => `
@@ -5177,8 +5188,6 @@ function colony(doc, ui = {}) {
       ${e.status ? `<span class="chip sm">${esc(e.status)}</span>` : ''}
       ${branch ? '' : `<span class="dim small">${esc(day(e.at))}</span>`}
     </li>`;
-  const factionChips = (ids) => ids.map((id) => getEntity(doc, id)).filter(Boolean)
-    .map((f) => `<button type="button" class="entity-chip" data-entity-peek="${esc(f.id)}">${esc(f.name || 'Unnamed')}</button>`).join(' ');
   const node = (it) => {
     if (it.kind === 'scene') {
       return `<li class="timeline-node timeline-scene">
@@ -5188,28 +5197,24 @@ function colony(doc, ui = {}) {
       ${it.encounters.length ? `<ul class="timeline-branches">${it.encounters.map((e) => encounterNode(e, true)).join('')}</ul>` : ''}
     </li>`;
     }
-    if (it.kind === 'journal') {
-      return `<li class="timeline-node timeline-journal">
-      <span class="timeline-dot" aria-hidden="true">✎</span>
-      <span class="timeline-label small">${esc(it.label)}</span>
+    if (it.kind === 'campaign-turn') {
+      return `<li class="timeline-node timeline-campaign-turn">
+      <span class="timeline-dot" aria-hidden="true">⟳</span>
+      <span class="timeline-label">${esc(it.label)}</span>
       <span class="dim small">${esc(it.source)} · ${esc(day(it.at))}</span>
     </li>`;
     }
-    if (it.kind === 'faction') {
-      return `<li class="timeline-node timeline-faction${it.status === 'undone' ? ' fx-undone' : ''}">
-      <span class="timeline-dot" aria-hidden="true">⚑</span>
-      <span class="fx-turn" title="Faction turn">T${esc(String(it.turn || 0))}</span>
-      <span class="timeline-label">${esc(String(it.label || '').replace(/<[^>]+>/g, ' ').slice(0, 140))}</span>
-      ${factionChips(it.factionIds || [])}
-      ${it.consequences ? `<button type="button" class="chip sm" data-fx-open-history title="See the consequence chain in Factions › History">${it.consequences} consequence${it.consequences === 1 ? '' : 's'}</button>` : ''}
-      ${it.status && it.status !== 'applied' ? `<span class="chip sm">${esc(it.status)}</span>` : ''}
-      <span class="dim small">${esc(day(it.at))}</span>
+    if (it.kind === 'turn-step') {
+      return `<li class="timeline-node timeline-turn-step">
+      <span class="timeline-dot" aria-hidden="true">▸</span>
+      <span class="timeline-label small">${esc(it.label)}</span>
+      <span class="dim small">${esc(String(it.source).replace(/^Turn Step — /, ''))} · ${esc(day(it.at))}</span>
     </li>`;
     }
     return encounterNode(it, false);
   };
   const count = (k) => items.reduce((n, i) => n + (i.kind === k ? 1 : 0) + (k === 'encounter' && i.kind === 'scene' ? i.encounters.length : 0), 0);
-  const parts = [['scene', 'scene', 'scenes'], ['encounter', 'encounter', 'encounters'], ['journal', 'journal entry', 'journal entries'], ['faction', 'faction event', 'faction events']]
+  const parts = [['scene', 'scene', 'scenes'], ['encounter', 'encounter', 'encounters'], ['campaign-turn', 'Campaign Turn change', 'Campaign Turn changes'], ['turn-step', 'turn step', 'turn steps']]
     .map(([k, one, many]) => [count(k), one, many]).filter(([n]) => n).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
   return `${filters}
     <p class="dim small">${parts.join(' · ')}, oldest first.</p>
@@ -5444,7 +5449,7 @@ function guide(doc, ui = {}) {
     ? `<input class="doc-rename-input" data-guide-rename-input="${esc(active.id)}" value="${esc(active.title)}" autofocus>`
     : `<input class="guide-title-input" data-guide-title-input value="${esc(active.title)}" placeholder="Untitled">`;
   return `
-    ${helpBody('guide-intro', 'A table of contents for the campaign — <code>@Name</code> links a Cast entity, <code>@[Doc Name]</code> references a document (<code>@[Doc Name#12]</code> or <code>@[Doc Name p.12]</code> jumps to a page). Click a mention to open it; arrow-key the cursor into it to edit its label. Saves automatically. To reorganize the tree, turn on ↕ beside Guide Documents, then drag a document onto another to put it above that one (hold for 2 seconds to put it inside).', ui)}
+    ${helpBody('guide-intro', 'A table of contents for the campaign — <code>@Name</code> links an entity, <code>@[Doc Name]</code> references a document (<code>@[Doc Name#12]</code> or <code>@[Doc Name p.12]</code> jumps to a page). Click a mention to open it; arrow-key the cursor into it to edit its label. Saves automatically. To reorganize the tree, turn on ↕ beside Guide Documents, then drag a document onto another to put it above that one (hold for 2 seconds to put it inside).', ui)}
     <div class="guide-doc-head">${titleEl}${richToolbarToggleHTML(`guide:${active.id}`, toolbarCollapsed(doc, ui, `guide:${active.id}`))}</div>
     <div class="rich-field">${richToolbarHTML(`guide:${active.id}`, toolbarCollapsed(doc, ui, `guide:${active.id}`), { includeToggle: false })}<div class="mention-editor guide-editor" contenteditable="true" data-guide-input data-guide-active="${esc(active.id)}" data-placeholder="Colony Builder — see @[5PFH Planetfall p.12] for the turn sheet.&#10;Meet @Captain Reyes in Docking Bay 3.">${buildMentionEditorHTML(doc, active.text)}</div></div>
     ${mechanicsIndexList(doc)}
@@ -5987,7 +5992,7 @@ function battlemap(doc, ui = {}) {
         <div class="section-head-row battlemap-section-head">${groupToggle('battlemap:maps', 'Maps', mapsCollapsed)}${helpToggle(helpKey)}</div>
         ${mapsBody}
       </div>`;
-  const help = helpBody(helpKey, 'Upload or pick a background image (or an MP4 video, which loops silently as an animated background), then place icons (hazards, doors, notes — from the palette in Map Objectives) or drag a Cast entity onto the map to place a combatant token. Drag any placed icon to reposition it; click a token to open its entity, click an annotation to edit its note. On a wide screen, ⛶ (next to the panel title) widens the map one Storyboard section at a time, up to all three, and ⊟ narrows it back one at a time.', ui);
+  const help = helpBody(helpKey, 'Upload or pick a background image (or an MP4 video, which loops silently as an animated background), then place icons (hazards, doors, notes — from the palette in Map Objectives) or drag an entity onto the map to place a combatant token. Drag any placed icon to reposition it; click a token to open its entity, click an annotation to edit its note. On a wide screen, ⛶ (next to the panel title) widens the map one Storyboard section at a time, up to all three, and ⊟ narrows it back one at a time.', ui);
 
   if (!active) return `<div class="battlemap-panel"><div class="battlemap-sections-row">${mapsColumn}</div>${help}<p class="ws-placeholder">No maps yet — create one to get started.</p></div>`;
 
@@ -6719,7 +6724,7 @@ function dungeoncrawl(doc, ui = {}) {
   // in shell.js's headExtraForDrawer (same relocation Guide/Documents
   // already use), right beside the drawer chrome's own title; this is
   // just the text it reveals, same as those two.
-  const head = helpBody('dungeoncrawl-intro', 'Click the glowing + to place the next Tile — the very first one is always an Entrance; every one after that picks a random Tile from the current pack and shows it pending. Touch any of its 4 corners to rotate it 90°, then click its center to commit. Double-click (or long-press on mobile) an already-placed Tile to reopen it for re-rotating. Click a placed Tile once to see a bigger, zoomable view of it below the grid — handy for reading secret-door and encounter-zone markings. "Merge Tiles" lets you select two or more already-placed, adjacent Tiles forming a rectangle and combine them into one bigger Room. The tile format (Pack) is chosen once, when the map is created, and can\'t be changed afterward. "Link Location" ties this map to a real Cast Location (or creates a new one) — once linked, the Location appears below as a chip; click it to open that entity\'s own record, where this map in turn appears as a link back. A Stairs Down Tile\'s own detail panel can create — and later jump back to — a linked floor below it; once a dungeon has more than one floor, the stacked-rectangles icon opens a Floor switcher. The Dressing dropdown arms a door/secret door/portcullis/stairs/pillar/tree trunk/chest/campfire marker — click a placed Tile (small grid or the big view below) to drop it on that Tile\'s own invisible 12x12 grid (each square = 5\', the book\'s own real Tile scale); DOUBLE-click a placed marker, then confirm, to remove it.', ui);
+  const head = helpBody('dungeoncrawl-intro', 'Click the glowing + to place the next Tile — the very first one is always an Entrance; every one after that picks a random Tile from the current pack and shows it pending. Touch any of its 4 corners to rotate it 90°, then click its center to commit. Double-click (or long-press on mobile) an already-placed Tile to reopen it for re-rotating. Click a placed Tile once to see a bigger, zoomable view of it below the grid — handy for reading secret-door and encounter-zone markings. "Merge Tiles" lets you select two or more already-placed, adjacent Tiles forming a rectangle and combine them into one bigger Room. The tile format (Pack) is chosen once, when the map is created, and can\'t be changed afterward. "Link Location" ties this map to a real Location (or creates a new one) — once linked, the Location appears below as a chip; click it to open that entity\'s own record, where this map in turn appears as a link back. A Stairs Down Tile\'s own detail panel can create — and later jump back to — a linked floor below it; once a dungeon has more than one floor, the stacked-rectangles icon opens a Floor switcher. The Dressing dropdown arms a door/secret door/portcullis/stairs/pillar/tree trunk/chest/campfire marker — click a placed Tile (small grid or the big view below) to drop it on that Tile\'s own invisible 12x12 grid (each square = 5\', the book\'s own real Tile scale); DOUBLE-click a placed marker, then confirm, to remove it.', ui);
 
   if (!maps.length) {
     return `${head}
@@ -6781,7 +6786,7 @@ function dungeoncrawl(doc, ui = {}) {
       ${linkedLocation
         ? `<button type="button" class="entity-chip" data-open-entity="${esc(linkedLocation.id)}" title="Open ${esc(linkedLocation.name || 'Unnamed')}">📍 ${esc(linkedLocation.name || 'Unnamed')}</button>
            <button type="button" class="icon-btn" data-dungeoncrawl-location-unlink="${esc(active.id)}" title="Unlink Location">✕</button>`
-        : `<button type="button" class="chip sm" data-dungeoncrawl-location-link="${esc(active.id)}" title="Link this map to a Cast Location (or create one)">📍 ＋ Link Location</button>`}
+        : `<button type="button" class="chip sm" data-dungeoncrawl-location-link="${esc(active.id)}" title="Link this map to a Location (or create one)">📍 ＋ Link Location</button>`}
     </div>
     ${mergeMode ? `<p class="dim small">${mergeSelection.size === 0 ? 'Click two or more adjacent, already-placed Tiles to select them.' : mergeRect ? `${mergeSelection.size} Tiles selected — forms a valid ${mergeRect.w}×${mergeRect.h} rectangle.` : `${mergeSelection.size} Tiles selected — must form a solid rectangle with no gaps before they can be merged.`}</p>` : ''}
     ${armedDressing ? `<p class="dim small">Click anywhere on a placed Tile (small grid or the big view below) to drop a ${esc((findDungeonDressingIcon(armedDressing) || {}).label || armedDressing)} there — it snaps to the nearest 5' square. Double-click (then confirm) a placed dressing icon to remove it.</p>` : ''}

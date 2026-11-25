@@ -842,7 +842,7 @@ function territoryHtml(doc) {
       <p class="dim small">Control and ownership are different: many factions can claim or contest one place. Each change is recorded and undoable from History.</p>
     </section>
     <section class="fx-ov-section"><h4>Assets</h4>
-      ${assets || '<p class="dim small">No faction owns an Asset or Item yet. Link one with Owns from Cast.</p>'}
+      ${assets || '<p class="dim small">No faction owns an Asset or Item yet. Link one with Owns from Entities.</p>'}
       ${swn ? `<p class="dim small">${swn} Classic SWN asset${swn === 1 ? '' : 's'} stay under History › Classic SWN.</p>` : ''}
     </section>`;
 }
@@ -934,7 +934,7 @@ function detailSectionBody(doc, f, key) {
     return `${terr.length
       ? terr.map(({ r, e }) => `<div class="fx-row"><span class="small">${esc(r.type.replace('_', ' '))}</span> <button type="button" class="entity-chip" data-entity-peek="${esc(e.id)}">${esc(e.name || 'Unnamed')}</button> <span class="dim small">${esc(entityTypeLabel(e.type))}${r.hold ? ` · ${esc(r.hold)}` : ''}</span>
         ${e.type === 'location' ? locationStateHtml(doc, e, { editable: false }) : ''}</div>`).join('')
-      : '<p class="dim small">No territory yet. Add it under Assets & Territory, or link a Location from Cast (Controls, Claims, Occupies…).</p>'}
+      : '<p class="dim small">No territory yet. Add it under Assets & Territory, or link a Location from Entities (Controls, Claims, Occupies…).</p>'}
       ${owned.length ? `<div class="fx-sub">Assets</div><div class="entity-chips">${owned.map((a) => chipFor(doc, a.id)).join('')}</div>` : ''}
       <button type="button" class="btn ghost sm" data-fx-tab="territory">Assets & Territory</button>`;
   }
@@ -1000,7 +1000,7 @@ function detailHtml(doc, f, ui) {
   return `<div class="fx-detail-head">
       <button type="button" class="btn ghost sm" data-fx-detail="" title="Back to the list">← Factions</button>
       <h3>${esc(f.name || 'Unnamed faction')}</h3>${stanceBadge(doc, f.id, 'party')}
-      <button type="button" class="btn ghost sm" data-open-entity="${esc(f.id)}" title="Open the full record in Cast">Open record</button>
+      <button type="button" class="btn ghost sm" data-open-entity="${esc(f.id)}" title="Open the full record in Entities">Open record</button>
     </div>
     ${sections}`;
 }
