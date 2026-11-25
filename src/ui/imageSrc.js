@@ -9,10 +9,16 @@ let resolveBlob = () => undefined;
 
 export function setBlobResolver(fn) { resolveBlob = typeof fn === 'function' ? fn : () => undefined; }
 
+/** Whether a blob key's bytes are on this device. */
+export function hasLocalBlob(key) { return !!(key && resolveBlob(key)); }
+
 /** A src usable in <img>/<video>/CSS url(), or '' when the bytes aren't on
- *  this device. */
+ *  this device. An image added from a link whose bytes aren't here shows
+ *  straight from that link (design/adr/image-transfer.md). */
 export function imageSrc(img) {
   if (!img) return '';
   if (img.dataUrl) return img.dataUrl;
-  return (img.blobKey && resolveBlob(img.blobKey)) || '';
+  const local = img.blobKey && resolveBlob(img.blobKey);
+  if (local) return local;
+  return (img.source && img.source.kind === 'link' && /^https:\/\//.test(img.source.url || '')) ? img.source.url : '';
 }

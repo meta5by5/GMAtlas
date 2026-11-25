@@ -35,7 +35,7 @@ Keep working: changes are saved on the device and sync when it's back online.
 
 ## Documents and PDFs
 
-Files never pass through the GMAtlas service: the PDFs, documents and images you add stay on the device they were added on. Their entries do sync, so on another device a document added elsewhere shows **☁̸** and opens to an **isn't on this device yet** card.
+Files never pass through the GMAtlas service: the PDFs, documents and images you add stay on the device they were added on (an image added from a link is fetched by each device itself; see [Maps and Gallery](#/help/maps)). Their entries do sync, so on another device a document added elsewhere shows **☁̸** and opens to an **isn't on this device yet** card.
 
 To bring the file over:
 - **Get it from…** (on the card, in the Docs library, or in the logo menu) sends it straight from your other device while both have the campaign open. It's encrypted on the way, and each file is checked when it arrives. If your account doesn't have this yet, the button doesn't appear.

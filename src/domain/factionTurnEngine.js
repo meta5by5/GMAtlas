@@ -744,7 +744,7 @@ export function payFactionUpkeep(campaign, factionId) {
   const lostAssetIds = [];
   let facCreds = balance;
   if (balance < maintenance) {
-    facCreds = 0; // every FacCred goes to partial upkeep; the shortfall is a missed turn
+    facCreds = 0; // every RP goes to partial upkeep; the shortfall is a missed turn
     for (const a of active) {
       if (assetMaintenanceCost(provider, a.catalogId) > 0) {
         a.missedMaintenance = (a.missedMaintenance || 0) + 1;
@@ -805,12 +805,12 @@ export function buyAsset(campaign, { factionId, statType, catalogId, locationId,
   const catalog = (provider.assets[statType] || []).find((a) => a.id === catalogId);
   const validLocation = f && (f.homeworldId === locationId || (f.basesOfInfluence || []).some((b) => b.locationId === locationId));
   if (!f || f.type !== 'faction' || !catalog || !validLocation || (f[statType] || 0) < catalog.rating || (f.facCreds || 0) < catalog.cost) {
-    return { campaign: next, event: makeEvent(next, { turnNumber, factionId, factionName: f && f.name, action: 'buyAsset', locationId, outcome: 'failure', narrative: `Could not buy ${catalog ? catalog.name : catalogId} — insufficient rating, FacCreds, or an invalid location.` }) };
+    return { campaign: next, event: makeEvent(next, { turnNumber, factionId, factionName: f && f.name, action: 'buyAsset', locationId, outcome: 'failure', narrative: `Could not buy ${catalog ? catalog.name : catalogId} — insufficient rating, RP, or an invalid location.` }) };
   }
   f.facCreds -= catalog.cost;
   const id = 'fa_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   f.factionAssets.push({ id, catalogId, statType, locationId, hp: catalog.hp, stealthed: false, status: 'assembling', missedMaintenance: 0 });
-  const event = makeEvent(next, { turnNumber, factionId, factionName: f.name, action: 'buyAsset', locationId, targets: [{ locationId }], outcome: 'success', narrative: `${f.name} purchases ${catalog.name} (${statType} ${catalog.rating}) for ${catalog.cost} FacCred(s).` });
+  const event = makeEvent(next, { turnNumber, factionId, factionName: f.name, action: 'buyAsset', locationId, targets: [{ locationId }], outcome: 'success', narrative: `${f.name} purchases ${catalog.name} (${statType} ${catalog.rating}) for ${catalog.cost} RP.` });
   return { campaign: next, event, factionAssetId: id };
 }
 
@@ -827,7 +827,7 @@ export function sellAsset(campaign, { factionId, factionAssetId, turnNumber } = 
   const refund = Math.floor(catalog.cost / 2);
   f.facCreds = (f.facCreds || 0) + refund;
   f.factionAssets = f.factionAssets.filter((a) => a.id !== factionAssetId);
-  const event = makeEvent(next, { turnNumber, factionId, factionName: f.name, action: 'sellAsset', locationId: asset.locationId, outcome: 'success', narrative: `${f.name} sells ${catalog.name} for ${refund} FacCred(s).` });
+  const event = makeEvent(next, { turnNumber, factionId, factionName: f.name, action: 'sellAsset', locationId: asset.locationId, outcome: 'success', narrative: `${f.name} sells ${catalog.name} for ${refund} RP.` });
   return { campaign: next, event };
 }
 
@@ -846,14 +846,14 @@ export function repairAssetOrFaction(campaign, { factionId, factionAssetId = nul
     if (!asset || !catalog) return { campaign: next, event: makeEvent(next, { turnNumber, factionId, factionName: f.name, action: 'repairAssetOrFaction', outcome: 'failure', narrative: 'No such asset to repair.' }) };
     const n = Math.max(1, increments | 0);
     const cost = (n * (n + 1)) / 2;
-    if ((f.facCreds || 0) < cost) return { campaign: next, event: makeEvent(next, { turnNumber, factionId, factionName: f.name, action: 'repairAssetOrFaction', locationId: asset.locationId, outcome: 'failure', narrative: `Not enough FacCreds to repair ${catalog.name}.` }) };
+    if ((f.facCreds || 0) < cost) return { campaign: next, event: makeEvent(next, { turnNumber, factionId, factionName: f.name, action: 'repairAssetOrFaction', locationId: asset.locationId, outcome: 'failure', narrative: `Not enough RP to repair ${catalog.name}.` }) };
     f.facCreds -= cost;
     const healPer = f[asset.statType] || 1;
     asset.hp = Math.min(catalog.hp, asset.hp + healPer * n);
-    const event = makeEvent(next, { turnNumber, factionId, factionName: f.name, action: 'repairAssetOrFaction', locationId: asset.locationId, outcome: 'success', narrative: `${f.name} repairs ${catalog.name} for ${healPer * n} HP (${cost} FacCred(s)).` });
+    const event = makeEvent(next, { turnNumber, factionId, factionName: f.name, action: 'repairAssetOrFaction', locationId: asset.locationId, outcome: 'success', narrative: `${f.name} repairs ${catalog.name} for ${healPer * n} HP (${cost} RP).` });
     return { campaign: next, event };
   }
-  if ((f.facCreds || 0) < 1) return { campaign: next, event: makeEvent(next, { turnNumber, factionId, factionName: f.name, action: 'repairAssetOrFaction', locationId: f.homeworldId, outcome: 'failure', narrative: 'Not enough FacCreds to repair.' }) };
+  if ((f.facCreds || 0) < 1) return { campaign: next, event: makeEvent(next, { turnNumber, factionId, factionName: f.name, action: 'repairAssetOrFaction', locationId: f.homeworldId, outcome: 'failure', narrative: 'Not enough RP to repair.' }) };
   f.facCreds -= 1;
   const stats = [f.force || 0, f.cunning || 0, f.wealth || 0];
   const heal = Math.round((Math.max(...stats) + Math.min(...stats)) / 2);
@@ -886,7 +886,7 @@ export function refitAsset(campaign, { factionId, factionAssetId, newCatalogId, 
     return { campaign: next, event: makeEvent(next, { turnNumber, factionId, factionName: f && f.name, action: 'refitAsset', locationId: asset && asset.locationId, outcome: 'failure', narrative: 'No such asset/refit target.' }) };
   }
   const diff = Math.max(0, newCatalog.cost - oldCatalog.cost);
-  if ((f.facCreds || 0) < diff) return { campaign: next, event: makeEvent(next, { turnNumber, factionId, factionName: f.name, action: 'refitAsset', locationId: asset.locationId, outcome: 'failure', narrative: `Not enough FacCreds to refit into ${newCatalog.name}.` }) };
+  if ((f.facCreds || 0) < diff) return { campaign: next, event: makeEvent(next, { turnNumber, factionId, factionName: f.name, action: 'refitAsset', locationId: asset.locationId, outcome: 'failure', narrative: `Not enough RP to refit into ${newCatalog.name}.` }) };
   f.facCreds -= diff;
   asset.catalogId = newCatalogId;
   asset.hp = newCatalog.hp;
@@ -906,7 +906,7 @@ export function expandInfluence(campaign, { factionId, locationId, hp, rng = Mat
   const maxHp = f ? computeMaxHp(f) : 0;
   const budget = Math.max(1, Math.min(hp | 0 || 1, maxHp));
   if (!f || f.type !== 'faction' || (f.basesOfInfluence || []).some((b) => b.locationId === locationId) || (f.facCreds || 0) < budget) {
-    return { campaign: next, event: makeEvent(next, { turnNumber, factionId, factionName: f && f.name, action: 'expandInfluence', locationId, outcome: 'failure', narrative: 'Could not expand influence there — already present, or insufficient FacCreds.' }) };
+    return { campaign: next, event: makeEvent(next, { turnNumber, factionId, factionName: f && f.name, action: 'expandInfluence', locationId, outcome: 'failure', narrative: 'Could not expand influence there — already present, or insufficient RP.' }) };
   }
   f.facCreds -= budget;
   const baseId = 'boi_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -1126,7 +1126,7 @@ export function useAssetAbility(campaign, { factionId, factionAssetId, rng = Mat
     const result = auto.effect(roll);
     if (result.destroyed) { f.factionAssets = f.factionAssets.filter((a) => a.id !== factionAssetId); }
     else if (typeof result.facCreds === 'number') f.facCreds = Math.max(0, (f.facCreds || 0) + result.facCreds);
-    const event = makeEvent(next, { turnNumber, factionId, factionName: f.name, action: 'useAssetAbility', locationId: asset.locationId, rollsSummary: `${auto.roll} → ${roll}`, outcome: result.destroyed ? 'partial' : 'success', narrative: `${f.name} uses ${catalog.name}'s ability: ${result.destroyed ? 'the asset is lost.' : `${result.facCreds >= 0 ? 'gains' : 'loses'} ${Math.abs(result.facCreds || 0)} FacCred(s).`}` });
+    const event = makeEvent(next, { turnNumber, factionId, factionName: f.name, action: 'useAssetAbility', locationId: asset.locationId, rollsSummary: `${auto.roll} → ${roll}`, outcome: result.destroyed ? 'partial' : 'success', narrative: `${f.name} uses ${catalog.name}'s ability: ${result.destroyed ? 'the asset is lost.' : `${result.facCreds >= 0 ? 'gains' : 'loses'} ${Math.abs(result.facCreds || 0)} RP.`}` });
     return { campaign: next, event };
   }
   const event = makeEvent(next, { turnNumber, factionId, factionName: f.name, action: 'useAssetAbility', locationId: asset.locationId, outcome: 'info', narrative: `${catalog.name}: ${catalog.special || 'No further mechanical text.'}` });
@@ -1205,7 +1205,7 @@ export function explainNoViableAction(campaign, f, attemptedAction) {
   const activeAssets = (f.factionAssets || []).filter((a) => a.status === 'active');
   if (!activeAssets.length) {
     if (!f.homeworldId) return "no Homeworld set — it can't buy its first asset or Expand Influence anywhere until one is chosen (Entity Editor → Faction Turn card)";
-    return `not enough FacCreds to buy its first asset (has ${f.facCreds || 0})`;
+    return `not enough RP to buy its first asset (has ${f.facCreds || 0})`;
   }
   switch (attemptedAction) {
     case 'attack':

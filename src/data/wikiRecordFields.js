@@ -52,7 +52,7 @@ export const WIKI_RECORD_SECTIONS = {
         ['cunning', 'Cunning', 'number'],
         ['wealth', 'Wealth', 'number'],
         ['hp', 'HP', 'number'],
-        ['facCreds', 'FacCreds', 'number'],
+        ['facCreds', 'Resource points (RP)', 'number'],
         ['xp', 'XP', 'number'],
         ['rulesProvider', 'Rules', 'text'],
       ],

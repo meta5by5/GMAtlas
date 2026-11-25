@@ -335,7 +335,10 @@ The main modules by area (54 files in `src/domain/`):
   for export), `syncOps.js` (field-level ops, hybrid logical clocks and
   the convergent merge, shared with the future server), `licensing.js`
   (which licenses count as owned on this device; `entitlements.js` stays
-  the seam for what an install may activate).
+  the seam for what an install may activate). `imageTransfer.js`: which
+  images go with which entities (content packs carry them), the
+  images-only file, and each image's recorded source, which lets another
+  device get the same file (design/adr/image-transfer.md).
 - **The published site**: `helpCentre.js` (front matter, `publishSite`
   for the build, the Markdown subset, search, the landing page's cards,
   portal routes); design/adr/published-site.md.
@@ -693,7 +696,7 @@ codebase, as of this audit. This list states absence only — see
   shown — rolling still targets one table or one group at a time).
 
 **Faction/world simulation depth**
-- A faction-size field driving auto-generated FacCreds/stat scaling on
+- A faction-size field driving auto-generated resource points (RP)/stat scaling on
   faction creation.
 - Automatic inclusion of every faction present in a location's full
   containment chain (system down to site) in every faction-turn calculation.

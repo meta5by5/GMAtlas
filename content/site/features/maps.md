@@ -4,7 +4,7 @@ summary: Draw the world as you explore it, linked to the places in your campaign
 section: features
 order: 80
 status: published
-updated: 2026-11-23
+updated: 2026-11-24
 ---
 
 ## Hexcrawl
@@ -29,4 +29,13 @@ Click a hex's centre to link a Location from Entities, and click elsewhere on a 
 
 ## Gallery
 
-**Gallery** (🖼) holds the images you add: portraits, handouts, maps. Images are stored on your device and can be set as an entity's thumbnail.
+**Gallery** (🖼) holds the images you add: portraits, handouts, maps. Images are stored on your device and can be set as an entity's thumbnail. Add one with **🖼 Upload image**, or **🔗 From link** for an image on the web (an https link, or a Google Drive share link). An entity's record has the same **🔗 Link** under its photo.
+
+### Images on your other devices
+
+Syncing carries each image's details but never the image file itself. GMAtlas remembers where each image came from, so your other devices can get the same file:
+
+- **From a link:** each device fetches the link itself. If the site doesn't allow that (Google Drive usually doesn't), the image is shown straight from its link instead, on every device, as long as the link stays public.
+- **From a file:** the Gallery on your other device lists it under **Images from your other devices**. Choose **Pick this file…** and pick the same file there, for example from the same Google Drive folder. GMAtlas checks that it really is the same file before using it.
+
+To bring every image across at once, use **⬇ Export Images** and **⬆ Import Images** (Settings → General). See [Moving to another device](#/help/move-to-another-device).

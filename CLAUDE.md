@@ -160,7 +160,9 @@ src/
                    links/backlinks/rename/playerSafe (design/WIKI-ROADMAP.md); search.js/
                    activities.js/contentPack.js/titleCase.js are cross-cutting;
                    inlineBlobs.js/syncOps.js/licensing.js are sync groundwork
-                   (design/adr/sync-groundwork.md); helpCentre.js backs Help.
+                   (design/adr/sync-groundwork.md); imageTransfer.js moves images
+                   between campaigns and devices (design/adr/image-transfer.md);
+                   helpCentre.js backs Help.
   ui/
     shell.js           mountShell(), every delegated handler, the render loop
     workspace/index.js the Story Dashboard (WHO/WHERE/WHAT/WHY/HOW as collapsible
