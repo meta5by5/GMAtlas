@@ -1,7 +1,8 @@
 # Campaign Wiki & Journal — Roadmap
 
 **Status:** In progress. W0 was signed off, and W1 and W2 were built on
-2026-11-08. W3 onward is still a proposal.
+2026-11-08. D1 (connect Google Drive) was built on 2026-11-24
+(design/adr/google-drive.md). W3–W6 and D2–D4 are still a proposal.
 
 **Source:** `design/onetimecmd.md`. That file holds the requested scope and a
 Claude chat's recommendations and build prompt.
@@ -340,10 +341,17 @@ Two of the brief's ideas don't fit GMAtlas:
   D1.
 
 ### 5.3 Phases
-- **D1.** Connect Drive (consent, `drive.file`). A status panel shows the
-  last backup, pending jobs, errors and quota (`about.get`). A
-  "reconnect" banner appears when access is revoked; the queue keeps its
-  jobs. `docs/google-setup.md` covers publishing the app "In production".
+- **D1 — built 2026-11-24** (design/adr/google-drive.md). Connect Drive
+  (consent, `drive.file`). A status panel shows the last backup, pending
+  jobs, errors and quota (`about.get`). A "reconnect" banner appears when
+  access is revoked; the queue keeps its jobs. `docs/google-setup.md`
+  covers publishing the app "In production".
+  - Built beyond the brief: images chosen with Google's Picker record their
+    Drive file, and every device signed in to the same Google account
+    fetches that file from Drive itself (design/adr/image-transfer.md).
+  - The setup values (client ID, API key, project number) ship in
+    `data/googleDrive.js`, blank until the owner fills them in, and can be
+    overridden per device in Settings.
 - **D2.** The backup queue, the folder layout, and snapshots (keep N).
   Restore from the manifest or a snapshot, into a new or existing campaign,
   with a dry-run preview.

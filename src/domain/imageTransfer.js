@@ -16,6 +16,8 @@
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 function freshId() { return 'img_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
+// Sources another device can fetch for itself (a picked file can't be).
+const fetchable = (src) => !!src && (src.kind === 'link' || src.kind === 'drive');
 const isInline = (v) => typeof v === 'string' && v.startsWith('data:');
 const images = (campaign) => (campaign && campaign.gallery && Array.isArray(campaign.gallery.images) ? campaign.gallery.images : []);
 const entityItems = (campaign) => (campaign && campaign.entities && Array.isArray(campaign.entities.items) ? campaign.entities.items : []);
@@ -45,13 +47,22 @@ export function normalizeImageLink(raw) {
 const dimOf = (src) => (Number(src.dim) > 0 ? { dim: Math.round(Number(src.dim)) } : {});
 
 /** The `source` an image records: a picked file (`{kind: 'file', name,
- *  size, type, key}`, `key` being the file's content key) or a link
- *  (`{kind: 'link', url, name}`). Anything else is null. */
+ *  size, type, key}`, `key` being the file's content key), a link
+ *  (`{kind: 'link', url, name}`) or a Google Drive file (`{kind: 'drive',
+ *  fileId, name, size, type, key}`, design/adr/google-drive.md). Anything
+ *  else is null. */
 export function makeImageSource(src) {
   if (!src || typeof src !== 'object') return null;
   if (src.kind === 'link') {
     const url = normalizeImageLink(src.url);
     return url ? { kind: 'link', url, name: String(src.name || '').slice(0, 200), ...dimOf(src) } : null;
+  }
+  if (src.kind === 'drive') {
+    const fileId = String(src.fileId || '').trim();
+    if (!/^[\w-]+$/.test(fileId)) return null;
+    const out = { kind: 'drive', fileId, name: String(src.name || 'image').slice(0, 200), size: Number(src.size) || 0, type: String(src.type || ''), ...dimOf(src) };
+    if (src.key) out.key = String(src.key);
+    return out;
   }
   if (src.kind === 'file' && src.key) {
     return { kind: 'file', name: String(src.name || 'image').slice(0, 200), size: Number(src.size) || 0, type: String(src.type || ''), key: String(src.key), ...dimOf(src) };
@@ -68,16 +79,19 @@ export function imageHasBytes(img, has) {
 
 /** Images whose bytes aren't here but whose source is known, grouped by
  *  source (a thumbnail and its original share one):
- *  `[{source, ids: [gallery id], kind: 'link'|'file'}]`. Links come first. */
+ *  `[{source, ids: [gallery id], kind: 'link'|'drive'|'file'}]`. Links come
+ *  first, then Drive files, then picked files. */
 export function imagesAwaitingSource(campaign, has) {
   const groups = new Map();
   for (const img of images(campaign)) {
     if (!img.source || imageHasBytes(img, has)) continue;
-    const id = img.source.kind === 'link' ? `link:${img.source.url}` : `file:${img.source.key}`;
+    const k = img.source.kind;
+    const id = k === 'link' ? `link:${img.source.url}` : k === 'drive' ? `drive:${img.source.fileId}` : `file:${img.source.key}`;
     if (!groups.has(id)) groups.set(id, { id, kind: img.source.kind, source: img.source, ids: [] });
     groups.get(id).ids.push(img.id);
   }
-  return [...groups.values()].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'link' ? -1 : 1));
+  const order = { link: 0, drive: 1, file: 2 };
+  return [...groups.values()].sort((a, b) => (order[a.kind] ?? 3) - (order[b.kind] ?? 3));
 }
 
 /** Records still missing their bytes with no known source (nothing this
@@ -115,7 +129,7 @@ function packRecord(campaign, img, lookup) {
   if (isInline(dataUrl)) copy.dataUrl = dataUrl;
   else {
     delete copy.dataUrl;
-    if (!(img.source && img.source.kind === 'link')) return null;
+    if (!fetchable(img.source)) return null;
   }
   const owner = img.entityId ? entityItems(campaign).find((e) => e.id === img.entityId) : null;
   if (owner) {
@@ -183,7 +197,7 @@ export function importImagePack(campaign, pack, { has = () => false } = {}) {
       result.filled++;
       continue;
     }
-    if (!bytes && !(rec.source && rec.source.kind === 'link')) { result.skipped++; continue; }
+    if (!bytes && !fetchable(rec.source)) { result.skipped++; continue; }
     const copy = clone(rec);
     copy.id = gallery.some((g) => g.id === rec.id) ? freshId() : (rec.id || freshId());
     idMap.set(rec.id, copy.id);
@@ -218,7 +232,7 @@ export function placePackImagesInPlace(next, packImages, entityIdMap, created) {
     if (!rec || typeof rec !== 'object') continue;
     const entityId = rec.entityId && entityIdMap.get(rec.entityId);
     if (!entityId || !created.has(entityId)) continue;
-    if (!isInline(rec.dataUrl) && !(rec.source && rec.source.kind === 'link')) continue;
+    if (!isInline(rec.dataUrl) && !fetchable(rec.source)) continue;
     const copy = clone(rec);
     copy.id = freshId();
     idMap.set(rec.id, copy.id);

@@ -48,6 +48,9 @@ saves bytes; `shell.js` wires the controls.
    - **Picked file** (entity photo, Gallery upload, battlemap background):
      `source = {kind: 'file', name, size, type, key, dim}`, where `key` is
      the file's content key and `dim` the thumbnail size.
+   - **Google Drive**, from **☁ From Google Drive** or **☁ Drive**:
+     `{kind: 'drive', fileId, name, size, type, key, dim}`
+     (design/adr/google-drive.md).
    - **Link**, from the photo's **🔗 Link** or the Gallery's **🔗 From
      link**: `{kind: 'link', url, name, dim}`. Links are https only, and a
      Google Drive share link becomes its direct-download form.
@@ -61,6 +64,10 @@ saves bytes; `shell.js` wires the controls.
    - **Link:** fetched automatically, once a session, after load and after
      each change. If that fails, the Gallery says it's shown from its link
      and offers Try again.
+   - **Drive:** fetched automatically through the Drive API once this
+     device is signed in to the same Google account. Until then, the
+     Gallery offers Connect Google Drive. If the fetch fails, it offers Try
+     again, and Pick this file… as for a picked file.
    - **Picked file:** the browser can't reach the other device's files on
      its own. The Gallery lists it ("Pick this file…"), and a toast points
      there once a session.
@@ -86,6 +93,7 @@ saves bytes; `shell.js` wires the controls.
 - An image shown from a link depends on that link staying public.
 - Images uploaded before this change have no source. Import Images fills
   them.
-- Google Drive access through its API (sign-in, a picker, private files) is
-  `design/WIKI-ROADMAP.md` D1–D4, not built. This covers public Drive links
-  and files picked again by hand.
+- Google Drive sign-in and its picker are built (WIKI-ROADMAP D1,
+  design/adr/google-drive.md). A Drive share link added with 🔗 still
+  relies on the link being public, unless the app can open that file
+  through the API.

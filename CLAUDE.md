@@ -51,9 +51,9 @@ non-trivial change; this file only covers day-to-day mechanics.
 - **`design/ACCOUNTS-SYNC-ROADMAP.md`** — the proposed (unbuilt) plan for
   sign-in, multi-device sync, account-wide licensing, multiplayer tables,
   the admin panel and the portal surface, phased S0–S6.
-- **`design/WIKI-ROADMAP.md`** — the proposed (unbuilt) campaign wiki &
-  journal (W0–W6) and Google Drive backup/sharing (D1–D4), mapped onto the
-  existing entities, mentions and maps.
+- **`design/WIKI-ROADMAP.md`** — the campaign wiki & journal (W0–W6;
+  W1–W2 built) and Google Drive (D1–D4; D1, connecting Drive, built), mapped
+  onto the existing entities, mentions and maps.
 - **`design/Faction-baseline.md`** — the governing design for Factions:
   the Living Faction Engine SRS (a local-only PDF under the gitignored
   `requirements/`) summarized and mapped onto GMAtlas, the owner's
@@ -162,6 +162,7 @@ src/
                    inlineBlobs.js/syncOps.js/licensing.js are sync groundwork
                    (design/adr/sync-groundwork.md); imageTransfer.js moves images
                    between campaigns and devices (design/adr/image-transfer.md);
+                   googleDrive.js is Google Drive's rules (design/adr/google-drive.md);
                    helpCentre.js backs Help.
   ui/
     shell.js           mountShell(), every delegated handler, the render loop
@@ -178,8 +179,8 @@ src/
     imageSrc.js         a gallery record's displayable src (inline or blob cache)
     attentionBadge.js   the one attention badge (normal/watch/review/critical, U4)
     mentionEditor.js, searchPanel.js, imageResize.js, mechanicsScan.js, tocScan.js,
-    hostileLocationsFetch.js — rich-text editor, search render, and the browser-only
-                        impure edges kept out of the domain layer
+    hostileLocationsFetch.js, googleDrive.js — rich-text editor, search render, and the
+                        browser-only impure edges kept out of the domain layer
   admin/main.js     the admin page (admin.html), its own bundle (dist/admin.bundle.js),
                     never in app.bundle.js; served only beside the service
                     (design/adr/admin-v1.md)
@@ -273,6 +274,11 @@ production release.
   reading another `file://` resource's bytes at all. Every other feature
   works via plain `file://` double-click; this carve-out doesn't extend to
   anything else.
+- **Second runtime exception: Google's own scripts** (Identity Services
+  sign-in, the Drive Picker), loaded from Google by `src/ui/googleDrive.js`
+  only when Google Drive is set up and used, never bundled or vendored.
+  The setup values ship in `src/data/googleDrive.js` (blank until filled
+  in; docs/google-setup.md). Sign-in needs http(s), not `file://`.
 - **No Playwright/browser automation in this environment** — a
   `jsdom`-based smoke test driving the actual built bundle is the workable
   substitute. For verifying an *external* resource (a deployed URL, a

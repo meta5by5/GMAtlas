@@ -271,4 +271,33 @@ The design is in [published-site.md](design/adr/published-site.md). Once the old
 
 #### Response
 
-Dev is serving it. Last step: back to `main` to refresh and commit today's prompt/response copy.
+GMAtlas now has a public site published from Markdown files, with a branded landing page that's readable without signing in. It's committed on `main` (68dbd35), merged into `server`, and deployed to dev, which serves v0.120.0. Nothing is pushed.
+
+**What you'll see**
+- **Landing page (`#/home`):** a hero with **Open GMAtlas**, six feature cards, a Membership section, and links into the docs.
+  - A brand-new install opens on it. Anyone with a campaign in progress still goes straight to their campaign (on `server`, to the startup chooser first).
+  - The logo menu gains **GMAtlas home**.
+- **Docs (`#/help`):** the old Help centre is now this site, with search, a menu (Features, FAQ, Membership, Help), a page per section and an outline on every article. Existing help links still work.
+- **New pages:**
+  - Twelve feature guides covering every panel, written against the app's actual labels.
+  - An FAQ.
+  - A Membership page and a Billing and payment page.
+  - The 11 existing help articles moved over with their wording unchanged.
+- **Membership:** a Free / Sync / Tables comparison with prices "Announced at launch". The **Become a member** button stays disabled, with a "Memberships open soon" note, until you add the checkout address to `content/site/membership/membership.md`.
+- **Branding:** a separate stylesheet (`styles/site.css`) for the landing page and docs.
+  - The look is navy with sky-blue and gold accents. It's light by default, follows dark mode, has a phone menu, and uses no web fonts, so it works offline.
+  - Sign-in, Account and the campaign wiki keep their current look.
+
+**Publishing a page**
+- Edit or add a `.md` file in `content/site/`, then build and deploy as usual.
+- To hold a page back, set `status: draft` in its header.
+- The build stops rather than publish a broken page, for example one missing a title or linking to a page that doesn't exist.
+- `content/site/README.md` explains the format, and the landing page's text is in `content/site/home.md`.
+
+**Please review the membership and billing wording.** They describe plans and a payment flow you haven't finalised. I avoided committing you to anything: no "free forever" promise and no cancellation terms.
+
+**Testing:** all 970 tests pass on `main` (2 new), and 981 plus the 43 server tests pass on `server`. A new simulated-browser check of the site passes all 24 steps with no console errors. Every older check still passes apart from the eight that already failed before this change.
+
+**On `server`:** that branch had its own edits to the old help articles (Apple sign-in, the free version, sending files between your devices), and I carried them into the matching `.md` pages so nothing was lost. I also confirmed the dev site serves the new pages and `site.css`.
+
+The design is in [published-site.md](design/adr/published-site.md), and today's prompt/response copy is committed (0776c27).
