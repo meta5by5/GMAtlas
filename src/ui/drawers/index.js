@@ -489,7 +489,7 @@ function inspector(doc, e, ui) {
     })()}
     ${isFiveLeaguesAberrationEntity(e) ? '<p class="fiveleagues-enemy-subtitle">Aberration</p>' : ''}
     <div class="inspector-photo-row">
-      ${entityPhotoHtml(doc, e)}
+      ${entityPhotoHtml(doc, e, ui)}
       <div class="inspector-photo-fields">
         <div class="field-label">
           <span class="field-label-row">
@@ -1411,7 +1411,7 @@ function enhancementsSection(e, ui) {
 // same "reference by id" shape Colony's crew roster already uses); no
 // thumbnail yet shows a small upload button instead (a hidden file input,
 // same shape Documents' own "Upload file(s)" control already uses).
-function entityPhotoHtml(doc, e) {
+function entityPhotoHtml(doc, e, ui = {}) {
   const img = e.thumbnailId ? getGalleryImage(doc, e.thumbnailId) : null;
   if (img) {
     // Direct follow-up request: clicking the thumbnail shows the full-size
@@ -1441,6 +1441,7 @@ function entityPhotoHtml(doc, e) {
   return `<div class="inspector-photo">
     <label class="inspector-photo-empty file-btn">＋ Photo<input type="file" accept="image/*" data-entity-photo-upload="${esc(e.id)}" hidden></label>
     <button type="button" class="btn ghost sm photo-link-btn" data-entity-photo-link="${esc(e.id)}" title="Add a photo from a link (https, or a Google Drive share link); your other devices fetch the same link">🔗 Link</button>
+    ${ui.drive && ui.drive.ready && ui.drive.originOk ? `<button type="button" class="btn ghost sm photo-link-btn" data-drive-pick="${esc(e.id)}" title="Choose a photo from your Google Drive; your other devices signed in to the same Google account fetch the same file">☁ Drive</button>` : ''}
   </div>`;
 }
 
@@ -3887,7 +3888,53 @@ function contentPackSection(ui) {
         <button class="btn" data-export-image-pack>⬇ Export Images</button>
         <label class="btn ghost file-btn">⬆ Import Images<input type="file" accept=".json,application/json" data-import-image-pack hidden></label>
       </div>
+      ${googleDriveSettingsHtml(ui)}
     </div>`;
+}
+
+// Settings › General › Google Drive (WIKI-ROADMAP D1,
+// design/adr/google-drive.md): connect, the status panel (account, quota,
+// pending jobs, last backup, last error), the reconnect banner, and the
+// setup values this device uses.
+function googleDriveSettingsHtml(ui) {
+  const d = ui.drive;
+  if (!d) return '';
+  const v = d.view;
+  const busy = d.busy === 'connecting';
+  const statusText = {
+    unsupported: 'Needs GMAtlas opened from its web address. Google sign-in doesn’t work from a file on this computer.',
+    unconfigured: 'Not set up on this device yet: fill in the setup values below.',
+    disconnected: 'Not connected.',
+    reconnect: v.banner ? 'Access removed or expired.' : 'Connected before. Sign in again for this session.',
+    connected: 'Connected.',
+  }[v.status];
+  const buttons = v.status === 'connected'
+    ? `<button class="btn ghost" data-drive-refresh>↻ Refresh</button><button class="btn ghost" data-drive-disconnect>Disconnect</button>`
+    : (v.status === 'disconnected' || v.status === 'reconnect')
+      ? `<button class="btn" data-drive-connect ${busy ? 'disabled' : ''}>${busy ? 'Connecting…' : v.status === 'reconnect' ? 'Reconnect Google Drive' : 'Connect Google Drive'}</button>`
+      : '';
+  const fmtAt = (iso) => { const t = Date.parse(iso || ''); return Number.isFinite(t) ? new Date(t).toLocaleString() : ''; };
+  const field = (key, label, placeholder) => `<label class="field-label">${label}${d.shipped[key] && !d.saved[key] ? ' <span class="dim small">(built in)</span>' : ''}
+      <input type="text" class="drive-config-input" data-drive-config="${key}" value="${esc(d.saved[key])}" placeholder="${esc(d.shipped[key] ? 'built in; type to override' : placeholder)}" spellcheck="false" autocomplete="off"></label>`;
+  return `
+      ${sectionHeadRow('h3', 'Google Drive', 'settings-google-drive')}
+      ${helpBody('settings-google-drive', 'Connect this device to your Google Drive. Images you choose with <b>☁ From Google Drive</b> (Gallery, or an entity’s photo) remember their Drive file, and every other device signed in to the same Google account fetches that same file straight from Drive. Nothing passes through GMAtlas’s server. GMAtlas only ever sees files you choose or files it made itself (Google’s <i>drive.file</i> access). Sign-in lasts the session and is never stored. Backing up campaigns to Drive comes later. Setting up needs a free Google Cloud project once: the steps are in <i>docs/google-setup.md</i>.', ui)}
+      ${driveBannerHtml(ui)}
+      <div class="drive-status">
+        <p><b>Status:</b> ${esc(statusText)}</p>
+        ${v.account ? `<p><b>Account:</b> ${esc(v.account)}</p>` : ''}
+        ${v.quota ? `<p><b>Storage:</b> ${esc(v.quota)}</p>` : ''}
+        <p><b>Pending jobs:</b> ${v.pendingJobs ? `${v.pendingJobs} image${v.pendingJobs === 1 ? '' : 's'} to fetch` : 'none'}</p>
+        <p><b>Last backup:</b> ${v.lastBackup ? esc(fmtAt(v.lastBackup)) : 'none yet (campaign backups to Drive aren’t built yet)'}</p>
+        ${v.lastError ? `<p class="drive-error"><b>Last error</b>${v.lastErrorAt ? ` (${esc(fmtAt(v.lastErrorAt))})` : ''}: ${esc(v.lastError)}</p>` : ''}
+      </div>
+      ${buttons ? `<div class="btn-col">${buttons}</div>` : ''}
+      <details class="drive-setup" ${v.status === 'unconfigured' ? 'open' : ''}>
+        <summary>Setup values (this device)</summary>
+        ${field('clientId', 'OAuth client ID', '…apps.googleusercontent.com')}
+        ${field('apiKey', 'API key (for choosing files)', 'AIza…')}
+        ${field('appId', 'Project number', '123456789012')}
+      </details>`;
 }
 
 // Settings -> Campaigns -> Source Data: preload game data into THIS campaign.
@@ -5897,20 +5944,47 @@ function documents(doc, ui = {}) {
 // (design/adr/image-transfer.md). A link is fetched here automatically
 // (shell.js's fetchLinkedImages); a picked file has to be picked again on
 // this device, and is checked to be the same file before it's used.
+// The Drive reconnect banner (WIKI-ROADMAP D1): shown where Drive work
+// waits, when this device's access was removed or expired.
+function driveBannerHtml(ui) {
+  const d = ui.drive;
+  if (!d || !d.view || !d.view.banner) return '';
+  return `<div class="drive-banner" role="alert"><span>${esc(d.view.banner)}</span>
+    <button type="button" class="btn sm" data-drive-connect ${d.busy ? 'disabled' : ''}>${d.busy === 'connecting' ? 'Connecting…' : 'Reconnect Google Drive'}</button></div>`;
+}
+
 function imagesAwaitingHtml(doc, ui) {
   const groups = imagesAwaitingSource(doc, hasLocalBlob);
   const loose = imagesMissingNoSource(doc, hasLocalBlob).length;
-  if (!groups.length && !loose) return '';
+  if (!groups.length && !loose) return driveBannerHtml(ui);
   const files = groups.filter((g) => g.kind === 'file');
   const links = groups.filter((g) => g.kind === 'link');
+  const drives = groups.filter((g) => g.kind === 'drive');
   const fetching = ui.linkFetchState || {};
+  const d = ui.drive || {};
+  const sizeNote = (src) => (src.size ? ` <span class="dim small">(${Math.max(1, Math.round(src.size / 1024))} KB)</span>` : '');
+  const pickBtn = (g) => `<label class="btn ghost sm file-btn">Pick this file…<input type="file" accept="image/*" data-image-source-pick="${esc(g.id)}" hidden></label>`;
+  const driveRow = (g) => {
+    const st = fetching[g.id];
+    const note = st === 'busy' ? 'fetching from Drive…' : st === 'failed' ? 'couldn’t fetch it: this Google account may not have access' : d.connected ? 'waiting' : 'on Google Drive';
+    return `<li><span>${esc(g.source.name)}${sizeNote(g.source)}</span> <span class="dim small">${note}</span>
+        ${st === 'failed' ? `<button type="button" class="btn ghost sm" data-image-link-retry="${esc(g.id)}">Try again</button>` : ''}
+        ${g.source.key ? pickBtn(g) : ''}</li>`;
+  };
+  const driveIntro = !drives.length ? '' : d.connected
+    ? '<p class="dim small">From your Google Drive: fetched here automatically.</p>'
+    : d.ready && d.originOk
+      ? `<p class="dim small">These are on Google Drive. Connect with the same Google account to fetch them. <button type="button" class="btn sm" data-drive-connect ${d.busy ? 'disabled' : ''}>${d.busy === 'connecting' ? 'Connecting…' : 'Connect Google Drive'}</button></p>`
+      : `<p class="dim small">These are on Google Drive. ${d.originOk ? 'Set up Google Drive in Settings › General to fetch them,' : 'Open GMAtlas from its web address to fetch them from Drive,'} or pick each file by hand.</p>`;
   const row = (g) => g.kind === 'file'
-    ? `<li><span>${esc(g.source.name)}${g.source.size ? ` <span class="dim small">(${Math.max(1, Math.round(g.source.size / 1024))} KB)</span>` : ''}</span>
-        <label class="btn ghost sm file-btn">Pick this file…<input type="file" accept="image/*" data-image-source-pick="${esc(g.id)}" hidden></label></li>`
+    ? `<li><span>${esc(g.source.name)}${sizeNote(g.source)}</span>
+        ${pickBtn(g)}</li>`
+    : g.kind === 'drive' ? driveRow(g)
     : `<li><span>${esc(g.source.name || g.source.url)}</span> <span class="dim small">${fetching[g.id] === 'failed' ? 'shown from its link (it can’t be saved here)' : fetching[g.id] === 'busy' ? 'fetching…' : 'from a link'}</span>
         ${fetching[g.id] === 'failed' ? `<button type="button" class="btn ghost sm" data-image-link-retry="${esc(g.id)}">Try again</button>` : ''}</li>`;
-  return `<div class="images-awaiting" role="status">
+  return `${driveBannerHtml(ui)}<div class="images-awaiting" role="status">
     <p><b>Images from your other devices</b>: ${groups.reduce((n, g) => n + g.ids.length, 0) + loose} aren’t on this device yet.</p>
+    ${drives.length ? `${driveIntro}<ul class="images-awaiting-list">${drives.map(row).join('')}</ul>` : ''}
     ${files.length ? `<p class="dim small">Pick the same file here (from the same place it came from, such as Google Drive). Each is checked to be the same file.</p><ul class="images-awaiting-list">${files.map(row).join('')}</ul>` : ''}
     ${links.length ? `<ul class="images-awaiting-list">${links.map(row).join('')}</ul>` : ''}
     ${loose ? `<p class="dim small">${loose} more came without a source: use <b>Import Images</b> (Settings › General) with an images file from the other device.</p>` : ''}
@@ -5949,6 +6023,7 @@ function gallery(doc, ui = {}) {
     <div class="gallery-toolbar">
       <label class="chip">🖼 Upload image<input type="file" accept="image/*" hidden data-gallery-upload-select></label>
       <button type="button" class="chip" data-gallery-link-add title="Add an image from a link (https, or a Google Drive share link); your other devices fetch the same link">🔗 From link</button>
+      ${ui.drive && ui.drive.originOk ? `<button type="button" class="chip" data-drive-pick="" ${ui.drive.busy ? 'disabled' : ''} title="Choose images from your Google Drive; your other devices signed in to the same Google account fetch the same files">${ui.drive.busy === 'picking' ? '☁ Choosing…' : '☁ From Google Drive'}</button>` : ''}
     </div>`;
   const awaitingHtml = imagesAwaitingHtml(doc, ui);
 

@@ -119,6 +119,9 @@ import { importHostileLocations } from '../domain/hostileLocations.js';
 import { fetchHostileLocationsPack } from './hostileLocationsFetch.js';
 import { exportContentPack, importContentPack, removeSourcePack, stampSourcePackByName, countSourcePackEntities } from '../domain/contentPack.js';
 import { exportImagePack, importImagePack, isImagePack, imagesAwaitingSource, normalizeImageLink, imageHasBytes } from '../domain/imageTransfer.js';
+import { GOOGLE_DRIVE_DEFAULTS } from '../data/googleDrive.js';
+import { resolveDriveConfig, driveOriginSupported, applyDriveEvent, driveStatusView, driveImageSource, driveFileIdFromLink } from '../domain/googleDrive.js';
+import { connectDrive, disconnectDrive, driveConnected, driveAbout, driveDownloadImage, pickDriveImages, forgetDriveToken, preloadDrive } from './googleDrive.js';
 import { fetchJsonPack } from './contentPacksFetch.js';
 import { CONTENT_PACKS_MANIFEST } from '../data/contentPacksManifest.js';
 import { generateMission, formatMission, addMission, updateMissionStatus, removeMission } from '../domain/missions.js';
@@ -923,6 +926,12 @@ let contentPackFlags = { entities: false, guide: false, journal: false, journalT
 // each link source's fetch state this session ('busy' | 'failed' | 'done').
 let linkFetchState = {};
 let awaitingFilesToastShown = false;
+// Google Drive (design/adr/google-drive.md): the quota last read and what
+// the Drive panel is busy with ('connecting' | 'picking' | ''). The token
+// itself lives only in ui/googleDrive.js's memory.
+let driveQuota = null;
+let driveBusy = '';
+let awaitingDriveToastShown = false;
 // Direct follow-up request: "Available Packs" list (Settings > General) —
 // which manifest pack ids currently have a fetch in flight, mirroring
 // dataPackImporting's own in-flight-guard role, keyed by id
@@ -1879,6 +1888,7 @@ export function mountShell(el) {
   setBlobResolver(store.blobDataUrl);
   store.subscribe(() => fetchLinkedImages());
   fetchLinkedImages();
+  if (driveConfig().ready && driveOriginOk()) preloadDrive();
   // The logo menu shows sign-in and sync state: keep it current while open
   // (only then, so a sync status change never re-renders the campaign).
   // Admin status gates the Advisor's nav button, so a change to it (sign
@@ -4238,6 +4248,17 @@ function onClick(ev) {
   if (photoLink) return openInlinePrompt('image-link', { label: 'Image link (https, or a Google Drive share link)', placeholder: 'https://…', meta: { entityId: photoLink.dataset.entityPhotoLink }, anchorRect: photoLink.getBoundingClientRect() });
   const galleryLink = hit('[data-gallery-link-add]');
   if (galleryLink) return openInlinePrompt('image-link', { label: 'Image link (https, or a Google Drive share link)', placeholder: 'https://…', meta: { entityId: null }, anchorRect: galleryLink.getBoundingClientRect() });
+  if (hit('[data-drive-connect]')) { ensureDrive(); return; }
+  if (hit('[data-drive-disconnect]')) {
+    disconnectDrive().then(() => { driveQuota = null; setDriveState({ type: 'disconnected' }); toast('Google Drive disconnected on this device'); });
+    return;
+  }
+  if (hit('[data-drive-refresh]')) {
+    driveAbout().then((about) => { readDriveQuota(about); rerenderDriveViews(); }).catch((err) => { driveFailure(err); rerenderDriveViews(); });
+    return;
+  }
+  const drivePick = hit('[data-drive-pick]');
+  if (drivePick) { addFromDrive(drivePick.dataset.drivePick || null); return; }
   const linkRetry = hit('[data-image-link-retry]');
   if (linkRetry) { const next = { ...linkFetchState }; delete next[linkRetry.dataset.imageLinkRetry]; linkFetchState = next; fetchLinkedImages(); return renderDrawerBody(); }
   const castRow = hit('[data-entity-list-row]');
@@ -7546,14 +7567,137 @@ function fetchLinkedImages() {
         if (!awaitingFilesToastShown) { awaitingFilesToastShown = true; toast('Images from your other devices need their files here: see Gallery.'); }
         continue;
       }
+      if (g.kind === 'drive') {
+        if (!driveConnected()) {
+          if (!awaitingDriveToastShown && driveConfig().ready && driveOriginOk()) { awaitingDriveToastShown = true; toast('Images from your other devices are on Google Drive: connect Drive in the Gallery to fetch them.'); }
+          continue;
+        }
+        if (linkFetchState[g.id]) continue;
+        linkFetchState = { ...linkFetchState, [g.id]: 'busy' };
+        driveDownloadImage(g.source.fileId)
+          .then(({ blob }) => fillFromSourceBlob(blob, g.ids, g.source.dim))
+          .then(() => { linkFetchState = { ...linkFetchState, [g.id]: 'done' }; rerenderDriveViews(); })
+          .catch((err) => { linkFetchState = { ...linkFetchState, [g.id]: 'failed' }; if (err && err.kind === 'revoked') driveFailure(err); rerenderDriveViews(); });
+        continue;
+      }
       if (linkFetchState[g.id]) continue;
       linkFetchState = { ...linkFetchState, [g.id]: 'busy' };
+      const driveId = driveFileIdFromLink(g.source.url);
       fetchImageBlob(g.source.url)
+        .catch((err) => { if (driveId && driveConnected()) return driveDownloadImage(driveId).then((r) => r.blob); throw err; })
         .then((blob) => fillFromSourceBlob(blob, g.ids, g.source.dim))
         .then(() => { linkFetchState = { ...linkFetchState, [g.id]: 'done' }; })
         .catch(() => { linkFetchState = { ...linkFetchState, [g.id]: 'failed' }; if (activeDrawer === 'gallery') renderDrawerBody(); });
     }
   }, 300);
+}
+
+// --- Google Drive (design/adr/google-drive.md, WIKI-ROADMAP D1) -----------
+// Each device signs in to Google itself (scope drive.file, token in memory
+// only). Drive images record {kind: 'drive', fileId}; another device signed
+// in to the same Google account fetches the same file straight from Drive.
+function driveState() { return store.getAppConfig().googleDrive || {}; }
+function setDriveState(event) { store.updateAppConfig((cfg) => ({ ...cfg, googleDrive: applyDriveEvent(cfg.googleDrive, event) })); }
+function driveConfig() { return resolveDriveConfig(GOOGLE_DRIVE_DEFAULTS, driveState()); }
+function driveOriginOk() { return typeof location !== 'undefined' && driveOriginSupported(location.protocol); }
+function rerenderDriveViews() { if (activeDrawer) renderDrawerBody(); }
+function driveUi() {
+  const s = driveState();
+  const cfg = driveConfig();
+  const awaiting = imagesAwaitingSource(store.get(), (k) => !!store.blobDataUrl(k)).filter((g) => g.kind === 'drive').reduce((n, g) => n + g.ids.length, 0);
+  return {
+    saved: { clientId: s.clientId || '', apiKey: s.apiKey || '', appId: s.appId || '' },
+    shipped: { clientId: !!GOOGLE_DRIVE_DEFAULTS.clientId, apiKey: !!GOOGLE_DRIVE_DEFAULTS.apiKey, appId: !!GOOGLE_DRIVE_DEFAULTS.appId },
+    ready: cfg.ready, pickerReady: cfg.pickerReady, originOk: driveOriginOk(), connected: driveConnected(), busy: driveBusy,
+    view: driveStatusView(s, { originOk: driveOriginOk(), configReady: cfg.ready, connected: driveConnected(), quota: driveQuota, awaiting }),
+  };
+}
+function driveFailure(err) {
+  const at = new Date().toISOString();
+  if (err && err.kind === 'revoked') {
+    forgetDriveToken();
+    driveQuota = null;
+    setDriveState({ type: 'revoked', at });
+    toast('Google Drive needs reconnecting: see Settings › General › Google Drive.');
+  } else {
+    setDriveState({ type: 'error', message: (err && err.message) || 'Google Drive failed', at });
+  }
+}
+function readDriveQuota(about) {
+  driveQuota = about && about.storageQuota ? { limit: Number(about.storageQuota.limit) || 0, usage: Number(about.storageQuota.usage) || 0 } : null;
+}
+// Signs in when this session isn't yet. Call from a click: Google's window
+// is a popup.
+async function ensureDrive() {
+  if (driveConnected()) return true;
+  if (!driveOriginOk()) { toast('Google Drive needs GMAtlas opened from its web address, not from a file on this computer.'); return false; }
+  const cfg = driveConfig();
+  if (!cfg.ready) { toast('Google Drive isn’t set up on this device yet: Settings › General › Google Drive.'); return false; }
+  driveBusy = 'connecting';
+  rerenderDriveViews();
+  try {
+    await connectDrive(cfg, { hint: driveState().email || '' });
+    const about = await driveAbout().catch(() => null);
+    readDriveQuota(about);
+    const user = (about && about.user) || {};
+    setDriveState({ type: 'connected', email: user.emailAddress || '', name: user.displayName || '', at: new Date().toISOString() });
+    // Retry what failed while signed out.
+    const next = {};
+    for (const [k, v] of Object.entries(linkFetchState)) if (v !== 'failed') next[k] = v;
+    linkFetchState = next;
+    fetchLinkedImages();
+    toast('Google Drive connected');
+    return true;
+  } catch (err) {
+    if (err && err.kind !== 'denied') driveFailure(err);
+    toast(`Google Drive: ${(err && err.message) || 'couldn’t connect'}`);
+    return false;
+  } finally {
+    driveBusy = '';
+    rerenderDriveViews();
+  }
+}
+// Adds an image's bytes to the Gallery (and as an entity's photo when
+// given), recording `sourceFor(contentKey, dim)` as its source.
+async function addImageFromBlob(blob, { entityId = null, name = 'image', sourceFor }) {
+  const e = entityId ? getEntity(store.get(), entityId) : null;
+  const dim = 256;
+  const key = await store.contentKeyFor(blob).catch(() => '');
+  const { thumbDataUrl, originalDataUrl } = await loadAndMaybeResize(blob, dim);
+  store.update((d) => addGalleryImages(d, {
+    entityId, lockedTag: e ? e.type : null, title: e ? e.name : titleFromFilename(name),
+    mimeType: blob.type || 'image/png', thumbDataUrl, originalDataUrl, source: sourceFor(key, dim),
+  }).campaign);
+}
+// Google's picker, then each chosen image downloaded and added. Choosing a
+// file is what lets this app open it, for this Google account, everywhere.
+async function addFromDrive(entityId) {
+  const cfg = driveConfig();
+  if (cfg.ready && !cfg.pickerReady) return toast('Choosing from Drive also needs an API key: Settings › General › Google Drive.');
+  if (!(await ensureDrive())) return;
+  driveBusy = 'picking';
+  rerenderDriveViews();
+  try {
+    const files = await pickDriveImages(driveConfig(), { multiple: !entityId });
+    let added = 0;
+    for (const f of files) {
+      try {
+        const { blob, info } = await driveDownloadImage(f.id);
+        await addImageFromBlob(blob, { entityId, name: info.name, sourceFor: (key, dim) => driveImageSource(info, key, dim) });
+        added++;
+      } catch (err) {
+        if (err && err.kind === 'revoked') { driveFailure(err); break; }
+        toast(`Couldn’t add “${f.name || 'that file'}” — ${err.message}`);
+      }
+    }
+    if (added) toast(entityId ? 'Photo added from Google Drive' : `${added} image${added === 1 ? '' : 's'} added from Google Drive`);
+  } catch (err) {
+    if (err && err.kind === 'revoked') driveFailure(err);
+    else toast(`Google Drive: ${(err && err.message) || 'the picker failed'}`);
+  } finally {
+    driveBusy = '';
+    rerenderDriveViews();
+  }
 }
 
 function onDblClick(ev) {
@@ -8963,6 +9107,15 @@ function onChange(ev) {
       renderDrawerBody();
       toast(`Images: ${result.filled} filled in, ${result.added} added${result.skipped ? `, ${result.skipped} already here` : ''}`);
     }).catch((err) => toast(`Import failed — ${err.message}`));
+    return;
+  }
+  const driveCfgInput = t.closest('[data-drive-config]');
+  if (driveCfgInput) {
+    const field = driveCfgInput.dataset.driveConfig;
+    if (['clientId', 'apiKey', 'appId'].includes(field)) {
+      setDriveState({ type: 'config', [field]: t.value });
+      if (driveConfig().ready && driveOriginOk()) preloadDrive();
+    }
     return;
   }
   const sourcePick = t.closest('[data-image-source-pick]');
@@ -13412,7 +13565,7 @@ function buildDrawerUi() {
     partyTrackerAddOpen, partyTrackerDraftKind, partyTrackerDraftName, partyTrackersEditOpen, collapsedPartySections,
     tradeLocationId, tradeContractAddOpen,
     journalEditOpen, graphFilter, graphLens, helpOpen, settingsMenuOpen, settingsTab, rulesetsSubTab, aboutOpen,
-    galleryFilter, galleryTagFilters, galleryTagListOpen, galleryUploadDraft, linkFetchState,
+    galleryFilter, galleryTagFilters, galleryTagListOpen, galleryUploadDraft, linkFetchState, drive: driveUi(),
     battlemapPlacingIcon, battlemapCamera,
     hexcrawlPlacingIcon, hexcrawlPaletteMenu, battlemapSpan, hexcrawlCamera, hexcrawlSelectedHex, hexcrawlRange, hexcrawlRiverStart, hexcrawlRoadStart,
     dungeonCrawlPending, dungeonCrawlSelected, dungeonCrawlDetailZoom, dungeonCrawlMergeMode, dungeonCrawlMergeSelection, dungeonCrawlArmedDressing,

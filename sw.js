@@ -52,6 +52,10 @@ self.addEventListener('fetch', (e) => {
   if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) return;
   // The admin page (admin.html + its own bundle) is never cached or offline.
   if (url.origin === self.location.origin && /\/admin(\.html|\.bundle\.js)?$/.test(url.pathname)) return;
+  // Google (sign-in, the Drive picker, Drive API files fetched with this
+  // user's token) is never cached: per-user, and Google's scripts must stay
+  // current (design/adr/google-drive.md).
+  if (/(^|\.)(google|googleapis|gstatic|googleusercontent)\.com$/.test(url.hostname)) return;
   e.respondWith(
     fetch(e.request).then((res) => {
       const copy = res.clone();

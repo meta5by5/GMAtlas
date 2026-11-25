@@ -29,13 +29,18 @@ Click a hex's centre to link a Location from Entities, and click elsewhere on a 
 
 ## Gallery
 
-**Gallery** (🖼) holds the images you add: portraits, handouts, maps. Images are stored on your device and can be set as an entity's thumbnail. Add one with **🖼 Upload image**, or **🔗 From link** for an image on the web (an https link, or a Google Drive share link). An entity's record has the same **🔗 Link** under its photo.
+**Gallery** (🖼) holds the images you add: portraits, handouts, maps. Images are stored on your device and can be set as an entity's thumbnail. Add one with **🖼 Upload image**, **🔗 From link** for an image on the web (an https link, or a Google Drive share link), or **☁ From Google Drive** to choose images from your Drive. An entity's record has the same **🔗 Link** and **☁ Drive** under its photo.
 
 ### Images on your other devices
 
 Syncing carries each image's details but never the image file itself. GMAtlas remembers where each image came from, so your other devices can get the same file:
 
 - **From a link:** each device fetches the link itself. If the site doesn't allow that (Google Drive usually doesn't), the image is shown straight from its link instead, on every device, as long as the link stays public.
+- **From Google Drive** (☁): each device signed in to Google Drive with the same Google account fetches the same file from Drive itself. On a device that isn't connected yet, the Gallery offers **Connect Google Drive**.
 - **From a file:** the Gallery on your other device lists it under **Images from your other devices**. Choose **Pick this file…** and pick the same file there, for example from the same Google Drive folder. GMAtlas checks that it really is the same file before using it.
+
+### Connecting Google Drive
+
+Settings → General → **Google Drive** connects this device. Sign-in lasts until you close GMAtlas and is never saved; next time it's one click. GMAtlas can only open files you choose with it, and nothing goes through GMAtlas's servers. The panel shows the account, your Drive storage, images still to fetch and any error. If access is removed, a **Reconnect Google Drive** banner appears. Google Drive works when GMAtlas is opened from its web address, not from a file on your computer. Backing up campaigns to Drive isn't available yet.
 
 To bring every image across at once, use **⬇ Export Images** and **⬆ Import Images** (Settings → General). See [Moving to another device](#/help/move-to-another-device).

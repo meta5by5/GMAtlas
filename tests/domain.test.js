@@ -15462,3 +15462,87 @@ test('Image transfer: sources, links and what another device can fetch itself', 
   assert.equal(IT.imagesMissingNoSource(c, () => false).length, 1, 'the map has no known source');
   assert.deepEqual([...IT.entityImageIds(c, ['e1'])].length, 2);
 });
+
+import * as GD from '../src/domain/googleDrive.js';
+
+test('Google Drive (D1): setup values, origin, and response classes', () => {
+  const none = GD.resolveDriveConfig({}, {});
+  assert.equal(none.ready, false);
+  const def = GD.resolveDriveConfig({ clientId: 'abc.apps.googleusercontent.com' }, {});
+  assert.equal(def.ready, true);
+  assert.equal(def.pickerReady, false);
+  const saved = GD.resolveDriveConfig({ clientId: 'abc.apps.googleusercontent.com' }, { clientId: ' mine.apps.googleusercontent.com ', apiKey: 'k', appId: '123' });
+  assert.equal(saved.clientId, 'mine.apps.googleusercontent.com');
+  assert.equal(saved.pickerReady, true);
+  assert.equal(GD.resolveDriveConfig({}, { clientId: 'not-a-client-id' }).ready, false);
+  assert.equal(GD.driveOriginSupported('file:'), false);
+  assert.equal(GD.driveOriginSupported('https:'), true);
+  assert.equal(GD.classifyDriveResponse(200), 'ok');
+  assert.equal(GD.classifyDriveResponse(401, {}), 'revoked');
+  assert.equal(GD.classifyDriveResponse(429), 'rate');
+  assert.equal(GD.classifyDriveResponse(403, { error: { errors: [{ reason: 'userRateLimitExceeded' }] } }), 'rate');
+  assert.equal(GD.classifyDriveResponse(403, { error: { errors: [{ reason: 'storageQuotaExceeded' }] } }), 'quota');
+  assert.equal(GD.classifyDriveResponse(403, { error: { errors: [{ reason: 'insufficientPermissions' }] } }), 'revoked');
+  assert.equal(GD.classifyDriveResponse(404), 'notFound');
+  assert.equal(GD.classifyDriveResponse(503), 'retry');
+  assert.equal(GD.isRetryable('rate'), true);
+  assert.equal(GD.isRetryable('revoked'), false);
+  assert.equal(GD.backoffDelay(0, { retryAfter: '3' }), 3000);
+  assert.equal(GD.backoffDelay(3, { rng: () => 0.5 }), 4000);
+  assert.equal(GD.backoffDelay(20, { rng: () => 1 }), 32000);
+});
+
+test('Google Drive (D1): connect, revoke keeps the queue, reconnect, status panel', () => {
+  let s = GD.applyDriveEvent(undefined, { type: 'config', clientId: 'x.apps.googleusercontent.com' });
+  s = { ...s, queue: [{ id: 'job1' }] };
+  const env = { originOk: true, configReady: true };
+  assert.equal(GD.driveStatusView(s, env).status, 'disconnected');
+  assert.equal(GD.driveStatusView(s, { ...env, originOk: false }).status, 'unsupported');
+  assert.equal(GD.driveStatusView(s, { ...env, configReady: false }).status, 'unconfigured');
+  s = GD.applyDriveEvent(s, { type: 'connected', email: 'gm@example.com', name: 'GM' });
+  const on = GD.driveStatusView(s, { ...env, connected: true, quota: { limit: 16 * 1024 ** 3, usage: 2 * 1024 ** 3 }, awaiting: 2 });
+  assert.equal(on.status, 'connected');
+  assert.equal(on.account, 'GM (gm@example.com)');
+  assert.equal(on.quota, '2.0 GB of 16 GB used');
+  assert.equal(on.pendingJobs, 3);
+  // A new session: connected before, no token yet.
+  assert.equal(GD.driveStatusView(s, env).status, 'reconnect');
+  const revoked = GD.applyDriveEvent(s, { type: 'revoked', at: 't' });
+  assert.deepEqual(revoked.queue, [{ id: 'job1' }]);
+  const rv = GD.driveStatusView(revoked, { ...env, connected: true });
+  assert.equal(rv.status, 'reconnect');
+  assert.ok(rv.banner);
+  const back = GD.applyDriveEvent(revoked, { type: 'connected', email: 'gm@example.com' });
+  assert.equal(back.revoked, false);
+  assert.deepEqual(back.queue, [{ id: 'job1' }]);
+  const off = GD.applyDriveEvent(back, { type: 'disconnected' });
+  assert.equal(off.connectedBefore, false);
+  assert.deepEqual(off.queue, [{ id: 'job1' }]);
+  assert.equal(off.clientId, 'x.apps.googleusercontent.com');
+});
+
+test('Google Drive (D1): Drive image sources travel and are fetched by other devices', () => {
+  assert.equal(GD.driveFileIdFromLink('https://drive.google.com/file/d/AbC_1-2/view?usp=sharing'), 'AbC_1-2');
+  assert.equal(GD.driveFileIdFromLink('https://drive.google.com/uc?export=download&id=XYZ'), 'XYZ');
+  assert.equal(GD.driveFileIdFromLink('https://example.com/a.png'), '');
+  const src = GD.driveImageSource({ id: 'F1', name: 'map.png', mimeType: 'image/png', sizeBytes: 2048 }, 'sha256:aa', 256);
+  assert.deepEqual(src, { kind: 'drive', fileId: 'F1', name: 'map.png', size: 2048, type: 'image/png', key: 'sha256:aa', dim: 256 });
+  assert.deepEqual(IT.makeImageSource(src), src);
+  assert.equal(IT.makeImageSource({ kind: 'drive', fileId: 'bad id!' }), null);
+  const c = {
+    entities: { items: [] },
+    gallery: { images: [
+      { id: 'a', kind: 'original', pairId: 'b', blobKey: 'sha256:aa', source: src },
+      { id: 'b', kind: 'thumbnail', pairId: 'a', blobKey: 'sha256:bb', source: src },
+      { id: 'c', blobKey: 'sha256:cc', source: { kind: 'file', name: 'x.png', key: 'sha256:cc' } },
+      { id: 'd', blobKey: 'sha256:dd', source: { kind: 'link', url: 'https://example.com/d.png' } },
+    ] },
+  };
+  const groups = IT.imagesAwaitingSource(c, () => false);
+  assert.deepEqual(groups.map((g) => g.kind), ['link', 'drive', 'file']);
+  assert.deepEqual(groups[1].ids, ['a', 'b']);
+  assert.equal(groups[1].id, 'drive:F1');
+  // A Drive record with no bytes here still travels in an images file.
+  const pack = IT.exportImagePack(c, () => undefined);
+  assert.deepEqual(pack.images.map((i) => i.id).sort(), ['a', 'b', 'd']);
+});

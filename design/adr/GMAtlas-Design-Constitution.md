@@ -336,6 +336,11 @@ The main modules by area (54 files in `src/domain/`):
   images go with which entities (content packs carry them), the
   images-only file, and each image's recorded source, which lets another
   device get the same file (design/adr/image-transfer.md).
+  `googleDrive.js`: Google Drive's rules (setup values, what a Drive
+  response means, backoff, the per-device state in `appConfig.googleDrive`,
+  the status panel). Its browser edge is `ui/googleDrive.js`: Google's
+  sign-in and Picker scripts, loaded only when used, with the token in
+  memory only (design/adr/google-drive.md, WIKI-ROADMAP D1).
 - **The published site**: `helpCentre.js` (front matter, `publishSite`
   for the build, the Markdown subset, search, the landing page's cards,
   portal routes); design/adr/published-site.md.

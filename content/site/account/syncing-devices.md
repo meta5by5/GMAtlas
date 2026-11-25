@@ -35,7 +35,7 @@ Keep working: changes are saved on the device and sync when it's back online.
 
 ## Documents and PDFs
 
-Files never sync: the PDFs, documents and images you add stay on the device they were added on (an image added from a link is fetched by each device itself; see [Maps and Gallery](#/help/maps)). Their entries in the Docs library do sync, so on another device a document added elsewhere shows **☁̸** and opens to an **isn't on this device yet** card.
+Files never sync: the PDFs, documents and images you add stay on the device they were added on (an image added from a link or from Google Drive is fetched by each device itself; see [Maps and Gallery](#/help/maps)). Their entries in the Docs library do sync, so on another device a document added elsewhere shows **☁̸** and opens to an **isn't on this device yet** card.
 
 Choose **Import file…** on the card, or **Import files…** in the Docs library for all of them at once, and pick the same files. Each one is recognised by its contents, so it fills in even if it was renamed. You can also carry them across with **⬇ Export Library** and **⬆ Import Library** (Settings → General).
 
