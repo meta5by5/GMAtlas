@@ -19,7 +19,7 @@ On a phone or tablet the three are tabs at the top of the panel instead of colum
 
 An Encounter is described by five questions, each a section you can open or fold away:
 
-- **WHO** is in the scene: the protagonists, antagonists and bystanders, picked from **Entities**.
+- **WHO** is in the scene: the protagonists, antagonists and bystanders, picked from **Entities**. Any NPC can take any role, and each NPC is in a scene once. Drag its picture to another group to change its role.
 - **WHERE** it happens: a Location, its details and its immediate surroundings.
 - **WHAT** is going on.
 - **WHY** it matters: the stakes and motives.

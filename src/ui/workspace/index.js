@@ -397,9 +397,9 @@ function npcSceneDetailBody(doc, ui, scene, npc) {
 // it" mechanism). All three — Protagonists/Antagonists/Bystanders — are
 // now equally GM-curated id lists on the current scene (scenes.js), each
 // with its own "+" entity picker (data-entity-picker-open="protagonist"|
-// "antagonist"|"bystander", shell.js) filtered to NPCs (Protagonists to
-// #character-tagged NPCs, Antagonists to everyone else, Bystanders to any
-// NPC) and its own remove control on every thumbnail.
+// "antagonist"|"bystander", shell.js) offering every NPC whatever its tags
+// (scenes.js sceneActorCandidates) and its own remove control on every
+// thumbnail.
 // Direct follow-up request (supersedes this function's own immediately-
 // prior redesign, which always showed all three sections even empty):
 // "Only show the protagonist, antagonists and bystanders sections if a
@@ -435,7 +435,7 @@ function npcSceneGroupsBlock(doc, ui) {
   };
 
   return `
-    ${group('who:protagonists', 'Protagonists', 'a Protagonist', "PCs and close allies — pick from NPCs tagged #character, or drag one in from another group.", protagonists, 'protagonist')}
+    ${group('who:protagonists', 'Protagonists', 'a Protagonist', "PCs and close allies — pick any NPC, or drag one in from another group.", protagonists, 'protagonist')}
     ${group('who:antagonists', 'Antagonists', 'an Antagonist', 'Opposition and complicating NPCs in this scene — or drag one in from another group.', antagonists, 'antagonist')}
     ${group('who:bystanders', 'Bystanders', 'a Bystander', "Observers you've added to this scene — react to events, not directly involved. Drag any Actor here, including a #character NPC, to demote them to a bystander.", bystanders, 'bystander')}`;
 }

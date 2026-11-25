@@ -427,3 +427,34 @@ export function moveSceneActor(campaign, sceneId, fromKind, toKind, npcId) {
   if (!scene[toKey].includes(npcId)) scene[toKey].push(npcId);
   return next;
 }
+
+/** Which Actor group an NPC is in on `scene` (a live scene or an Encounter
+ *  record — both carry the same three id lists), or null. */
+export function sceneActorRole(scene, npcId) {
+  if (!scene || !npcId) return null;
+  for (const [kind, key] of Object.entries(ACTOR_LIST_KEY)) if ((scene[key] || []).includes(npcId)) return kind;
+  return null;
+}
+
+/** The NPCs WHO's "+" pickers offer (direct bug report, 2026-11-25: the
+ *  Protagonist "+" only listed #character NPCs, the Antagonist "+" only the
+ *  rest, and an NPC already in one group could be added to another). Every
+ *  NPC is offered whatever its tags, except one already in ANY of the
+ *  scene's three groups: an NPC is in an Encounter once, under one role
+ *  (dragging its thumbnail is how it changes role). The same list serves
+ *  every group and the header's "Add NPC". */
+export function sceneActorCandidates(npcs, scene) {
+  return (npcs || []).filter((n) => n && n.type === 'npc' && !sceneActorRole(scene, n.id));
+}
+
+/** Adds an NPC to one Actor group, unless it is already in any of the three
+ *  (an NPC is in a scene once, under one role; moveSceneActor changes it). */
+export function placeSceneActor(campaign, sceneId, kind, npcId) {
+  const next = clone(campaign);
+  const scene = (next.scenes || []).find((s) => s.id === sceneId);
+  const key = ACTOR_LIST_KEY[kind];
+  if (!scene || !npcId || !key || sceneActorRole(scene, npcId)) return next;
+  if (!Array.isArray(scene[key])) scene[key] = [];
+  if (!scene[key].includes(npcId)) scene[key].push(npcId);
+  return next;
+}
