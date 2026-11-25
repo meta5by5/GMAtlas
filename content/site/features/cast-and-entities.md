@@ -4,7 +4,7 @@ summary: Every NPC, location, faction, item and creature in one list, each with 
 section: features
 order: 20
 status: published
-updated: 2026-11-24
+updated: 2026-11-25
 ---
 
 **Entities** (☷ in the side navigation) lists everything your campaign knows about: NPCs, Locations, Factions, Assets, Items, Lore, creatures (lifeforms), Encounters and Conflicts. Search it, filter by type or tag, and click any entry to open its record. On a phone, swipe the list to scroll.
@@ -26,6 +26,10 @@ Each record opens as its own tab, so you can keep several open at once. A record
 - type-specific fields (a Location's details, a Faction's profile, and so on);
 - **statblocks**: character sheets or bestiary entries for the game systems the campaign uses. An entity can carry more than one at once;
 - **relationships** to other entities, such as *member of*, *controls*, *allied with* or *rival of*.
+
+The **Overview** opens with the record, beside the entity's picture; once it runs past ten words it moves underneath, full width. Its formatting buttons stay tucked away until you open them with the arrow at the right, next to 🔮 where an oracle fits the field.
+
+**Relationships** is open too, above Configuration. Each one shows the other entity's picture and name: tap the name or picture for a peek, or **▸** to see and edit the relationship's type and comment (and its strength between people and factions, or remove it).
 
 Tap a name chip anywhere in the app to open a small **peek** card with the essentials, without leaving what you're doing.
 
