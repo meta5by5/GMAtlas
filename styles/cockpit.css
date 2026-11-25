@@ -2832,7 +2832,7 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
 }
 .mc-search-overlay[hidden] { display: none; }
 .search-panel {
-  width: min(38rem, 92vw); max-height: 76vh;
+  width: min(38rem, 92vw); max-height: 76vh; max-height: 76dvh;
   background: var(--tier3-bg); border: 1px solid var(--border-strong); border-radius: var(--radius);
   box-shadow: var(--shadow); display: flex; flex-direction: column; overflow: hidden;
 }

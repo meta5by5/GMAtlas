@@ -10,7 +10,7 @@ import { imageSrc, setBlobResolver } from './imageSrc.js';
 import { BUILD } from '../core/buildInfo.js';
 import { CONTEXT_QUESTIONS } from '../core/schema.js';
 import { continueStory, restartStory, applyStoryShift, rollOracle, addNote, setJournalDraft, submitJournalDraft, editNote, patchContext, editContextText, logRoll, generateNpc, deepenNpc, drawSuggestionLenses, suggestNextWithLens, drawSuggestedOracles, drawFactionActivityOracles, drawConsequenceOracles, updateSceneField, rollNpcSceneField, editNpcSceneField, rollLocationSensoryField, editLocationSensoryField, rollLocationFantasyField, editLocationFantasyField, rollWhereDetailField, addContextEntity, removeContextEntity } from '../domain/session.js';
-import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor } from '../domain/scenes.js';
+import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor, placeSceneActor, sceneActorCandidates } from '../domain/scenes.js';
 import { buildStoryOptions, gatherSceneContext, composeNarrativeDraft } from '../domain/copilot.js';
 import { applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved } from '../domain/encounters.js';
 import { listEncounters, composerPrompt, wizardResultTarget, applyWizardResult, npcNameFromOracleText, oracleResultBody, saveComposerEncounter, newComposerEncounter, setComposerEncounterField, addComposerSessionHook, removeComposerSessionHook, addComposerFaction, loadEncounterIntoComposer, encounterFieldOraclePaths, composerEncounterFields, composerSnapshot, composerHoldsAnything } from '../domain/encounters.js';
@@ -6477,8 +6477,8 @@ function onClick(ev) {
     if (!sceneId) return;
     const id = proximityAddNpc.dataset.proximityAddNpc;
     const npc = getEntity(store.get(), id);
-    const isCharacter = npc && (npc.tags || []).includes('character');
-    return store.update((d) => (isCharacter ? addSceneProtagonist(d, sceneId, id) : addSceneAntagonist(d, sceneId, id)));
+    const isCharacter = npc && hasCharacterTag(npc);
+    return store.update((d) => placeSceneActor(d, sceneId, isCharacter ? 'protagonist' : 'antagonist', id));
   }
   const proximityAddLocation = hit('[data-proximity-add-location]');
   if (proximityAddLocation) {
@@ -8554,7 +8554,7 @@ function onChange(ev) {
     if (!npcId) return;
     const sceneId = currentSceneId();
     if (!sceneId) return;
-    return store.update((d) => addSceneBystander(d, sceneId, npcId));
+    return store.update((d) => placeSceneActor(d, sceneId, 'bystander', npcId));
   }
   // Co-Pilot's Site Concept/Adventure Seed draft cards — plain textarea,
   // no re-render needed on edit (the DOM already shows what was typed);
@@ -10376,9 +10376,9 @@ function completeActorEntityDrop(toKind, entityId) {
   if (!entity || entity.type !== 'npc') return;
   const sceneId = currentSceneId();
   if (!sceneId) return;
-  if (toKind === 'protagonist') store.update((d) => addSceneProtagonist(d, sceneId, entityId));
-  else if (toKind === 'antagonist') store.update((d) => addSceneAntagonist(d, sceneId, entityId));
-  else if (toKind === 'bystander') store.update((d) => addSceneBystander(d, sceneId, entityId));
+  // Already in the scene under another role: a no-op (drag the thumbnail
+  // between groups to change role).
+  if (toKind === 'protagonist' || toKind === 'antagonist' || toKind === 'bystander') store.update((d) => placeSceneActor(d, sceneId, toKind, entityId));
 }
 
 // Same shape, WHERE's Location Details — adds a dragged Location entity
@@ -12249,9 +12249,18 @@ function addNpcToSceneRole(d, sceneId, npcId, role, justCreated) {
     next = applyNewNpcRoleStatblock(next, npcId, role, store.get().settings);
     if (role === 'protagonist') next = syncCrewRosterWithParty(next);
   }
-  if (role === 'protagonist') return addSceneProtagonist(next, sceneId, npcId);
-  if (role === 'antagonist') return addSceneAntagonist(next, sceneId, npcId);
-  return addSceneBystander(next, sceneId, npcId);
+  // An NPC already in another group of this scene is never added twice.
+  return placeSceneActor(next, sceneId, role === 'protagonist' || role === 'antagonist' ? role : 'bystander', npcId);
+}
+
+// The Actor lists the open picker should check against: the Encounter record
+// being edited when the picker was opened from one, else the live scene.
+function pickerActorScene(doc) {
+  const scopeId = (entityPicker && entityPicker.encounterScope) || encounterScope;
+  const rec = scopeId ? getEntity(doc, scopeId) : null;
+  if (rec) return rec;
+  const scenes = doc.scenes || [];
+  return scenes[scenes.length - 1] || null;
 }
 
 function commitEntityPickerPick(picker, id) {
@@ -12726,15 +12735,10 @@ function renderEntityPickerOverlay() {
     ];
     emptyMessage = 'No maps yet — create one below.';
   } else if (entityPicker.mode === 'who-add-npc') {
-    // WHO header's "Add NPC" — role-agnostic (no #character filter either
-    // way, since the GM picks the role as a separate step after this),
-    // excluding an NPC already present in ANY of the 3 scene groups
-    // rather than just one.
-    const scenes = doc.scenes || [];
-    const scene = scenes[scenes.length - 1];
-    const excludeIds = scene ? new Set([...(scene.protagonistIds || []), ...(scene.antagonistIds || []), ...(scene.bystanderIds || [])]) : new Set();
-    candidates = listEntities(doc, ['npc']).filter((n) => !excludeIds.has(n.id));
-    emptyMessage = 'No available NPCs — everyone is already in this scene, or create a new one below.';
+    // WHO header's "Add NPC" — every NPC not yet in this Encounter (the GM
+    // picks the role as a separate step after this; sceneActorCandidates).
+    candidates = sceneActorCandidates(listEntities(doc, ['npc']), pickerActorScene(doc));
+    emptyMessage = 'No available NPCs — everyone is already in this Encounter, or create a new one below.';
   } else if (entityPicker.mode === 'party-add-character') {
     // Party panel's header "＋" (direct bug report, same class as WHO's
     // own fix above) — every NPC NOT already tagged #character (i.e. not
@@ -12743,14 +12747,12 @@ function renderEntityPickerOverlay() {
     candidates = listEntities(doc, ['npc']).filter((n) => !hasCharacterTag(n));
     emptyMessage = 'No available NPCs — everyone is already in the Party, or create a new one below.';
   } else {
-    const scenes = doc.scenes || [];
-    const scene = scenes[scenes.length - 1];
-    const listKey = entityPicker.mode === 'protagonist' ? 'protagonistIds' : entityPicker.mode === 'antagonist' ? 'antagonistIds' : 'bystanderIds';
-    const excludeIds = scene ? new Set(scene[listKey] || []) : new Set();
-    candidates = listEntities(doc, ['npc']).filter((n) => !excludeIds.has(n.id));
-    if (entityPicker.mode === 'protagonist') candidates = candidates.filter((n) => (n.tags || []).includes('character'));
-    if (entityPicker.mode === 'antagonist') candidates = candidates.filter((n) => !(n.tags || []).includes('character'));
-    emptyMessage = 'No matching NPCs.';
+    // Protagonists/Antagonists/Bystanders "+" (direct bug report,
+    // 2026-11-25): every NPC whatever its tags — Protagonists used to show
+    // only #character NPCs and Antagonists only the rest — except one
+    // already in any group of this Encounter (it's in once, under one role).
+    candidates = sceneActorCandidates(listEntities(doc, ['npc']), pickerActorScene(doc));
+    emptyMessage = 'No available NPCs — everyone is already in this Encounter, or create a new one below.';
   }
   candidates = candidates
     .filter((n) => !query || (n.name || '').toLowerCase().includes(query))

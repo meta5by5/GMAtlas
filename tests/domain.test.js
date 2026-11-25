@@ -9173,7 +9173,7 @@ test('composeNarrativeDraft (docs/adr/0040 Phase 12f fix, updated for the Site D
 });
 
 // --- docs/adr/0041 Phase 13a/13b: Location Details + scene-scoped NPC state ---
-import { getNpcSceneState, addSceneBystander, removeSceneBystander, addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, moveSceneActor, addSceneLocation, setSceneSystem, NPC_SCENE_FIELD_ORACLE_PATH } from '../src/domain/scenes.js';
+import { getNpcSceneState, addSceneBystander, removeSceneBystander, addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, moveSceneActor, placeSceneActor, sceneActorCandidates, addSceneLocation, setSceneSystem, NPC_SCENE_FIELD_ORACLE_PATH } from '../src/domain/scenes.js';
 import { rollNpcSceneField, editNpcSceneField, rollLocationSensoryField, editLocationSensoryField, rollWhereDetailField, formatFieldRoll } from '../src/domain/session.js';
 
 test('formatFieldRoll names the table, and the NPC or Location when there is one', () => {
@@ -9291,6 +9291,33 @@ test('moveSceneActor drags a thumbnail from one Actor group to another in one pa
 
   const unchanged = moveSceneActor(camp, 'not-a-real-scene', 'bystander', 'antagonist', aliceId);
   assert.deepEqual(unchanged.scenes[0].bystanderIds, [aliceId], 'no-op on an unknown scene id');
+});
+
+test('sceneActorCandidates offers every NPC not yet in the scene whatever its tags; placeSceneActor never adds an NPC under a second role', () => {
+  let camp = defaultCampaign();
+  let pcId; ({ campaign: camp, id: pcId } = createEntity(camp, { type: 'npc', name: 'Pilot' }));
+  camp = addEntityTag(camp, pcId, 'Character');
+  let foeId; ({ campaign: camp, id: foeId } = createEntity(camp, { type: 'npc', name: 'Raider' }));
+  let locId; ({ campaign: camp, id: locId } = createEntity(camp, { type: 'location', name: 'Dock' }));
+  const tables = tablesWithOverrides(camp.oracles?.overrides, camp.settings?.genrePack);
+  const scene = generateScene(camp, tables, makeRng(5));
+  scene.protagonistIds = []; scene.antagonistIds = []; scene.bystanderIds = [];
+  camp.scenes = [scene];
+  const all = camp.entities.items;
+  const ids = () => sceneActorCandidates(all, camp.scenes[0]).map((n) => n.id).sort();
+
+  assert.deepEqual(ids(), [pcId, foeId].sort(), 'a #character NPC and an untagged NPC are both offered');
+  assert.ok(!ids().includes(locId), 'only NPCs');
+
+  camp = placeSceneActor(camp, scene.id, 'antagonist', foeId);
+  assert.deepEqual(ids(), [pcId], 'an NPC in any group is left out of every group\'s list');
+
+  camp = placeSceneActor(camp, scene.id, 'bystander', foeId);
+  assert.deepEqual(camp.scenes[0].bystanderIds, [], 'not added under a second role');
+  assert.deepEqual(camp.scenes[0].antagonistIds, [foeId], 'stays where it was');
+  camp = placeSceneActor(camp, scene.id, 'protagonist', pcId);
+  assert.deepEqual(camp.scenes[0].protagonistIds, [pcId]);
+  assert.deepEqual(ids(), [], 'everyone is in the scene');
 });
 
 test('addSceneLocation enforces ONE entity of each tag-type — a second #district replaces the first, an unrelated #site tag coexists, and an untagged pick never displaces anything', () => {
