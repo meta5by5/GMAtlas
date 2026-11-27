@@ -87,6 +87,21 @@ on the Story card (the Advisor's Continue Story, a scene rolled from the
 oracles), or the first NPC picked for WHO when there is none. It is
 stamped with the act or step current then. Saving an Encounter in the
 Composer records the scene being played (`sceneId`) and the act or step.
+Scenes are their own records (`campaign.scenes`), so clearing the Journal
+or the Encounters leaves them; the Timeline's edit mode is where they are
+deleted.
+
+**Everything on the Timeline is editable** (`domain/timelineEdit.js`).
+✎ Edit switches the Timeline to edit mode, where every entry renames in
+place, moves (⠿ dragged onto a turn, step, act or scene, or its Move to…
+list) and deletes. A move rewrites the record the tree is drawn from: a
+scene's `storyRef` (its Encounters follow), an Encounter's `sceneId` or
+`storyRef`, a logged step's journal `storyRef` (what was played at it
+follows). Something filed in a turn with no step sits before the turn's
+first step. Deleting a scene keeps its Encounters where it was and
+renumbers the scenes; deleting an act or a Campaign Turn moves its play to
+the one before it. Renumbering the turn being played moves the workflow's
+counter with it, and the store wrapper starts no new record for that.
 
 ## Consequences
 
