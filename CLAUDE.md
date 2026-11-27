@@ -149,6 +149,9 @@ src/
                    factionKnowledge.js (who knows what), factionPools.js
                    (resource pools), factionAnalytics.js; trade.js/missions.js/
                    enhancements.js/expeditions.js are economy & jobs;
+                   storyStructure.js is how the story is told (Acts and Scenes, or
+                   Campaign Turns and Turn Steps) and ties play to it
+                   (design/adr/story-structure.md);
                    documents.js/guide.js/mechanicsIndex.js/toc.js/worldbuilding.js/
                    hostileLocations.js are content & reference; party.js/colony.js/
                    gallery.js/battlemaps.js round out the rest; encounters.js

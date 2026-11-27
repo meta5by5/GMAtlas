@@ -45,6 +45,11 @@ import { WORLD_FLAG_VALUES, WORLD_FLAG_VALUE_LABEL } from '../../domain/worldFla
 import { composeNarrativeDraft } from '../../domain/copilot.js';
 import { getNpcSceneState } from '../../domain/scenes.js';
 import { getCurrentTurnStep } from '../../domain/turnSteps.js';
+import {
+  storyMode, activeTurnWorkflows, currentAct, listActs, actGuidance, nextActTemplate, storyTimeline,
+  encountersAtStep, upcomingTurnSteps, campaignTurnFor, firstLine,
+} from '../../domain/storyStructure.js';
+import { STORY_STRUCTURE_CHOICES } from '../../data/storyStructures.js';
 import { isGameSystemActivated, isTurnStepSystemActive, providerLabel } from '../../data/rulesConstitution.js';
 import { listPartyTrackersForRuleset } from '../../domain/party.js';
 import { TURN_STEP_ORACLE_LINKS, TURN_STEP_LOCATION_STEPS } from '../../data/turnStepWorkflowMeta.js';
@@ -1038,6 +1043,7 @@ export function composerBodyHtml(doc, ui) {
 
 export function navigatorBodyHtml(doc, ui) {
   return `
+    ${navigatorStoryCard(doc, ui)}
     ${narrativeComposerBlock(doc, ui)}
     ${navigatorWorkflowBlock(doc, ui)}
     ${navigatorFactionsCard(doc, ui)}
@@ -1148,6 +1154,71 @@ function helpfulOraclesHtml(doc, stepId) {
     </div>`;
 }
 
+// The Navigator's Story card (design/adr/story-structure.md): how this
+// campaign's story is told, where it is now and what comes next. Acts and
+// Scenes for a game without a turn workflow (the Opening, then a three-act
+// template with each act's purpose and guiding questions); Campaign Turns
+// and Turn Steps for 5PFH, Five Leagues and Planetfall, whose workflow card
+// below carries the detail.
+function navigatorStoryCard(doc, ui) {
+  const mode = storyMode(doc);
+  const choice = (doc.settings && doc.settings.storyStructure) || 'auto';
+  const helpKey = 'nav:story';
+  const select = `<select data-story-mode aria-label="Story structure" title="How this campaign's story is told">${STORY_STRUCTURE_CHOICES.map((c) => `<option value="${c.id}" ${c.id === choice ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select>`;
+  const guideLink = '<a class="link-btn small" href="#/help/campaign-design" title="Campaign structure, three acts and other table techniques">📖 Campaign design guide</a>';
+  let body;
+  if (mode === 'turns') {
+    const w = activeTurnWorkflows(doc)[0];
+    const cur = getCurrentTurnStep(doc, w.slot);
+    body = `<div class="story-now"><b>${esc(w.turnLabel)} ${esc(String(campaignTurnFor(doc, w.slot)))}</b> · ${esc(w.label)} ${esc(w.stepLabel)} ${esc(cur.group.label)} ${cur.index + 1}/${cur.total}: ${esc(firstLine(cur.step.text))}</div>
+      <p class="dim small">This game tells its story in Campaign Turns and Turn Steps, so they stand in for Acts and Scenes. Every Encounter you save is tied to the step it's played at, and the Timeline shows each turn step by step.</p>`;
+  } else {
+    const act = currentAct(doc);
+    const g = actGuidance(act);
+    const tl = storyTimeline(doc, { mode: 'acts' });
+    const here = tl.find((x) => (act ? x.act && x.act.id === act.id : x.kind === 'opening'));
+    const scenes = here ? here.items.filter((i) => i.kind === 'scene').length : 0;
+    const encs = here ? here.items.reduce((n, i) => n + (i.kind === 'encounter' ? 1 : (i.encounters || []).length), 0) : 0;
+    const next = nextActTemplate(doc);
+    const nextNumber = listActs(doc).length + 1;
+    body = `
+      ${act
+        ? `<div class="story-act-head"><span class="story-act-num">Act ${act.number}</span>
+            <input class="story-act-title" data-story-act-field="${esc(act.id)}::title" value="${esc(act.title)}" aria-label="Act title"></div>
+           <textarea class="story-act-purpose" rows="3" data-story-act-field="${esc(act.id)}::purpose" aria-label="What this act is for">${esc(act.purpose)}</textarea>`
+        : `<div class="story-now"><b>${esc(g.title)} (in media res)</b></div><p class="small">${esc(g.purpose)}</p>`}
+      <ul class="story-questions small">${g.questions.map((q) => `<li>${esc(q)}</li>`).join('')}</ul>
+      ${g.beats && g.beats.length ? `<div class="dim small">Beats: ${g.beats.map(esc).join(' · ')}</div>` : ''}
+      <div class="dim small">${act ? 'In this act' : 'So far'}: ${scenes} scene${scenes === 1 ? '' : 's'}, ${encs} encounter${encs === 1 ? '' : 's'}.</div>
+      <div class="story-next">
+        <button type="button" class="btn sm" data-story-start-act title="${esc(next.purpose)}">▶ Start Act ${nextNumber}: ${esc(next.title)}</button>
+        <span class="dim small">Up next: ${esc(firstLine(next.purpose))}</span>
+      </div>`;
+  }
+  return `<div class="threads story-card">
+    <div class="threads-head"><h3>Story</h3>${select}${helpToggle(helpKey)}</div>
+    ${wsHelpBody(helpKey, "How this campaign's story is told. Games with a turn workflow (5PFH, Five Leagues, Planetfall) use their Campaign Turns and Turn Steps; every other game uses Acts and Scenes, starting with an Opening played in media res. New scenes and Encounters are tied to the act or step being played, and the Timeline is grouped the same way, so it reads as the story so far.", ui)}
+    ${body}
+    <div class="story-guide-link">${guideLink}</div>
+  </div>`;
+}
+
+// The step card's link between play and the step: Encounters played at
+// this step, a new one for it, and the steps coming up.
+function workflowStoryHtml(doc, def, current, turnValue) {
+  const main = storyMode(doc) === 'turns' && (activeTurnWorkflows(doc)[0] || {}).slot === def.slot;
+  const here = main ? encountersAtStep(doc, { slot: def.slot, turn: Number(turnValue) || 0, stepId: current.step.id }) : [];
+  const up = upcomingTurnSteps(doc, def.slot, 3);
+  return `
+    ${main ? `<div class="workflow-encounters">
+      <div class="field-label-static small">Encounters at this step</div>
+      ${here.length ? `<div class="entity-chips">${here.map((e) => `<button type="button" class="entity-chip" data-open-entity="${esc(e.id)}">◆ ${esc(e.name || 'Unnamed')}</button>`).join('')}</div>` : '<span class="dim small">None yet.</span>'}
+      <button type="button" class="btn ghost sm" data-story-new-encounter title="Starts a new Encounter in the Composer; saved, it is tied to this step">＋ New Encounter for this step</button>
+    </div>` : ''}
+    ${up.length ? `<div class="workflow-upcoming"><div class="field-label-static small">Up next</div>
+      <ol class="small">${up.map((s) => `<li><b>${esc(s.groupLabel)} ${s.index + 1}/${s.total}</b> ${esc(s.text)}</li>`).join('')}</ol></div>` : '<div class="dim small">Last step of this Campaign Turn: ▸ starts the next turn.</div>'}`;
+}
+
 function navigatorWorkflowStepCard(doc, ui, def) {
   const current = getCurrentTurnStep(doc, def.slot);
   if (!isTurnStepSystemActive(doc, def.system) || !current) return '';
@@ -1198,6 +1269,7 @@ function navigatorWorkflowStepCard(doc, ui, def) {
         <div class="turn-step-text-body">${buildMentionEditorHTML(doc, current.step.text)}</div>
         ${oracleBtn}
       </div>
+      ${workflowStoryHtml(doc, def, current, turnValue)}
       ${helpfulOraclesHtml(doc, stepId)}
       ${isFactionTurnStep(current.step) && factionSettings(doc).trigger.kind === 'auto' && listEntities(doc, ['faction']).length ? `<div class="fx-nav-step">${factionSettings(doc).frozen ? '<span class="dim small">❄ All factions are frozen (Settings › Factions).</span>' : previewRun(doc) ? '<button type="button" class="btn primary sm" data-fx-open-turn>▶ Open turn preview</button>' : '<button type="button" class="btn primary sm" data-fx-turn-start>▶ Run Faction Turn</button>'} <span class="dim small">The other powers move at this step.</span></div>` : ''}
       ${ENEMY_STEPS.includes(stepId) ? enemyProjectHtml(doc) : ''}
@@ -1228,10 +1300,13 @@ function navigatorWorkflowBlock(doc, ui) {
   const cards = activeDefs.map((def) => {
     const cardHtml = navigatorWorkflowStepCard(doc, ui, def);
     if (!showHeaders) return cardHtml;
-    const key = `workflow:${def.system}`;
     // Default COLLAPSED when 2+ workflows are showing — inverted-Set read,
-    // same shape collapsibleThumbGroup's own defaultCollapsed option uses.
-    const collapsed = !collapsedSet.has(key);
+    // same shape collapsibleThumbGroup's own defaultCollapsed option uses —
+    // except the main workflow, the one the story is told in (story-
+    // structure.md), which starts open (its own key, a plain read).
+    const main = storyMode(doc) === 'turns' && (activeTurnWorkflows(doc)[0] || {}).slot === def.slot;
+    const key = main ? `workflow-main:${def.system}` : `workflow:${def.system}`;
+    const collapsed = main ? collapsedSet.has(key) : !collapsedSet.has(key);
     return `<div class="workspace-mini-section workflow-group">
       <button type="button" class="field-label-static actor-group-toggle" data-actor-group-toggle="${esc(key)}">${collapsed ? '▸' : '▾'} ${esc(providerLabel(def.system))}</button>
       ${collapsed ? '' : cardHtml}

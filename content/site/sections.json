@@ -1,5 +1,6 @@
 [
   { "id": "start", "label": "Getting started", "summary": "What GMAtlas is, and how to run it." },
+  { "id": "campaign", "label": "Running a campaign", "summary": "Designing a campaign and telling its story: structure, acts, turns and table techniques." },
   { "id": "features", "label": "Feature guides", "summary": "How to use every part of the app, panel by panel." },
   { "id": "faq", "label": "FAQ", "summary": "Short answers to the questions people ask most." },
   { "id": "membership", "label": "Membership", "summary": "What's free, what a membership adds, and how billing works." },

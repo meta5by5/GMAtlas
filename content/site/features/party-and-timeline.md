@@ -26,11 +26,12 @@ Steps named **Faction Events** or **Faction Turn** offer **▶ Run Faction Turn*
 
 ## Timeline
 
-**Timeline** (⏳) is the campaign's shape at a glance, oldest first:
+**Timeline** (⏳) is the story so far, oldest first, grouped the way your campaign tells it (the Navigator's **Story** card picks the structure):
 
-- **Encounters**, branching off the scene they came from;
-- **campaign steps**: each scene, and each change of Campaign Turn;
-- **turn steps** you've started.
+- **Acts and Scenes**: the **Opening** (anything played in media res, before Act 1), then each act with its purpose, its scenes, and the Encounters played in them.
+- **Campaign Turns and Turn Steps** (Five Parsecs, Five Leagues, Planetfall): each Campaign Turn, then each step you logged, with the Encounters and scenes played at that step under it. A step an Encounter was played at but never logged still shows, marked *not logged*.
+
+It holds Encounters, scenes, changes of Campaign Turn and the turn steps you've started. Older records with no act or step are placed by when they happened.
 
 Everything else (notes, rolls, oracle results, faction events) goes to the Journal as usual. Filter the Timeline by kind, or to the items that involve one faction, place, conflict or person.
 

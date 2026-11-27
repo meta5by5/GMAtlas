@@ -103,6 +103,11 @@ export function defaultCampaign(now = new Date().toISOString()) {
 
     entities: { items: [], activeId: null, history: [] },
     scenes: [],          // was sceneLog
+    // The story's Acts (domain/storyStructure.js, design/adr/story-
+    // structure.md). Additive: a document without it has no acts yet.
+    // settings.storyStructure ('auto' when absent) picks Acts and Scenes or
+    // Campaign Turns and Turn Steps.
+    story: { acts: [] },
     journal: [],
     // The Journal compose box's unsent text — kept in the document so it
     // survives a closed window (domain/session.js's setJournalDraft).

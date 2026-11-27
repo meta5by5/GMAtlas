@@ -26,6 +26,7 @@ export const CAMPAIGN_SYNC_POLICY = {
   context: 'gm',
   entities: 'gm',
   scenes: 'gm',
+  story: 'gm', // the story's Acts (domain/storyStructure.js)
   journal: 'gm',
   journalDraft: 'local',
   timeline: 'gm',
