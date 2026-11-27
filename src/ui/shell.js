@@ -10,11 +10,11 @@ import { imageSrc, setBlobResolver } from './imageSrc.js';
 import { BUILD } from '../core/buildInfo.js';
 import { CONTEXT_QUESTIONS } from '../core/schema.js';
 import { continueStory, restartStory, applyStoryShift, rollOracle, addNote, setJournalDraft, submitJournalDraft, editNote, patchContext, editContextText, logRoll, generateNpc, deepenNpc, drawSuggestionLenses, suggestNextWithLens, drawSuggestedOracles, drawFactionActivityOracles, drawConsequenceOracles, updateSceneField, rollNpcSceneField, editNpcSceneField, rollLocationSensoryField, editLocationSensoryField, rollLocationFantasyField, editLocationFantasyField, rollWhereDetailField, addContextEntity, removeContextEntity } from '../domain/session.js';
-import { storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure } from '../domain/storyStructure.js';
+import { storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure, firstLine } from '../domain/storyStructure.js';
 import { moveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber } from '../domain/timelineEdit.js';
 import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor, placeSceneActor, sceneActorCandidates } from '../domain/scenes.js';
 import { buildStoryOptions, gatherSceneContext, composeNarrativeDraft } from '../domain/copilot.js';
-import { applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved } from '../domain/encounters.js';
+import { applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved, startStepEncounter } from '../domain/encounters.js';
 import { listEncounters, composerPrompt, wizardResultTarget, applyWizardResult, npcNameFromOracleText, oracleResultBody, saveComposerEncounter, newComposerEncounter, setComposerEncounterField, addComposerSessionHook, removeComposerSessionHook, addComposerFaction, loadEncounterIntoComposer, encounterFieldOraclePaths, composerEncounterFields, composerSnapshot, composerHoldsAnything } from '../domain/encounters.js';
 import { renameEntityEverywhere, setEntityAliases, setEntityVisibility, setPlaceKind } from '../domain/wiki.js';
 import { isRedLinkSpan } from './drawers/wiki.js';
@@ -2646,11 +2646,30 @@ function onClick(ev) {
   }
   const storyNewEnc = hit('[data-story-new-encounter]');
   if (storyNewEnc) {
+    // Creates the Encounter record now, tied to this step (the store wrapper
+    // stamps it), and makes it the current Encounter (direct request,
+    // 2026-11-27). It goes under the scene being played only when that
+    // scene is at this same step; otherwise it hangs off the step.
+    blurActiveField();
+    const d0 = store.get();
+    if (composerHoldsUnsaved(d0)
+      && !window.confirm('Start a new Encounter for this step? This replaces the unsaved Encounter Composer. Save it first (💾) if you want to keep it.')) return;
     storyEncounterSlot = storyNewEnc.dataset.storyNewEncounter || '';
-    store.update((d) => newComposerEncounter(d));
+    const ref = storyRefNow(d0, { slot: storyEncounterSlot });
+    const cur = ref.kind === 'turn' ? getCurrentTurnStep(d0, ref.slot) : null;
+    const stepName = cur ? (firstLine(cur.step.text) || `${cur.group.label || 'Step'} ${cur.index + 1}`) : '';
+    const name = stepName ? `Turn ${ref.turn}: ${stepName}` : 'New Encounter';
+    const scene = (d0.scenes || []).at(-1);
+    const sr = scene && scene.storyRef;
+    const sameStep = !!sr && ref.kind === 'turn' && sr.kind === 'turn' && sr.slot === ref.slot && sr.stepId === ref.stepId && Number(sr.turn) === Number(ref.turn);
+    let made = null;
+    store.update((d) => { const r = startStepEncounter(d, { name, sceneId: sameStep ? scene.id : null }); made = r.id; return r.campaign; });
+    storyEncounterSlot = '';
+    if (!made || !getEntity(store.get(), made)) return toast('The Encounter could not be created');
+    showComposerTab('who');
     if (isCompactTab()) activeDrawer = 'composer';
     render();
-    return toast('New Encounter: save it (💾) and it is tied to this turn step');
+    return toast(`Encounter created for this step: ${name}. The Composer is editing it.`);
   }
   if (hit('[data-composer-new-encounter]')) {
     store.update((d) => newComposerEncounter(d));

@@ -15920,6 +15920,24 @@ test('timeline edit: renaming, renumbering and deleting turns and acts', () => {
   assert.ok(SS.storyTimeline(filed, { mode: 'acts' }).find((g) => g.act && g.act.id === act1.id).items.some((i) => i.id === 'jx'));
 });
 
+test('startStepEncounter: makes a named Encounter record at once, current in the Composer, and keeps its scene when edited later', async () => {
+  const EN = await import('../src/domain/encounters.js');
+  let c = defaultCampaign();
+  c.scenes = [{ id: 'sc1', number: 1, createdAt: '2026-01-01', protagonistIds: [], antagonistIds: [], bystanderIds: [], assetIds: [], locationIds: [], npcStates: {} }];
+  const { campaign: out, id } = EN.startStepEncounter(c, { name: 'Turn 2: Upkeep', sceneId: null });
+  const rec = getEntity(out, id);
+  assert.equal(rec.type, 'conflict');
+  assert.equal(rec.name, 'Turn 2: Upkeep');
+  assert.equal(rec.sceneId, null, 'not under the scene: hangs off the step');
+  assert.equal(EN.composerEncounterFields(out).id, id, 'the Composer edits it');
+  // Editing it in the Composer (whose scene is sc1) keeps it off that scene.
+  const edited = EN.saveComposerEncounter(EN.setComposerEncounterField(out, 'objective', 'Pay the crew')).campaign;
+  assert.equal(getEntity(edited, id).sceneId, null, 'keeps the place it was made');
+  const under = EN.startStepEncounter(c, { name: 'x', sceneId: 'sc1' });
+  assert.equal(getEntity(under.campaign, under.id).sceneId, 'sc1');
+  assert.equal(getEntity(under.campaign, under.id).sceneNumber, 1);
+});
+
 test('story: upcomingTurnSteps lists the steps after the current one, following branches', () => {
   const c = campaignWithTurnStepList(fixtureGroups(), { slot: 'starship' });
   const up = SS.upcomingTurnSteps(c, 'starship', 3);

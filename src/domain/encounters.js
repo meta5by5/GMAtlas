@@ -211,9 +211,12 @@ export function saveComposerEncounter(campaign, { name } = {}) {
     id = made.id;
   }
   const ids = (list) => list.map((e) => e.id);
+  // A record keeps the scene it was made in (or none, made at a turn step
+  // with no scene there) when it is edited later from another scene.
+  const keepScene = !!editing && Object.prototype.hasOwnProperty.call(editing, 'sceneId');
   const patch = {
-    sceneId: snap.sceneId,
-    sceneNumber: snap.sceneNumber,
+    sceneId: keepScene ? editing.sceneId : snap.sceneId,
+    sceneNumber: keepScene ? editing.sceneNumber : snap.sceneNumber,
     locationId: snap.locations[0] ? snap.locations[0].id : '',
     protagonistIds: ids(snap.protagonists),
     antagonistIds: ids(snap.antagonists),
@@ -249,6 +252,21 @@ export function saveComposerEncounter(campaign, { name } = {}) {
   for (const fid of patch.factionIds) if (!have.has(fid)) next = addRelationship(next, id, fid, 'involves', 'involves');
   next = patchEncounter(next, { id, name: getEntity(next, id).name || '' });
   return { campaign: next, id, created: !editing };
+}
+
+/** "＋ New Encounter for this step" (direct request, 2026-11-27): makes a
+ *  new, named Encounter record at once from what the Composer holds and
+ *  makes it the current Encounter, so the Composer edits it from then on.
+ *  `sceneId` is the scene it belongs to, or null to hang it off the turn
+ *  step directly (the store wrapper stamps it with the step). Returns
+ *  {campaign, id}. */
+export function startStepEncounter(campaign, { name, sceneId = null } = {}) {
+  const made = createEntity(newComposerEncounter(campaign), { type: 'conflict', name: text(name) || 'New Encounter' });
+  let next = patchEncounter(made.campaign, { id: made.id, name: getEntity(made.campaign, made.id).name, status: 'active' });
+  const scene = sceneId ? (next.scenes || []).find((s) => s.id === sceneId) : null;
+  next = updateEntity(next, made.id, { sceneId: scene ? scene.id : null, sceneNumber: scene ? scene.number : null });
+  next = saveComposerEncounter(next).campaign;
+  return { campaign: next, id: made.id };
 }
 
 /** Always makes a NEW Encounter from what the Composer holds. */

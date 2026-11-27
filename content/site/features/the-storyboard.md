@@ -38,6 +38,8 @@ Below that, **Scene being played** names the current scene and where it belongs.
 
 With Five Parsecs and Planetfall both on, the Starship and Colony workflows are equally available. Both cards are open, and each has its own **＋ New Encounter for this step**. Starship is the default when you save an Encounter any other way.
 
+**＋ New Encounter for this step** creates the Encounter straight away: it's added to Entities, named for the turn and step (rename it any time), tied to that step, and opened in the Composer, so what you add from then on is saved to it. If the scene being played is at the same step, the Encounter goes under that scene; otherwise it sits directly under the step on the Timeline.
+
 Every scene and Encounter you make is tied to the act or step being played, so the Timeline reads as the story. The card's picker changes the structure, and the **📖 Campaign design guide** link opens [Campaign design](#/help/campaign-design).
 
 Below the Story card, the Navigator holds the scene summary and the campaign's workflow: the turn steps your game system uses between sessions, with the current step highlighted. When factions are part of your campaign, a **Factions** card shows what they're likely to do next and offers **▶ Run Faction Turn** at the steps where they move.
