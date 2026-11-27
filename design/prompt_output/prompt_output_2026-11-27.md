@@ -33,4 +33,39 @@ How are Scenes created and added to the timeline and how do you edit or delete t
 
 #### Response
 
-Deployed to dev. Now confirming the live bundle and refreshing the prompt log on main.
+You can now delete those two scenes. The Timeline has an edit mode (**✎ Edit**) where every entry can be renamed, moved or deleted. It's live on dev as v0.132.0 and committed on main and server; nothing is pushed.
+
+**Why the scenes stayed:** they weren't old architecture left behind. A scene is a record of its own, kept separately from the Journal and the Encounters, and until now nothing in the app could delete one. So clearing the Journal and the Encounters left them in place.
+
+**How scenes are created and linked:**
+- **Creating one:** a new scene starts when you press **▶ New scene** on the Navigator's Story card, or **Continue Story** in the Advisor. It also starts when you pick the first person for WHO with no scene yet.
+- **Where it belongs:** the new scene is filed under the act or turn step being played at that moment.
+- **Encounters:** an Encounter saved while a scene is being played goes under that scene, at the same act or step.
+- **Where acts are managed:** acts are started and renamed on the Navigator's Story card. Until now the only place to remove a scene was restarting the whole story.
+
+**Edit mode:** press **✎ Edit** above the Timeline, and **✓ Done** when you're finished.
+- **Rename:** scenes, Encounters, act titles and logged turn steps rename in place. A Campaign Turn's number is editable too, and changing the turn you're on also changes the turn counter.
+- **Move:**
+  - **How:** drag an entry's **⠿** onto a turn, a step, an act or a scene. Each entry also has a **Move to…** list, which is the way to move things on a phone.
+  - **What comes with it:** whatever is under the entry moves with it. A scene takes its Encounters, and a turn step takes what was played at it.
+  - **Onto a scene:** an Encounter dropped on a scene goes under it.
+- **Delete (✕, with a confirmation):**
+  - A deleted scene's Encounters stay where the scene was, and the remaining scenes are renumbered.
+  - A deleted act or Campaign Turn hands its contents to the one before it.
+  - If you delete the latest scene, the Composer goes back to the scene before it.
+- **What changes:** moves and deletes change the saved records themselves, so the Navigator and everything else see the new arrangement.
+
+Things to know:
+- **Formatting:** editing a turn step's text saves it as plain text, so any formatting in that Journal entry is lost once you edit it.
+- **Not editable here:** steps that were never logged (shown in italics) and turn changes made before turn records existed can't be renamed or moved. They are drawn from other records rather than stored as their own. A logged turn change can still be deleted.
+- **Fixed while testing:** a scene moved to a step that was logged later used to land under a duplicate "not logged" copy of that step. It now goes under the real step.
+
+All tests pass: 996 on main, and 1007 plus the 43 server tests on server. A new simulated-browser check covers renaming, moving with **Move to…**, dragging, and deleting two scenes and an Encounter, and the older Timeline checks still pass. Drag-and-drop was only simulated, so it hasn't been tried with a real mouse.
+
+### 3. Prompt (16:49)
+
+On Navigator for Encounters at this step... "＋ New Encounter for this step" the alert says it is created, but does not activate and no entry for Encounter is added to Entities. This should create the Encounter, map it to the Turn Step (Scene) and activate the editor
+
+#### Response
+
+Deployed and confirmed live on dev. Last step: refreshing the prompt log on main.
