@@ -187,7 +187,13 @@ export function stampNewStoryItems(before, after, ref, { at } = {}) {
   if (!changedTurns.length && !newScenes.length && !newEnc.length && !newSteps.length) return after;
   const next = clone(after);
   const now = at || new Date().toISOString();
-  for (const w of changedTurns) pushTurnRecord(next, w.slot, campaignTurnFor(next, w.slot), now);
+  // A counter moved to the number its latest record already has (the
+  // Timeline's edit mode renumbering the turn being played) starts nothing.
+  for (const w of changedTurns) {
+    const n = campaignTurnFor(next, w.slot);
+    const latest = currentTurnRecord(next, w.slot);
+    if (!latest || latest.number !== n) pushTurnRecord(next, w.slot, n, now);
+  }
   if (!newScenes.length && !newEnc.length && !newSteps.length) return next;
   if (ref.kind === 'turn') {
     const recs = listTurnRecords(next, ref.slot);
@@ -287,8 +293,10 @@ function actsTimeline(campaign, items, refOf) {
     return g;
   };
   for (const it of items) {
-    if (it.kind === 'campaign-turn' || it.kind === 'turn-step') { byTime(it.at).items.push(it); continue; }
     const ref = refOf(it);
+    // A turn step or turn change goes by time, unless the GM filed it in an
+    // act (the Timeline's edit mode).
+    if ((it.kind === 'campaign-turn' || it.kind === 'turn-step') && !(ref && ref.kind === 'act')) { byTime(it.at).items.push(it); continue; }
     const g = ref && ref.kind === 'act' ? (ref.actId ? byActId.get(ref.actId) : groups[0]) : null;
     (g || byTime(it.at)).items.push(it);
   }
@@ -334,14 +342,23 @@ function turnsTimeline(campaign, items, refOf, slot) {
     return nodes.find((x) => x.id === `legacy:turn:${n}`) || makeNode(`legacy:turn:${n}`, n, '', false);
   };
   const changeIds = new Set(changes.map((c) => c.it.id));
+  // Logged steps first, so play filed at a step logged after it (moved
+  // there in edit mode) finds it.
   for (const it of items) {
-    if (changeIds.has(it.id)) continue; // a change IS its node
+    if (it.kind !== 'turn-step' || changeIds.has(it.id)) continue;
+    const ref = refOf(it);
+    nodeFor(it, ref).steps.push({ item: it, ref, encounters: [] });
+  }
+  for (const it of items) {
+    if (changeIds.has(it.id) || it.kind === 'turn-step') continue; // a change IS its node
     const ref = refOf(it);
     const g = nodeFor(it, ref);
-    if (it.kind === 'turn-step') { g.steps.push({ item: it, ref, encounters: [] }); continue; }
     // Played at a step: the logged step it was stamped with, else the
     // latest step logged before it in the same turn.
     let step = null;
+    // Filed in a turn with no step (the Timeline's edit mode): before the
+    // turn's first step.
+    if (ref && ref.kind === 'turn' && ref.turnId && !ref.stepId && g.id === ref.turnId) { g.lead.push(it); continue; }
     if (ref && ref.kind === 'turn' && ref.stepId) {
       step = [...g.steps].reverse().find((s) => s.ref && s.ref.stepId === ref.stepId) || null;
       // Stamped with a step that was never logged: show that step anyway.

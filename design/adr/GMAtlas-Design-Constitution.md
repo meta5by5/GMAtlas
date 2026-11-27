@@ -231,7 +231,9 @@ The main modules by area (54 files in `src/domain/`):
   ("Previously on..."), `storyStructure.js` (how the story is told: Acts
   and Scenes, or Campaign Turns and Turn Steps; stamps new scenes,
   Encounters and logged turn steps with the act or step being played, and
-  groups the Timeline by it — design/adr/story-structure.md).
+  groups the Timeline by it) and `timelineEdit.js` (the Timeline's edit
+  mode: rename, move and delete every entry, rewriting its records) —
+  design/adr/story-structure.md.
 - **Oracle engine**: `oracles.js` — nested-table rolling, campaign-layered
   content overrides, per-table tags with a locked-tag guarantee, the
   grouped/filterable tree the Oracle drawer renders.

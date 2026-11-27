@@ -11,6 +11,7 @@ import { BUILD } from '../core/buildInfo.js';
 import { CONTEXT_QUESTIONS } from '../core/schema.js';
 import { continueStory, restartStory, applyStoryShift, rollOracle, addNote, setJournalDraft, submitJournalDraft, editNote, patchContext, editContextText, logRoll, generateNpc, deepenNpc, drawSuggestionLenses, suggestNextWithLens, drawSuggestedOracles, drawFactionActivityOracles, drawConsequenceOracles, updateSceneField, rollNpcSceneField, editNpcSceneField, rollLocationSensoryField, editLocationSensoryField, rollLocationFantasyField, editLocationFantasyField, rollWhereDetailField, addContextEntity, removeContextEntity } from '../domain/session.js';
 import { storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure } from '../domain/storyStructure.js';
+import { moveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber } from '../domain/timelineEdit.js';
 import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor, placeSceneActor, sceneActorCandidates } from '../domain/scenes.js';
 import { buildStoryOptions, gatherSceneContext, composeNarrativeDraft } from '../domain/copilot.js';
 import { applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved } from '../domain/encounters.js';
@@ -1877,6 +1878,8 @@ let encounterStoreHooked = false;
 let storyEncounterSlot = '';
 // Timeline nodes the GM has collapsed (data-tl-toggle keys), this session.
 let timelineCollapsed = new Set();
+// The Timeline's edit mode (rename, move, delete), this session.
+let timelineEditing = false;
 function hookEncounterStore() {
   if (encounterStoreHooked) return;
   encounterStoreHooked = true;
@@ -2612,6 +2615,26 @@ function onClick(ev) {
     blurActiveField();
     store.update((d) => startAct(d));
     return toast('New act started: scenes and Encounters from now on belong to it');
+  }
+  if (hit('[data-tl-edit]')) {
+    blurActiveField();
+    timelineEditing = !timelineEditing;
+    return renderDrawerBody();
+  }
+  const tlDelete = hit('[data-tl-delete]');
+  if (tlDelete) {
+    const [kind, id] = tlDelete.dataset.tlDelete.split('::');
+    const ask = {
+      scene: 'Delete this scene? Its Encounters stay, where the scene was. If it is the latest scene, the Composer goes back to the one before it.',
+      encounter: 'Delete this Encounter and its record?',
+      'turn-step': 'Delete this logged turn step from the Journal? What was played at it stays in its turn.',
+      'campaign-turn': 'Delete this Campaign Turn change from the Journal?',
+      act: 'Delete this act? What was played in it moves to the act before it (or the Opening).',
+      turn: 'Delete this Campaign Turn? What was played in it moves to the turn before it.',
+    }[kind];
+    if (!ask || !window.confirm(ask)) return;
+    store.update((d) => deleteStoryItem(d, kind, id));
+    return toast('Deleted from the Timeline');
   }
   const tlToggle = hit('[data-tl-toggle]');
   if (tlToggle) {
@@ -8476,6 +8499,24 @@ function onChange(ev) {
   const fxSetting = t.closest('[data-fx-setting]');
   if (fxSetting) return store.update((d) => setFactionSetting(d, fxSetting.dataset.fxSetting, t.type === 'checkbox' ? t.checked : t.value));
   if (t.closest('[data-tl-entity]')) { timelineEntityId = t.value; return renderDrawerBody(); }
+  // The Timeline's edit mode.
+  const tlRename = t.closest('[data-tl-rename]');
+  if (tlRename) {
+    const [kind, id] = tlRename.dataset.tlRename.split('::');
+    if (!String(t.value).trim()) { toast('A name cannot be empty'); return renderDrawerBody(); }
+    return store.update((d) => renameStoryItem(d, kind, id, t.value));
+  }
+  const tlMove = t.closest('[data-tl-move]');
+  if (tlMove && t.value) {
+    const [kind, id] = tlMove.dataset.tlMove.split('::');
+    store.update((d) => moveStoryItem(d, kind, id, t.value));
+    return toast('Moved');
+  }
+  const tlTurnNo = t.closest('[data-tl-turn-number]');
+  if (tlTurnNo) {
+    if (!(Number(t.value) >= 1)) { toast('A Campaign Turn is 1 or more'); return renderDrawerBody(); }
+    return store.update((d) => setTurnRecordNumber(d, tlTurnNo.dataset.tlTurnNumber, t.value));
+  }
   // The Conflict entity's status, side fields and pressure gauges.
   const fconflictStatus = t.closest('[data-fconflict-status]');
   if (fconflictStatus) return store.update((d) => setConflictStatus(d, fconflictStatus.dataset.fconflictStatus, t.value));
@@ -10133,6 +10174,9 @@ const DOCUMENT_DRAG_TYPE = 'application/x-saga-document';
 // about tree structure), sharing only the same delegated dragstart/
 // dragover/dragleave/drop listeners (rule 4).
 const GUIDE_NODE_DRAG_TYPE = 'application/x-gmatlas-guide-node';
+// The Timeline's edit mode: an entry ("kind::id") dragged onto a turn,
+// step, act or scene (data-drop-tl, a moveStoryItem target).
+const TIMELINE_DRAG_TYPE = 'application/x-gmatlas-timeline';
 // Repositioning an already-placed Battlemap icon (docs/adr/0023) — a
 // separate MIME type from ENTITY_DRAG_TYPE below since dropping an ENTITY
 // onto the battlemap canvas means something different (place a NEW token)
@@ -10153,6 +10197,12 @@ const ACTOR_DRAG_TYPE = 'application/x-gmatlas-actor';
 const COMBAT_TRACKER_ENTRY_DRAG_TYPE = 'application/x-gmatlas-combat-tracker-entry';
 
 function onDragStart(ev) {
+  const tlSrc = ev.target.closest('[data-drag-tl]');
+  if (tlSrc) {
+    ev.dataTransfer.setData(TIMELINE_DRAG_TYPE, tlSrc.dataset.dragTl);
+    ev.dataTransfer.effectAllowed = 'move';
+    return;
+  }
   const guideSrc = ev.target.closest('[data-drag-guide-node]');
   if (guideSrc) {
     ev.dataTransfer.setData(GUIDE_NODE_DRAG_TYPE, guideSrc.dataset.dragGuideNode);
@@ -10214,6 +10264,16 @@ function onContextMenu(ev) {
 
 function onDragOver(ev) {
   const types = ev.dataTransfer.types || [];
+  if (types.includes(TIMELINE_DRAG_TYPE)) {
+    const target = ev.target.closest('[data-drop-tl]');
+    if (target) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      document.querySelectorAll('[data-drop-tl].drop-hover').forEach((x) => { if (x !== target) x.classList.remove('drop-hover'); });
+      target.classList.add('drop-hover');
+    }
+    return;
+  }
   if (types.includes(GUIDE_NODE_DRAG_TYPE)) {
     const target = ev.target.closest('[data-drop-guide-node]');
     if (target) { ev.preventDefault(); target.classList.add('drop-hover'); noteGuideHover(target); }
@@ -10284,6 +10344,19 @@ function onDragLeave(ev) {
 function onDrop(ev) {
   // An armed Entities row's drag is one-shot (see onDragEnd).
   if (entityLinkArmedId && ev.dataTransfer.getData(ENTITY_DRAG_TYPE) === entityLinkArmedId) disarmEntityLink();
+  const tlRef = ev.dataTransfer.getData(TIMELINE_DRAG_TYPE);
+  if (tlRef) {
+    const target = ev.target.closest('[data-drop-tl]');
+    document.querySelectorAll('[data-drop-tl].drop-hover').forEach((x) => x.classList.remove('drop-hover'));
+    if (target) {
+      ev.preventDefault();
+      const [kind, id] = tlRef.split('::');
+      const before = store.get();
+      store.update((d) => moveStoryItem(d, kind, id, target.dataset.dropTl));
+      if (store.get() !== before) toast('Moved');
+    }
+    return;
+  }
   const guideNodeId = ev.dataTransfer.getData(GUIDE_NODE_DRAG_TYPE);
   if (guideNodeId) {
     const target = ev.target.closest('[data-drop-guide-node]');
@@ -13748,7 +13821,7 @@ function headExtraForDrawer(id) {
 // Every ephemeral UI flag a drawer template might read, in one place.
 function buildDrawerUi() {
   return {
-    encounterFormHtml, timelineKinds, timelineEntityId, timelineCollapsed,
+    encounterFormHtml, timelineKinds, timelineEntityId, timelineCollapsed, timelineEditing,
     oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleRouteToNavigator: oracleRoutingActive(), navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView,
     fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen,
     entitySearch, entityTypeFilter, entityTagFilters, entityTagListOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),

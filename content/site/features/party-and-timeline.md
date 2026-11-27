@@ -33,6 +33,16 @@ Steps named **Faction Events** or **Faction Turn** offer **▶ Run Faction Turn*
 
 It holds Encounters, scenes, changes of Campaign Turn and the turn steps you've started. Older records with no act or step are placed by when they happened.
 
+**Where scenes come from.** A scene starts when you press **▶ New scene** on the Navigator's Story card (or **Continue Story** in the Advisor), or when you pick the first person for WHO with no scene yet. It belongs to the act or turn step being played then, and an Encounter saved while it's the scene being played goes under it. Scenes are kept on their own, so clearing the Journal or deleting Encounters doesn't remove them.
+
+**Editing the Timeline.** Press **✎ Edit** above the Timeline. In edit mode you can:
+
+- rename any scene, Encounter, act, turn step or Campaign Turn in place;
+- move an entry by dragging its **⠿** onto a turn, a step, an act or a scene, or by picking from its **Move to…** list (on a phone, use the list). What's under it moves too, and an Encounter dropped on a scene goes under that scene;
+- delete an entry with **✕**. A deleted scene's Encounters stay where it was; a deleted act's or Campaign Turn's contents move to the one before it.
+
+These change the records themselves, so the Navigator and everything else see the new arrangement. Press **✓ Done** to leave edit mode.
+
 Everything else (notes, rolls, oracle results, faction events) goes to the Journal as usual. Filter the Timeline by kind, or to the items that involve one faction, place, conflict or person.
 
 ## Your own steps

@@ -15804,6 +15804,122 @@ test('story: the turns Timeline groups by Campaign Turn, then by the step each E
   assert.deepEqual(unlogged.encounters.map((i) => i.id), [e3]);
 });
 
+import * as TE from '../src/domain/timelineEdit.js';
+
+// A turns campaign with two Campaign Turn records, a logged step in each, a
+// scene with an Encounter at Turn 1's step and a loose Encounter.
+function timelineEditFixture() {
+  let c = defaultCampaign();
+  c.story = { acts: [], turns: [
+    { id: 'T1', slot: 'starship', number: 1, startedAt: '2026-02-01T00:00:00Z' },
+    { id: 'T2', slot: 'starship', number: 2, startedAt: '2026-02-02T00:00:00Z' }] };
+  c.party = { ...c.party, starshipCampaignTurn: 2 };
+  const at = (turnId, turn, stepId, stepIndex) => ({ kind: 'turn', slot: 'starship', turnId, turn, stepId, groupId: 'g', groupLabel: 'Pre', stepIndex, total: 3 });
+  c.journal = [
+    { id: 'j1', createdAt: '2026-02-01T01:00:00Z', source: 'Turn Step — Pre 1/3', text: 'Upkeep', timeline: 'turn-step', storyRef: at('T1', 1, 'r1', 0) },
+    { id: 'j2', createdAt: '2026-02-02T01:00:00Z', source: 'Turn Step — Pre 2/3', text: 'Travel', timeline: 'turn-step', storyRef: at('T2', 2, 'r2', 1) },
+  ];
+  c.scenes = [
+    { id: 'sA', number: 1, createdAt: '2026-02-01T02:00:00Z', summary: 'Dockside', storyRef: at('T1', 1, 'r1', 0) },
+    { id: 'sB', number: 2, createdAt: '2026-02-01T03:00:00Z', summary: 'Alley', storyRef: at('T1', 1, 'r1', 0) },
+  ];
+  let e1; ({ campaign: c, id: e1 } = createEntity(c, { type: 'conflict', name: 'Brawl' }));
+  c = updateEntity(c, e1, { createdAt: '2026-02-01T02:30:00Z', sceneId: 'sB', sceneNumber: 2, storyRef: at('T1', 1, 'r1', 0) });
+  let e2; ({ campaign: c, id: e2 } = createEntity(c, { type: 'conflict', name: 'Ambush' }));
+  c = updateEntity(c, e2, { createdAt: '2026-02-02T02:00:00Z', storyRef: at('T2', 2, 'r2', 1) });
+  return { c, e1, e2 };
+}
+const tlTurns = (c) => SS.storyTimeline(c, { mode: 'turns', slot: 'starship' });
+const stepOf = (g, jid) => g.steps.find((s) => s.item.id === jid);
+
+test('timeline edit: a deleted scene goes, its Encounters stay where it was, and scenes renumber', () => {
+  const { c, e1 } = timelineEditFixture();
+  const out = TE.deleteStoryItem(c, 'scene', 'sA');
+  assert.deepEqual(out.scenes.map((s) => [s.id, s.number]), [['sB', 1]], 'renumbered');
+  assert.equal(getEntity(out, e1).sceneNumber, 1, 'its Encounter follows the new number');
+  const out2 = TE.deleteStoryItem(out, 'scene', 'sB');
+  assert.deepEqual(out2.scenes, []);
+  const enc = getEntity(out2, e1);
+  assert.equal(enc.sceneId, null, 'the Encounter stays, no longer under a scene');
+  assert.ok(stepOf(tlTurns(out2)[0], 'j1').encounters.some((i) => i.id === e1), 'still at its turn step');
+  assert.equal(c.scenes.length, 2, 'the input is not changed');
+  assert.equal(TE.deleteStoryItem(c, 'scene', 'nope'), c);
+});
+
+test('timeline edit: moving a scene re-files it and its Encounters; an Encounter moves under a scene or off it', () => {
+  const { c, e1, e2 } = timelineEditFixture();
+  const moved = TE.moveStoryItem(c, 'scene', 'sB', 'step::T2::r2');
+  assert.equal(moved.scenes[1].storyRef.turnId, 'T2');
+  assert.equal(getEntity(moved, e1).storyRef.turnId, 'T2', 'its Encounter moves with it');
+  const tl = tlTurns(moved);
+  assert.ok(stepOf(tl[1], 'j2').encounters.some((i) => i.id === 'sB'), 'now under Turn 2 › Pre 2/3');
+  assert.ok(!stepOf(tl[0], 'j1').encounters.some((i) => i.id === 'sB'));
+  // An Encounter onto a scene goes under it, with the scene's place.
+  const under = TE.moveStoryItem(c, 'encounter', e2, 'scene::sA');
+  assert.equal(getEntity(under, e2).sceneId, 'sA');
+  assert.equal(getEntity(under, e2).sceneNumber, 1);
+  assert.equal(getEntity(under, e2).storyRef.turnId, 'T1');
+  // Off a scene, onto a turn with no step: before the turn's first step.
+  const off = TE.moveStoryItem(c, 'encounter', e1, 'turn::T2');
+  assert.equal(getEntity(off, e1).sceneId, null);
+  assert.ok(tlTurns(off)[1].lead.some((i) => i.id === e1), 'before Turn 2\'s first step');
+  assert.equal(TE.moveStoryItem(c, 'scene', 'sA', 'step::NOPE::r1'), c, 'an unknown target changes nothing');
+  assert.equal(TE.moveStoryItem(c, 'scene', 'sA', 'scene::sA'), c, 'not onto itself');
+});
+
+test('timeline edit: a turn step moves into another turn with what was played at it', () => {
+  const { c, e1 } = timelineEditFixture();
+  const out = TE.moveStoryItem(c, 'turn-step', 'j1', 'turn::T2');
+  assert.equal(out.journal[0].storyRef.turnId, 'T2');
+  assert.equal(out.journal[0].storyRef.stepId, 'r1', 'it stays the same step');
+  assert.equal(out.scenes[0].storyRef.turnId, 'T2', 'its scenes move with it');
+  assert.equal(getEntity(out, e1).storyRef.turnId, 'T2');
+  const tl = tlTurns(out);
+  assert.ok(stepOf(tl[1], 'j1'), 'now in Turn 2');
+  assert.equal(tl[0].steps.length, 0, 'Turn 1 is empty');
+});
+
+test('timeline edit: renaming, renumbering and deleting turns and acts', () => {
+  const { c, e1 } = timelineEditFixture();
+  let out = TE.renameStoryItem(c, 'scene', 'sA', ' Docks at dawn ');
+  assert.equal(out.scenes[0].summary, 'Docks at dawn');
+  out = TE.renameStoryItem(out, 'encounter', e1, 'Bar fight');
+  assert.equal(getEntity(out, e1).name, 'Bar fight');
+  out = TE.renameStoryItem(out, 'turn-step', 'j1', 'Paid the crew');
+  assert.equal(out.journal[0].text, 'Paid the crew');
+  assert.equal(TE.renameStoryItem(out, 'scene', 'sA', '  '), out, 'never empty');
+  // Renumbering the turn being played moves the counter with it, and the
+  // store hook then starts no new record.
+  const ids = SS.storyItemIds(c);
+  const renum = TE.setTurnRecordNumber(c, 'T2', 5);
+  assert.equal(renum.party.starshipCampaignTurn, 5);
+  assert.equal(renum.journal[1].storyRef.turn, 5);
+  assert.equal(SS.listTurnRecords(SS.stampNewStoryItems(ids, renum, null), 'starship').length, 2, 'no extra record');
+  assert.equal(TE.setTurnRecordNumber(c, 'T1', 7).party.starshipCampaignTurn, 2, 'an earlier turn leaves the counter');
+  assert.equal(TE.setTurnRecordNumber(c, 'T1', 0), c);
+  // Deleting a turn moves its play to the turn before (or after, for the first).
+  const delFirst = TE.deleteStoryItem(c, 'turn', 'T1');
+  assert.deepEqual(SS.listTurnRecords(delFirst, 'starship').map((r) => r.id), ['T2']);
+  assert.equal(delFirst.scenes[0].storyRef.turnId, 'T2');
+  assert.equal(delFirst.scenes[0].storyRef.turn, 2);
+  // Acts: deleting one moves its play to the act before, then renumbers.
+  let a = defaultCampaign();
+  a = SS.startAct(a, { at: '2026-03-01T00:00:00Z' });
+  a = SS.startAct(a, { at: '2026-03-02T00:00:00Z' });
+  const [act1, act2] = SS.listActs(a);
+  a.scenes = [{ id: 's9', number: 1, createdAt: '2026-03-02T01:00:00Z', storyRef: { kind: 'act', actId: act2.id } }];
+  const gone = TE.deleteStoryItem(a, 'act', act2.id);
+  assert.deepEqual(SS.listActs(gone).map((x) => x.id), [act1.id]);
+  assert.equal(gone.scenes[0].storyRef.actId, act1.id);
+  const none = TE.deleteStoryItem(gone, 'act', act1.id);
+  assert.equal(none.scenes[0].storyRef.actId, null, 'into the Opening');
+  assert.equal(TE.renameStoryItem(a, 'act', act1.id, 'Arrival').story.acts[0].title, 'Arrival');
+  // A turn step filed in an act shows there, not by time.
+  a.journal = [{ id: 'jx', createdAt: '2026-03-02T05:00:00Z', source: 'Turn Step — Pre 1/3', text: 'Upkeep', timeline: 'turn-step' }];
+  const filed = TE.moveStoryItem(a, 'turn-step', 'jx', `act::${act1.id}`);
+  assert.ok(SS.storyTimeline(filed, { mode: 'acts' }).find((g) => g.act && g.act.id === act1.id).items.some((i) => i.id === 'jx'));
+});
+
 test('story: upcomingTurnSteps lists the steps after the current one, following branches', () => {
   const c = campaignWithTurnStepList(fixtureGroups(), { slot: 'starship' });
   const up = SS.upcomingTurnSteps(c, 'starship', 3);

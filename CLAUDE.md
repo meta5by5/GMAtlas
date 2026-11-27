@@ -128,7 +128,7 @@ src/
                    commodities/biomes, UWP tables, suggestion lenses, enhancement
                    types, battlemap icons, Reference Library manifest). All content
                    is data — no ruleset vocabulary belongs in src/domain/.
-  domain/          77 files, pure/DOM-free, covered by tests/domain.test.js.
+  domain/          81 files, pure/DOM-free, covered by tests/domain.test.js.
                    session.js/context.js/scenes.js/copilot.js/recap.js orchestrate
                    the WHO/WHERE/WHAT/WHY/HOW model and Co-Pilot; oracles.js is the
                    roll engine; entities.js/statblocks.js/threads.js/graph.js/
@@ -150,8 +150,8 @@ src/
                    (resource pools), factionAnalytics.js; trade.js/missions.js/
                    enhancements.js/expeditions.js are economy & jobs;
                    storyStructure.js is how the story is told (Acts and Scenes, or
-                   Campaign Turns and Turn Steps) and ties play to it
-                   (design/adr/story-structure.md);
+                   Campaign Turns and Turn Steps) and ties play to it, timelineEdit.js
+                   the Timeline's edit mode (design/adr/story-structure.md);
                    documents.js/guide.js/mechanicsIndex.js/toc.js/worldbuilding.js/
                    hostileLocations.js are content & reference; party.js/colony.js/
                    gallery.js/battlemaps.js round out the rest; encounters.js
@@ -193,7 +193,7 @@ styles/
   portal.css       portal surface layout: account, sign-in, wiki (shares tokens.css only)
   site.css         the GMAtlas brand: landing page and docs (design/adr/published-site.md)
 tests/
-  domain.test.js   941 tests — domain modules, incl. sync-merge convergence
+  domain.test.js   967 tests — domain modules, incl. sync-merge convergence
   migrate.test.js  27 tests — legacy-key absorption + round-trip
 scripts/
   build.js         zero-dependency bundler (see below) — re-run after any src/ edit;
