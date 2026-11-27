@@ -43,4 +43,28 @@ where locations have zones for scifi, map those to fantasy versions where zone=w
 
 #### Response
 
-Both genres pass. Updating the help text and version, then commit, merge and deploy.
+Fantasy campaigns now group a Location's linked places as World, then Kingdom or continent, then Region. It's on `main`, merged into `server`, and live on dev as v0.129.0. Nothing is pushed. All 989 tests pass on `main`, and 1000 plus the 43 server tests on `server`. A simulated-browser check of a fantasy Location record passed, and the sci-fi one still does.
+
+Both genres use the same three levels, just named for the setting. A Location's tags decide its group; the last group lists everything else linked to it:
+
+| Level | Sci-fi | Fantasy |
+|---|---|---|
+| Widest | **Zone** (#zone, #sector) | **World** (#world, #plane, #realm, #cosmos) |
+| Middle | **System** (#system, #star) | **Kingdom or continent** (#kingdom, #continent, #empire, #nation, #realm-kingdom) |
+| Place | **Planet** (#planet, #world, #moon) | **Region** (#region, #valley, #mountains, #mountain-range, #range, #forest, #wilds, #coast, #island, #city, #town, #village) |
+| Everything else | **Linked to the planet** | **Linked to the region** |
+
+- **Which campaigns count as fantasy:** those using the Fantasy, D&D 5e or Shadowdark genre, plus Ironsworn, since it plays with the fantasy tables. Everything else, cyberpunk included, uses the sci-fi names.
+- **A wiki page's place kind:** setting it to **Region** puts a Location in the Region group even without a tag.
+- **#world depends on the genre:** it's the widest level in fantasy but a Planet in sci-fi, so the same Location can land in a different group if a campaign changes genre.
+- **When nothing is tagged:** a setting with none of these tags still shows the plain list.
+
+The tag lists are kept in one data file, `src/data/locationGroups.js`, so tell me if you want to add tags or rename a level.
+
+### 3. Prompt (23:10)
+
+Starship is the default workflow for 5PFH and Planetfall, but both should be equally available if the campaign activates the optional Planetfall module. Also, correct about Five Leagues needing a license. IF one is not available, then default to Ironsworn for a fantasy genre campaign. Also, default Campaign Turn to 1 since the user begins with the first Campaign turn. There is no gameplay before turn 1.
+
+#### Response
+
+The first three edits applied; the licenses page has several headings, so I'll insert the note before the first one only and finish the rest.
