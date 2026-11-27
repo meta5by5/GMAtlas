@@ -122,6 +122,13 @@ covers its rules, its Turn Steps and its sourcebooks.
 10. **Activity → Rules Lens** suggestions carry their own provider lists in
    `domain/activities.js`.
 
+**Unlicensed fantasy falls back to Ironsworn.** A fantasy-genre campaign
+(Fantasy, D&D 5e, Shadowdark) whose Module for Profile isn't licensed plays
+Ironsworn (CC-BY) instead: `withRulesetFallback` in
+`data/rulesConstitution.js`, applied in store.js's profile overlay. The
+profile keeps its choice (`unlicensedStatRuleset` on the effective
+settings), so ticking the license switches the campaign back.
+
 ## Consequences
 
 - A campaign shows only the rules, Turn Steps and sourcebooks of the game

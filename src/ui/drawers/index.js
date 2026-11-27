@@ -56,7 +56,7 @@ import { buildSessionRecap } from '../../domain/recap.js';
 import { RULESETS, findRuleset, STARFORGED_PROGRESS_DIFFICULTIES, findProgressDifficulty } from '../../data/rulesets.js';
 import { GEAR_TEMPLATE_SYSTEMS, findGearTemplate } from '../../data/gearTemplates.js';
 import { GEAR_CATALOG, findCatalogItem } from '../../data/gearCatalog.js';
-import { RULES_PROVIDERS, GAMEPLAY_AREAS, providerLabel, resolveProviderChoice, resolveActiveProviderChoice, isGameSystemActivated, isTurnStepSystemActive, matchesEnabledModule, isLicensed, isLicenseInUse, areLicenseDocsInUse, isPackInUse, licenseFor, licenseFamilies, licenseForDoc, isSupplementInUse, rulesConstitutionOptionIds, moduleProviderId } from '../../data/rulesConstitution.js';
+import { RULES_PROVIDERS, GAMEPLAY_AREAS, providerLabel, resolveProviderChoice, resolveActiveProviderChoice, isGameSystemActivated, isTurnStepSystemActive, matchesEnabledModule, isLicensed, isLicenseInUse, areLicenseDocsInUse, isPackInUse, licenseFor, licenseFamilies, licenseForDoc, isSupplementInUse, rulesConstitutionOptionIds, moduleProviderId, rulesetFallback } from '../../data/rulesConstitution.js';
 import { CONTENT_PACKS_MANIFEST } from '../../data/contentPacksManifest.js';
 import { countSourcePackEntities } from '../../domain/contentPack.js';
 import { CSS_TEMPLATES } from '../../data/cssTemplates.js';
@@ -3335,6 +3335,14 @@ function rulesetProfileEditorSection(doc, ui) {
         </select>
       </label>
       ${(() => {
+        // An unlicensed fantasy game system plays Ironsworn until it's owned
+        // (data/rulesConstitution.js rulesetFallback).
+        const fb = rulesetFallback({ ...draft.ruleset, licenses: (doc.settings && doc.settings.licenses) || {} });
+        if (!fb) return '';
+        const want = findRuleset(draft.ruleset.statRuleset);
+        return `<p class="small ruleset-fallback-note">${esc(want.label)} isn't licensed on this install, so campaigns on this profile play ${esc(findRuleset(fb).label)}, the free default fantasy rules, until you tick it in Settings › Licenses.</p>`;
+      })()}
+      ${(() => {
         const activeRuleset = findRuleset(draft.ruleset.statRuleset || 'starforged');
         if (!activeRuleset.doc) {
           return `<p class="dim small">No sourcebook in this repo's library — ${esc(activeRuleset.label)}'s stats here are original content, not a transcription.</p>`;
@@ -5164,7 +5172,7 @@ function starshipThumbnailRowHtml(doc) {
 }
 function starshipTabHtml(doc, ui = {}) {
   const currentStep = getCurrentTurnStep(doc, 'starship');
-  const turn = (doc.party && doc.party.starshipCampaignTurn) || 0;
+  const turn = Math.max(1, Number(doc.party && doc.party.starshipCampaignTurn) || 1);
   // Step Text (direct follow-up request: "add the Turn Step description
   // field under the Campaign Turn row on Starship tab") — same
   // mention-linked rendering/markup Colony's own stepTextHtml uses
@@ -5193,7 +5201,7 @@ function starshipTabHtml(doc, ui = {}) {
     ${campaignGuideCollapsed ? '' : `
     <div class="colony-turn-row">
       <label class="field-label">Campaign Turn
-        ${numStepper(`<input type="number" data-starship-campaign-turn value="${turn}">`)}
+        ${numStepper(`<input type="number" min="1" data-starship-campaign-turn value="${turn}">`)}
       </label>
       ${colonyTurnStepWidgetHtml(currentStep, 'starship')}
     </div>
@@ -5209,7 +5217,7 @@ function starshipTabHtml(doc, ui = {}) {
 // Starship tab's single #starship-tagged ship.
 function warbandTabHtml(doc, ui = {}) {
   const currentStep = getCurrentTurnStep(doc, 'warband');
-  const turn = (doc.party && doc.party.warbandCampaignTurn) || 0;
+  const turn = Math.max(1, Number(doc.party && doc.party.warbandCampaignTurn) || 1);
   const stepTextHtml = currentStep ? `
     <div class="turn-step-text-row">
       <div class="turn-step-text-body" data-turn-step-text-body>${buildMentionEditorHTML(doc, currentStep.step.text)}</div>
@@ -5221,7 +5229,7 @@ function warbandTabHtml(doc, ui = {}) {
     ${campaignGuideCollapsed ? '' : `
     <div class="colony-turn-row">
       <label class="field-label">Campaign Turn
-        ${numStepper(`<input type="number" data-warband-campaign-turn value="${turn}">`)}
+        ${numStepper(`<input type="number" min="1" data-warband-campaign-turn value="${turn}">`)}
       </label>
       ${colonyTurnStepWidgetHtml(currentStep, 'warband')}
     </div>
@@ -5273,7 +5281,9 @@ function colony(doc, ui = {}) {
       ${TIMELINE_KINDS.map((k) => `<button type="button" class="chip sm${kinds.includes(k.id) ? ' active' : ''}" data-tl-kind="${k.id}" aria-pressed="${kinds.includes(k.id)}">${esc(k.label)}</button>`).join('')}
       <select data-tl-entity aria-label="Only items involving"><option value="">Anyone, anywhere</option>${filterOpts.map((e) => `<option value="${esc(e.id)}" ${e.id === entityId ? 'selected' : ''}>${esc(entityTypeLabel(e.type, doc.settings.genrePack))}: ${esc(e.name || 'Unnamed')}</option>`).join('')}</select>
     </div>`;
-  if (!items.length) {
+  // In Campaign Turns the current turn is always a node, so the tree shows
+  // even before anything is logged.
+  if (!items.length && (kinds.length || entityId || storyMode(doc) !== 'turns')) {
     return `${filters}<p class="ws-placeholder">${kinds.length || entityId ? 'Nothing matches these filters.' : 'No encounters, campaign steps or turn steps yet. Start a scene from the Navigator, save an Encounter (💾, or the ✨ wizard), or ▶ Start a turn step, and it appears here. Everything else goes to the Journal.'}</p>`;
   }
   const day = (iso) => (iso ? String(iso).slice(0, 10) : '');
@@ -5316,31 +5326,52 @@ function colony(doc, ui = {}) {
   // the campaign's structure, Opening then Act -> Scene -> Encounter, or
   // Campaign Turn -> Turn Step -> what was played at that step.
   const mode = storyMode(doc);
-  const slot = mode === 'turns' ? (activeTurnWorkflows(doc)[0] || {}).slot || '' : '';
-  const groups = storyTimeline(doc, { mode, slot, kinds, entityId });
+  const flows = mode === 'turns' ? activeTurnWorkflows(doc) : [];
+  const groups = storyTimeline(doc, { mode, slots: flows.map((w) => w.slot), kinds, entityId });
+  const flowLabel = (slotId) => (flows.length > 1 ? `${(flows.find((w) => w.slot === slotId) || {}).label || ''} · ` : '');
+  // Campaign Turns are a tree (direct request, 2026-11-26): the turn is the
+  // top node, its turn steps under it, the scenes played at each step under
+  // the step, and each scene's Encounters under the scene. A loose Encounter
+  // (made with no scene) hangs off its step directly.
+  const playedHtml = (list) => (list.length
+    ? `<ol class="timeline-subtree">${list.map((e) => (e.kind === 'scene' ? node(e) : encounterNode(e, true))).join('')}</ol>` : '');
   const stepNode = (s) => {
     const src = String(s.item.source || '').replace(/^Turn Step — /, '');
     return `<li class="timeline-node timeline-turn-step${s.item.unlogged ? ' timeline-unlogged' : ''}">
       <span class="timeline-dot" aria-hidden="true">▸</span>
       <span class="timeline-label small"><b>${esc(src)}</b>${s.item.label ? ` ${esc(s.item.label)}` : ''}</span>
       <span class="dim small">${s.item.unlogged ? 'not logged' : esc(day(s.item.at))}</span>
-      ${s.encounters.length ? `<ul class="timeline-branches">${s.encounters.map((e) => (e.kind === 'scene' ? node(e) : encounterNode(e, true))).join('')}</ul>` : ''}
+      ${playedHtml(s.encounters)}
+    </li>`;
+  };
+  const turnNode = (g) => {
+    const lead = g.lead.length ? `<li class="timeline-node timeline-turn-step timeline-unlogged">
+      <span class="timeline-dot" aria-hidden="true">▸</span><span class="timeline-label small"><b>Before the first step</b></span>${playedHtml(g.lead)}</li>` : '';
+    const steps = lead + g.steps.map(stepNode).join('');
+    return `<li class="timeline-node timeline-turn-node${g.current ? ' timeline-current' : ''}">
+      <span class="timeline-dot" aria-hidden="true">⟳</span>
+      <span class="timeline-label"><b>${esc(flowLabel(g.slot))}${esc(g.title)}</b></span>
+      ${g.current ? '<span class="chip sm">now</span>' : ''}
+      ${g.startedAt ? `<span class="dim small">began ${esc(day(g.startedAt))}</span>` : ''}
+      ${steps ? `<ol class="timeline-subtree">${steps}</ol>` : '<div class="dim small timeline-empty">No steps logged yet: ＋ Add to Journal on a step, or save an Encounter, and it appears here.</div>'}
     </li>`;
   };
   const groupHtml = (g) => {
-    if (g.kind === 'turn') {
-      const body = [...g.lead.map(node), ...g.steps.map(stepNode)].join('');
-      return `<li class="timeline-group"><div class="timeline-group-head">⟳ ${esc(g.title)}</div>
-        <ol class="campaign-timeline">${body || '<li class="dim small">Nothing logged in this turn yet.</li>'}</ol></li>`;
-    }
+    if (g.kind === 'turn') return turnNode(g);
     const guide = g.kind === 'opening' ? STORY_OPENING : actGuidance(g.act);
     return `<li class="timeline-group"><div class="timeline-group-head">${g.kind === 'opening' ? '✦' : '❖'} ${esc(g.kind === 'opening' ? `${STORY_OPENING.title} (in media res)` : g.title)}</div>
       ${guide.purpose ? `<p class="dim small timeline-group-purpose">${esc(guide.purpose)}</p>` : ''}
       <ol class="campaign-timeline">${g.items.length ? g.items.map(node).join('') : '<li class="dim small">Nothing played in this act yet.</li>'}</ol></li>`;
   };
-  const structure = mode === 'turns' ? 'Campaign Turns and Turn Steps' : 'Acts and Scenes';
+  if (mode === 'turns') {
+    const nTurns = groups.length;
+    const now = flows.map((w) => { const g = groups.find((x) => x.slot === w.slot && x.current); return g ? `${flows.length > 1 ? `${w.label} ` : ''}Turn ${g.turn}` : ''; }).filter(Boolean).join(', ');
+    return `${filters}
+    <p class="dim small">Told in Campaign Turns and Turn Steps: ${nTurns} Campaign Turn${nTurns === 1 ? '' : 's'}, oldest first${now ? `, now on ${esc(now)}` : ''}. Each turn holds its steps, each step the scenes played at it, each scene its Encounters.</p>
+    <ol class="campaign-timeline timeline-tree">${groups.map(groupHtml).join('')}</ol>`;
+  }
   return `${filters}
-    <p class="dim small">${parts.join(' · ')}, oldest first, told in ${structure}.</p>
+    <p class="dim small">${parts.join(' · ')}, oldest first, told in Acts and Scenes.</p>
     <ol class="timeline-groups">${groups.map(groupHtml).join('')}</ol>`;
 }
 
@@ -7408,7 +7439,7 @@ function worldTrackerAttentionSection(doc) {
 
 function worldTrackerActionsTab(doc) {
   const fields = getColonyFields(doc);
-  const turn = Number(fields.campaignTurn) || 0;
+  const turn = Math.max(1, Number(fields.campaignTurn) || 1);
   const milestones = Math.max(0, Math.min(7, Number(fields.campaignMilestones) || 0));
   const hb = doc.worldTracker && doc.worldTracker.homeBaseSector;
   return `

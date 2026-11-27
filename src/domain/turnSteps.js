@@ -173,7 +173,7 @@ export function startNextColonyCampaignTurn(campaign) {
 export function startNextStarshipCampaignTurn(campaign) {
   const next = clone(campaign);
   const party = next.party && typeof next.party === 'object' ? next.party : (next.party = {});
-  const turn = (Number(party.starshipCampaignTurn) || 0) + 1;
+  const turn = Math.max(1, Number(party.starshipCampaignTurn) || 1) + 1;
   party.starshipCampaignTurn = turn;
   next.crewTaskProgress = freshCrewTaskProgress();
   const groups = resolveGroups(next, 'starship');
@@ -191,7 +191,7 @@ export function startNextStarshipCampaignTurn(campaign) {
 export function startNextWarbandCampaignTurn(campaign) {
   const next = clone(campaign);
   const party = next.party && typeof next.party === 'object' ? next.party : (next.party = {});
-  const turn = (Number(party.warbandCampaignTurn) || 0) + 1;
+  const turn = Math.max(1, Number(party.warbandCampaignTurn) || 1) + 1;
   party.warbandCampaignTurn = turn;
   next.crewTaskProgress = freshCrewTaskProgress();
   const groups = resolveGroups(next, 'warband');

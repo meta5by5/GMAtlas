@@ -475,3 +475,24 @@ test('version 3, once: a sci-fi campaign\'s Hostile canon stars gain #system; ot
   later.entities.items[0].tags = ['hostile-canon', 'star'];
   assert.equal(sys(migrateDocument(later), 's1'), 0);
 });
+
+test('version 4, once: Starship, Warband and Colony Campaign Turns start at 1 (0, negative or missing become 1); a real turn is kept', () => {
+  const doc = defaultCampaign();
+  doc.schemaVersion = 3;
+  doc.party = { trackers: [], starshipCampaignTurn: 0, warbandCampaignTurn: 6 };
+  doc.colony = { ...doc.colony, fields: { campaignTurn: -2, buildPoints: 4 } };
+  const m = migrateDocument(doc);
+  assert.equal(m.schemaVersion, SCHEMA_VERSION);
+  assert.equal(m.party.starshipCampaignTurn, 1);
+  assert.equal(m.party.warbandCampaignTurn, 6, 'a real turn is kept');
+  assert.equal(m.colony.fields.campaignTurn, 1);
+  assert.equal(m.colony.fields.buildPoints, 4, 'nothing else changes');
+  const missing = defaultCampaign();
+  missing.schemaVersion = 3;
+  missing.party = { trackers: [] };
+  missing.colony = { ...missing.colony, fields: {} };
+  const m2 = migrateDocument(missing);
+  assert.equal(m2.party.starshipCampaignTurn, 1);
+  assert.equal(m2.colony.fields.campaignTurn, 1);
+  assert.equal(defaultCampaign().party.starshipCampaignTurn, 1, 'a new campaign starts on Turn 1');
+});

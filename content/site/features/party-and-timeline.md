@@ -29,7 +29,7 @@ Steps named **Faction Events** or **Faction Turn** offer **▶ Run Faction Turn*
 **Timeline** (⏳) is the story so far, oldest first, grouped the way your campaign tells it (the Navigator's **Story** card picks the structure):
 
 - **Acts and Scenes**: the **Opening** (anything played in media res, before Act 1), then each act with its purpose, its scenes, and the Encounters played in them.
-- **Campaign Turns and Turn Steps** (Five Parsecs, Five Leagues, Planetfall): each Campaign Turn, then each step you logged, with the Encounters and scenes played at that step under it. A step an Encounter was played at but never logged still shows, marked *not logged*.
+- **Campaign Turns and Turn Steps** (Five Parsecs, Five Leagues, Planetfall): a tree. Each Campaign Turn is a top-level node; under it are its turn steps, under each step the scenes played at it, and under each scene its Encounters. The turn you're on is always shown, marked *now*, and changing the Campaign Turn (▸ at a turn's last step, or typing a new number) adds a new node. A step something was played at but never logged still shows, marked *not logged*. Campaigns start on Campaign Turn 1. With Five Parsecs and Planetfall both on, the Starship and Colony turns each get their own nodes.
 
 It holds Encounters, scenes, changes of Campaign Turn and the turn steps you've started. Older records with no act or step are placed by when they happened.
 

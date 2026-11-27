@@ -1168,10 +1168,12 @@ function navigatorStoryCard(doc, ui) {
   const guideLink = '<a class="link-btn small" href="#/help/campaign-design" title="Campaign structure, three acts and other table techniques">📖 Campaign design guide</a>';
   let body;
   if (mode === 'turns') {
-    const w = activeTurnWorkflows(doc)[0];
-    const cur = getCurrentTurnStep(doc, w.slot);
-    body = `<div class="story-now"><b>${esc(w.turnLabel)} ${esc(String(campaignTurnFor(doc, w.slot)))}</b> · ${esc(w.label)} ${esc(w.stepLabel)} ${esc(cur.group.label)} ${cur.index + 1}/${cur.total}: ${esc(firstLine(cur.step.text))}</div>
-      <p class="dim small">This game tells its story in Campaign Turns and Turn Steps, so they stand in for Acts and Scenes. Every Encounter you save is tied to the step it's played at, and the Timeline shows each turn step by step.</p>`;
+    const flows = activeTurnWorkflows(doc);
+    body = `${flows.map((w, i) => {
+      const cur = getCurrentTurnStep(doc, w.slot);
+      return `<div class="story-now"><b>${esc(w.label)} · ${esc(w.turnLabel)} ${esc(String(campaignTurnFor(doc, w.slot)))}</b>${flows.length > 1 && i === 0 ? ' <span class="chip sm">default</span>' : ''}<br>${esc(w.stepLabel)} ${esc(cur.group.label)} ${cur.index + 1}/${cur.total}: ${esc(firstLine(cur.step.text))}</div>`;
+    }).join('')}
+      <p class="dim small">This game tells its story in Campaign Turns and Turn Steps, so they stand in for Acts and Scenes. Every Encounter you save is tied to the step it's played at${flows.length > 1 ? ` (the ${esc(flows[0].label)} step unless you use another workflow's own ＋ New Encounter)` : ''}, and the Timeline shows each turn step by step.</p>`;
   } else {
     const act = currentAct(doc);
     const g = actGuidance(act);
@@ -1195,10 +1197,26 @@ function navigatorStoryCard(doc, ui) {
         <span class="dim small">Up next: ${esc(firstLine(next.purpose))}</span>
       </div>`;
   }
+  // The scene being played (the latest one): Encounters saved now join it,
+  // and it belongs to the act or step it was started in. ▶ New scene is the
+  // Advisor's Continue Story (a scene rolled from the oracles).
+  const scenes = doc.scenes || [];
+  const sc = scenes[scenes.length - 1];
+  const scRef = sc && sc.storyRef;
+  const scAt = !scRef ? ''
+    : scRef.kind === 'act' ? (scRef.actId ? (() => { const a = listActs(doc).find((x) => x.id === scRef.actId); return a ? `in Act ${a.number}: ${a.title}` : ''; })() : 'in the Opening')
+      : scRef.kind === 'turn' ? `at Campaign Turn ${Math.max(1, Number(scRef.turn) || 1)}, ${scRef.groupLabel} ${scRef.stepIndex + 1}/${scRef.total}` : '';
+  const sceneRow = `<div class="story-scene">
+      <span class="dim small">Scene being played:</span>
+      ${sc ? `<b>Scene ${esc(String(sc.number || scenes.length))}</b>${sc.summary ? ` ${esc(firstLine(sc.summary))}` : ''}${scAt ? ` <span class="dim small">(${esc(scAt)})</span>` : ''}` : '<span class="dim small">none yet</span>'}
+      <button type="button" class="btn ghost sm" data-continue-story title="Roll a new scene from the oracles; it belongs to the ${mode === 'turns' ? 'current turn step' : 'current act'}">▶ New scene</button>
+    </div>
+    <p class="dim small">A scene belongs to the ${mode === 'turns' ? 'turn step' : 'act'} it was started in. An Encounter you save joins the scene being played${mode === 'turns' ? ' and the current step' : ''}.</p>`;
   return `<div class="threads story-card">
     <div class="threads-head"><h3>Story</h3>${select}${helpToggle(helpKey)}</div>
     ${wsHelpBody(helpKey, "How this campaign's story is told. Games with a turn workflow (5PFH, Five Leagues, Planetfall) use their Campaign Turns and Turn Steps; every other game uses Acts and Scenes, starting with an Opening played in media res. New scenes and Encounters are tied to the act or step being played, and the Timeline is grouped the same way, so it reads as the story so far.", ui)}
     ${body}
+    ${sceneRow}
     <div class="story-guide-link">${guideLink}</div>
   </div>`;
 }
@@ -1206,14 +1224,16 @@ function navigatorStoryCard(doc, ui) {
 // The step card's link between play and the step: Encounters played at
 // this step, a new one for it, and the steps coming up.
 function workflowStoryHtml(doc, def, current, turnValue) {
-  const main = storyMode(doc) === 'turns' && (activeTurnWorkflows(doc)[0] || {}).slot === def.slot;
-  const here = main ? encountersAtStep(doc, { slot: def.slot, turn: Number(turnValue) || 0, stepId: current.step.id }) : [];
+  // Every workflow in use ties play to its own steps (5PFH's Starship and
+  // Planetfall's Colony equally, when both are on).
+  const main = storyMode(doc) === 'turns' && activeTurnWorkflows(doc).some((w) => w.slot === def.slot);
+  const here = main ? encountersAtStep(doc, { slot: def.slot, turn: Number(turnValue) || 1, stepId: current.step.id }) : [];
   const up = upcomingTurnSteps(doc, def.slot, 3);
   return `
     ${main ? `<div class="workflow-encounters">
       <div class="field-label-static small">Encounters at this step</div>
       ${here.length ? `<div class="entity-chips">${here.map((e) => `<button type="button" class="entity-chip" data-open-entity="${esc(e.id)}">◆ ${esc(e.name || 'Unnamed')}</button>`).join('')}</div>` : '<span class="dim small">None yet.</span>'}
-      <button type="button" class="btn ghost sm" data-story-new-encounter title="Starts a new Encounter in the Composer; saved, it is tied to this step">＋ New Encounter for this step</button>
+      <button type="button" class="btn ghost sm" data-story-new-encounter="${esc(def.slot)}" title="Starts a new Encounter in the Composer; saved, it is tied to this ${esc(def.label)} step">＋ New Encounter for this step</button>
     </div>` : ''}
     ${up.length ? `<div class="workflow-upcoming"><div class="field-label-static small">Up next</div>
       <ol class="small">${up.map((s) => `<li><b>${esc(s.groupLabel)} ${s.index + 1}/${s.total}</b> ${esc(s.text)}</li>`).join('')}</ol></div>` : '<div class="dim small">Last step of this Campaign Turn: ▸ starts the next turn.</div>'}`;
@@ -1241,7 +1261,7 @@ function navigatorWorkflowStepCard(doc, ui, def) {
     <div class="workflow-step-card">
       <div class="colony-turn-row">
         <label class="field-label">Campaign Turn
-          ${numStepper(`<input type="number" ${def.turnAttr} value="${esc(turnValue == null ? 0 : turnValue)}">`)}
+          ${numStepper(`<input type="number" min="1" ${def.turnAttr} value="${esc(Math.max(1, Number(turnValue) || 1))}">`)}
         </label>
         <label class="field-label">${esc(def.label)} Turn Step
           <span class="turn-step-nav">
@@ -1300,13 +1320,14 @@ function navigatorWorkflowBlock(doc, ui) {
   const cards = activeDefs.map((def) => {
     const cardHtml = navigatorWorkflowStepCard(doc, ui, def);
     if (!showHeaders) return cardHtml;
-    // Default COLLAPSED when 2+ workflows are showing — inverted-Set read,
-    // same shape collapsibleThumbGroup's own defaultCollapsed option uses —
-    // except the main workflow, the one the story is told in (story-
-    // structure.md), which starts open (its own key, a plain read).
-    const main = storyMode(doc) === 'turns' && (activeTurnWorkflows(doc)[0] || {}).slot === def.slot;
-    const key = main ? `workflow-main:${def.system}` : `workflow:${def.system}`;
-    const collapsed = main ? collapsedSet.has(key) : !collapsedSet.has(key);
+    // Open by default: every workflow the story is told in is equally
+    // available (direct request, 2026-11-26: Starship by default, Colony
+    // just as reachable once Planetfall is on). A plain read of its own
+    // key, collapsed once toggled. A workflow outside the story (Acts mode
+    // chosen) keeps the old default-collapsed inverted read.
+    const inStory = storyMode(doc) === 'turns' && activeTurnWorkflows(doc).some((w) => w.slot === def.slot);
+    const key = inStory ? `workflow-main:${def.system}` : `workflow:${def.system}`;
+    const collapsed = inStory ? collapsedSet.has(key) : !collapsedSet.has(key);
     return `<div class="workspace-mini-section workflow-group">
       <button type="button" class="field-label-static actor-group-toggle" data-actor-group-toggle="${esc(key)}">${collapsed ? '▸' : '▾'} ${esc(providerLabel(def.system))}</button>
       ${collapsed ? '' : cardHtml}

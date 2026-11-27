@@ -55,6 +55,29 @@ latest step logged before it. Nothing is migrated.
 `campaign.story = { acts: [] }` is new and additive; a document without it
 reads as no acts yet. Old exports stay importable.
 
+**Two workflows.** 5PFH with Planetfall runs Starship and Colony at once.
+Both are equally available: both step cards are open, each step card's own
+"＋ New Encounter for this step" ties the next Encounter to that workflow's
+step, and Starship (first in `TURN_WORKFLOWS`) is the default for anything
+else. The Timeline keeps each workflow's turns apart.
+
+**Turns start at 1.** Play begins with Campaign Turn 1; there is no turn
+0. New campaigns start there; schema version 4 moves an existing 0 (or
+missing) Starship, Warband or Colony turn to 1, once. Turn fields never go
+below 1.
+
+**The Timeline as a tree** (Campaign Turns): turn → turn step → scene →
+Encounter. The current turn is always a node, and every Campaign Turn
+change (▸ at a turn's last step, or typing a new number, which now logs
+the change for Starship and Warband as Colony already did) starts a new
+one.
+
+**Where scenes come from.** A scene is the latest one started: ▶ New scene
+on the Story card (the Advisor's Continue Story, a scene rolled from the
+oracles), or the first NPC picked for WHO when there is none. It is
+stamped with the act or step current then. Saving an Encounter in the
+Composer records the scene being played (`sceneId`) and the act or step.
+
 ## Consequences
 
 - The Navigator opens with a **Story** card: in Acts mode the current act,

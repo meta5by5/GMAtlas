@@ -1871,6 +1871,10 @@ function encounterScoped(fn, targetOf = (ev) => ev && ev.target) {
   return function encounterScopedHandler(ev) { return runInEncounterScope(encounterScopeFor(targetOf(ev)), () => fn(ev)); };
 }
 let encounterStoreHooked = false;
+// The workflow a step card's "＋ New Encounter for this step" picked (5PFH
+// with Planetfall has two); new play is tied to its step until the
+// Encounter is saved. Empty: the default workflow.
+let storyEncounterSlot = '';
 function hookEncounterStore() {
   if (encounterStoreHooked) return;
   encounterStoreHooked = true;
@@ -1881,12 +1885,15 @@ function hookEncounterStore() {
     // turn-step lists aren't on update()'s raw draft): every scene,
     // Encounter or logged turn step this update creates is stamped with it.
     let ref = null;
-    try { ref = storyRefNow(store.get()); } catch { ref = null; }
+    try { ref = storyRefNow(store.get(), { slot: storyEncounterSlot }); } catch { ref = null; }
     return rawUpdate((d) => {
       const before = encounterSyncKeys(d);
       const storyIds = ref ? storyItemIds(d) : null;
       const out = encounterScope ? applyToEncounter(d, encounterScope, mutator) : (mutator(d) || d);
-      return ref ? stampNewStoryItems(storyIds, syncCurrentEncounter(before, out), ref) : syncCurrentEncounter(before, out);
+      if (!ref) return syncCurrentEncounter(before, out);
+      const stamped = stampNewStoryItems(storyIds, syncCurrentEncounter(before, out), ref);
+      if (storyEncounterSlot && ((stamped.entities && stamped.entities.items) || []).some((e) => e.type === 'conflict' && !storyIds.entityIds.has(e.id))) storyEncounterSlot = '';
+      return stamped;
     }, opts);
   };
 }
@@ -2602,7 +2609,9 @@ function onClick(ev) {
     store.update((d) => startAct(d));
     return toast('New act started: scenes and Encounters from now on belong to it');
   }
-  if (hit('[data-story-new-encounter]')) {
+  const storyNewEnc = hit('[data-story-new-encounter]');
+  if (storyNewEnc) {
+    storyEncounterSlot = storyNewEnc.dataset.storyNewEncounter || '';
     store.update((d) => newComposerEncounter(d));
     if (isCompactTab()) activeDrawer = 'composer';
     render();
@@ -8848,10 +8857,11 @@ function onChange(ev) {
     // and the Turn Step widget's own "start the next Campaign Turn"
     // prompt) — but not on a blur that didn't change anything.
     if (key === 'campaignTurn') {
-      const before = Number(getColonyFields(store.get()).campaignTurn) || 0;
-      const after = Number(t.value) || 0;
-      if (after === before) return store.update((d) => setColonyField(d, key, t.value));
-      return updateAndOpenJournal((d) => addNote(setColonyField(d, key, t.value), `Campaign Turn changed to ${after}.`, 'Planetfall'));
+      const before = Math.max(1, Number(getColonyFields(store.get()).campaignTurn) || 1);
+      const after = Math.max(1, Math.floor(Number(t.value) || 1));
+      if (after === before) return store.update((d) => setColonyField(d, key, after));
+      // A new Campaign Turn node on the Timeline (story-structure.md).
+      return updateAndOpenJournal((d) => addNote(setColonyField(d, key, after), `Campaign Turn changed to ${after}.`, 'Planetfall', { timeline: 'campaign-turn' }));
     }
     return store.update((d) => setColonyField(d, key, t.value));
   }
@@ -8873,11 +8883,21 @@ function onChange(ev) {
     if (entityId) return store.update((d) => updateEntity(d, entityId, { name: t.value }));
     return;
   }
-  if (t.closest('[data-starship-campaign-turn]')) {
-    return store.update((d) => { d.party = d.party && typeof d.party === 'object' ? d.party : (d.party = {}); d.party.starshipCampaignTurn = Number(t.value) || 0; return d; });
-  }
-  if (t.closest('[data-warband-campaign-turn]')) {
-    return store.update((d) => { d.party = d.party && typeof d.party === 'object' ? d.party : (d.party = {}); d.party.warbandCampaignTurn = Number(t.value) || 0; return d; });
+  // Typing a new Starship/Warband Campaign Turn logs the change, like
+  // Colony's and like ▸ at a turn's last step, so the Timeline gains a new
+  // Campaign Turn node (design/adr/story-structure.md).
+  const partyTurnField = t.closest('[data-starship-campaign-turn]') ? ['starshipCampaignTurn', 'Starship']
+    : t.closest('[data-warband-campaign-turn]') ? ['warbandCampaignTurn', 'Warband'] : null;
+  if (partyTurnField) {
+    const [field, source] = partyTurnField;
+    const before = Math.max(1, Number(store.get().party && store.get().party[field]) || 1);
+    const after = Math.max(1, Math.floor(Number(t.value) || 1));
+    t.value = String(after);
+    return store.update((d) => {
+      d.party = d.party && typeof d.party === 'object' ? d.party : (d.party = {});
+      d.party[field] = after;
+      return after === before ? d : addNote(d, `${source} Campaign Turn changed to ${after}.`, source, { timeline: 'campaign-turn' });
+    });
   }
 
   // --- world tracker ---

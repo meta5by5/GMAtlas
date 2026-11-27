@@ -319,6 +319,7 @@ export function migrateDocument(doc, now = new Date().toISOString()) {
   // star) also become #system, as a fresh import now tags them, so their
   // worlds resolve a System. Nothing else changes.
   if (fromVersion < 3) tagHostileStarsAsSystems(d);
+  if (fromVersion < 4) startCampaignTurnsAtOne(d);
 
   d.schemaVersion = SCHEMA_VERSION;
   d.app = APP_NAME;
@@ -334,6 +335,21 @@ function isScifiDoc(d) {
 /** Adds #system to every Hostile canon star (tags hostile-canon + star)
  *  without it, in a sci-fi campaign. Mutates `d` (the migration's own
  *  working copy). Idempotent. */
+// One-time, schema version 4 (direct request, 2026-11-26): play begins
+// with Campaign Turn 1, so a Starship, Warband or Colony turn counter that
+// is missing, 0 or negative becomes 1. Any real turn number is kept.
+function startCampaignTurnsAtOne(d) {
+  const one = (v) => { const n = Number(v); return Number.isFinite(n) && n >= 1 ? v : 1; };
+  if (d.party && typeof d.party === 'object') {
+    d.party.starshipCampaignTurn = one(d.party.starshipCampaignTurn);
+    d.party.warbandCampaignTurn = one(d.party.warbandCampaignTurn);
+  }
+  if (d.colony && typeof d.colony === 'object') {
+    if (!d.colony.fields || typeof d.colony.fields !== 'object') d.colony.fields = {};
+    d.colony.fields.campaignTurn = one(d.colony.fields.campaignTurn);
+  }
+}
+
 function tagHostileStarsAsSystems(d) {
   if (!isScifiDoc(d) || !d.entities || !Array.isArray(d.entities.items)) return;
   for (const e of d.entities.items) {

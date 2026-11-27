@@ -41,8 +41,9 @@ export function storyMode(campaign) {
 export function campaignTurnFor(campaign, slot) {
   const n = slot === 'colony' ? getColonyFields(campaign).campaignTurn
     : slot === 'starship' ? campaign && campaign.party && campaign.party.starshipCampaignTurn
-      : slot === 'warband' ? campaign && campaign.party && campaign.party.warbandCampaignTurn : 0;
-  return Number(n) || 0;
+      : slot === 'warband' ? campaign && campaign.party && campaign.party.warbandCampaignTurn : 1;
+  // Play begins with Campaign Turn 1; there is no turn 0 (direct request).
+  return Math.max(1, Math.floor(Number(n) || 1));
 }
 
 // --- acts -------------------------------------------------------------------
@@ -99,10 +100,13 @@ export function setActField(campaign, actId, field, value) {
 // --- the connection between play and the structure ---------------------------
 
 /** What new play is stamped with right now: the act being played, or the
- *  turn step current on the main workflow. Needs the overlaid document. */
-export function storyRefNow(campaign) {
+ *  turn step current on a workflow — `slot` when given and in use (the
+ *  step card's own "＋ New Encounter for this step"), else the main one
+ *  (Starship for 5PFH with Planetfall). Needs the overlaid document. */
+export function storyRefNow(campaign, { slot } = {}) {
   if (storyMode(campaign) === 'turns') {
-    const w = activeTurnWorkflows(campaign)[0];
+    const active = activeTurnWorkflows(campaign);
+    const w = (slot && active.find((x) => x.slot === slot)) || active[0];
     const cur = w && getCurrentTurnStep(campaign, w.slot);
     if (cur) {
       return {
@@ -150,7 +154,7 @@ export function stampNewStoryItems(before, after, ref) {
 /** The Encounters stamped with one turn step of one Campaign Turn. */
 export function encountersAtStep(campaign, { slot, turn, stepId }) {
   return ((campaign && campaign.entities && campaign.entities.items) || []).filter((e) => e.type === 'conflict' && e.storyRef
-    && e.storyRef.kind === 'turn' && e.storyRef.slot === slot && e.storyRef.turn === turn && e.storyRef.stepId === stepId);
+    && e.storyRef.kind === 'turn' && e.storyRef.slot === slot && Math.max(1, Number(e.storyRef.turn) || 1) === Math.max(1, Number(turn) || 1) && e.storyRef.stepId === stepId);
 }
 
 /** The next `n` steps after the current one on a workflow slot (stopping at
@@ -181,19 +185,36 @@ const TURN_NUMBER = /(?:advanced|changed) to (\d+)/;
 
 /** The Timeline grouped by the story structure. Acts: `[{ kind: 'opening'|'act',
  *  act, title, items }]`, items being campaignHistory items (scenes with their
- *  Encounters, loose Encounters). Turns: `[{ kind: 'turn', turn, title, lead,
- *  steps: [{ item, encounters }] }]`, `lead` holding what came before the
- *  turn's first logged step. Records without a storyRef are placed by time.
- *  `mode` and `slot` come from storyMode/activeTurnWorkflows (the overlaid
- *  document); the filters are campaignHistory's. */
-export function storyTimeline(campaign, { mode = 'acts', slot = '', kinds = [], entityId = '' } = {}) {
+ *  Encounters, loose Encounters). Turns: a tree, Campaign Turn -> Turn Step ->
+ *  scene -> Encounter: `[{ kind: 'turn', turn, title, startedAt, current,
+ *  lead, steps: [{ item, encounters }] }]`, a step's `encounters` holding the
+ *  scenes (each with its own Encounters) and loose Encounters played at it,
+ *  and `lead` what came before the turn's first step. The workflow's current
+ *  turn is always present. Records without a storyRef are placed by time.
+ *  `mode` and `slots` (the workflows in use, main first) come from
+ *  storyMode/activeTurnWorkflows (the overlaid document); `slot` is the
+ *  one-workflow shorthand. With two workflows (5PFH with Planetfall) each
+ *  turn group carries its `slot`: an item goes to the workflow it was
+ *  stamped with, a Campaign Turn change to the one that logged it, and
+ *  anything older to the main one. The filters are campaignHistory's. */
+export function storyTimeline(campaign, { mode = 'acts', slot = '', slots = [], kinds = [], entityId = '' } = {}) {
   const items = campaignHistory(campaign, { kinds, entityId });
   const refOf = (it) => {
     if (it.kind === 'scene') return ((campaign.scenes || []).find((s) => s.id === it.id) || {}).storyRef || null;
     if (it.kind === 'encounter') return (getEntity(campaign, it.id) || {}).storyRef || null;
     return ((campaign.journal || []).find((j) => j.id === it.id) || {}).storyRef || null;
   };
-  return mode === 'turns' ? turnsTimeline(campaign, items, refOf, slot) : actsTimeline(campaign, items, refOf);
+  if (mode !== 'turns') return actsTimeline(campaign, items, refOf);
+  const list = slots.length ? slots : [slot || ''];
+  const main = list[0];
+  const owner = (it) => {
+    const ref = refOf(it);
+    if (ref && ref.kind === 'turn' && list.includes(ref.slot)) return ref.slot;
+    if (it.kind === 'campaign-turn' && list.includes(TURN_SOURCE_SLOT[it.source])) return TURN_SOURCE_SLOT[it.source];
+    return main;
+  };
+  return list.flatMap((s) => turnsTimeline(campaign, list.length > 1 ? items.filter((it) => owner(it) === s) : items, refOf, s)
+    .map((g) => ({ ...g, slot: s })));
 }
 
 function actsTimeline(campaign, items, refOf) {
@@ -219,18 +240,19 @@ function turnsTimeline(campaign, items, refOf, slot) {
   // Turn boundaries: the main workflow's "advanced to N" entries.
   const changes = items.filter((it) => it.kind === 'campaign-turn' && (!slot || !TURN_SOURCE_SLOT[it.source] || TURN_SOURCE_SLOT[it.source] === slot))
     .map((it) => ({ it, turn: Number((TURN_NUMBER.exec(it.label) || [])[1]) })).filter((c) => Number.isFinite(c.turn));
-  const firstTurn = changes.length ? Math.max(0, changes[0].turn - 1) : campaignTurnFor(campaign, slot);
+  const firstTurn = changes.length ? Math.max(1, changes[0].turn - 1) : campaignTurnFor(campaign, slot);
   const turnAt = (at) => { let t = firstTurn; for (const c of changes) if (String(c.it.at) <= String(at)) t = c.turn; return t; };
   const turns = new Map();
   const turnGroup = (n) => {
-    if (!turns.has(n)) turns.set(n, { kind: 'turn', turn: n, title: n > 0 ? `Campaign Turn ${n}` : 'Before the first Campaign Turn', lead: [], steps: [] });
+    if (!turns.has(n)) turns.set(n, { kind: 'turn', turn: n, title: `Campaign Turn ${n}`, lead: [], steps: [] });
     return turns.get(n);
   };
   const changeIds = new Set(changes.map((c) => c.it.id));
   for (const it of items) {
-    if (changeIds.has(it.id)) { turnGroup(turnAt(it.at)); continue; }
+    // A Campaign Turn change IS its turn's node: it records when it began.
+    if (changeIds.has(it.id)) { const g = turnGroup(turnAt(it.at)); if (!g.startedAt) g.startedAt = it.at; continue; }
     const ref = refOf(it);
-    const n = ref && ref.kind === 'turn' && (!slot || ref.slot === slot) ? ref.turn : turnAt(it.at);
+    const n = Math.max(1, ref && ref.kind === 'turn' && (!slot || ref.slot === slot) ? Number(ref.turn) || 1 : turnAt(it.at));
     const g = turnGroup(n);
     if (it.kind === 'turn-step') { g.steps.push({ item: it, ref, encounters: [] }); continue; }
     // Played at a step: the logged step it was stamped with, else the
@@ -247,6 +269,9 @@ function turnsTimeline(campaign, items, refOf, slot) {
     if (!step) step = [...g.steps].reverse().find((s) => String(s.item.at) <= String(it.at)) || null;
     if (step) step.encounters.push(it); else g.lead.push(it);
   }
+  // The turn being played is always a node, even before anything happens
+  // in it: changing the Campaign Turn adds a new node to the tree.
+  if (slot) turnGroup(campaignTurnFor(campaign, slot)).current = true;
   for (const g of turns.values()) g.steps.sort((a, b) => String(a.item.at).localeCompare(String(b.item.at)));
   return [...turns.values()].sort((a, b) => a.turn - b.turn);
 }

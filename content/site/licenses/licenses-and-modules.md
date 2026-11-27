@@ -7,6 +7,9 @@ status: published
 updated: 2026-11-23
 ---
 
+
+> A fantasy campaign whose game system you don't own yet (Five Leagues from the Borderlands, Shadowdark) plays **Ironsworn**, the free default fantasy rules, until you tick that license. The profile keeps its choice, so the campaign switches over as soon as you do; Settings shows a note while it's in effect.
+
 ## Licenses
 
 **Settings → Licenses** lists the sourcebooks GMAtlas has content for. Tick the ones you own. Open-licensed games (Ironsworn, Ironsworn: Starforged and the D&D 5e SRD) are always available and have no tick box.

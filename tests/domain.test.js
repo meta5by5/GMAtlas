@@ -7776,12 +7776,15 @@ test('resetWorldTracker (direct follow-up request — a bottom-of-page "start ov
 // (worldTracker.js deliberately keeps no counter of its own; see its file
 // header) — tested here since these are the functions the World Tracker's
 // Overview tab actually calls.
-test('advanceCampaignTurn increments colony.fields.campaignTurn from whatever it currently holds, including unset', () => {
+test('advanceCampaignTurn increments colony.fields.campaignTurn; play begins with Campaign Turn 1, and an unset or 0 turn counts as 1', () => {
   let camp = defaultCampaign();
-  camp = advanceCampaignTurn(camp);
-  assert.equal(getColonyFields(camp).campaignTurn, 1);
+  assert.equal(getColonyFields(camp).campaignTurn, 1, 'a new campaign starts on Campaign Turn 1');
   camp = advanceCampaignTurn(camp);
   assert.equal(getColonyFields(camp).campaignTurn, 2);
+  camp = setColonyField(camp, 'campaignTurn', 0);
+  assert.equal(getColonyFields(camp).campaignTurn, 1, 'never below 1');
+  delete camp.colony.fields.campaignTurn;
+  assert.equal(getColonyFields(advanceCampaignTurn(camp)).campaignTurn, 2, 'unset counts as Turn 1');
 });
 
 test('advanceCampaignTurnWithAccrual applies the 5PFH Planetfall rulebook\'s automatic per-turn bookkeeping (assets/docs/5PFH/Five Parsecs - Planetfall 1.2.pdf p.67-69): Build/Research Points += their own "/Turn" rate, Colony Morale always -1 regardless of any rate — and skips a rate that\'s 0/unset entirely rather than logging a no-op change', () => {
@@ -7793,8 +7796,8 @@ test('advanceCampaignTurnWithAccrual applies the 5PFH Planetfall rulebook\'s aut
   camp = setColonyField(camp, 'colonyMorale', 2);
 
   const { campaign: next, turn, changes } = advanceCampaignTurnWithAccrual(camp);
-  assert.equal(turn, 1);
-  assert.equal(getColonyFields(next).campaignTurn, 1);
+  assert.equal(turn, 2, 'from Campaign Turn 1 to 2');
+  assert.equal(getColonyFields(next).campaignTurn, 2);
   assert.equal(getColonyFields(next).buildPoints, 13, '10 + 3/turn');
   assert.equal(getColonyFields(next).researchPoints, 5, 'unchanged — 0/turn rate is a no-op, not a "5 -> 5" logged change');
   assert.equal(getColonyFields(next).colonyMorale, 1, '2 - 1, unconditional per Step 11 ("regardless of any actions taken")');
@@ -15765,8 +15768,14 @@ test('story: the turns Timeline groups by Campaign Turn, then by the step each E
   c = updateEntity(c, e2, { createdAt: '2026-01-02T04:00:00Z' });
   let e3; ({ campaign: c, id: e3 } = createEntity(c, { type: 'conflict', name: 'Battle' }));
   c = updateEntity(c, e3, { createdAt: '2026-01-02T06:00:00Z', storyRef: { kind: 'turn', slot: 'starship', turn: 2, stepId: 'r3', groupLabel: 'Pre', stepIndex: 2, total: 3 } });
+  c.party = { ...c.party, starshipCampaignTurn: 2 };
   const tl = SS.storyTimeline(c, { mode: 'turns', slot: 'starship' });
   assert.deepEqual(tl.map((g) => g.title), ['Campaign Turn 2']);
+  assert.equal(tl[0].current, true, 'the turn being played');
+  assert.equal(tl[0].startedAt, '2026-01-02T00:00:00Z', 'its Campaign Turn change is the node');
+  c.party.starshipCampaignTurn = 3;
+  const next = SS.storyTimeline(c, { mode: 'turns', slot: 'starship' });
+  assert.deepEqual(next.map((g) => `${g.title}${g.current ? ' (now)' : ''}`), ['Campaign Turn 2', 'Campaign Turn 3 (now)'], 'changing the turn adds a new node');
   const steps = tl[0].steps;
   assert.deepEqual(steps.find((s) => s.item.id === 'st1').encounters.map((i) => i.id), [e1], 'stamped: under its own step even though logged later');
   assert.deepEqual(steps.find((s) => s.item.id === 'st2').encounters.map((i) => i.id), [e2], 'unstamped: the latest step logged before it');
@@ -15781,4 +15790,38 @@ test('story: upcomingTurnSteps lists the steps after the current one, following 
   assert.deepEqual(up.map((s) => `${s.groupLabel} ${s.index + 1}`), ['Root 2', 'Branch 1', 'Branch 2']);
   assert.equal(up[0].text, 'branches out');
   assert.equal(SS.firstLine('## Upkeep\n\nPay **crew**'), 'Upkeep');
+});
+
+import { rulesetFallback, withRulesetFallback } from '../src/data/rulesConstitution.js';
+
+test('rules: a fantasy campaign whose game system is not licensed plays Ironsworn until it is; the profile keeps its choice', () => {
+  const fl = { genrePack: 'fantasy', statRuleset: 'fiveleagues', licenses: {} };
+  assert.equal(rulesetFallback(fl), 'ironsworn');
+  const eff = withRulesetFallback(fl);
+  assert.equal(eff.statRuleset, 'ironsworn');
+  assert.equal(eff.unlicensedStatRuleset, 'fiveleagues', 'remembers what the profile asked for');
+  assert.equal(fl.statRuleset, 'fiveleagues', 'the input is not changed');
+  assert.equal(rulesetFallback({ ...fl, licenses: { fiveleagues: true } }), null, 'owned: plays Five Leagues');
+  assert.equal(withRulesetFallback({ ...fl, licenses: { fiveleagues: true } }).statRuleset, 'fiveleagues');
+  assert.equal(rulesetFallback({ genrePack: 'shadowdark', statRuleset: 'shadowdark', licenses: {} }), 'ironsworn', 'any fantasy genre');
+  assert.equal(rulesetFallback({ genrePack: 'dnd5e', statRuleset: 'dnd5e', licenses: {} }), null, 'an open license is always owned');
+  assert.equal(rulesetFallback({ genrePack: 'sci-fi-generic', statRuleset: 'traveller', licenses: {} }), null, 'only fantasy falls back');
+});
+
+test('story: with two workflows (5PFH with Planetfall) the Timeline keeps each one\'s turns, and an item goes to the workflow it was stamped with', () => {
+  let c = defaultCampaign();
+  c.journal = [
+    { id: 'ct', createdAt: '2026-01-02T00:00:00Z', source: 'Planetfall', text: 'Campaign Turn changed to 3.', timeline: 'campaign-turn' },
+  ];
+  let a; ({ campaign: c, id: a } = createEntity(c, { type: 'conflict', name: 'Raid on the colony' }));
+  c = updateEntity(c, a, { createdAt: '2026-01-02T01:00:00Z', storyRef: { kind: 'turn', slot: 'colony', turn: 3, stepId: 'c1', groupLabel: 'Colony', stepIndex: 0, total: 5 } });
+  let b; ({ campaign: c, id: b } = createEntity(c, { type: 'conflict', name: 'Boarding action' }));
+  c = updateEntity(c, b, { createdAt: '2026-01-02T02:00:00Z', storyRef: { kind: 'turn', slot: 'starship', turn: 0, stepId: 's1', groupLabel: 'Daily Life', stepIndex: 0, total: 8 } });
+  c.colony.fields.campaignTurn = 3;
+  const tl = SS.storyTimeline(c, { mode: 'turns', slots: ['starship', 'colony'] });
+  assert.deepEqual(tl.map((g) => `${g.slot}:${g.title}`), ['starship:Campaign Turn 1', 'colony:Campaign Turn 3'], 'turn 0 reads as Turn 1; each workflow keeps its own turns');
+  const ids = (g) => g.steps.flatMap((s) => s.encounters.map((e) => e.id));
+  assert.deepEqual(ids(tl[0]), [b]);
+  assert.deepEqual(ids(tl[1]), [a]);
+  assert.deepEqual(SS.encountersAtStep(c, { slot: 'starship', turn: 1, stepId: 's1' }).map((e) => e.id), [b], 'a turn 0 stamp counts as Turn 1');
 });
