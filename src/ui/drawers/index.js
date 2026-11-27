@@ -5287,6 +5287,12 @@ function colony(doc, ui = {}) {
     return `${filters}<p class="ws-placeholder">${kinds.length || entityId ? 'Nothing matches these filters.' : 'No encounters, campaign steps or turn steps yet. Start a scene from the Navigator, save an Encounter (💾, or the ✨ wizard), or ▶ Start a turn step, and it appears here. Everything else goes to the Journal.'}</p>`;
   }
   const day = (iso) => (iso ? String(iso).slice(0, 10) : '');
+  // Every node with children collapses (direct request, 2026-11-26): an
+  // existing icon-btn ▾/▸ before its label, ui.timelineCollapsed holding the
+  // closed ones' keys. No new styles.
+  const closed = ui.timelineCollapsed instanceof Set ? ui.timelineCollapsed : new Set();
+  const toggle = (key) => `<button type="button" class="icon-btn" data-tl-toggle="${esc(key)}" aria-expanded="${!closed.has(key)}" title="${closed.has(key) ? 'Show' : 'Hide'} what's under this">${closed.has(key) ? '▸' : '▾'}</button>`;
+  const kids = (key, html) => (html && !closed.has(key) ? html : '');
   const encounterNode = (e, branch) => `
     <li class="timeline-node timeline-encounter ${branch ? 'timeline-branch' : ''}">
       <span class="timeline-dot" aria-hidden="true">◆</span>
@@ -5296,11 +5302,13 @@ function colony(doc, ui = {}) {
     </li>`;
   const node = (it) => {
     if (it.kind === 'scene') {
+      const key = `scene:${it.id}`;
       return `<li class="timeline-node timeline-scene">
       <span class="timeline-dot" aria-hidden="true">${esc(String(it.number || '•'))}</span>
+      ${it.encounters.length ? toggle(key) : ''}
       <span class="timeline-label">Scene ${esc(String(it.number || ''))}: ${esc(it.label)}</span>
       <span class="dim small">${esc(day(it.at))}</span>
-      ${it.encounters.length ? `<ul class="timeline-branches">${it.encounters.map((e) => encounterNode(e, true)).join('')}</ul>` : ''}
+      ${it.encounters.length ? kids(key, `<ul class="timeline-branches">${it.encounters.map((e) => encounterNode(e, true)).join('')}</ul>`) : ''}
     </li>`;
     }
     if (it.kind === 'campaign-turn') {
@@ -5335,35 +5343,44 @@ function colony(doc, ui = {}) {
   // (made with no scene) hangs off its step directly.
   const playedHtml = (list) => (list.length
     ? `<ol class="timeline-subtree">${list.map((e) => (e.kind === 'scene' ? node(e) : encounterNode(e, true))).join('')}</ol>` : '');
-  const stepNode = (s) => {
+  const stepNode = (s, turnKey) => {
     const src = String(s.item.source || '').replace(/^Turn Step — /, '');
+    const key = `step:${turnKey}:${s.item.id}`;
     return `<li class="timeline-node timeline-turn-step${s.item.unlogged ? ' timeline-unlogged' : ''}">
       <span class="timeline-dot" aria-hidden="true">▸</span>
+      ${s.encounters.length ? toggle(key) : ''}
       <span class="timeline-label small"><b>${esc(src)}</b>${s.item.label ? ` ${esc(s.item.label)}` : ''}</span>
       <span class="dim small">${s.item.unlogged ? 'not logged' : esc(day(s.item.at))}</span>
-      ${playedHtml(s.encounters)}
+      ${kids(key, playedHtml(s.encounters))}
     </li>`;
   };
   const turnNode = (g) => {
+    const turnKey = `turn:${g.id}`;
+    const leadKey = `step:${g.id}:lead`;
     const lead = g.lead.length ? `<li class="timeline-node timeline-turn-step timeline-unlogged">
-      <span class="timeline-dot" aria-hidden="true">▸</span><span class="timeline-label small"><b>Before the first step</b></span>${playedHtml(g.lead)}</li>` : '';
-    const steps = lead + g.steps.map(stepNode).join('');
+      <span class="timeline-dot" aria-hidden="true">▸</span>${toggle(leadKey)}<span class="timeline-label small"><b>Before the first step</b></span>${kids(leadKey, playedHtml(g.lead))}</li>` : '';
+    const steps = lead + g.steps.map((s) => stepNode(s, g.id)).join('');
     return `<li class="timeline-node timeline-turn-node${g.current ? ' timeline-current' : ''}">
       <span class="timeline-dot" aria-hidden="true">⟳</span>
+      ${steps ? toggle(turnKey) : ''}
       <span class="timeline-label"><b>${esc(flowLabel(g.slot))}${esc(g.title)}</b></span>
       ${g.current ? '<span class="chip sm">now</span>' : ''}
       ${g.startedAt ? `<span class="dim small">began ${esc(day(g.startedAt))}</span>` : ''}
-      ${steps ? `<ol class="timeline-subtree">${steps}</ol>` : '<div class="dim small timeline-empty">No steps logged yet: ＋ Add to Journal on a step, or save an Encounter, and it appears here.</div>'}
+      ${steps ? kids(turnKey, `<ol class="timeline-subtree">${steps}</ol>`) : '<div class="dim small timeline-empty">No steps logged yet: ＋ Add to Journal on a step, or save an Encounter, and it appears here.</div>'}
     </li>`;
   };
   const groupHtml = (g) => {
     if (g.kind === 'turn') return turnNode(g);
     const guide = g.kind === 'opening' ? STORY_OPENING : actGuidance(g.act);
-    return `<li class="timeline-group"><div class="timeline-group-head">${g.kind === 'opening' ? '✦' : '❖'} ${esc(g.kind === 'opening' ? `${STORY_OPENING.title} (in media res)` : g.title)}</div>
-      ${guide.purpose ? `<p class="dim small timeline-group-purpose">${esc(guide.purpose)}</p>` : ''}
-      <ol class="campaign-timeline">${g.items.length ? g.items.map(node).join('') : '<li class="dim small">Nothing played in this act yet.</li>'}</ol></li>`;
+    const key = `act:${g.act ? g.act.id : 'opening'}`;
+    return `<li class="timeline-group"><div class="timeline-group-head">${toggle(key)} ${g.kind === 'opening' ? '✦' : '❖'} ${esc(g.kind === 'opening' ? `${STORY_OPENING.title} (in media res)` : g.title)}</div>
+      ${kids(key, `${guide.purpose ? `<p class="dim small timeline-group-purpose">${esc(guide.purpose)}</p>` : ''}
+      <ol class="campaign-timeline">${g.items.length ? g.items.map(node).join('') : '<li class="dim small">Nothing played in this act yet.</li>'}</ol>`)}</li>`;
   };
   if (mode === 'turns') {
+    if (!groups.length) {
+      return `${filters}<p class="ws-placeholder">No Campaign Turns yet. Campaign Turn 1 starts as soon as you log a turn step (＋ Add to Journal), save an Encounter or start a scene, and each new Campaign Turn adds its own node.</p>`;
+    }
     const nTurns = groups.length;
     const now = flows.map((w) => { const g = groups.find((x) => x.slot === w.slot && x.current); return g ? `${flows.length > 1 ? `${w.label} ` : ''}Turn ${g.turn}` : ''; }).filter(Boolean).join(', ');
     return `${filters}

@@ -15731,11 +15731,15 @@ test('story: stampNewStoryItems stamps only new scenes, Encounters and logged tu
   after = { ...after, scenes: [...after.scenes, { id: 's_new', number: 2, createdAt: '2026-01-02' }],
     journal: [{ id: 'j1', timeline: 'turn-step', text: 'Upkeep', source: 'Turn Step — Pre 1/3' }, { id: 'j2', text: 'note' }] };
   const ref = { kind: 'turn', slot: 'starship', turn: 3, stepId: 'r1', groupLabel: 'Pre', stepIndex: 0, total: 3 };
-  const out = SS.stampNewStoryItems(before, after, ref);
+  const out = SS.stampNewStoryItems(before, after, ref, { at: '2026-01-05T00:00:00Z' });
+  const recs = SS.listTurnRecords(out, 'starship');
+  assert.equal(recs.length, 1, 'the first play on a workflow starts its turn record');
+  assert.equal(recs[0].number, 3);
+  const stamped = { ...ref, turnId: recs[0].id };
   assert.equal(out.scenes[0].storyRef, undefined, 'an old scene is not restamped');
-  assert.deepEqual(out.scenes[1].storyRef, ref);
-  assert.deepEqual(getEntity(out, encId).storyRef, ref);
-  assert.deepEqual(out.journal[0].storyRef, ref);
+  assert.deepEqual(out.scenes[1].storyRef, stamped, 'stamped with the turn record');
+  assert.deepEqual(getEntity(out, encId).storyRef, stamped);
+  assert.deepEqual(out.journal[0].storyRef, stamped);
   assert.equal(out.journal[1].storyRef, undefined, 'a plain note is not stamped');
   assert.equal(SS.stampNewStoryItems(out, out, ref), out, 'nothing new: unchanged');
   assert.deepEqual(SS.encountersAtStep(out, { slot: 'starship', turn: 3, stepId: 'r1' }).map((e) => e.id), [encId]);
@@ -15773,9 +15777,25 @@ test('story: the turns Timeline groups by Campaign Turn, then by the step each E
   assert.deepEqual(tl.map((g) => g.title), ['Campaign Turn 2']);
   assert.equal(tl[0].current, true, 'the turn being played');
   assert.equal(tl[0].startedAt, '2026-01-02T00:00:00Z', 'its Campaign Turn change is the node');
+  // The live counter alone never makes a node: the Timeline is records.
   c.party.starshipCampaignTurn = 3;
-  const next = SS.storyTimeline(c, { mode: 'turns', slot: 'starship' });
+  assert.deepEqual(SS.storyTimeline(c, { mode: 'turns', slot: 'starship' }).map((g) => g.title), ['Campaign Turn 2'], 'not a reference to the current turn');
+  // Changing the turn in an update starts a new turn record, like an act.
+  const before = { ...c, party: { ...c.party, starshipCampaignTurn: 2 } };
+  const changed = SS.stampNewStoryItems(SS.storyItemIds(before), c, null, { at: '2026-01-03T00:00:00Z' });
+  const recs = SS.listTurnRecords(changed, 'starship');
+  assert.deepEqual(recs.map((r) => r.number), [3], 'a Campaign Turn 3 record');
+  const next = SS.storyTimeline(changed, { mode: 'turns', slot: 'starship' });
   assert.deepEqual(next.map((g) => `${g.title}${g.current ? ' (now)' : ''}`), ['Campaign Turn 2', 'Campaign Turn 3 (now)'], 'changing the turn adds a new node');
+  // Play after that belongs to the new record, and the old turn keeps its own.
+  let later; ({ campaign: later } = createEntity(changed, { type: 'conflict', name: 'Next fight' }));
+  const laterStamped = SS.stampNewStoryItems(SS.storyItemIds(changed), later, { kind: 'turn', slot: 'starship', turn: 3, stepId: 'r1', groupLabel: 'Pre', stepIndex: 0, total: 3 });
+  const enc = laterStamped.entities.items.find((e) => e.name === 'Next fight');
+  assert.equal(enc.storyRef.turnId, recs[0].id);
+  const tl3 = SS.storyTimeline(laterStamped, { mode: 'turns', slot: 'starship' });
+  assert.ok(tl3[1].steps.some((st) => st.encounters.some((i) => i.id === enc.id)), 'under Turn 3');
+  assert.ok(tl3[0].steps.some((st) => st.encounters.some((i) => i.id === e1)), 'Turn 2 keeps its Encounters');
+  assert.equal(SS.stampNewStoryItems(SS.storyItemIds(laterStamped), laterStamped, null), laterStamped, 'nothing changed: unchanged');
   const steps = tl[0].steps;
   assert.deepEqual(steps.find((s) => s.item.id === 'st1').encounters.map((i) => i.id), [e1], 'stamped: under its own step even though logged later');
   assert.deepEqual(steps.find((s) => s.item.id === 'st2').encounters.map((i) => i.id), [e2], 'unstamped: the latest step logged before it');

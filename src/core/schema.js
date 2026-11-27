@@ -107,7 +107,7 @@ export function defaultCampaign(now = new Date().toISOString()) {
     // structure.md). Additive: a document without it has no acts yet.
     // settings.storyStructure ('auto' when absent) picks Acts and Scenes or
     // Campaign Turns and Turn Steps.
-    story: { acts: [] },
+    story: { acts: [], turns: [] },
     journal: [],
     // The Journal compose box's unsent text — kept in the document so it
     // survives a closed window (domain/session.js's setJournalDraft).

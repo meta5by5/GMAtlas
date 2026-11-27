@@ -66,11 +66,21 @@ else. The Timeline keeps each workflow's turns apart.
 missing) Starship, Warband or Colony turn to 1, once. Turn fields never go
 below 1.
 
-**The Timeline as a tree** (Campaign Turns): turn → turn step → scene →
-Encounter. The current turn is always a node, and every Campaign Turn
-change (▸ at a turn's last step, or typing a new number, which now logs
-the change for Starship and Warband as Colony already did) starts a new
-one.
+**A Campaign Turn is a record, like an Act.** `campaign.story.turns`
+holds `{ id, slot, number, startedAt }` records. Changing a workflow's
+Campaign Turn (▸ at a turn's last step, or typing a new number, which now
+logs the change for Starship and Warband as Colony already did) starts a
+new record: the store wrapper compares each workflow's turn counter before
+and after every update (`stampNewStoryItems`). The first play on a
+workflow with no record yet starts one. A turn stamp carries the record's
+`turnId`, so what was played stays with the turn it was played in, whatever
+the counter says later.
+
+**The Timeline as a tree** (Campaign Turns): turn record → turn step →
+scene → Encounter, drawn from the records (the latest marked *now*), never
+from the live counter. A Campaign Turn change logged before records
+existed still makes a node. Every node with children collapses, with the
+existing icon button and no new styles.
 
 **Where scenes come from.** A scene is the latest one started: ▶ New scene
 on the Story card (the Advisor's Continue Story, a scene rolled from the

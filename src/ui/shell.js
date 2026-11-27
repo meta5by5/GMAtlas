@@ -1875,6 +1875,8 @@ let encounterStoreHooked = false;
 // with Planetfall has two); new play is tied to its step until the
 // Encounter is saved. Empty: the default workflow.
 let storyEncounterSlot = '';
+// Timeline nodes the GM has collapsed (data-tl-toggle keys), this session.
+let timelineCollapsed = new Set();
 function hookEncounterStore() {
   if (encounterStoreHooked) return;
   encounterStoreHooked = true;
@@ -1888,9 +1890,11 @@ function hookEncounterStore() {
     try { ref = storyRefNow(store.get(), { slot: storyEncounterSlot }); } catch { ref = null; }
     return rawUpdate((d) => {
       const before = encounterSyncKeys(d);
-      const storyIds = ref ? storyItemIds(d) : null;
+      // Taken before the mutator (it may change its draft in place): the
+      // ids that already exist, and each workflow's Campaign Turn, so a
+      // changed turn starts a new turn record (story-structure.md).
+      const storyIds = storyItemIds(d);
       const out = encounterScope ? applyToEncounter(d, encounterScope, mutator) : (mutator(d) || d);
-      if (!ref) return syncCurrentEncounter(before, out);
       const stamped = stampNewStoryItems(storyIds, syncCurrentEncounter(before, out), ref);
       if (storyEncounterSlot && ((stamped.entities && stamped.entities.items) || []).some((e) => e.type === 'conflict' && !storyIds.entityIds.has(e.id))) storyEncounterSlot = '';
       return stamped;
@@ -2608,6 +2612,14 @@ function onClick(ev) {
     blurActiveField();
     store.update((d) => startAct(d));
     return toast('New act started: scenes and Encounters from now on belong to it');
+  }
+  const tlToggle = hit('[data-tl-toggle]');
+  if (tlToggle) {
+    const key = tlToggle.dataset.tlToggle;
+    const next = new Set(timelineCollapsed);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    timelineCollapsed = next;
+    return renderDrawerBody();
   }
   const storyNewEnc = hit('[data-story-new-encounter]');
   if (storyNewEnc) {
@@ -13736,7 +13748,7 @@ function headExtraForDrawer(id) {
 // Every ephemeral UI flag a drawer template might read, in one place.
 function buildDrawerUi() {
   return {
-    encounterFormHtml, timelineKinds, timelineEntityId,
+    encounterFormHtml, timelineKinds, timelineEntityId, timelineCollapsed,
     oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleRouteToNavigator: oracleRoutingActive(), navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView,
     fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen,
     entitySearch, entityTypeFilter, entityTagFilters, entityTagListOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),
