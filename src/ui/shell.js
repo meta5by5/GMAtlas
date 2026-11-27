@@ -84,8 +84,9 @@ import {
   mergeDungeonTilesIntoRoom, unmergeDungeonRoom, removeDungeonRoom,
   setDungeonMapLocation, clearDungeonMapLocation, createDungeonFloorBelowStairs,
   addDungeonTileDressing, removeDungeonTileDressing,
+  removingLeavesNoEntrance, convertDungeonTileToEntrance, inDungeonBounds,
 } from '../domain/dungeonCrawls.js';
-import { DUNGEON_CRAWL_ARCHETYPES, DUNGEON_CRAWL_ENTRANCE_ARCHETYPE, DUNGEON_CRAWL_PACKS } from '../data/dungeonCrawlTiles.js';
+import { DUNGEON_CRAWL_ARCHETYPES, DUNGEON_CRAWL_ENTRANCE_ARCHETYPE, DUNGEON_CRAWL_PACKS, ALL_DUNGEON_CRAWL_ARCHETYPES } from '../data/dungeonCrawlTiles.js';
 import { DUNGEON_TILE_GRID_SIZE } from '../data/dungeonCrawlDressing.js';
 import { findHexcrawlThreat, HEXCRAWL_THREAT_ICONS } from '../data/hexcrawlIcons.js';
 import { generateCreatureConcept, formatCreatureConcept, hasCreatureConcept, generateSiteConcept, formatSiteConcept, generateAdventureSeed, formatAdventureSeed } from '../domain/worldbuilding.js';
@@ -767,6 +768,12 @@ let hexcrawlPan = null;
 // click, armed tool or not.
 let hexcrawlPanMoved = false;
 let hexcrawlSuppressNextClick = false;
+// Touch pan/zoom on the hex map (direct bug report, 2026-11-26: "press drag
+// on phone does not move the hex grid"). The viewport is touch-action:none,
+// so the browser hands a finger drag to nobody and phones never turn one
+// into mouse events: one finger now pans the camera, exactly like the mouse
+// drag above, and two fingers pinch-zoom about their midpoint.
+let hexcrawlPinch = null; // { dist, midX, midY } while two fingers are down
 // Direct follow-up request: "remove a lake by prompting to remove after a
 // double click on the lake." A NATIVE 'dblclick' event turned out unreliable
 // here: a plain single click on a hex's own body (data-hex-select/-center)
@@ -861,6 +868,8 @@ let dungeonCrawlDetailZoom = 1;
 // select/double-click-reactivate behavior — both ephemeral, reset on
 // toggling Merge mode off, merging, or switching maps.
 let dungeonCrawlMergeMode = false;
+// A map left with no entrance: the next Tile tapped becomes it.
+let dungeonCrawlConvertEntrance = false;
 let dungeonCrawlMergeSelection = new Set();
 // Direct follow-up request: "have an invisible 1" grid overlay to each
 // tile that will allow graphic objects to snap to the grid... available
@@ -1417,6 +1426,7 @@ let factionsRetellOpen = false;
 let peekEntityId = '';
 let peekPinned = false;
 let peekConfirm = ''; // a quick action waiting for its inline confirm (F2)
+let peekFromId = ''; // the faction record a faction's peek was opened from
 let factionsHistFilter = {};
 let factionsRecordOpen = false;
 // The Faction Turn preview (F3): actions the GM unticked, and critical ones ticked.
@@ -2138,6 +2148,7 @@ function onClick(ev) {
   if (peekOpen && !hit('[data-entity-peek-pop] [data-peek-close]')) {
     if (peekEntityId !== peekOpen.dataset.entityPeek) peekConfirm = '';
     peekEntityId = peekOpen.dataset.entityPeek; if (!hit('[data-entity-peek-pop]')) peekPinned = false;
+    peekFromId = peekOpen.dataset.entityPeekFrom || '';
     return renderEntityPeek();
   }
   if (hit('[data-peek-close]')) { peekEntityId = ''; peekPinned = false; return renderEntityPeek(); }
@@ -3409,7 +3420,7 @@ function onClick(ev) {
   // --- graph node → the peek popover (FACTION-ROADMAP U2); its Open button
   // opens the entity inspector as a node click used to. ---
   const gNode = hit('[data-graph-node]');
-  if (gNode) { if (peekEntityId !== gNode.dataset.graphNode) peekConfirm = ''; peekEntityId = gNode.dataset.graphNode; peekPinned = false; return renderEntityPeek(); }
+  if (gNode) { if (peekEntityId !== gNode.dataset.graphNode) peekConfirm = ''; peekFromId = ''; peekEntityId = gNode.dataset.graphNode; peekPinned = false; return renderEntityPeek(); }
 
   // --- graph zoom buttons (wheel-zoom/drag-pan are onWheel/onGraphMouse* below,
   // both bypass a full render for smoothness — these buttons are the discrete,
@@ -3750,7 +3761,9 @@ function onClick(ev) {
       return placeArmedLake(mapId, qn, rn);
     }
     hexcrawlSelectedHex = { q: qn, r: rn };
-    return renderDrawerBody();
+    renderDrawerBody();
+    revealHexDetailPanel();
+    return;
   }
   const hexSelect = hit('[data-hexcrawl-select]');
   if (hexSelect) {
@@ -3925,7 +3938,7 @@ function onClick(ev) {
   const dcOpenMap = hit('[data-open-dungeoncrawl-map]');
   if (dcOpenMap) {
     const mapId = dcOpenMap.dataset.openDungeoncrawlMap;
-    dungeonCrawlPending = null; dungeonCrawlSelected = null; dungeonCrawlMergeMode = false; dungeonCrawlMergeSelection = new Set(); dungeonCrawlDetailZoom = 1; dungeonCrawlArmedDressing = '';
+    dungeonCrawlPending = null; dungeonCrawlSelected = null; dungeonCrawlMergeMode = false; dungeonCrawlMergeSelection = new Set(); dungeonCrawlDetailZoom = 1; dungeonCrawlArmedDressing = ''; dungeonCrawlConvertEntrance = false;
     openDrawerTab('dungeoncrawl');
     return store.update((d) => setActiveDungeonMap(d, mapId));
   }
@@ -4059,6 +4072,28 @@ function onClick(ev) {
     }
     return;
   }
+  // ✕ on a placed Tile being edited deletes it (direct request, 2026-11-26).
+  const dcDeletePending = hit('[data-dungeoncrawl-delete-pending]');
+  if (dcDeletePending) {
+    const [mapId, x, y] = dcDeletePending.dataset.dungeoncrawlDeletePending.split(',');
+    if (window.confirm(dungeonTileRemoveText(mapId, Number(x), Number(y), 'Delete this Tile?'))) {
+      dungeonCrawlPending = null; dungeonCrawlSelected = null;
+      store.update((d) => removeDungeonTile(d, mapId, Number(x), Number(y)));
+    }
+    return;
+  }
+  // No entrance left: place a fresh one, or tap a Tile to convert it.
+  const dcEntrancePlace = hit('[data-dungeoncrawl-entrance-place]');
+  if (dcEntrancePlace) {
+    const mapId = dcEntrancePlace.dataset.dungeoncrawlEntrancePlace;
+    const cell = dungeonEntranceCell(getDungeonMap(store.get(), mapId));
+    if (!cell) return toast('No free square next to the map: make a Tile the entrance instead');
+    dungeonCrawlConvertEntrance = false; dungeonCrawlSelected = null;
+    dungeonCrawlPending = { mapId, x: cell.x, y: cell.y, archetypeKey: DUNGEON_CRAWL_ENTRANCE_ARCHETYPE.key, rotation: 0 };
+    return renderDrawerBody();
+  }
+  if (hit('[data-dungeoncrawl-entrance-convert]')) { dungeonCrawlConvertEntrance = true; dungeonCrawlMergeMode = false; dungeonCrawlArmedDressing = ''; return renderDrawerBody(); }
+  if (hit('[data-dungeoncrawl-entrance-convert-cancel]')) { dungeonCrawlConvertEntrance = false; return renderDrawerBody(); }
   const dcCancel = hit('[data-dungeoncrawl-cancel]');
   if (dcCancel) { dungeonCrawlPending = null; return renderDrawerBody(); }
   // Direct follow-up request: "double clicking (or long press on mobile)
@@ -4079,7 +4114,7 @@ function onClick(ev) {
   const dcRemoveTile = hit('[data-dungeoncrawl-remove-tile]');
   if (dcRemoveTile) {
     const [mapId, x, y] = dcRemoveTile.dataset.dungeoncrawlRemoveTile.split(',');
-    if (window.confirm('Remove this Tile? Neighboring Tiles stop showing an append handle on this side until a new Tile is placed here.')) {
+    if (window.confirm(dungeonTileRemoveText(mapId, Number(x), Number(y), 'Remove this Tile? Neighboring Tiles stop showing an append handle on this side until a new Tile is placed here.'))) {
       dungeonCrawlSelected = null;
       store.update((d) => removeDungeonTile(d, mapId, Number(x), Number(y)));
     }
@@ -4160,6 +4195,11 @@ function onClick(ev) {
     // 0-1 fraction of the Tile's own currently-rendered box (resolution/
     // zoom-independent — the exact same math dcDetailPlace above uses for
     // the big view).
+    if (dungeonCrawlConvertEntrance) {
+      if (tile.room) return toast('A merged Room can’t be the entrance: pick a single Tile');
+      dungeonCrawlConvertEntrance = false;
+      return store.update((d) => convertDungeonTileToEntrance(d, mapId, Number(x), Number(y)));
+    }
     if (dungeonCrawlArmedDressing && !tile.room) {
       const rect = dcCell.getBoundingClientRect();
       const gx = Math.max(0, Math.min(DUNGEON_TILE_GRID_SIZE - 1, Math.floor(((ev.clientX - rect.left) / rect.width) * DUNGEON_TILE_GRID_SIZE)));
@@ -7869,7 +7909,7 @@ function onChange(ev) {
   // triggered by 'change' (a <select>'s own event) instead of 'click'.
   const dcMapSelect = t.closest('[data-dungeoncrawl-select]');
   if (dcMapSelect) {
-    dungeonCrawlPending = null; dungeonCrawlSelected = null; dungeonCrawlMergeMode = false; dungeonCrawlMergeSelection = new Set(); dungeonCrawlDetailZoom = 1; dungeonCrawlArmedDressing = '';
+    dungeonCrawlPending = null; dungeonCrawlSelected = null; dungeonCrawlMergeMode = false; dungeonCrawlMergeSelection = new Set(); dungeonCrawlDetailZoom = 1; dungeonCrawlArmedDressing = ''; dungeonCrawlConvertEntrance = false;
     return store.update((d) => setActiveDungeonMap(d, t.value));
   }
   // Direct follow-up request: "allow multiple map grids as different floors
@@ -7878,7 +7918,7 @@ function onChange(ev) {
   // just setActiveDungeonMap, same as the top map-switcher tabs.
   const dcFloorSelect = t.closest('[data-dungeoncrawl-floor-select]');
   if (dcFloorSelect) {
-    dungeonCrawlPending = null; dungeonCrawlSelected = null; dungeonCrawlMergeMode = false; dungeonCrawlMergeSelection = new Set(); dungeonCrawlDetailZoom = 1; dungeonCrawlArmedDressing = '';
+    dungeonCrawlPending = null; dungeonCrawlSelected = null; dungeonCrawlMergeMode = false; dungeonCrawlMergeSelection = new Set(); dungeonCrawlDetailZoom = 1; dungeonCrawlArmedDressing = ''; dungeonCrawlConvertEntrance = false;
     return store.update((d) => setActiveDungeonMap(d, t.value));
   }
   // Direct follow-up request: "available through a dropdown that activates
@@ -10655,11 +10695,45 @@ function placeRoadEdgeClick(mapId, candidates) {
   return renderDrawerBody();
 }
 
+/** A Tile's delete confirm: deleting the map's only entrance warns that
+ *  there will be no other way in, and that a new one is asked for next. */
+function dungeonTileRemoveText(mapId, x, y, plain) {
+  return removingLeavesNoEntrance(getDungeonMap(store.get(), mapId), x, y)
+    ? 'This is the map’s only entrance: once it’s deleted there is no other way in. Delete it anyway? You’ll then be asked to place a new entrance or make another Tile the entrance.'
+    : plain;
+}
+/** Where "Place a new entrance" puts it: an open edge's empty neighbour,
+ *  else any empty square beside a placed Tile. */
+function dungeonEntranceCell(map) {
+  if (!map) return null;
+  const open = computeDungeonAppendCells(map, ALL_DUNGEON_CRAWL_ARCHETYPES)[0];
+  if (open) return open;
+  for (const k of Object.keys(map.tiles || {})) {
+    const [x, y] = k.split(',').map(Number);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx; const ny = y + dy;
+      if (inDungeonBounds(nx, ny) && !(map.tiles || {})[`${nx},${ny}`]) return { x: nx, y: ny };
+    }
+  }
+  return null;
+}
+
 /** Same cursor-anchored rescale math as zoomBattlemapCamera — clamped to
  *  [0.35, 3] rather than Battlemap's [0.5, 6]: at HEX_SIZE=44px (drawers/
  *  index.js), scale 1 shows roughly a 10-hex-wide view in a typical drawer
  *  body, and scale 0.35 shrinks that down to roughly 30 hexes wide,
  *  matching the requested 10x10-default/30x30-zoomed-out range. */
+/** On a phone the map fills most of the screen and the hex's menu sits
+ *  below it, out of sight: after a hex is picked, scroll the menu up into
+ *  view if it isn't already (no-op on a wide screen where it shows). */
+function revealHexDetailPanel() {
+  const panel = root && root.querySelector('.hex-detail-panel');
+  if (!panel || typeof panel.getBoundingClientRect !== 'function') return;
+  const r = panel.getBoundingClientRect();
+  const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+  if (vh && r.top > vh - 80) panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
 function zoomHexcrawlCamera(screenX, screenY, factor) {
   const wx = (screenX - hexcrawlCamera.x) / hexcrawlCamera.scale;
   const wy = (screenY - hexcrawlCamera.y) / hexcrawlCamera.scale;
@@ -10864,6 +10938,21 @@ let touchDrag = null;
 
 function onTouchStart(ev) {
   const t = ev.target;
+  const hexTouchViewport = t.closest && t.closest('.hexcrawl-viewport');
+  if (hexTouchViewport) {
+    const a = ev.touches[0]; const b = ev.touches[1];
+    if (b) {
+      hexcrawlPan = null;
+      const rect = hexTouchViewport.getBoundingClientRect();
+      hexcrawlPinch = { dist: Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY) || 1, rect };
+      hexcrawlPanMoved = true; // a pinch is never also a tap
+    } else if (a) {
+      hexcrawlPinch = null;
+      hexcrawlPan = { startClientX: a.clientX, startClientY: a.clientY, startX: hexcrawlCamera.x, startY: hexcrawlCamera.y };
+      hexcrawlPanMoved = false;
+    }
+    return;
+  }
   // Direct follow-up request: "double clicking (or long press on mobile)
   // should reactivate the placement option" — independent of the drag
   // system below (a long press here is never a drag), so it's checked
@@ -10982,6 +11071,25 @@ function updateTouchDragHover(under) {
 }
 
 function onTouchMove(ev) {
+  if (hexcrawlPinch && ev.touches[1]) {
+    const a = ev.touches[0]; const b = ev.touches[1];
+    const dist = Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY) || 1;
+    const rect = hexcrawlPinch.rect;
+    zoomHexcrawlCamera((a.clientX + b.clientX) / 2 - rect.left, (a.clientY + b.clientY) / 2 - rect.top, dist / hexcrawlPinch.dist);
+    hexcrawlPinch.dist = dist;
+    if (ev.cancelable) ev.preventDefault();
+    return;
+  }
+  if (hexcrawlPan && ev.touches[0]) {
+    const touch = ev.touches[0];
+    const dx = touch.clientX - hexcrawlPan.startClientX; const dy = touch.clientY - hexcrawlPan.startClientY;
+    if (!hexcrawlPanMoved && Math.hypot(dx, dy) < TOUCH_DRAG_THRESHOLD) return; // still a tap
+    hexcrawlPanMoved = true;
+    hexcrawlCamera = { ...hexcrawlCamera, x: hexcrawlPan.startX + dx, y: hexcrawlPan.startY + dy };
+    updateHexcrawlWorldTransform();
+    if (ev.cancelable) ev.preventDefault();
+    return;
+  }
   if (dungeonCrawlLongPressTimer && ev.touches[0] && dungeonCrawlLongPressStart) {
     const touch = ev.touches[0];
     if (Math.hypot(touch.clientX - dungeonCrawlLongPressStart.x, touch.clientY - dungeonCrawlLongPressStart.y) >= TOUCH_DRAG_THRESHOLD) {
@@ -11029,7 +11137,21 @@ function onTouchMove(ev) {
   touchDrag.lastY = touch.clientY;
 }
 
-function onTouchEnd() {
+function onTouchEnd(ev) {
+  if (hexcrawlPinch || hexcrawlPan) {
+    // Lifting one finger of a pinch leaves the other one panning on.
+    const left = ev && ev.touches && ev.touches[0];
+    if (hexcrawlPinch && left) {
+      hexcrawlPinch = null;
+      hexcrawlPan = { startClientX: left.clientX, startClientY: left.clientY, startX: hexcrawlCamera.x, startY: hexcrawlCamera.y };
+      return;
+    }
+    // A drag swallows the tap a phone sends after it (onClick checks this).
+    if (hexcrawlPanMoved) { hexcrawlSuppressNextClick = true; setTimeout(() => { hexcrawlSuppressNextClick = false; }, 400); }
+    hexcrawlPinch = null; hexcrawlPan = null;
+    scheduleHexcrawlRangeCheck();
+    return;
+  }
   if (dungeonCrawlLongPressTimer) { clearTimeout(dungeonCrawlLongPressTimer); dungeonCrawlLongPressTimer = null; dungeonCrawlLongPressTarget = null; dungeonCrawlLongPressStart = null; }
   if (castLongPress) { clearTimeout(castLongPress.timer); castLongPress = null; }
   // The click a finished long-press leaves behind must not open the row.
@@ -13579,7 +13701,7 @@ function buildDrawerUi() {
     galleryFilter, galleryTagFilters, galleryTagListOpen, galleryUploadDraft, linkFetchState, drive: driveUi(),
     battlemapPlacingIcon, battlemapCamera,
     hexcrawlPlacingIcon, hexcrawlPaletteMenu, battlemapSpan, hexcrawlCamera, hexcrawlSelectedHex, hexcrawlRange, hexcrawlRiverStart, hexcrawlRoadStart,
-    dungeonCrawlPending, dungeonCrawlSelected, dungeonCrawlDetailZoom, dungeonCrawlMergeMode, dungeonCrawlMergeSelection, dungeonCrawlArmedDressing,
+    dungeonCrawlPending, dungeonCrawlSelected, dungeonCrawlDetailZoom, dungeonCrawlMergeMode, dungeonCrawlMergeSelection, dungeonCrawlArmedDressing, dungeonCrawlConvertEntrance,
     contentPackFlags, contentPackImporting, dataPackImporting, licenseDocLoading, canLoadReference: canLoadRulesetReference(),
     refDocLocation: { protocol: location.protocol, hostname: location.hostname }, exportIncludeAttachments, exportAttachmentsPreview,
     worldTrackerTab, worldTrackerSelectedSector, worldTrackerMigrateOpen,
@@ -13770,7 +13892,7 @@ function renderEntityPeek() {
   const el = root && root.querySelector('[data-entity-peek-pop]');
   if (!el) return;
   const doc = store.get();
-  const html = peekEntityId && doc ? entityPeekHtml(doc, peekEntityId, { pinned: peekPinned, confirm: peekConfirm }) : '';
+  const html = peekEntityId && doc ? entityPeekHtml(doc, peekEntityId, { pinned: peekPinned, confirm: peekConfirm, fromId: peekFromId }) : '';
   if (!html) { peekEntityId = ''; peekConfirm = ''; }
   el.hidden = !html;
   el.innerHTML = html;

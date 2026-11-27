@@ -1444,6 +1444,60 @@ export function getSystemForLocation(campaign, locationId) {
   return parent && (parent.tags || []).includes('system') ? parent : null;
 }
 
+/** The groups a Location's linked Locations are shown in (direct request,
+ *  2026-11-26), in this order: its Zone, its System (a #star counts), its
+ *  Planet, then every other Location linked to it. Read from tags, so it
+ *  works for the Hostile packs (#zone, #star/#system, #planet) and a GM's
+ *  own Locations alike. */
+export const LOCATION_LINK_GROUPS = [
+  { id: 'zone', label: 'Zone' },
+  { id: 'system', label: 'System' },
+  { id: 'planet', label: 'Planet' },
+  { id: 'linked', label: 'Linked to the planet' },
+];
+const ZONE_TAGS = ['zone'];
+const SYSTEM_TAGS = ['system', 'star'];
+const PLANET_TAGS = ['planet', 'world', 'moon'];
+
+/** Which LOCATION_LINK_GROUPS entry a Location belongs in. */
+export function locationLinkGroup(entity) {
+  const tags = ((entity && entity.tags) || []).map((t) => String(t).trim().toLowerCase());
+  if (tags.some((t) => ZONE_TAGS.includes(t))) return 'zone';
+  if (tags.some((t) => SYSTEM_TAGS.includes(t))) return 'system';
+  if (tags.some((t) => PLANET_TAGS.includes(t))) return 'planet';
+  return 'linked';
+}
+
+/** A Location's relationships to other Locations, grouped by
+ *  LOCATION_LINK_GROUPS (empty groups left out). Each group is
+ *  `{ id, label, items: [{ rel, other }] }`; the last group reads "Linked to
+ *  the planet" when there is a planet (this one, or one it links to), else
+ *  "Other locations". `rest` is every relationship to something that isn't
+ *  a Location, in its original order. Where no Zone, System or Planet is
+ *  involved at all, `groups` is empty and `rest` holds every relationship. */
+export function groupLocationLinks(campaign, locationId) {
+  const loc = getEntity(campaign, locationId);
+  const buckets = new Map(LOCATION_LINK_GROUPS.map((g) => [g.id, []]));
+  const rest = [];
+  for (const rel of (loc && loc.relationships) || []) {
+    const other = getEntity(campaign, rel.to);
+    if (!other) continue;
+    if (other.type === 'location') buckets.get(locationLinkGroup(other)).push({ rel, other });
+    else rest.push({ rel, other });
+  }
+  // Only where a Zone, System or Planet is involved (this Location or one it
+  // links to): a fantasy keep's halls and cellars keep the plain list.
+  const ownGroup = loc ? locationLinkGroup(loc) : 'linked';
+  if (ownGroup === 'linked' && !['zone', 'system', 'planet'].some((id) => buckets.get(id).length)) {
+    return { groups: [], rest: ((loc && loc.relationships) || []).map((rel) => ({ rel, other: getEntity(campaign, rel.to) })).filter((x) => x.other) };
+  }
+  const hasPlanet = buckets.get('planet').length > 0 || ownGroup === 'planet';
+  const groups = LOCATION_LINK_GROUPS
+    .filter((g) => buckets.get(g.id).length)
+    .map((g) => ({ id: g.id, label: g.id === 'linked' && !hasPlanet ? 'Other locations' : g.label, items: buckets.get(g.id) }));
+  return { groups, rest };
+}
+
 /** "What Star does this Location's system orbit?" — same idea as
  *  getSystemForLocation, chained one hop further: a Location IS its own
  *  Star if tagged #star; otherwise resolve its System (above) and read

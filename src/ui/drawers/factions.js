@@ -1135,7 +1135,15 @@ export function renderFactionsPanel(doc, ui = {}) {
 // --------------------------------------------------------------------------
 // The peek popover (U2): one component for every entity chip.
 
-export function entityPeekHtml(doc, id, { pinned = false, confirm = '' } = {}) {
+/** How two factions stand toward each other, both ways (a faction record's
+ *  relationship row, and the peek opened from it). */
+export function factionPairStanceHtml(doc, aId, bId) {
+  const a = getEntity(doc, aId); const b = getEntity(doc, bId);
+  if (!a || !b) return '';
+  return `<span class="fx-pair-stance small">${esc(b.name || 'They')} toward ${esc(a.name || 'this faction')}: ${stanceBadge(doc, bId, aId)} · ${esc(a.name || 'This faction')} toward ${esc(b.name || 'them')}: ${stanceBadge(doc, aId, bId)}</span>`;
+}
+
+export function entityPeekHtml(doc, id, { pinned = false, confirm = '', fromId = '' } = {}) {
   const e = getEntity(doc, id);
   if (!e) return '';
   const lines = [];
@@ -1145,13 +1153,22 @@ export function entityPeekHtml(doc, id, { pinned = false, confirm = '' } = {}) {
     const p = factionProfile(e);
     summary = summary || p.publicFace || strip(e.agenda);
     lines.push(`<div class="small">${esc([p.factionType, p.drive && `Drive: ${p.drive}`].filter(Boolean).join(' · '))}</div>`);
-    lines.push(`<div class="small">Toward the party: ${stanceBadge(doc, e.id, 'party')}</div>`);
+    // Opened from another faction's record (direct request, 2026-11-26):
+    // that record is about faction-to-faction relations, so the peek shows
+    // how the two stand toward each other, not toward the party, and leaves
+    // out the party's quick actions. Only the party's own view of a faction
+    // (anywhere else) shows its standing with the party.
+    const from = fromId && fromId !== e.id ? getEntity(doc, fromId) : null;
+    const betweenFactions = !!(from && from.type === 'faction');
+    lines.push(betweenFactions
+      ? `<div class="small">${factionPairStanceHtml(doc, from.id, e.id)}</div>`
+      : `<div class="small">Toward the party: ${stanceBadge(doc, e.id, 'party')}</div>`);
     const obj = factionObjectives(doc, e.id).find((o) => o.status === 'active');
     if (obj) lines.push(`<div class="small">Now: ${esc(obj.title)} <span class="dim">${esc(progressText(obj.thread))}</span></div>`);
     actions.push(`<button type="button" class="btn ghost sm" data-fx-detail-open="${esc(e.id)}">Faction page</button>`);
     if (obj && obj.thread && !obj.thread.done) actions.push(`<button type="button" class="btn ghost sm" data-fx-advance-project="${esc(obj.thread.id)}">${esc(verb('advance'))}</button>`);
     const q = confirm && QUICK_ACTIONS.find((a) => a.id === confirm);
-    lines.push(q
+    if (!betweenFactions) lines.push(q
       ? `<div class="fx-quick-confirm small">Record: <b>the party ${esc(q.past)} ${esc(e.name || 'them')}</b>?
           <button type="button" class="btn primary sm" data-fx-quick-confirm="${esc(e.id)}::${q.id}">Record</button>
           <button type="button" class="btn ghost sm" data-fx-quick-cancel>Cancel</button></div>`

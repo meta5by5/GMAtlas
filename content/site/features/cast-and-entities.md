@@ -29,7 +29,7 @@ Each record opens as its own tab, so you can keep several open at once. A record
 
 The **Overview** opens with the record, beside the entity's picture; once it runs past ten words it moves underneath, full width. Its formatting buttons stay tucked away until you open them with the arrow at the right, next to 🔮 where an oracle fits the field.
 
-**Relationships** is open too, above Configuration. Each one shows the other entity's picture and name: tap the name or picture for a peek, or **▸** to see and edit the relationship's type and comment (and its strength between people and factions, or remove it).
+**Relationships** is open too, above Configuration. Each one shows the other entity's picture and name: tap the name or picture for a peek, or **▸** to see and edit the relationship's type and comment (and its strength between people and factions, or remove it). A Location groups the places it links to under **Zone**, **System**, **Planet** and **Linked to the planet**, with its other relationships after them; its wiki page does the same. A setting without zones, systems or planets keeps the plain list.
 
 Tap a name chip anywhere in the app to open a small **peek** card with the essentials, without leaving what you're doing.
 

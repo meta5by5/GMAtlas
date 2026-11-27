@@ -255,6 +255,42 @@ export function removeDungeonTile(campaign, mapId, x, y) {
   return next;
 }
 
+// The map's way in (direct request, 2026-11-26). The first Tile placed on a
+// map is the Entrance archetype (data/dungeonCrawlTiles.js); deleting it
+// leaves a dungeon with no way in, so the UI warns first and then asks for
+// a new entrance, placed fresh or converted from a Tile already there.
+const ENTRANCE_KEY = 'entrance';
+
+/** Every cell ("x,y") holding an Entrance Tile. */
+export function dungeonEntranceCells(map) {
+  return Object.entries((map && map.tiles) || {}).filter(([, t]) => t && t.archetypeKey === ENTRANCE_KEY).map(([k]) => k);
+}
+
+/** Removing the Tile at x,y would leave Tiles but no entrance. */
+export function removingLeavesNoEntrance(map, x, y) {
+  if (!map || !map.tiles) return false;
+  const k = key(x, y);
+  const t = map.tiles[k];
+  if (!t || t.archetypeKey !== ENTRANCE_KEY) return false;
+  const others = Object.keys(map.tiles).filter((kk) => kk !== k);
+  return others.length > 0 && !dungeonEntranceCells(map).some((kk) => kk !== k);
+}
+
+/** The map has Tiles but none of them is an entrance. */
+export function dungeonNeedsEntrance(map) {
+  const tiles = (map && map.tiles) || {};
+  return Object.keys(tiles).length > 0 && dungeonEntranceCells(map).length === 0;
+}
+
+/** Turns a placed Tile into the Entrance, keeping its rotation, notes and
+ *  dressing. A merged Room can't be one (no single Tile to convert). */
+export function convertDungeonTileToEntrance(campaign, mapId, x, y) {
+  const m = getDungeonMap(campaign, mapId);
+  const t = m && m.tiles && m.tiles[key(x, y)];
+  if (!t || t.room) return clone(campaign);
+  return placeDungeonTile(campaign, mapId, x, y, ENTRANCE_KEY, t.rotation || 0);
+}
+
 export function setDungeonTileNotes(campaign, mapId, x, y, notes) {
   const next = clone(campaign);
   const m = ensure(next).maps.find((mm) => mm.id === mapId);

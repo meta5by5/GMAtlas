@@ -23,7 +23,7 @@ import { lightState, lightRemaining, isLit, formatLight } from '../../domain/tor
 import {
   listEntities, filterEntities, getEntity, ENTITY_TYPES, TYPE_LABEL, entityTypeLabel, listTagVocabulary, listEntityTagVocabulary,
   RELATIONSHIP_TYPES, RELATIONSHIP_TYPE_LABEL, isRelationshipFlagged, computeFactionMaxHp,
-  getSystemForLocation, getStarForLocation, getHexZoneForLocation, LOCATION_FANTASY_FIELD_ORACLE_PATH, weaponItems,
+  getSystemForLocation, getStarForLocation, getHexZoneForLocation, LOCATION_FANTASY_FIELD_ORACLE_PATH, weaponItems, groupLocationLinks,
 } from '../../domain/entities.js';
 import { factionTurfColors, hexTurf } from '../../domain/territory.js';
 import { sortStatblockGroups, getStatblockTemplates, isNumberTextfield } from '../../domain/statblocks.js';
@@ -39,6 +39,7 @@ import { getMarket, priceAt, listCargoManifest, listContracts } from '../../doma
 import { COMMODITIES, findCommodity } from '../../data/commodities.js';
 import { THREAD_STATUSES, THREAD_STATUS_LABELS, THREAD_PRIORITIES } from '../../domain/threads.js';
 import { getPressureTrack } from '../../domain/factions.js';
+import { factionPairStanceHtml } from './factions.js';
 import { getFactionGoalTrack, factionEventsByRound, getConflictEscalationTrack, factionsPresentAt } from '../../domain/factionTurnEngine.js';
 import { ACTIVITIES } from '../../domain/activities.js';
 import { generateConflictSeed } from '../../domain/factionConflicts.js';
@@ -65,7 +66,7 @@ import { BATTLEMAP_ICONS, findBattlemapIcon } from '../../data/battlemapIcons.js
 import { listHexMaps, getActiveHexMap, getHex, axialToPixel, hexVertexPoints, HEX_SIZE, ENCOUNTER_VERTEX_ORDER, hexEdgeMidpoints, edgeNeighbor } from '../../domain/hexcrawls.js';
 import { HEXCRAWL_GEOGRAPHY_ICONS, findHexcrawlGeography, HEXCRAWL_THREAT_ICONS, findHexcrawlThreat } from '../../data/hexcrawlIcons.js';
 import {
-  listDungeonMaps, getActiveDungeonMap, getDungeonTile, computeDungeonAppendCells, computeMergeRectangle,
+  listDungeonMaps, getActiveDungeonMap, getDungeonTile, computeDungeonAppendCells, computeMergeRectangle, dungeonNeedsEntrance,
   listDungeonFloors, floorLabel, DUNGEON_GRID_SIZE,
 } from '../../domain/dungeonCrawls.js';
 import { DUNGEON_CRAWL_ARCHETYPES, ALL_DUNGEON_CRAWL_ARCHETYPES, findDungeonCrawlArchetype, findDungeonCrawlPack, DUNGEON_ROOM_FALLBACK_PALETTE, FLEXCRAWL_DYNAMIC_CONTENT_CATEGORIES } from '../../data/dungeonCrawlTiles.js';
@@ -410,7 +411,7 @@ function sectionHeadRow(tag, title, key, extra = '') {
 function inspector(doc, e, ui) {
   const others = listEntities(doc).filter((x) => x.id !== e.id);
   const relTypeOptions = (selected) => RELATIONSHIP_TYPES.map((t) => `<option value="${t}" ${t === selected ? 'selected' : ''}>${RELATIONSHIP_TYPE_LABEL[t]}</option>`).join('');
-  const rels = (e.relationships || []).map((r) => {
+  const relRowHtml = (r) => {
     const other = getEntity(doc, r.to);
     if (!other) return '';
     const flagged = isRelationshipFlagged(doc, r, e.type);
@@ -442,11 +443,15 @@ function inspector(doc, e, ui) {
     const thumbImg = other.thumbnailId ? getGalleryImage(doc, other.thumbnailId) : null;
     const thumbSrc = thumbImg ? imageSrc(thumbImg) : '';
     const otherName = esc(other.name) || 'Unnamed';
+    // Between two factions the peek and the row are about how they stand
+    // toward each other, not toward the party (direct request, 2026-11-26).
+    const factionPair = e.type === 'faction' && other.type === 'faction';
+    const peekFrom = factionPair ? ` data-entity-peek-from="${esc(e.id)}"` : '';
     const flag = flagged ? `<span class="rel-flag" title="Flagged: ${RELATIONSHIP_TYPE_LABEL[r.type]} doesn't usually apply between ${withArticle(entityTypeLabel(e.type, doc.settings.genrePack))} entity and ${withArticle(entityTypeLabel(other.type, doc.settings.genrePack))} entity — nothing changed, just worth a review">⚠</span>` : '';
     return `<div class="rel-item ${flagged ? 'rel-flagged' : ''} ${relOpen ? 'open' : ''}">
       <div class="rel-item-head">
-        <button type="button" class="rel-thumb" data-entity-peek="${esc(other.id)}" title="Peek at ${otherName} (Open is inside)" aria-label="Peek at ${otherName}">${thumbSrc ? `<img src="${esc(thumbSrc)}" alt="">` : `<span class="rel-thumb-initial">${esc((other.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>`}</button>
-        <button type="button" class="rel-chip-name" data-entity-peek="${esc(other.id)}" title="Peek at ${otherName} (Open is inside)">${otherName}</button>
+        <button type="button" class="rel-thumb" data-entity-peek="${esc(other.id)}"${peekFrom} title="Peek at ${otherName} (Open is inside)" aria-label="Peek at ${otherName}">${thumbSrc ? `<img src="${esc(thumbSrc)}" alt="">` : `<span class="rel-thumb-initial">${esc((other.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>`}</button>
+        <button type="button" class="rel-chip-name" data-entity-peek="${esc(other.id)}"${peekFrom} title="Peek at ${otherName} (Open is inside)">${otherName}</button>
         ${flag}
         <button type="button" class="icon-btn rel-expand" data-rel-expand="${esc(relOpenKey)}" aria-expanded="${relOpen}" title="${relOpen ? 'Hide' : 'Show'} the relationship type and comment">${relOpen ? '▾' : '▸'}</button>
       </div>
@@ -454,10 +459,23 @@ function inspector(doc, e, ui) {
         <label class="rel-item-field"><span class="dim small">Type</span><select class="rel-type-select" data-entity-rel-type="${esc(r.to)}" title="Relationship type">${relTypeOptions(r.type)}</select></label>
         <label class="rel-item-field rel-item-comment"><span class="dim small">Comment</span><input class="rel-label-input" data-entity-rel-label="${esc(r.to)}" value="${esc(r.label)}" placeholder="ally, rival, owes a favour…" title="Edit this relationship's comment"></label>
         ${strengthOrBond ? `<span class="rel-item-field"><span class="dim small">Strength</span>${strengthOrBond}</span>` : ''}
+        ${factionPair ? `<span class="rel-item-field rel-item-comment"><span class="dim small">Standing</span>${factionPairStanceHtml(doc, e.id, other.id)}</span>` : ''}
         <button class="btn ghost sm rel-unlink" data-entity-unlink="${esc(r.to)}" title="Remove link">✕ Remove</button>
       </div>` : ''}
     </div>`;
-  }).join('');
+  };
+  // A Location's linked Locations are grouped by Zone, System, Planet and
+  // the rest linked to the planet (direct request, 2026-11-26), with links
+  // to anything else (NPCs, factions…) after them.
+  let rels;
+  if (e.type === 'location') {
+    const { groups: placeGroups, rest } = groupLocationLinks(doc, e.id);
+    const grouped = placeGroups.map((g) => `<div class="rel-group"><div class="rel-group-head dim small">${esc(g.label)}</div>${g.items.map(({ rel }) => relRowHtml(rel)).join('')}</div>`).join('');
+    const restHtml = rest.map(({ rel }) => relRowHtml(rel)).join('');
+    rels = grouped + (grouped && restHtml ? `<div class="rel-group"><div class="rel-group-head dim small">Everything else</div>${restHtml}</div>` : restHtml);
+  } else {
+    rels = (e.relationships || []).map(relRowHtml).join('');
+  }
   // A #character-tagged NPC is a Party member (see the Party tab's own
   // "#character" filter) — Deepen (a from-scratch flavor-roll flourish for
   // an NPC the GM is inventing on the fly) and Revealed/hidden (the GM's
@@ -6921,6 +6939,13 @@ function dungeoncrawl(doc, ui = {}) {
     </div>
     ${mergeMode ? `<p class="dim small">${mergeSelection.size === 0 ? 'Click two or more adjacent, already-placed Tiles to select them.' : mergeRect ? `${mergeSelection.size} Tiles selected — forms a valid ${mergeRect.w}×${mergeRect.h} rectangle.` : `${mergeSelection.size} Tiles selected — must form a solid rectangle with no gaps before they can be merged.`}</p>` : ''}
     ${armedDressing ? `<p class="dim small">Click anywhere on a placed Tile (small grid or the big view below) to drop a ${esc((findDungeonDressingIcon(armedDressing) || {}).label || armedDressing)} there — it snaps to the nearest 5' square. Double-click (then confirm) a placed dressing icon to remove it.</p>` : ''}
+    ${dungeonNeedsEntrance(active) && !ui.dungeonCrawlPending
+      ? `<div class="dc-entrance-alert" role="alert">${ui.dungeonCrawlConvertEntrance
+          ? `<span>Tap the Tile that becomes the entrance.</span> <button type="button" class="btn ghost sm" data-dungeoncrawl-entrance-convert-cancel>Cancel</button>`
+          : `<span>⚠ This map has no entrance: there is no other way in.</span>
+             <button type="button" class="btn sm" data-dungeoncrawl-entrance-place="${esc(active.id)}">🚪 Place a new entrance</button>
+             <button type="button" class="btn ghost sm" data-dungeoncrawl-entrance-convert>Make a Tile the entrance</button>`}</div>`
+      : ''}
     <div class="dungeoncrawl-grid">${dungeoncrawlCells(doc, active, ui)}</div>
     ${dungeoncrawlTileDetail(doc, active, ui)}`;
 }
@@ -6964,7 +6989,11 @@ function dungeoncrawlCells(doc, map, ui) {
           <button type="button" class="dc-corner dc-corner-br" data-dungeoncrawl-rotate="${map.id},${x},${y}" title="Rotate 90°" aria-label="Rotate"></button>
           <button type="button" class="dc-commit" data-dungeoncrawl-commit="${map.id},${x},${y}" title="Commit this Tile" aria-label="Commit">✓</button>
           <button type="button" class="dc-reroll" data-dungeoncrawl-reroll="${map.id},${x},${y}" title="Pick a different random Tile" aria-label="Reroll">🎲</button>
-          <button type="button" class="dc-cancel" data-dungeoncrawl-cancel="${map.id},${x},${y}" title="Cancel" aria-label="Cancel">✕</button>
+          ${tile
+            // Editing a Tile already on the map (long press / double-click):
+            // ✕ deletes it (direct request, 2026-11-26); ✓ keeps it as it was.
+            ? `<button type="button" class="dc-cancel" data-dungeoncrawl-delete-pending="${map.id},${x},${y}" title="Delete this Tile" aria-label="Delete this Tile">✕</button>`
+            : `<button type="button" class="dc-cancel" data-dungeoncrawl-cancel="${map.id},${x},${y}" title="Cancel" aria-label="Cancel">✕</button>`}
         </div>`;
       } else if (tile) {
         const arch = findDungeonCrawlArchetype(tile.archetypeKey);
