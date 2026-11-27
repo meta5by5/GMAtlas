@@ -11,6 +11,8 @@ import { ORACLE_TABLE_SOURCES, ORACLE_GROUPS_FANTASY } from '../../data/oracleGr
 import { referenceDocSource } from '../../domain/permissions.js';
 import { oracleLinkTagsFor } from '../../data/entityFieldOracleLinks.js';
 import { campaignHistory, TIMELINE_KINDS } from '../../domain/factionChanges.js';
+import { storyMode, storyTimeline, activeTurnWorkflows, actGuidance } from '../../domain/storyStructure.js';
+import { STORY_OPENING } from '../../data/storyStructures.js';
 import { imagesAwaitingSource, imagesMissingNoSource } from '../../domain/imageTransfer.js';
 import { factionSettings } from '../../domain/factionTurn.js';
 import { factionLensGraph, factionHealthCheck } from '../../domain/factionLens.js';
@@ -5310,9 +5312,36 @@ function colony(doc, ui = {}) {
   const count = (k) => items.reduce((n, i) => n + (i.kind === k ? 1 : 0) + (k === 'encounter' && i.kind === 'scene' ? i.encounters.length : 0), 0);
   const parts = [['scene', 'scene', 'scenes'], ['encounter', 'encounter', 'encounters'], ['campaign-turn', 'Campaign Turn change', 'Campaign Turn changes'], ['turn-step', 'turn step', 'turn steps']]
     .map(([k, one, many]) => [count(k), one, many]).filter(([n]) => n).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
+  // The Timeline is the story (design/adr/story-structure.md): grouped by
+  // the campaign's structure, Opening then Act -> Scene -> Encounter, or
+  // Campaign Turn -> Turn Step -> what was played at that step.
+  const mode = storyMode(doc);
+  const slot = mode === 'turns' ? (activeTurnWorkflows(doc)[0] || {}).slot || '' : '';
+  const groups = storyTimeline(doc, { mode, slot, kinds, entityId });
+  const stepNode = (s) => {
+    const src = String(s.item.source || '').replace(/^Turn Step — /, '');
+    return `<li class="timeline-node timeline-turn-step${s.item.unlogged ? ' timeline-unlogged' : ''}">
+      <span class="timeline-dot" aria-hidden="true">▸</span>
+      <span class="timeline-label small"><b>${esc(src)}</b>${s.item.label ? ` ${esc(s.item.label)}` : ''}</span>
+      <span class="dim small">${s.item.unlogged ? 'not logged' : esc(day(s.item.at))}</span>
+      ${s.encounters.length ? `<ul class="timeline-branches">${s.encounters.map((e) => (e.kind === 'scene' ? node(e) : encounterNode(e, true))).join('')}</ul>` : ''}
+    </li>`;
+  };
+  const groupHtml = (g) => {
+    if (g.kind === 'turn') {
+      const body = [...g.lead.map(node), ...g.steps.map(stepNode)].join('');
+      return `<li class="timeline-group"><div class="timeline-group-head">⟳ ${esc(g.title)}</div>
+        <ol class="campaign-timeline">${body || '<li class="dim small">Nothing logged in this turn yet.</li>'}</ol></li>`;
+    }
+    const guide = g.kind === 'opening' ? STORY_OPENING : actGuidance(g.act);
+    return `<li class="timeline-group"><div class="timeline-group-head">${g.kind === 'opening' ? '✦' : '❖'} ${esc(g.kind === 'opening' ? `${STORY_OPENING.title} (in media res)` : g.title)}</div>
+      ${guide.purpose ? `<p class="dim small timeline-group-purpose">${esc(guide.purpose)}</p>` : ''}
+      <ol class="campaign-timeline">${g.items.length ? g.items.map(node).join('') : '<li class="dim small">Nothing played in this act yet.</li>'}</ol></li>`;
+  };
+  const structure = mode === 'turns' ? 'Campaign Turns and Turn Steps' : 'Acts and Scenes';
   return `${filters}
-    <p class="dim small">${parts.join(' · ')}, oldest first.</p>
-    <ol class="campaign-timeline">${items.map(node).join('')}</ol>`;
+    <p class="dim small">${parts.join(' · ')}, oldest first, told in ${structure}.</p>
+    <ol class="timeline-groups">${groups.map(groupHtml).join('')}</ol>`;
 }
 
 // --- Trade: Merchant Rules Lens (ADR 0003/0004) -----------------------------

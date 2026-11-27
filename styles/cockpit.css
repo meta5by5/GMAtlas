@@ -3506,6 +3506,19 @@ input[type="number"] { -moz-appearance: textfield; }
 .navigator-workflow { margin-top: var(--sp-4); padding: var(--sp-3); background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .navigator-workflow .workflow-step-card + .workflow-step-card { margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid var(--border); }
 .workflow-step-card .btn { margin-top: var(--sp-2); }
+.workflow-encounters, .workflow-upcoming { margin-top: var(--sp-2); }
+.workflow-upcoming ol { margin: 2px 0 0; padding-left: 1.2rem; }
+/* The Navigator's Story card (design/adr/story-structure.md). */
+.story-card { padding: var(--sp-3); background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.story-card .threads-head { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.story-card .threads-head select { max-width: 100%; font-size: 0.8rem; }
+.story-act-head { display: flex; align-items: center; gap: var(--sp-2); }
+.story-act-num { font-weight: 600; color: var(--accent); white-space: nowrap; }
+.story-act-title { flex: 1; min-width: 0; font-weight: 600; }
+.story-act-purpose { width: 100%; margin-top: var(--sp-1); box-sizing: border-box; font: inherit; font-size: 0.85rem; }
+.story-questions { margin: var(--sp-2) 0; padding-left: 1.2rem; }
+.story-next { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
+.story-guide-link { margin-top: var(--sp-2); }
 /* One collapsible header per Game System when 2+ workflows show at once
    (showHeaders, workspace/index.js) — plain spacing between them; each
    one's own toggle button reuses .actor-group-toggle/.field-label-static
@@ -3740,6 +3753,13 @@ input[type="number"] { -moz-appearance: textfield; }
 .party-tab-row .party-add-member { margin-left: auto; }
 
 /* --- Campaign timeline (2026-11-08) ---------------------------------------- */
+/* The Timeline grouped by the story structure: Opening and Acts, or
+   Campaign Turns (design/adr/story-structure.md). */
+.timeline-groups { list-style: none; margin: 0; padding: 0; }
+.timeline-group + .timeline-group { margin-top: var(--sp-3); padding-top: var(--sp-2); border-top: 1px solid var(--border); }
+.timeline-group-head { font-weight: 600; color: var(--accent); }
+.timeline-group-purpose { margin: 2px 0 var(--sp-1); }
+.timeline-unlogged .timeline-label { font-style: italic; }
 .campaign-timeline { list-style: none; margin: 0; padding: 0 0 0 var(--sp-2); position: relative; }
 .campaign-timeline::before { content: ''; position: absolute; left: calc(var(--sp-2) + 0.75rem); top: 0.5rem; bottom: 0.5rem; width: 2px; background: var(--border); }
 .campaign-timeline .timeline-node { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); padding: var(--sp-2) 0 var(--sp-2) 2.25rem; }

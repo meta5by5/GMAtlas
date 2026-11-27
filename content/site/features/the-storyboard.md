@@ -29,7 +29,14 @@ Drag a person or place from **Entities** into a field, or type a name. Fields wi
 
 ## The Navigator
 
-The Navigator holds the scene summary and the campaign's workflow: the turn steps your game system uses between sessions, with the current step highlighted. When factions are part of your campaign, a **Factions** card shows what they're likely to do next and offers **▶ Run Faction Turn** at the steps where they move.
+The Navigator opens with the **Story** card: how the campaign's story is told and where it is now.
+
+- In a game with a campaign turn (Five Parsecs, Five Leagues, Planetfall), the story is told in **Campaign Turns and Turn Steps**. The card shows the current turn and step. The workflow card below it adds **Encounters at this step**, **＋ New Encounter for this step** and **Up next**, the steps still to come.
+- In any other game, the story is told in **Acts and Scenes**. It starts with an **Opening** played in media res; **▶ Start Act 1** begins a three-act story (Setup, Confrontation, Resolution). The card shows the current act's purpose, which you can edit, and the questions it should answer.
+
+Every scene and Encounter you make is tied to the act or step being played, so the Timeline reads as the story. The card's picker changes the structure, and the **📖 Campaign design guide** link opens [Campaign design](#/help/campaign-design).
+
+Below the Story card, the Navigator holds the scene summary and the campaign's workflow: the turn steps your game system uses between sessions, with the current step highlighted. When factions are part of your campaign, a **Factions** card shows what they're likely to do next and offers **▶ Run Faction Turn** at the steps where they move.
 
 ## The Advisor
 

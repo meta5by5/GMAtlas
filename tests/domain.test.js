@@ -15669,3 +15669,88 @@ test('Google Drive (D1): Drive image sources travel and are fetched by other dev
   const pack = IT.exportImagePack(c, () => undefined);
   assert.deepEqual(pack.images.map((i) => i.id).sort(), ['a', 'b', 'd']);
 });
+
+// --- Story structure (design/adr/story-structure.md) ------------------------
+import * as SS from '../src/domain/storyStructure.js';
+import { THREE_ACT_TEMPLATE, STORY_OPENING } from '../src/data/storyStructures.js';
+
+test('story: acts start from the three-act template, are editable, and new play is stamped with the act being played', () => {
+  let c = defaultCampaign();
+  assert.deepEqual(SS.listActs(c), [], 'a fresh campaign is in the Opening');
+  assert.equal(SS.actGuidance(SS.currentAct(c)).title, STORY_OPENING.title);
+  assert.deepEqual(SS.storyRefNow(c), { kind: 'act', actId: null });
+  c = SS.startAct(c, { at: '2026-01-02T00:00:00Z' });
+  const a1 = SS.currentAct(c);
+  assert.equal(a1.number, 1);
+  assert.equal(a1.title, THREE_ACT_TEMPLATE[0].title);
+  assert.deepEqual(SS.actGuidance(a1).questions, THREE_ACT_TEMPLATE[0].questions);
+  c = SS.setActField(c, a1.id, 'title', 'The Drift');
+  assert.equal(SS.currentAct(c).title, 'The Drift');
+  assert.equal(SS.setActField(c, a1.id, 'number', 9), c, 'only title and purpose');
+  for (let i = 0; i < 3; i++) c = SS.startAct(c);
+  assert.deepEqual(SS.listActs(c).map((a) => a.number), [1, 2, 3, 4]);
+  assert.equal(SS.listActs(c)[3].templateKey, 'extra', 'past the template: a blank act');
+  assert.deepEqual(SS.storyRefNow(c), { kind: 'act', actId: SS.currentAct(c).id });
+});
+
+test('story: stampNewStoryItems stamps only new scenes, Encounters and logged turn steps, and leaves existing stamps alone', () => {
+  let before = defaultCampaign();
+  before.scenes = [{ id: 's_old', number: 1, createdAt: '2026-01-01' }];
+  let { campaign: after, id: encId } = createEntity(before, { type: 'conflict', name: 'Ambush' });
+  after = { ...after, scenes: [...after.scenes, { id: 's_new', number: 2, createdAt: '2026-01-02' }],
+    journal: [{ id: 'j1', timeline: 'turn-step', text: 'Upkeep', source: 'Turn Step — Pre 1/3' }, { id: 'j2', text: 'note' }] };
+  const ref = { kind: 'turn', slot: 'starship', turn: 3, stepId: 'r1', groupLabel: 'Pre', stepIndex: 0, total: 3 };
+  const out = SS.stampNewStoryItems(before, after, ref);
+  assert.equal(out.scenes[0].storyRef, undefined, 'an old scene is not restamped');
+  assert.deepEqual(out.scenes[1].storyRef, ref);
+  assert.deepEqual(getEntity(out, encId).storyRef, ref);
+  assert.deepEqual(out.journal[0].storyRef, ref);
+  assert.equal(out.journal[1].storyRef, undefined, 'a plain note is not stamped');
+  assert.equal(SS.stampNewStoryItems(out, out, ref), out, 'nothing new: unchanged');
+  assert.deepEqual(SS.encountersAtStep(out, { slot: 'starship', turn: 3, stepId: 'r1' }).map((e) => e.id), [encId]);
+  assert.deepEqual(SS.encountersAtStep(out, { slot: 'starship', turn: 4, stepId: 'r1' }), [], 'another turn');
+});
+
+test('story: the acts Timeline opens with the Opening, then each act, placing unstamped play by when the act started', () => {
+  let c = defaultCampaign();
+  c.scenes = [{ id: 's1', number: 1, createdAt: '2026-01-01T00:00:00Z', summary: 'Cold open' }];
+  c = SS.startAct(c, { at: '2026-01-02T00:00:00Z' });
+  c.scenes.push({ id: 's2', number: 2, createdAt: '2026-01-03T00:00:00Z', summary: 'Hired' });
+  let e; ({ campaign: c, id: e } = createEntity(c, { type: 'conflict', name: 'Late fight' }));
+  c = updateEntity(c, e, { createdAt: '2026-01-04T00:00:00Z', storyRef: { kind: 'act', actId: null } });
+  const tl = SS.storyTimeline(c, { mode: 'acts' });
+  assert.deepEqual(tl.map((g) => g.title), ['Opening', `Act 1: ${THREE_ACT_TEMPLATE[0].title}`]);
+  assert.deepEqual(tl[0].items.map((i) => i.id).sort(), ['s1', e].sort(), 'the stamp wins over the time it was made');
+  assert.deepEqual(tl[1].items.map((i) => i.id), ['s2']);
+});
+
+test('story: the turns Timeline groups by Campaign Turn, then by the step each Encounter was played at', () => {
+  let c = defaultCampaign();
+  c.journal = [
+    { id: 't2', createdAt: '2026-01-02T00:00:00Z', source: 'Starship', text: 'Starship Campaign Turn advanced to 2.', timeline: 'campaign-turn' },
+    { id: 'st1', createdAt: '2026-01-02T01:00:00Z', source: 'Turn Step — Pre 1/3', text: 'Upkeep', timeline: 'turn-step', storyRef: { kind: 'turn', slot: 'starship', turn: 2, stepId: 'r1' } },
+    { id: 'st2', createdAt: '2026-01-02T03:00:00Z', source: 'Turn Step — Pre 2/3', text: 'Travel', timeline: 'turn-step' },
+  ];
+  let e1; ({ campaign: c, id: e1 } = createEntity(c, { type: 'conflict', name: 'Dock brawl' }));
+  c = updateEntity(c, e1, { createdAt: '2026-01-02T05:00:00Z', storyRef: { kind: 'turn', slot: 'starship', turn: 2, stepId: 'r1', groupLabel: 'Pre', stepIndex: 0, total: 3 } });
+  let e2; ({ campaign: c, id: e2 } = createEntity(c, { type: 'conflict', name: 'Ambush' }));
+  c = updateEntity(c, e2, { createdAt: '2026-01-02T04:00:00Z' });
+  let e3; ({ campaign: c, id: e3 } = createEntity(c, { type: 'conflict', name: 'Battle' }));
+  c = updateEntity(c, e3, { createdAt: '2026-01-02T06:00:00Z', storyRef: { kind: 'turn', slot: 'starship', turn: 2, stepId: 'r3', groupLabel: 'Pre', stepIndex: 2, total: 3 } });
+  const tl = SS.storyTimeline(c, { mode: 'turns', slot: 'starship' });
+  assert.deepEqual(tl.map((g) => g.title), ['Campaign Turn 2']);
+  const steps = tl[0].steps;
+  assert.deepEqual(steps.find((s) => s.item.id === 'st1').encounters.map((i) => i.id), [e1], 'stamped: under its own step even though logged later');
+  assert.deepEqual(steps.find((s) => s.item.id === 'st2').encounters.map((i) => i.id), [e2], 'unstamped: the latest step logged before it');
+  const unlogged = steps.find((s) => s.item.unlogged);
+  assert.ok(unlogged && /Pre 3\/3/.test(unlogged.item.source), 'a step never logged still shows, from the stamp');
+  assert.deepEqual(unlogged.encounters.map((i) => i.id), [e3]);
+});
+
+test('story: upcomingTurnSteps lists the steps after the current one, following branches', () => {
+  const c = campaignWithTurnStepList(fixtureGroups(), { slot: 'starship' });
+  const up = SS.upcomingTurnSteps(c, 'starship', 3);
+  assert.deepEqual(up.map((s) => `${s.groupLabel} ${s.index + 1}`), ['Root 2', 'Branch 1', 'Branch 2']);
+  assert.equal(up[0].text, 'branches out');
+  assert.equal(SS.firstLine('## Upkeep\n\nPay **crew**'), 'Upkeep');
+});

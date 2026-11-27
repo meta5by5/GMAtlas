@@ -10,6 +10,7 @@ import { imageSrc, setBlobResolver } from './imageSrc.js';
 import { BUILD } from '../core/buildInfo.js';
 import { CONTEXT_QUESTIONS } from '../core/schema.js';
 import { continueStory, restartStory, applyStoryShift, rollOracle, addNote, setJournalDraft, submitJournalDraft, editNote, patchContext, editContextText, logRoll, generateNpc, deepenNpc, drawSuggestionLenses, suggestNextWithLens, drawSuggestedOracles, drawFactionActivityOracles, drawConsequenceOracles, updateSceneField, rollNpcSceneField, editNpcSceneField, rollLocationSensoryField, editLocationSensoryField, rollLocationFantasyField, editLocationFantasyField, rollWhereDetailField, addContextEntity, removeContextEntity } from '../domain/session.js';
+import { storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure } from '../domain/storyStructure.js';
 import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor, placeSceneActor, sceneActorCandidates } from '../domain/scenes.js';
 import { buildStoryOptions, gatherSceneContext, composeNarrativeDraft } from '../domain/copilot.js';
 import { applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved } from '../domain/encounters.js';
@@ -1874,11 +1875,20 @@ function hookEncounterStore() {
   if (encounterStoreHooked) return;
   encounterStoreHooked = true;
   const rawUpdate = store.update;
-  store.update = (mutator, opts) => rawUpdate((d) => {
-    const before = encounterSyncKeys(d);
-    const out = encounterScope ? applyToEncounter(d, encounterScope, mutator) : (mutator(d) || d);
-    return syncCurrentEncounter(before, out);
-  }, opts);
+  store.update = (mutator, opts) => {
+    // The act or turn step being played right now (design/adr/story-
+    // structure.md), read from the overlaid document (the profile and the
+    // turn-step lists aren't on update()'s raw draft): every scene,
+    // Encounter or logged turn step this update creates is stamped with it.
+    let ref = null;
+    try { ref = storyRefNow(store.get()); } catch { ref = null; }
+    return rawUpdate((d) => {
+      const before = encounterSyncKeys(d);
+      const storyIds = ref ? storyItemIds(d) : null;
+      const out = encounterScope ? applyToEncounter(d, encounterScope, mutator) : (mutator(d) || d);
+      return ref ? stampNewStoryItems(storyIds, syncCurrentEncounter(before, out), ref) : syncCurrentEncounter(before, out);
+    }, opts);
+  };
 }
 // The campaign as the form in scope sees it (the live one outside a form).
 function encounterScopedDoc() {
@@ -2585,6 +2595,18 @@ function onClick(ev) {
     if (hit('[data-composer-wizard-finish]')) composerWizardStep = null;
     toast(`Encounter ${created ? 'saved' : 'updated'}: ${(getEntity(store.get(), made) || {}).name || 'Unnamed'}`);
     return render();
+  }
+  // The Navigator's Story card and step card (design/adr/story-structure.md).
+  if (hit('[data-story-start-act]')) {
+    blurActiveField();
+    store.update((d) => startAct(d));
+    return toast('New act started: scenes and Encounters from now on belong to it');
+  }
+  if (hit('[data-story-new-encounter]')) {
+    store.update((d) => newComposerEncounter(d));
+    if (isCompactTab()) activeDrawer = 'composer';
+    render();
+    return toast('New Encounter: save it (💾) and it is tied to this turn step');
   }
   if (hit('[data-composer-new-encounter]')) {
     store.update((d) => newComposerEncounter(d));
@@ -7816,6 +7838,15 @@ function onChange(ev) {
     return;
   }
   if (t === pickerInput) pickerInput = null;
+  // The Navigator's Story card: the structure, and the current act's
+  // title and purpose (design/adr/story-structure.md).
+  const storyModeSel = t.closest && t.closest('[data-story-mode]');
+  if (storyModeSel) return store.update((d) => setStoryStructure(d, t.value));
+  const storyActField = t.closest && t.closest('[data-story-act-field]');
+  if (storyActField) {
+    const [actId, field] = storyActField.dataset.storyActField.split('::');
+    return store.update((d) => setActField(d, actId, field, t.value));
+  }
   // Docs library sort/filter (direct follow-up request) — a <select> only
   // ever fires 'change', never the Documents search box's own live
   // 'input' (data-doc-filter, onInput above), so these two belong here,

@@ -1,0 +1,70 @@
+# Story structure: Acts and Scenes, or Campaign Turns and Turn Steps
+
+**Status:** Accepted (v0.120.0).
+
+## Context
+
+The Timeline listed scenes, Encounters, Campaign Turn changes and turn
+steps in one flat, time-ordered line. It didn't say how the story was being
+told:
+
+- The first item was often an Encounter tied to no scene or act, with no
+  stated purpose.
+- Turn steps (5PFH, Five Leagues, Planetfall) appeared without the Campaign
+  Turn they belong to.
+- Nothing connected an Encounter to the turn step it was played in.
+- The Navigator showed the current turn step but not what comes next, and
+  offered no structure at all for games without a turn workflow.
+
+## Decision
+
+A campaign tells its story in one of two structures (`storyMode`,
+`domain/storyStructure.js`):
+
+- **Campaign Turns and Turn Steps**: used when a turn-step workflow is in
+  use (Colony/Planetfall, Starship/5PFH, Warband/Five Leagues). The game's
+  own steps stand in for Acts and Scenes; there are no Acts.
+- **Acts and Scenes**: used for every other game. It starts from a
+  three-act template (`data/storyStructures.js`): Setup, Confrontation,
+  Resolution, each with a purpose and guiding questions. Acts can be renamed
+  and more can be added. Anything played before Act 1 starts is the
+  **Opening**, an explicit in-media-res prologue rather than an unexplained
+  loose item.
+
+`settings.storyStructure` (`auto`, the default, or `acts` or `turns`)
+overrides the choice. `turns` needs a workflow to be in use, and falls back
+to `acts` without one.
+
+**The connection between steps and play.** When an Encounter is saved, a
+scene is started or a turn step is logged, it is stamped with `storyRef`:
+
+- in Turns mode, `{ kind: 'turn', slot, turn, stepId, groupLabel, stepIndex, total }`
+  for the step current at that moment;
+- in Acts mode, `{ kind: 'act', actId }`.
+
+The Navigator's step card lists the Encounters stamped with the current
+step, and its "＋ New Encounter for this step" starts one that is.
+
+**The Timeline is the story** (`storyTimeline`), grouped by the structure:
+Opening, then Act → Scene → Encounter; or Campaign Turn → Turn Step →
+Encounters and scenes played at that step. A record without a `storyRef`
+(anything from before this change) is placed by time: an act by when it
+started, a turn by the "Campaign Turn advanced to N" entries, a step by the
+latest step logged before it. Nothing is migrated.
+
+`campaign.story = { acts: [] }` is new and additive; a document without it
+reads as no acts yet. Old exports stay importable.
+
+## Consequences
+
+- The Navigator opens with a **Story** card: in Acts mode the current act,
+  its purpose and questions, and ▶ Start the next act; in Turns mode the
+  workflow card adds **Up next** (the following steps) and **Encounters at
+  this step**.
+- The Timeline's kind filters and "involving" filter still apply, inside
+  the groups.
+- The help site has a **Campaign design** guide (`content/site/campaign/`)
+  on campaign structure, three acts and other well-known table techniques.
+  The Story card links to it.
+- A new kind of Timeline item needs a place in `storyTimeline`'s grouping
+  as well as `campaignHistory`.

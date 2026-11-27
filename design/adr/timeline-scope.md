@@ -31,6 +31,10 @@ Turn advanced to". Nothing is migrated or rewritten.
 Everything else, including faction events and their journal entries, goes to
 the Journal as before and stays off the Timeline.
 
+How those items are grouped, by Act or by Campaign Turn and Turn Step, is
+design/adr/story-structure.md (`storyTimeline` in `domain/storyStructure.js`
+builds on `campaignHistory`).
+
 ## Consequences
 
 - The Timeline's filter chips are Encounters, Campaign steps and Turn steps.
