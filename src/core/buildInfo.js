@@ -12,9 +12,10 @@
 // display site now reads just `v${BUILD.version} — ${BUILD.label}`.
 
 export const BUILD = {
-  version: '0.125.0',
-  label: '＋ New Encounter for this step creates and opens the Encounter',
+  version: '0.126.0',
+  label: 'A new step Encounter brings the Composer to the front',
   notes: [
+    "2026-11-27 Direct request: after ＋ New Encounter for this step, the Encounter Composer comes to the front wherever the profile puts it (its Storyboard card on desktop, the Composer tab on a phone, or a drawer tab), scrolled to its Encounter name, which is focused and selected so details can be added straight away.",
     "2026-11-27 Direct request (design/adr/story-structure.md). The Navigator's ＋ New Encounter for this step now creates the Encounter record at once (it appears in Entities), named for the turn and step, tied to that step (and to the scene being played when that scene is at the same step), and makes it the current Encounter so the Composer edits it. Before, it only cleared the Composer and waited for 💾. An Encounter record now keeps the scene it was made in when it is edited later from another scene.",
     "2026-11-27 Direct request (design/adr/story-structure.md). The Timeline has an edit mode (✎ Edit): every scene, Encounter, act, turn step and Campaign Turn renames in place, moves (⠿ drag onto a turn, step, act or scene, or Move to…) and deletes, changing the records the tree is drawn from (domain/timelineEdit.js). Scenes are their own records, so they could outlive a cleared Journal; they can now be deleted here (their Encounters stay, scenes renumber). A deleted act or Campaign Turn hands its play to the one before it; renumbering the turn being played moves its counter too. Play filed at a step logged later now finds that step instead of a duplicate 'not logged' one.",
     "2026-11-27 Direct request (design/adr/story-structure.md). (1) A Campaign Turn is now a record, like an Act: changing a workflow's Campaign Turn (▸ at a turn's last step, or typing a new number) starts a new turn record (campaign.story.turns), and the turn steps, scenes and Encounters played from then on are stamped with it. The Timeline is drawn from these records, never from the current turn counter, so an earlier turn keeps what was played in it. The first play on a workflow starts its first record; Campaign Turn changes logged before records existed still show as nodes. (2) Every Timeline node with something under it (turn, step, scene, act, Opening) collapses with a ▾/▸ toggle, using the existing icon button.",

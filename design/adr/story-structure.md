@@ -46,7 +46,7 @@ The Navigator's step card lists the Encounters stamped with the current
 step, and its "＋ New Encounter for this step" creates one that is: the
 Encounter record is made at once (`startStepEncounter`), named for the
 turn and step, stamped with the step, and made the current Encounter, so
-the Composer edits it. It goes under the scene being played only when that
+the Composer edits it; the Composer comes to the front, its Encounter name focused (`revealComposerEncounter` in shell.js). It goes under the scene being played only when that
 scene is at the same step; otherwise it hangs off the step. A record keeps
 the scene it was made in when it is edited later from another scene.
 

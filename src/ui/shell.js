@@ -2667,8 +2667,7 @@ function onClick(ev) {
     storyEncounterSlot = '';
     if (!made || !getEntity(store.get(), made)) return toast('The Encounter could not be created');
     showComposerTab('who');
-    if (isCompactTab()) activeDrawer = 'composer';
-    render();
+    revealComposerEncounter();
     return toast(`Encounter created for this step: ${name}. The Composer is editing it.`);
   }
   if (hit('[data-composer-new-encounter]')) {
@@ -9675,6 +9674,28 @@ function focusDrawerPanel(id, positionSlot) {
   if (tab && tab.scrollIntoView) tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
+// Brings the Encounter Composer (built-in content 'dashboard') to the front,
+// wherever this profile puts it (a Storyboard position, its phone tab, or a
+// drawer tab), then scrolls its Encounter name to the top and focuses it
+// (direct request, 2026-11-27: a new step Encounter's editor "must come to
+// the top as visible and active to add the details").
+let composerNameFocusUntil = 0;
+function revealComposerEncounter() {
+  const slot = BUILTIN_POSITION_IDS.find((sl) => resolvePositionContentId(store.getActiveProfile(), sl) === 'dashboard');
+  focusDrawerPanel('dashboard', slot);
+  composerNameFocusUntil = Date.now() + 1500;
+  focusComposerEncounterName(true);
+}
+function focusComposerEncounterName(scroll) {
+  const fields = [...root.querySelectorAll('[data-composer-encounter-field="name"]')];
+  const el = fields.find((f) => f.offsetParent !== null) || fields[0];
+  if (!el) return;
+  const head = el.closest('.composer-encounter-head') || el;
+  if (scroll && head.scrollIntoView) head.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  try { el.focus({ preventScroll: true }); } catch { el.focus(); }
+  if (scroll && typeof el.select === 'function') el.select();
+}
+
 // Keyboard focus onto a panel (without jumping its scroll), plus a brief
 // outline so the GM sees where focus landed.
 function flashFocus(el) {
@@ -12498,6 +12519,13 @@ function render() {
   syncRememberedTocs();
 
   if (window.scrollX !== scrollX || window.scrollY !== scrollY) window.scrollTo(scrollX, scrollY);
+  // A re-render just after revealComposerEncounter (the save it started
+  // finishing) replaces the name field; focus it again unless the GM has
+  // moved on to something else.
+  if (composerNameFocusUntil > Date.now()) {
+    const ae = document.activeElement;
+    if (!ae || ae === document.body || !root.contains(ae)) focusComposerEncounterName(false);
+  }
 }
 
 // Lives outside the drawer/workspace update paths above since it's a
