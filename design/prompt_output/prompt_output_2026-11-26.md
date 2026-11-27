@@ -67,4 +67,43 @@ Starship is the default workflow for 5PFH and Planetfall, but both should be equ
 
 #### Response
 
-The first three edits applied; the licenses page has several headings, so I'll insert the note before the first one only and finish the rest.
+The Timeline in turn-based games is now a tree: each Campaign Turn is a top node, with its turn steps under it, the scenes played at each step under the step, and each scene's Encounters under the scene. Changing the Campaign Turn now adds a new node. Everything is committed on `main`, merged into `server`, and live on dev as v0.130.0, with nothing pushed.
+
+All 992 tests pass on `main`, and 1003 plus the 43 server tests pass on `server`. The new simulated-browser checks pass, as does the wider set. Four older checks needed updating:
+- Two expected the old flat Timeline.
+- One expected an empty-timeline message that now shows the current turn node instead.
+- One used the Five Leagues profile without the license, and now ticks it first.
+
+None of this has been tried on a real phone.
+
+**Timeline**
+- **The current turn is always a node,** marked *now*, even before anything happens in it.
+- **Changing the turn adds a node:** either with ▸ at a turn's last step, or by typing a new number. Typing a Starship or Warband number didn't record anything before; it now logs the change, as Colony's already did.
+- **Unmarked older items:** in your existing campaigns, scenes and Encounters that weren't tied to a step (anything before these changes) are placed by time. Anything from before a turn's first step sits under **Before the first step**.
+- **Filters:** a filter that matches nothing still says "Nothing matches these filters".
+
+**Five Parsecs with Planetfall:** with the Planetfall module on, both workflows are equally available. Both cards start open, and each has its own **＋ New Encounter for this step**, which ties the Encounter to that card's step. Starship stays the default for Encounters saved any other way. The Timeline shows each workflow's turns separately, for example "Starship · Campaign Turn 2" and "Colony · Campaign Turn 1".
+
+**Campaign Turn starts at 1:** new campaigns start there. Existing campaigns on turn 0 (or with no turn set) move to 1 once, when opened; a real turn number is kept. Turn fields can't go below 1.
+
+**Five Leagues without a license:** a fantasy campaign whose game system isn't owned (Five Leagues, or Shadowdark) now plays Ironsworn until you tick that license. The profile keeps Five Leagues, so it switches back as soon as you do, and Settings › Rulesets shows a note while the fallback is in effect.
+
+**How acts, scenes and Encounters are defined and connected**
+
+You're right that this wasn't visible before: scenes were created behind the scenes. The rules:
+- **Acts:** in a game without a campaign turn, you start each act yourself with **▶ Start Act** on the Navigator's Story card. The Story card always shows the act or turn step currently being played.
+- **Scenes:** a scene is never selected; the current scene is simply the latest one started. A new scene is started in one of two ways:
+  - **▶ New scene** on the Story card, which I just added and which does the same as the Advisor's **▶ Continue Story**. It rolls a new scene from the oracle tables.
+  - Picking the first NPC for WHO when no scene exists yet, which starts one automatically.
+- **Scene to act or step:** when a scene starts, it's tagged with the act or turn step current at that moment. A scene started while you're on "Daily Life 3/8" in Turn 2 belongs to that step.
+- **Encounter to scene, act and step:** saving an Encounter in the Composer records the scene currently being played, plus the act or step current at that moment.
+
+To make this visible, the Story card now shows **Scene being played: Scene N … (at Campaign Turn 2, Daily Life 3/8)**, next to the ▶ New scene button. The Storyboard help page and the design record (`design/adr/story-structure.md`) explain the same rules.
+
+### 4. Prompt (23:51)
+
+CHanging campaign turn is the same as starting a new Act. The reference to campaign turn # in Timeline does not update if it is a distinct record that is built upon by turn steps and encounters and not a reference to current state. Also, each of the nodes in the timeline should be collapseable with no change in the appearance CSS
+
+#### Response
+
+The wider checks are still running; I'll commit once they report.
