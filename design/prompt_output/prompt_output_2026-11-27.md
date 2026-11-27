@@ -68,4 +68,25 @@ On Navigator for Encounters at this step... "＋ New Encounter for this step" th
 
 #### Response
 
-Deployed and confirmed live on dev. Last step: refreshing the prompt log on main.
+**＋ New Encounter for this step** now creates the Encounter as soon as you press it: it's added to Entities, tied to that turn step, and opened in the Composer for editing. Before, the button only cleared the Composer and waited for 💾, so no record was ever made even though the message said it was created.
+
+It's live on dev as v0.133.0 and committed on main and server; nothing is pushed.
+
+What pressing it does now:
+- **Name:** the Encounter is named for the turn and step, for example "Turn 1: Update status (injuries, cargo, …)". Long step text makes a long name, but you can rename it any time.
+- **Turn step:** it's tied to the step on the card you pressed. With Planetfall on, the Colony card's button ties it to the Colony step.
+- **Scene:** if the scene being played is at this same step, the Encounter goes under that scene. Otherwise it sits directly under the step on the Timeline, rather than under a scene from an earlier step.
+- **Composer:** it becomes the current Encounter and the Composer opens on WHO, so what you add from then on is saved to it. It also shows up under "Encounters at this step".
+- **Unsaved work:** if the Composer holds an Encounter you haven't saved, you're asked before it's replaced.
+
+To keep an Encounter under the right step, I changed one wider behaviour: an Encounter now stays with the scene it was made in. Before, editing an older Encounter in the Composer while a different scene was being played quietly moved it into that scene.
+
+All tests pass (1008 app tests on server, plus the 43 server tests). A new simulated-browser check of the button passes. I updated one older check that expected the old click-then-save behaviour, and the rest of the related checks still pass.
+
+### 4. Prompt (16:59)
+
+The new encounter is added to the Encounter editor but the editor must come to the top as visible and active to add the details.
+
+#### Response
+
+The phone path works too: it switches to the Composer tab and focuses the name. Running the suite and related checks, then shipping.
