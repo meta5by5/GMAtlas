@@ -47,7 +47,7 @@ import { getNpcSceneState } from '../../domain/scenes.js';
 import { getCurrentTurnStep } from '../../domain/turnSteps.js';
 import {
   storyMode, activeTurnWorkflows, currentAct, listActs, actGuidance, nextActTemplate, storyTimeline,
-  encountersAtStep, upcomingTurnSteps, campaignTurnFor, firstLine,
+  encountersAtStep, upcomingTurnSteps, campaignTurnFor, firstLine, currentTurnRecord,
 } from '../../domain/storyStructure.js';
 import { STORY_STRUCTURE_CHOICES } from '../../data/storyStructures.js';
 import { isGameSystemActivated, isTurnStepSystemActive, providerLabel } from '../../data/rulesConstitution.js';
@@ -1227,7 +1227,8 @@ function workflowStoryHtml(doc, def, current, turnValue) {
   // Every workflow in use ties play to its own steps (5PFH's Starship and
   // Planetfall's Colony equally, when both are on).
   const main = storyMode(doc) === 'turns' && activeTurnWorkflows(doc).some((w) => w.slot === def.slot);
-  const here = main ? encountersAtStep(doc, { slot: def.slot, turn: Number(turnValue) || 1, stepId: current.step.id }) : [];
+  const rec = currentTurnRecord(doc, def.slot);
+  const here = main ? encountersAtStep(doc, { slot: def.slot, turn: Number(turnValue) || 1, stepId: current.step.id, turnId: rec && rec.number === Math.max(1, Number(turnValue) || 1) ? rec.id : '' }) : [];
   const up = upcomingTurnSteps(doc, def.slot, 3);
   return `
     ${main ? `<div class="workflow-encounters">

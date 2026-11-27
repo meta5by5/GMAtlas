@@ -83,7 +83,7 @@ export function restartStory(campaign) {
   next.scenes = [];
   next.journal = [];
   next.timeline = [];
-  next.story = { acts: [] }; // the story's Acts start over with it
+  next.story = { acts: [], turns: [] }; // the story's Acts and Campaign Turn records start over with it
   next.threads = [];
   next.foreshadowing = [];
   next.worldFlags = [];
