@@ -239,6 +239,30 @@ export function moduleProviderId(settings) {
   return raw ? (STAT_RULESET_TO_PROVIDER_ID[raw] || raw) : null;
 }
 
+// A fantasy campaign whose profile names a game system this install doesn't
+// own (Five Leagues from the Borderlands, Shadowdark) plays Ironsworn, the
+// free default fantasy rules (CC-BY), until that license is ticked (direct
+// request, 2026-11-26). The profile keeps its choice; only the campaign's
+// effective settings change.
+const FANTASY_FALLBACK_GENRE_PACKS = ['fantasy', 'dnd5e', 'shadowdark'];
+export const FANTASY_FALLBACK_RULESET = 'ironsworn';
+
+/** The ruleset a campaign falls back to because its Module for Profile
+ *  isn't licensed, or null when none applies. */
+export function rulesetFallback(settings) {
+  const provider = moduleProviderId(settings);
+  if (!provider || isLicensed(settings, provider)) return null;
+  if (!FANTASY_FALLBACK_GENRE_PACKS.includes(settings && settings.genrePack)) return null;
+  return FANTASY_FALLBACK_RULESET;
+}
+
+/** `settings` with the fallback applied: statRuleset becomes Ironsworn and
+ *  `unlicensedStatRuleset` remembers what the profile asked for. */
+export function withRulesetFallback(settings) {
+  const fallback = rulesetFallback(settings);
+  return fallback ? { ...settings, statRuleset: fallback, unlicensedStatRuleset: settings.statRuleset } : settings;
+}
+
 /** Install-wide ownership (Settings -> Licenses, `appConfig.licenses`,
  *  spliced onto every doc's settings by store.js's overlay), looked up
  *  through the license that grants `id` (data/licenses.js). An open

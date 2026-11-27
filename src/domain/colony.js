@@ -61,6 +61,8 @@ export function setColonyField(campaign, key, value) {
   const colony = ensure(next);
   const def = COLONY_FIELDS.find((f) => f.key === key);
   colony.fields[key] = def && def.type === 'number' ? Number(value) || 0 : value;
+  // Play begins with Campaign Turn 1 (no turn 0).
+  if (key === 'campaignTurn') colony.fields[key] = Math.max(1, Math.floor(Number(value) || 1));
   return next;
 }
 
@@ -74,7 +76,7 @@ export function setColonyField(campaign, key, value) {
 // setColonyField above stay a plain unclamped number, matching every other
 // COLONY_FIELDS entry's generic-number-input convention.
 export function advanceCampaignTurn(campaign) {
-  const current = Number(getColonyFields(campaign).campaignTurn) || 0;
+  const current = Math.max(1, Number(getColonyFields(campaign).campaignTurn) || 1);
   return setColonyField(campaign, 'campaignTurn', current + 1);
 }
 

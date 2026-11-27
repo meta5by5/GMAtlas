@@ -11,7 +11,7 @@ export const APP_NAME = 'GMAtlas';
 
 // Bump this whenever the shape changes; add a matching step in migrate.js.
 // 2: the `factions` subtree, and its Ledger seeded from allied_with/rival_of.
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 /** The empty `campaign.factions` subtree (design/Faction-baseline.md B4.12).
  *  Routine faction work needs no confirmation, so autoApplyQuiet is on. */
@@ -243,7 +243,8 @@ export function defaultCampaign(now = new Date().toISOString()) {
     // Party-wide resource trackers not tied to any one entity (credits,
     // custom clocks, timers) — the Party tab's member roster is instead a
     // live filter over entities (NPC + #character tag), not stored here.
-    party: { trackers: [] },
+    // Campaign Turns start at 1: play begins with the first turn.
+    party: { trackers: [], starshipCampaignTurn: 1, warbandCampaignTurn: 1 },
 
     // A flat key/value turn sheet matching the 5PFH Planetfall campaign
     // turn tracker, plus a crew roster that references character/vehicle
@@ -254,7 +255,7 @@ export function defaultCampaign(now = new Date().toISOString()) {
     // entity. An existing campaign predating this gets backfilled up to 10
     // by migrate.js rather than seeded here (this only runs for a
     // brand-new campaign).
-    colony: { fields: {}, crew: [], encounters: Array.from({ length: 10 }, () => ({ id: uid('enc'), note: '', entityId: '' })) },
+    colony: { fields: { campaignTurn: 1 }, crew: [], encounters: Array.from({ length: 10 }, () => ({ id: uid('enc'), note: '', entityId: '' })) },
 
     // Combat Initiative Tracker (direct request) — an ordered list of
     // {id, entityId} rows, own stable row id distinct from the referenced

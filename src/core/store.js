@@ -50,6 +50,7 @@ import { rekeyTocLibrary } from '../domain/toc.js';
 import { effectiveLicenses } from '../domain/licensing.js';
 import { diffDoc, applyOps, nextHlc, observeHlc, createReplica, syncedView, withLocalPaths, withoutInlineBytes } from '../domain/syncOps.js';
 import { CAMPAIGN_SYNC_POLICY } from '../data/syncPolicy.js';
+import { withRulesetFallback } from '../data/rulesConstitution.js';
 import { accountSettingsView, withAccountSettings, joinAccountSettings, remapCampaignProfiles, remapTurnStepSlots } from '../domain/accountSettings.js';
 const STORAGE_KEY = 'sagaatlas.campaign'; // legacy localStorage key — read-only fallback for pre-IndexedDB campaigns, never written again
 const BACKUP_KEY = 'sagaatlas.campaign.backup'; // ditto
@@ -250,7 +251,8 @@ function createStore() {
     const licenses = effectiveLicenses({ attested: appConfig.licenses, cert: accountCert, devicePolicy: accountCert && accountCert.policy });
     const withLists = { ...rawDoc, turnStepLists: appConfig.turnStepLists || [], settings: { ...rawDoc.settings, licenses } };
     if (!profile) return withLists;
-    return { ...withLists, settings: { ...rawDoc.settings, ...profile.ruleset, licenses }, crewTasks: profile.crewTasks };
+    // An unlicensed fantasy game system plays Ironsworn (withRulesetFallback).
+    return { ...withLists, settings: withRulesetFallback({ ...rawDoc.settings, ...profile.ruleset, licenses }), crewTasks: profile.crewTasks };
   }
 
   function overlayProfile(rawDoc) { return overlayProfileWith(rawDoc, activeProfile()); }

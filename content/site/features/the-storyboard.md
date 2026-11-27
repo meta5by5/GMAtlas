@@ -34,6 +34,10 @@ The Navigator opens with the **Story** card: how the campaign's story is told an
 - In a game with a campaign turn (Five Parsecs, Five Leagues, Planetfall), the story is told in **Campaign Turns and Turn Steps**. The card shows the current turn and step. The workflow card below it adds **Encounters at this step**, **＋ New Encounter for this step** and **Up next**, the steps still to come.
 - In any other game, the story is told in **Acts and Scenes**. It starts with an **Opening** played in media res; **▶ Start Act 1** begins a three-act story (Setup, Confrontation, Resolution). The card shows the current act's purpose, which you can edit, and the questions it should answer.
 
+Below that, **Scene being played** names the current scene and where it belongs. A scene is the latest one started: **▶ New scene** (or the Advisor's **▶ Continue Story**) rolls a fresh one from the oracles, and picking the first NPC for WHO starts one if there's none yet. A scene belongs to the act or turn step it was started in. An Encounter you save joins the scene being played, and the current act or step.
+
+With Five Parsecs and Planetfall both on, the Starship and Colony workflows are equally available. Both cards are open, and each has its own **＋ New Encounter for this step**. Starship is the default when you save an Encounter any other way.
+
 Every scene and Encounter you make is tied to the act or step being played, so the Timeline reads as the story. The card's picker changes the structure, and the **📖 Campaign design guide** link opens [Campaign design](#/help/campaign-design).
 
 Below the Story card, the Navigator holds the scene summary and the campaign's workflow: the turn steps your game system uses between sessions, with the current step highlighted. When factions are part of your campaign, a **Factions** card shows what they're likely to do next and offers **▶ Run Faction Turn** at the steps where they move.
