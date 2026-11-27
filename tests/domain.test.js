@@ -8539,6 +8539,7 @@ test('repairAssetOrFaction is never proposed as a candidate action for a 0-FacCr
 // --- docs/adr/0031 Faction Events follow-up: location-pairing, relationship
 // stance, district/witnessed framing, WHO/WHERE tie-ins ------------------
 import { getRelationshipBetween, getContainingLocation, getContainedLocations, isSameDistrict, getSystemForLocation, getStarForLocation, getHexZoneForLocation, proximityToLocation, groupLocationLinks, locationLinkGroup } from '../src/domain/entities.js';
+import { LOCATION_GROUP_SCHEMES, locationGroupScheme } from '../src/data/locationGroups.js';
 import { relationshipStanceBetween, factionsAtLocation, getCurrentWhereLocations } from '../src/domain/factionTurnEngine.js';
 
 test('getRelationshipBetween looks up the relationship FROM a TO b (a\'s own edge), and returns null for a missing entity or edge', () => {
@@ -8692,6 +8693,33 @@ test('groupLocationLinks groups a Location\'s linked Locations by Zone, System, 
   const k = groupLocationLinks(camp2, keep);
   assert.deepEqual(k.groups, [], 'no Zone, System or Planet involved: no place groups');
   assert.equal(k.rest.length, 1, 'every relationship stays in the plain list');
+});
+
+test('groupLocationLinks in a fantasy campaign: World (or plane), Kingdom or continent, Region (a valley, mountains, a city), then Linked to the region', () => {
+  let camp = defaultCampaign();
+  camp.settings = { ...camp.settings, genrePack: 'fantasy' };
+  const loc = (name, tags, extra = {}) => { let id; ({ campaign: camp, id } = createEntity(camp, { type: 'location', name })); for (const t of tags) camp = addEntityTag(camp, id, t); if (Object.keys(extra).length) camp = updateEntity(camp, id, extra); return id; };
+  const world = loc('Aerth', ['world']);
+  const kingdom = loc('Kingdom of Vael', ['kingdom']);
+  const vale = loc('Thornvale', ['valley']);
+  const inn = loc('The Gilded Stag', []);
+  const plains = loc('Ashen Plains', [], { placeKind: 'region' });
+  const city = loc('Highmarch', ['city']);
+  camp = addRelationship(camp, vale, world, 'In', 'located_at');
+  camp = addRelationship(camp, vale, kingdom, 'In', 'located_at');
+  camp = addRelationship(camp, vale, inn, 'Contains', 'contains');
+  camp = addRelationship(camp, kingdom, plains, 'Contains', 'contains');
+  camp = addRelationship(camp, kingdom, city, 'Contains', 'contains');
+  const g = groupLocationLinks(camp, vale);
+  assert.deepEqual(g.groups.map((x) => x.label), ['World', 'Kingdom or continent', 'Linked to the region'], 'a valley is a Region: its links are linked to the region');
+  const k = groupLocationLinks(camp, kingdom);
+  assert.deepEqual(k.groups.map((x) => x.label), ['Region'], 'a wiki place kind of Region and a #city count as Regions');
+  assert.deepEqual(k.groups[0].items.map((i) => i.other.name).sort(), ['Ashen Plains', 'Highmarch', 'Thornvale']);
+  assert.equal(locationLinkGroup(getEntity(camp, world), LOCATION_GROUP_SCHEMES.fantasy), 'zone', '#world is the widest level in fantasy');
+  assert.equal(locationLinkGroup(getEntity(camp, world)), 'planet', 'but a planet in sci-fi');
+  const sci = { ...camp, settings: { ...camp.settings, genrePack: 'sci-fi-generic' } };
+  assert.ok(groupLocationLinks(sci, vale).groups.some((x) => x.label === 'Planet'), 'the same records in sci-fi read #world as a Planet');
+  assert.equal(locationGroupScheme({ statRuleset: 'ironsworn', genrePack: 'hostile' }), LOCATION_GROUP_SCHEMES.fantasy, 'Ironsworn plays with the fantasy tables');
 });
 
 test('getSystemForLocation/getStarForLocation (WHERE redesign, "just use the Relationships") derive System/Star purely from the located_at graph — self-tagged short-circuits, one hop from a direct parent otherwise, null when neither applies', () => {
