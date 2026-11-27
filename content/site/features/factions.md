@@ -30,7 +30,7 @@ Press **▶ Faction Turn** to see what the factions do next. Nothing changes unt
 
 ## When the party acts
 
-Open a faction's peek card (tap its name anywhere) and record what the party did: **Helped**, **Hurt**, **Struck a deal**, **Betrayed** or **Exposed**. The faction remembers, its standing changes, and in Standard and Advanced Modes it may respond straight away.
+Inside a faction's record, tapping another faction it's related to shows how the two stand toward each other, not toward the party. Everywhere else, open a faction's peek card (tap its name) and record what the party did: **Helped**, **Hurt**, **Struck a deal**, **Betrayed** or **Exposed**. The faction remembers, its standing changes, and in Standard and Advanced Modes it may respond straight away.
 
 ## Hooks
 

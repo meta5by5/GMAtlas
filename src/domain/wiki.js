@@ -10,7 +10,7 @@
 
 import {
   getEntity, findByName, listEntities, parseMentions, getContainingLocation, getContainedLocations,
-  RELATIONSHIP_TYPES, RELATIONSHIP_TYPE_LABEL, entityTypeLabel,
+  RELATIONSHIP_TYPES, RELATIONSHIP_TYPE_LABEL, entityTypeLabel, groupLocationLinks,
 } from './entities.js';
 import { findDocumentTabByTitle } from './documents.js';
 import { findMapByName } from './mapMentions.js';
@@ -333,7 +333,21 @@ export function pageFor(campaign, id, { index } = {}) {
     if (!groups.has(t)) groups.set(t, { type: t, label: RELATIONSHIP_TYPE_LABEL[t] || t, items: [] });
     groups.get(t).items.push({ id: other.id, name: other.name || 'Unnamed', type: other.type, label: r.label || '' });
   }
-  const relations = RELATIONSHIP_TYPES.filter((t) => groups.has(t)).map((t) => groups.get(t));
+  let relations = RELATIONSHIP_TYPES.filter((t) => groups.has(t)).map((t) => groups.get(t));
+  // A Location's page groups the places it links to by Zone, System,
+  // Planet and the rest linked to the planet (direct request, 2026-11-26);
+  // links to anything else stay grouped by relationship type, after them.
+  if (e.type === 'location') {
+    const { groups: placeGroups } = groupLocationLinks(campaign, e.id);
+    const placeIds = new Set(placeGroups.flatMap((g) => g.items.map((i) => i.other.id)));
+    const others = relations
+      .map((g) => ({ ...g, items: g.items.filter((i) => !placeIds.has(i.id)) }))
+      .filter((g) => g.items.length);
+    relations = [
+      ...placeGroups.map((g) => ({ type: `place:${g.id}`, label: g.label, items: g.items.map(({ rel, other }) => ({ id: other.id, name: other.name || 'Unnamed', type: other.type, label: rel.label || '' })) })),
+      ...others,
+    ];
+  }
 
   const from = linkedFrom(campaign, id, index);
   const sessions = from.filter((s) => s.kind === 'journal').sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));

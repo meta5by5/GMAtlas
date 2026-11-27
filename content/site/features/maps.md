@@ -17,11 +17,11 @@ updated: 2026-11-24
 - **Overlays**: rivers and roads (click one border, then another) and lakes.
 - **Turf**: paint hexes with a faction's territory. A hex whose Location a faction holds shows that faction too.
 
-Click a hex's centre to link a Location from Entities, and click elsewhere on a hex to open **Hex Detail**, with its terrain, Location, encounters, turf and notes. Drag to pan; zoom with the buttons.
+Click a hex's centre to link a Location from Entities, and click elsewhere on a hex to open **Hex Detail**, with its terrain, Location, encounters, turf and notes. Drag to pan; zoom with the buttons. On a phone, drag with one finger to move the map and pinch with two to zoom; tapping a hex scrolls its Hex Detail into view below the map.
 
 ## Dungeon Crawl
 
-**Dungeon Crawl** (🧱) builds a dungeon tile by tile from rooms and passages, floor by floor (**⬇ Create Floor Below**). Rooms can be re-rotated, merged, dressed and linked to entities.
+**Dungeon Crawl** (🧱) builds a dungeon tile by tile from rooms and passages, floor by floor (**⬇ Create Floor Below**). Rooms can be re-rotated, merged, dressed and linked to entities. Double-click a placed tile (long-press on a phone) to edit it: rotate it, ✓ to keep it, or ✕ to delete it. The first tile is the entrance. If you delete the only entrance, GMAtlas warns you first, then asks you to **Place a new entrance** or **Make a Tile the entrance**.
 
 ## Battlemap
 

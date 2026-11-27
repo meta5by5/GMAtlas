@@ -42,4 +42,33 @@ Update the entities with 'star' tags to also include 'system' within the two con
 
 #### Response
 
-It fails the same way on the previous `server` commit, so it isn't caused by this change; I'll flag it. Cleaning up the worktree, then committing the merge and deploying.
+Hostile stars now carry the `system` tag, including in existing sci-fi campaigns, and the Starforged and Planetfall books show in every sci-fi campaign. It's committed on `main`, merged into `server`, and live on dev as v0.125.0. Nothing is pushed.
+
+**Hostile stars are also systems**
+- **New imports:** importing either Hostile zone pack (Near Earth, Fomalhaut) now tags each star `system` as well as `star`. Their worlds now find a System, not just a Star.
+- **Existing campaigns (your follow-up):** this is a one-time update that runs when each campaign is next opened.
+  - It only applies to sci-fi campaigns.
+  - It only adds `system` to stars imported from those two packs that don't already have it. Nothing else changes.
+  - It runs once per campaign: if you remove the tag from a star afterwards, it stays removed.
+  - Re-importing a pack also adds the tag if it's missing.
+  - To make it run once, I bumped the campaign file's version from 2 to 3. Saved files from before still open normally.
+
+**Starforged and Planetfall in every sci-fi campaign**
+- The Ironsworn: Starforged books and Five Parsecs – Planetfall 1.2 now show in the Docs library of every sci-fi campaign, whatever game it plays. "Sci-fi" here means the Sci-fi Generic genre (Hostile campaigns count).
+- Planetfall still has to be owned under Licenses. Starforged is openly licensed, so it always shows.
+- Only the books are affected. Their rules, Turn Steps and content packs (Planetfall's lifeforms and equipment) still appear only in campaigns that use that game.
+- Licenses now shows **In this campaign** on both for sci-fi campaigns.
+- I replaced the old test that a Traveller campaign never sees Starforged's books: it now checks that with Ironsworn's books.
+
+**Testing**
+- All 980 tests pass on `main`, and 991 plus the 43 server tests on `server`. New tests cover the import tagging, the one-time update, and which books show in which genre.
+- On `main`, the older simulated-browser checks pass except the eight that already failed.
+- **One check is broken on `server` and needs a look: the default-campaign sync check (`default-smoke`)** now fails on syncing and sign-in, with an error setting a name. It fails the same way on the `server` commit from before today's change, so it isn't caused by this work, and it passed in the earlier session. Want me to dig into it?
+
+### 4. Prompt (11:44)
+
+verify and correct all NPC lookups since selecting '+' for Protagonists & Antagonists (but DO work for Bystanders) as well as the head icon do not display all NPCs on the Encounter panel on a phone device. IT may be the 'character' tag? But any/all NPCs should come up in the list
+
+#### Response
+
+Committed on main. Merging into server and deploying to dev.

@@ -6919,6 +6919,7 @@ import {
   computeMergeRectangle, mergeDungeonTilesIntoRoom, unmergeDungeonRoom, removeDungeonRoom,
   setDungeonMapLocation, clearDungeonMapLocation, listDungeonFloors, floorLabel, createDungeonFloorBelowStairs,
   addDungeonTileDressing, removeDungeonTileDressing,
+  dungeonEntranceCells, removingLeavesNoEntrance, dungeonNeedsEntrance, convertDungeonTileToEntrance,
   DUNGEON_GRID_SIZE, DUNGEON_START_CELL,
 } from '../src/domain/dungeonCrawls.js';
 import {
@@ -7022,6 +7023,31 @@ test('removeDungeonTile clears just the one cell', () => {
   camp = placeDungeonTile(camp, id, 3, 3, 'four-way', 0);
   camp = removeDungeonTile(camp, id, 3, 3);
   assert.equal(getDungeonTile(camp, id, 3, 3), null);
+});
+
+test('deleting the only entrance is detected, and a Tile can be converted into the new one', () => {
+  let camp = defaultCampaign();
+  let id; ({ campaign: camp, id } = createDungeonMap(camp, 'Map'));
+  camp = placeDungeonTile(camp, id, 2, 2, 'entrance', 90);
+  camp = placeDungeonTile(camp, id, 1, 2, 'four-way', 0);
+  camp = setDungeonTileNotes(camp, id, 1, 2, 'guard room');
+  const map = () => getDungeonMap(camp, id);
+  assert.deepEqual(dungeonEntranceCells(map()), ['2,2']);
+  assert.equal(removingLeavesNoEntrance(map(), 2, 2), true, 'the only entrance, with other Tiles left');
+  assert.equal(removingLeavesNoEntrance(map(), 1, 2), false, 'not an entrance');
+  assert.equal(dungeonNeedsEntrance(map()), false);
+
+  camp = removeDungeonTile(camp, id, 2, 2);
+  assert.equal(dungeonNeedsEntrance(map()), true, 'Tiles but no way in');
+  camp = convertDungeonTileToEntrance(camp, id, 1, 2);
+  const t = getDungeonTile(camp, id, 1, 2);
+  assert.equal(t.archetypeKey, 'entrance');
+  assert.equal(t.notes, 'guard room', 'keeps its notes');
+  assert.equal(dungeonNeedsEntrance(map()), false);
+
+  let solo = defaultCampaign(); let sid; ({ campaign: solo, id: sid } = createDungeonMap(solo, 'Solo'));
+  solo = placeDungeonTile(solo, sid, 2, 2, 'entrance', 0);
+  assert.equal(removingLeavesNoEntrance(getDungeonMap(solo, sid), 2, 2), false, 'the last Tile on the map: nothing is left stranded');
 });
 
 test('inDungeonBounds matches the real 6x6 DUNGEON_GRID_SIZE', () => {
@@ -8512,7 +8538,7 @@ test('repairAssetOrFaction is never proposed as a candidate action for a 0-FacCr
 
 // --- docs/adr/0031 Faction Events follow-up: location-pairing, relationship
 // stance, district/witnessed framing, WHO/WHERE tie-ins ------------------
-import { getRelationshipBetween, getContainingLocation, getContainedLocations, isSameDistrict, getSystemForLocation, getStarForLocation, getHexZoneForLocation, proximityToLocation } from '../src/domain/entities.js';
+import { getRelationshipBetween, getContainingLocation, getContainedLocations, isSameDistrict, getSystemForLocation, getStarForLocation, getHexZoneForLocation, proximityToLocation, groupLocationLinks, locationLinkGroup } from '../src/domain/entities.js';
 import { relationshipStanceBetween, factionsAtLocation, getCurrentWhereLocations } from '../src/domain/factionTurnEngine.js';
 
 test('getRelationshipBetween looks up the relationship FROM a TO b (a\'s own edge), and returns null for a missing entity or edge', () => {
@@ -8627,6 +8653,45 @@ test('addRelationship/updateRelationshipType auto-mirror located_at <-> contains
   // 'linked' on the reverse side, unaffected by this change.
   camp = addRelationship(camp, factionId, systemId, 'Governs', 'controls');
   assert.equal(getEntity(camp, systemId).relationships.find((r) => r.to === factionId).type, 'linked', 'non-located_at/contains types are unaffected — reverse edge stays generic linked');
+});
+
+test('groupLocationLinks groups a Location\'s linked Locations by Zone, System, Planet and the rest linked to the planet, with everything else after them; a Location wiki page uses the same groups', () => {
+  let camp = defaultCampaign();
+  const loc = (name, tags) => { let id; ({ campaign: camp, id } = createEntity(camp, { type: 'location', name })); for (const t of tags) camp = addEntityTag(camp, id, t); return id; };
+  const zone = loc('Near Earth', ['zone']);
+  const star = loc('Wolf 359', ['star', 'system']);
+  const world = loc('Kilimanjaro', ['planet']);
+  const base = loc('Hub Station', ['base']);
+  const city = loc('Port Ashe', []);
+  let npc; ({ campaign: camp, id: npc } = createEntity(camp, { type: 'npc', name: 'Dock Boss' }));
+  camp = addRelationship(camp, world, base, 'Contains', 'contains');
+  camp = addRelationship(camp, world, star, 'Located At', 'located_at');
+  camp = addRelationship(camp, world, zone, 'In', 'linked');
+  camp = addRelationship(camp, world, npc, 'Boss', 'linked');
+  camp = addRelationship(camp, world, city, 'Contains', 'contains');
+
+  assert.equal(locationLinkGroup(getEntity(camp, star)), 'system', 'a #star counts as the System');
+  const { groups, rest } = groupLocationLinks(camp, world);
+  assert.deepEqual(groups.map((g) => g.label), ['Zone', 'System', 'Linked to the planet'], 'in order, empty groups left out');
+  assert.deepEqual(groups[2].items.map((i) => i.other.name).sort(), ['Hub Station', 'Port Ashe']);
+  assert.deepEqual(rest.map((r) => r.other.name), ['Dock Boss'], 'non-Locations come after');
+
+  const page = wkPage(camp, world);
+  assert.deepEqual(page.relations.map((g) => g.label).slice(0, 3), ['Zone', 'System', 'Linked to the planet'], 'the wiki page uses the same groups first');
+  assert.ok(page.relations.slice(3).some((g) => g.items.some((i) => i.name === 'Dock Boss')), 'then the rest by relationship type');
+  assert.ok(!page.relations.slice(3).some((g) => g.items.some((i) => i.name === 'Hub Station')), 'a Location is not listed twice');
+
+  assert.deepEqual(groupLocationLinks(camp, zone).groups.map((g) => g.label), ['Planet'], 'the Zone lists the planet linked back to it');
+  const lone = loc('Rift Beacon', ['system']);
+  const buoy = loc('Buoy 7', []);
+  const keep = loc('Black Keep', []);
+  const hall = loc('Great Hall', []);
+  let camp2 = addRelationship(camp, lone, buoy, 'Contains', 'contains');
+  assert.deepEqual(groupLocationLinks(camp2, lone).groups.map((g) => g.label), ['Other locations'], 'no planet: the last group says Other locations');
+  camp2 = addRelationship(camp2, keep, hall, 'Contains', 'contains');
+  const k = groupLocationLinks(camp2, keep);
+  assert.deepEqual(k.groups, [], 'no Zone, System or Planet involved: no place groups');
+  assert.equal(k.rest.length, 1, 'every relationship stays in the plain list');
 });
 
 test('getSystemForLocation/getStarForLocation (WHERE redesign, "just use the Relationships") derive System/Star purely from the located_at graph — self-tagged short-circuits, one hop from a direct parent otherwise, null when neither applies', () => {

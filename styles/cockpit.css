@@ -1623,6 +1623,13 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
   touch-action: none;
 }
 .hexcrawl-viewport.placing { cursor: crosshair; }
+/* On a phone (direct bug report, 2026-11-26) the 690px minimum filled the
+   screen, and since the map takes every touch (touch-action:none) the
+   panel could no longer be scrolled down to the hex menu below it. A
+   phone gets a map about half the visible screen tall instead. */
+@media (max-width: 700px) {
+  .hexcrawl-viewport { padding-top: 0; min-height: 0; height: 55vh; height: 55dvh; }
+}
 .hexcrawl-world { position: absolute; inset: 0; transform-origin: 0 0; cursor: grab; }
 .hexcrawl-world:active { cursor: grabbing; }
 /* --hex-default-fill is the solid color an unpainted hex's own SVG
@@ -1744,6 +1751,11 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
 .hex-vertex-filled { opacity: 1; background: var(--tier3-bg); border: 1px solid var(--border-strong); }
 .hex-vertex-filled:hover { opacity: 1; }
 .hex-detail-panel { margin-top: var(--sp-2); }
+/* A dungeon map with no entrance left (direct request, 2026-11-26). */
+/* A Location record groups its linked Locations: Zone, System, Planet... */
+.rel-group + .rel-group { margin-top: var(--sp-2); }
+.rel-group-head { margin: 0 0 2px; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.7rem; }
+.dc-entrance-alert { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: var(--sp-2) 0; padding: var(--sp-2); border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--tier2-bg); font-size: 0.85rem; }
 .hex-detail-threat-row { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-1); }
 /* Direct follow-up request (river feature): a hex's 6 edge midpoints —
    invisible at rest, same "real full-size hit target, hover-revealed"
