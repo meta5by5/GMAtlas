@@ -43,7 +43,12 @@ scene is started or a turn step is logged, it is stamped with `storyRef`:
 - in Acts mode, `{ kind: 'act', actId }`.
 
 The Navigator's step card lists the Encounters stamped with the current
-step, and its "＋ New Encounter for this step" starts one that is.
+step, and its "＋ New Encounter for this step" creates one that is: the
+Encounter record is made at once (`startStepEncounter`), named for the
+turn and step, stamped with the step, and made the current Encounter, so
+the Composer edits it. It goes under the scene being played only when that
+scene is at the same step; otherwise it hangs off the step. A record keeps
+the scene it was made in when it is edited later from another scene.
 
 **The Timeline is the story** (`storyTimeline`), grouped by the structure:
 Opening, then Act → Scene → Encounter; or Campaign Turn → Turn Step →
@@ -57,7 +62,7 @@ reads as no acts yet. Old exports stay importable.
 
 **Two workflows.** 5PFH with Planetfall runs Starship and Colony at once.
 Both are equally available: both step cards are open, each step card's own
-"＋ New Encounter for this step" ties the next Encounter to that workflow's
+"＋ New Encounter for this step" creates an Encounter at that workflow's
 step, and Starship (first in `TURN_WORKFLOWS`) is the default for anything
 else. The Timeline keeps each workflow's turns apart.
 
