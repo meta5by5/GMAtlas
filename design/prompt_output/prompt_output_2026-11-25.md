@@ -71,4 +71,22 @@ verify and correct all NPC lookups since selecting '+' for Protagonists & Antago
 
 #### Response
 
-Committed on main. Merging into server and deploying to dev.
+Every ＋ picker (Protagonists, Antagonists, Bystanders) and the 🧑 button now list all your NPCs, whatever their tags, and an NPC can only be in an Encounter once. It's committed on `main`, merged into `server`, and live on dev as v0.126.0. Nothing is pushed.
+
+**What was wrong:** you guessed right, it was the `character` tag. The Protagonist ＋ only listed NPCs tagged #character, and the Antagonist ＋ only listed NPCs without it. That's why your characters never showed under Antagonists. Phones weren't the cause; desktop had the same problem.
+
+The Bystander ＋ seemed to work only because it had no tag filter. It also only hid NPCs already in Bystanders, which is how your CyberDrift NPC ended up as both Antagonist and Bystander.
+
+**What changed:**
+- **Same list everywhere:** every ＋ and 🧑 now list every NPC that isn't already in the Encounter.
+- **One role per NPC:** an NPC already in the Encounter isn't offered again under any role. Every other way of adding one now refuses a second role too: dragging from Entities, the old Bystander dropdown, and the suggested-NPC button. To change an NPC's role, drag its picture to another group.
+- **Saved Encounters:** when the picker is opened from a saved Encounter that isn't the current one, it checks that Encounter's NPCs, not the live scene's.
+- **Phone fit:** the picker window now sizes to the visible screen on a phone.
+
+**Not cleaned up:** your CyberDrift NPC that's already in both Antagonists and Bystanders stays in both. Remove it from one group with its ✕ (I didn't remove anything automatically).
+
+**Testing:**
+- 981 tests pass on `main`; 992, plus the 43 server tests, on `server`.
+- A new simulated-browser check drives the real pickers. It confirms all four list a #character NPC and an untagged one, hide NPCs already in the Encounter, and never put an NPC in two groups.
+- The existing composer, picker, Encounter and layout checks still pass.
+- I haven't tried it on an actual phone.
