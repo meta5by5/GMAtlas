@@ -12,9 +12,10 @@
 // display site now reads just `v${BUILD.version} — ${BUILD.label}`.
 
 export const BUILD = {
-  version: '0.128.0',
-  label: 'Each Campaign Turn is its own record, linked from its Encounters and steps',
+  version: '0.129.0',
+  label: "The first Campaign Turn's record is titled Adventure begins",
   notes: [
+    "2026-11-27 Direct request (design/adr/story-structure.md). The first Campaign Turn's own record is titled 'Adventure begins', and every turn record's overview says which Campaign Turn it is ('Campaign Turn 1'). Both follow the turn until rewritten by hand; existing records update on the next change.",
     "2026-11-27 Direct request (design/adr/story-structure.md). Each Campaign Turn is now also its own Encounter-type record in Entities ('Campaign Turn N'), opened from the turn's name on the Timeline. The Encounters played in the turn link to it (and move their link when moved to another turn), and its logged turn steps carry its id. It isn't listed as an Encounter played. Existing turns get theirs on the next change. The step row's footnote no longer repeats 'Turn N:'.",
     "2026-11-27 Direct request (design/adr/story-structure.md). ＋ New Encounter for this step names the Encounter for the step's title (the text before its ' — '), and puts the turn, the step (e.g. 'Turn 1: Pre-Battle Steps 1/6') and the step's details in its overview. On the Timeline, a step not logged whose only entries are Encounters shows each Encounter as the step: its name on top, then its status, the turn and the step under it.",
     "2026-11-27 Direct request: after ＋ New Encounter for this step, the Encounter Composer comes to the front wherever the profile puts it (its Storyboard card on desktop, the Composer tab on a phone, or a drawer tab), scrolled to its Encounter name, which is focused and selected so details can be added straight away.",

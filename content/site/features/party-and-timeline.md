@@ -33,7 +33,7 @@ Steps named **Faction Events** or **Faction Turn** offer **▶ Run Faction Turn*
 
 It holds Encounters, scenes, changes of Campaign Turn and the turn steps you've started. Older records with no act or step are placed by when they happened.
 
-Each Campaign Turn is also a record of its own in Entities (an Encounter named "Campaign Turn 1", "Campaign Turn 2" and so on); click a turn's name on the Timeline to open it. The Encounters played in that turn are linked to it, and so are its logged turn steps. A step you haven't logged that has only Encounters played at it shows each Encounter as the step: its name, then its status and the step.
+Each Campaign Turn is also a record of its own in Entities (an Encounter: the first is titled "Adventure begins", later ones "Campaign Turn 2", "Campaign Turn 3" and so on, and each one's overview says which Campaign Turn it is); click a turn's name on the Timeline to open it. The Encounters played in that turn are linked to it, and so are its logged turn steps. A step you haven't logged that has only Encounters played at it shows each Encounter as the step: its name, then its status and the step.
 
 **Where scenes come from.** A scene starts when you press **▶ New scene** on the Navigator's Story card (or **Continue Story** in the Advisor), or when you pick the first person for WHO with no scene yet. It belongs to the act or turn step being played then, and an Encounter saved while it's the scene being played goes under it. Scenes are kept on their own, so clearing the Journal or deleting Encounters doesn't remove them.
 

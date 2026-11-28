@@ -15952,7 +15952,11 @@ test('story: linkTurnRecords makes each Campaign Turn its own Encounter-type rec
   const t1 = out.story.turns.find((t) => t.id === 'T1');
   const rec = getEntity(out, t1.entityId);
   assert.equal(rec.type, 'conflict');
-  assert.equal(rec.name, 'Campaign Turn 1');
+  assert.equal(rec.name, 'Adventure begins', 'the first turn is titled Adventure begins');
+  assert.equal(rec.overview, 'Campaign Turn 1', 'its Campaign Turn is in the overview');
+  const t2rec = getEntity(out, out.story.turns.find((t) => t.id === 'T2').entityId);
+  assert.equal(t2rec.name, 'Campaign Turn 2');
+  assert.equal(t2rec.overview, 'Campaign Turn 2');
   assert.ok(SS.isTurnEntity(rec));
   assert.ok(getEntity(out, made.id).relationships.some((r) => r.to === rec.id), 'the Encounter links to its turn');
   assert.ok(rec.relationships.some((r) => r.to === made.id), 'and the turn back to it');
@@ -15968,7 +15972,11 @@ test('story: linkTurnRecords makes each Campaign Turn its own Encounter-type rec
   assert.ok(!getEntity(relinked, rec.id).relationships.some((r) => r.to === made.id));
   // Renumbered: its name follows; deleted from Entities, it is not made again.
   const renum = structuredClone(relinked); renum.story.turns[0].number = 5;
-  assert.equal(getEntity(SS.linkTurnRecords(renum), rec.id).name, 'Campaign Turn 5');
+  assert.equal(getEntity(SS.linkTurnRecords(renum), rec.id).overview, 'Campaign Turn 5');
+  assert.equal(getEntity(SS.linkTurnRecords(renum), rec.id).name, 'Adventure begins');
+  const handEdited = structuredClone(renum); getEntity(handEdited, rec.id).name = 'Landfall'; getEntity(handEdited, rec.id).overview = 'Our story';
+  assert.equal(getEntity(SS.linkTurnRecords(handEdited), rec.id).name, 'Landfall', 'a name written by hand is kept');
+  assert.equal(getEntity(SS.linkTurnRecords(handEdited), rec.id).overview, 'Our story', 'and so is an overview');
   const gone = removeEntity(relinked, rec.id);
   assert.ok(!getEntity(SS.linkTurnRecords(gone), rec.id) && SS.linkTurnRecords(gone).entities.items.filter((e) => e.campaignTurnId === 'T1').length === 0);
 });
