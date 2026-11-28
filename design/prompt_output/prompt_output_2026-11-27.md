@@ -272,4 +272,51 @@ Move all help text to tooltip icons such as 'Told in Campaign Turns...'
 
 #### Response
 
-All pass; the settings check prints no summary line, both before and after this change. Committing, merging and deploying:
+All three changes are live on dev as v0.141.0, committed on main and merged into server; nothing is pushed. All tests pass.
+
+**Help text as ⓘ tooltips**
+- **What changed:** 47 always-visible explanation lines are now a small ⓘ icon. The text shows on hover, or when you tap the icon on a phone. This covers the Timeline's "Told in Campaign Turns…" and the Story card, Advisor, Factions, Settings, Party, Wiki and new-campaign wizard notes.
+- **On the Timeline:** its tooltips sit at the end of the filter row, next to ✎ Edit, rather than on lines of their own.
+- **What stays on the page:** empty-state messages ("None yet", "No Hooks here…"), data lines and anything containing a button or link.
+- **Not converted:** the older help shown by clicking a "?" button next to a section heading is unchanged. It's already behind an icon.
+- **Where the tooltip sits:** it always opens to the right of the ⓘ, so near the right edge of a panel it may be cut off. I haven't seen this on a real screen.
+
+**Entity name field:** in edit mode the name field is 80% of the panel's width. The kind label (NPC, Location…) sits beside it, and the 💾 and ✕ buttons drop to the next line on the right.
+
+**Hexcrawl Location icons:** they now sit on an opaque light-gray disc (10% gray, #e6e6e6) instead of a see-through one.
+
+**Browser checks:** checks for these areas pass, and so do the rest except gate, sync, recovery and site. Those four were already failing before today's changes: the first three test sign-in and sync from the server branch, and the site check expects 8 help-site sections where there are now 9. Four checks failed only because they expected the older layout, so I updated them:
+- two looked for help text that is now in a tooltip;
+- two counted the Opening's record from the earlier Acts change as an Encounter.
+
+The new layouts can't be measured in the simulated browser, so I haven't seen the 80% width, the tooltip pop-ups or the gray discs on a real screen.
+
+**Fantasy font alternatives.** The fantasy theme uses Metamorphous for titles and Lancelot for body text and the Journal. Lancelot's ornate capitals are probably what's hard to read; that's why small capitalised labels already avoid it. All of these are free (Open Font License) and can be bundled the same way so they work offline:
+- **Body text, easier to read:**
+  - Alegreya: bookish with a calligraphic feel, very readable.
+  - EB Garamond: classic old-book serif.
+  - Crimson Pro.
+  - Spectral.
+  - Libre Baskerville.
+  - Vollkorn: sturdy at small sizes.
+  - Gentium Book Plus.
+  - Cardo: scholarly, medieval-manuscript feel.
+- **Titles, still themed but clearer than Metamorphous:**
+  - Cinzel: Roman inscription capitals, very clean.
+  - Cinzel Decorative: the same with flourishes.
+  - Almendra.
+  - Fondamento.
+  - Uncial Antiqua: Celtic, best for headings only.
+  - MedievalSharp.
+  - IM Fell English SC.
+  - Alegreya SC: small caps, matches Alegreya.
+
+My pick is Alegreya for body text with Cinzel for titles; EB Garamond with Almendra is a more storybook option. Tell me which pair and I'll swap it in.
+
+### 13. Prompt (23:35)
+
+Update the 'anyone, anywhere' filtter on timeline to show options that exist in the listed timeline and related entities
+
+#### Response
+
+All pass. Docs, build info, commit, merge, deploy:
