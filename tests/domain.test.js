@@ -16036,6 +16036,22 @@ test('scenes: sceneRepeatsPrevious finds a scene whose summary reads the same as
   assert.equal(SC.sceneRepeatsPrevious(c, 'a'), null, 'the first scene has nothing before it');
 });
 
+test('timelineEntityIds: the Timeline filter offers only entities in, or related to, what the Timeline lists', async () => {
+  const FC = await import('../src/domain/factionChanges.js');
+  let c = defaultCampaign();
+  const mk = (type, name) => { const r = createEntity(c, { type, name }); c = r.campaign; return r.id; };
+  const hero = mk('npc', 'Hero'); const guild = mk('faction', 'Guild'); const port = mk('location', 'Port'); const stranger = mk('npc', 'Stranger');
+  const enc = mk('conflict', 'Dock fight');
+  c = addRelationship(c, enc, guild);
+  c.scenes = [{ id: 'sc1', number: 1, createdAt: '2026-01-01', protagonistIds: [hero], locationIds: [port] }];
+  const ids = FC.timelineEntityIds(c);
+  assert.ok(ids.has(hero) && ids.has(port), 'in a scene');
+  assert.ok(ids.has(enc) && ids.has(guild), 'an Encounter listed, and an entity related to it');
+  assert.ok(!ids.has(stranger), 'not anyone else');
+  for (const id of ids) assert.ok(FC.campaignHistory(c, { entityId: id }).length > 0, 'each one, picked, lists something');
+  assert.ok(!FC.timelineEntityIds(c, { kinds: ['turnstep'] }).has(hero), 'follows the kind filter');
+});
+
 test('story: stepTitleAndDetails splits a step into its title and its details', () => {
   assert.deepEqual(SS.stepTitleAndDetails('Recovery — every character in Sick Bay heals (@[Core p.57|doc#59]).'),
     { title: 'Recovery', details: 'Every character in Sick Bay heals (@[Core p.57|doc#59]).' });

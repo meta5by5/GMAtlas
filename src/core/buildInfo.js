@@ -12,9 +12,10 @@
 // display site now reads just `v${BUILD.version} — ${BUILD.label}`.
 
 export const BUILD = {
-  version: '0.133.0',
-  label: 'Help text moves into ⓘ tooltips; wider name field; gray hex icon discs',
+  version: '0.134.0',
+  label: "The Timeline's entity filter lists only what the Timeline involves",
   notes: [
+    "2026-11-27 Direct request. The Timeline's 'Anyone, anywhere' filter listed every NPC, Location, Faction and Conflict; it now lists only the entities the listed Timeline involves (in its scenes, Encounters and steps, its Encounters, and entities related to those Encounters), any type, following the kind chips, so each choice shows something (timelineEntityIds). Timeline node records (Adventure begins, acts, turns) aren't offered.",
     "2026-11-27 Direct requests. (1) Help text that sat on the page as dim paragraphs (the Timeline's 'Told in Campaign Turns…', the Story card, Advisor, Factions, Settings, Party and more, 47 places) is now an ⓘ tooltip icon, shown on hover or tap (src/ui/helpTip.js). The Timeline's sit at the end of its filter row. Empty states and anything with a button or link stay on the page. (2) Editing an entity's name, the field is 80% of the panel's width so the whole name shows. (3) A Location's icon on a hexcrawl hex sits on an opaque 10% gray disc so it stands out from the terrain image.",
     "2026-11-27 Direct request (design/adr/story-structure.md). ▶ New scene checks the new scene's summary against the scene before it; when they read the same (ignoring case and spacing), the inline prompt opens prefilled, asking what is different about this scene. The same summary again is asked again; a different one is saved.",
     "2026-11-27 Direct request (design/adr/story-structure.md). ▶ New scene titled every scene 'Discovery at the current location', so each click looked the same; a scene is now titled from what was rolled for it (e.g. 'Bargain amid ruin at the keep hall', or WHERE's place when set). On the Timeline, scenes played at a step not logged merge into the step the way Encounters do: the scene's name on top, its date and the step under it, its Encounters under the scene.",

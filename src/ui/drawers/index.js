@@ -11,7 +11,7 @@ import {
 import { ORACLE_TABLE_SOURCES, ORACLE_GROUPS_FANTASY } from '../../data/oracleGroups.js';
 import { referenceDocSource } from '../../domain/permissions.js';
 import { oracleLinkTagsFor } from '../../data/entityFieldOracleLinks.js';
-import { campaignHistory, TIMELINE_KINDS } from '../../domain/factionChanges.js';
+import { campaignHistory, timelineEntityIds, TIMELINE_KINDS } from '../../domain/factionChanges.js';
 import { storyMode, storyTimeline, activeTurnWorkflows, actGuidance, listActs } from '../../domain/storyStructure.js';
 import { STORY_OPENING } from '../../data/storyStructures.js';
 import { imagesAwaitingSource, imagesMissingNoSource } from '../../domain/imageTransfer.js';
@@ -5275,8 +5275,15 @@ function colony(doc, ui = {}) {
   const kinds = ui.timelineKinds instanceof Set ? [...ui.timelineKinds] : [];
   const entityId = ui.timelineEntityId || '';
   const items = campaignHistory(doc, { kinds, entityId });
-  const filterOpts = listEntities(doc, ['faction', 'location', 'faction-conflict', 'npc'])
-    .sort((a, b) => String(a.type).localeCompare(String(b.type)) || String(a.name || '').localeCompare(String(b.name || '')));
+  // The entity filter offers only what the listed Timeline involves: the
+  // entities in its scenes, Encounters and steps, and those related to its
+  // Encounters (direct request, 2026-11-27). A Timeline node's own record
+  // (Adventure begins, an act, a turn) involves everything, so it isn't
+  // offered; the current pick always stays.
+  const inTimeline = timelineEntityIds(doc, { kinds });
+  const filterOpts = listEntities(doc)
+    .filter((e) => e.id === entityId || (inTimeline.has(e.id) && !e.campaignTurnId && !e.storyActId))
+    .sort((a, b) => String(entityTypeLabel(a.type, doc.settings.genrePack)).localeCompare(String(entityTypeLabel(b.type, doc.settings.genrePack))) || String(a.name || '').localeCompare(String(b.name || '')));
   // The Timeline's help sits as ⓘ tooltips at the end of this row (direct
   // request, 2026-11-27).
   const filterRow = (tips = '') => `<div class="timeline-filters">
