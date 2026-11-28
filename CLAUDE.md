@@ -387,6 +387,9 @@ built; 13c–13k are roadmap only. `PROGRESS.md` has the full ledger;
   rather than hardcoding colors/spacing.
 - Keep statblocks, oracle tables, and similar content **data, not code** —
   this is load-bearing for future genre packs.
+- **Help text is a tooltip icon, not a paragraph** (`helpTip(text)` in
+  `src/ui/helpTip.js`: an ⓘ shown on hover or tap). Empty states and
+  anything clickable stay on the page.
 - **Never use `window.prompt()` for data entry.** A button that needs one
   more piece of free text before it can act opens `shell.js`'s generic
   inline prompt instead: `openInlinePrompt(kind, opts)` at the trigger, one

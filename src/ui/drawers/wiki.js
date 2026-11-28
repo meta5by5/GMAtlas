@@ -3,6 +3,7 @@
 // mode. Pure render(doc, ui) -> html like every other drawer; clicks go
 // through shell.js's delegated handlers via data-wiki-* attributes.
 
+import { helpTip } from '../helpTip.js';
 import { ENTITY_TYPES, entityTypeLabel } from '../../domain/entities.js';
 import {
   pageFor, playerSafe, recordSections, wikiIndex, unresolvedLinks, splitGmBlocks, wikiLinksToMentions,
@@ -125,7 +126,7 @@ function pageSettingsHtml(doc, e, ui) {
           <option value="players" ${vis === 'players' ? 'selected' : ''}>Shared with players</option>
         </select></label>
       ${placeSelect}
-      <p class="dim small">Link pages by typing <code>[[Name]]</code>, <code>[[Name|shown text]]</code> or <code>@Name</code>. Put GM-only text between a line <code>:::gm</code> and a line <code>:::</code>.</p>
+      ${helpTip(`Link pages by typing <code>[[Name]]</code>, <code>[[Name|shown text]]</code> or <code>@Name</code>. Put GM-only text between a line <code>:::gm</code> and a line <code>:::</code>.`)}
     </div>` : ''}
   </div>`;
 }

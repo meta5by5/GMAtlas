@@ -6,6 +6,7 @@
 // the shell's delegated handlers (change + click) so this stays a pure
 // render function.
 
+import { helpTip } from '../helpTip.js';
 import { contextSummary } from '../../domain/context.js';
 import { listThreads, THREAD_STATUSES, THREAD_STATUS_LABELS, THREAD_PRIORITIES } from '../../domain/threads.js';
 import { ACTIVITIES } from '../../domain/activities.js';
@@ -1173,7 +1174,7 @@ function navigatorStoryCard(doc, ui) {
       const cur = getCurrentTurnStep(doc, w.slot);
       return `<div class="story-now"><b>${esc(w.label)} · ${esc(w.turnLabel)} ${esc(String(campaignTurnFor(doc, w.slot)))}</b>${flows.length > 1 && i === 0 ? ' <span class="chip sm">default</span>' : ''}<br>${esc(w.stepLabel)} ${esc(cur.group.label)} ${cur.index + 1}/${cur.total}: ${esc(firstLine(cur.step.text))}</div>`;
     }).join('')}
-      <p class="dim small">This game tells its story in Campaign Turns and Turn Steps, so they stand in for Acts and Scenes. Every Encounter you save is tied to the step it's played at${flows.length > 1 ? ` (the ${esc(flows[0].label)} step unless you use another workflow's own ＋ New Encounter)` : ''}, and the Timeline shows each turn step by step.</p>`;
+      ${helpTip(`This game tells its story in Campaign Turns and Turn Steps, so they stand in for Acts and Scenes. Every Encounter you save is tied to the step it's played at${flows.length > 1 ? ` (the ${esc(flows[0].label)} step unless you use another workflow's own ＋ New Encounter)` : ''}, and the Timeline shows each turn step by step.`)}`;
   } else {
     const act = currentAct(doc);
     const g = actGuidance(act);
@@ -1211,7 +1212,7 @@ function navigatorStoryCard(doc, ui) {
       ${sc ? `<b>Scene ${esc(String(sc.number || scenes.length))}</b>${sc.summary ? ` ${esc(firstLine(sc.summary))}` : ''}${scAt ? ` <span class="dim small">(${esc(scAt)})</span>` : ''}` : '<span class="dim small">none yet</span>'}
       <button type="button" class="btn ghost sm" data-continue-story title="Roll a new scene from the oracles; it belongs to the ${mode === 'turns' ? 'current turn step' : 'current act'}">▶ New scene</button>
     </div>
-    <p class="dim small">A scene belongs to the ${mode === 'turns' ? 'turn step' : 'act'} it was started in. An Encounter you save joins the scene being played${mode === 'turns' ? ' and the current step' : ''}.</p>`;
+    ${helpTip(`A scene belongs to the ${mode === 'turns' ? 'turn step' : 'act'} it was started in. An Encounter you save joins the scene being played${mode === 'turns' ? ' and the current step' : ''}.`)}`;
   return `<div class="threads story-card">
     <div class="threads-head"><h3>Story</h3>${select}${helpToggle(helpKey)}</div>
     ${wsHelpBody(helpKey, "How this campaign's story is told. Games with a turn workflow (5PFH, Five Leagues, Planetfall) use their Campaign Turns and Turn Steps; every other game uses Acts and Scenes, starting with an Opening played in media res. New scenes and Encounters are tied to the act or step being played, and the Timeline is grouped the same way, so it reads as the story so far.", ui)}

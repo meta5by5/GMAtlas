@@ -9,6 +9,7 @@
 // keeps its exact original `data-*` attribute and shell.js handler — this
 // is a markup relocation, not new wiring.
 
+import { helpTip } from './helpTip.js';
 import { advise, buildStoryOptions } from '../domain/copilot.js';
 import { suggestRulesLens } from '../domain/activities.js';
 import { getEntity, proximityToLocation } from '../domain/entities.js';
@@ -73,7 +74,7 @@ function storyOptionsBlock(doc, ui, { limit = 8 } = {}) {
   return `
     <div class="copilot-card">
       <h3>Story Options</h3>
-      <p class="dim small">Who/where/why, combined — check one to weave it into the Navigator's scene summary.</p>
+      ${helpTip(`Who/where/why, combined — check one to weave it into the Navigator's scene summary.`)}
       ${options.length ? rows : '<p class="dim small">Nothing to suggest yet — mention someone in WHO, set a Location in WHERE, or open an Encounter/Thread/Foreshadowing entry.</p>'}
     </div>`;
 }
@@ -92,7 +93,7 @@ function suggestLensBlock(ui) {
   return `
     <div class="copilot-card">
       <h3>Suggest a Lens</h3>
-      <p class="dim small">Weighted toward who/what is currently in scene.</p>
+      ${helpTip(`Weighted toward who/what is currently in scene.`)}
       <button class="chip" data-why-lens-suggest title="Draw lens chips weighted toward who/what is currently in scene"><span class="icon-mono">🎭</span> Suggest a Lens</button>
       ${lensPickerHtml(ui.whyLensPickerOpen, ui.whyLensDraw, { intro: 'Pick a lens to steer what happens next:' })}
     </div>`;
@@ -336,7 +337,7 @@ function locationProximityBlock(doc, ui) {
   return `
     <div class="copilot-card">
       <h3>Located at ${esc(loc.name || 'Unnamed')}</h3>
-      <p class="dim small">NPCs and sub-locations located there, or under one of its sub-locations — click to add to the scene.</p>
+      ${helpTip(`NPCs and sub-locations located there, or under one of its sub-locations — click to add to the scene.`)}
       ${npcsLeft.length ? `<div class="entity-chips">${npcChips}</div>` : ''}
       ${locsLeft.length ? `<div class="entity-chips">${locChips}</div>` : ''}
     </div>`;
