@@ -9,6 +9,7 @@
 // same one when there is nothing to do).
 
 import { removeEntity } from './entities.js';
+import { loadEncounterIntoComposer } from './encounters.js';
 import { listTurnRecords } from './storyStructure.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
@@ -207,4 +208,108 @@ export function deleteStoryItem(campaign, kind, id) {
     return rec.entityId && next.entities && (next.entities.items || []).some((e) => e.id === rec.entityId) ? removeEntity(next, rec.entityId) : next;
   }
   return campaign;
+}
+
+// --- retelling from an earlier Encounter ------------------------------------
+// A Complete (or set-aside) Encounter can be reopened to retell the story
+// from it (direct request, 2026-11-27). What was filed after it on the same
+// workflow is either set aside (kept, marked inactive and dimmed on the
+// Timeline) or deleted, and play continues from its step and turn.
+
+const ts = (x) => String((x && (x.createdAt || x.startedAt)) || '');
+
+/** Whether a storyRef is on the same thread of play as `ref`: the same
+ *  workflow for a turn stamp; any act stamp for an act stamp. */
+function sameThread(r, ref) {
+  if (!r || !ref) return false;
+  if (ref.kind === 'turn') return r.kind === 'turn' && r.slot === ref.slot;
+  return r.kind === 'act';
+}
+
+/** What was filed after Encounter `id` on its thread of play: Encounters,
+ *  scenes, logged turn steps and Campaign Turn records, each list oldest
+ *  first. Timeline nodes' own records aren't counted (they follow). */
+export function laterStoryItems(campaign, id) {
+  const enc = encounters(campaign).find((e) => e.id === id);
+  const empty = { encounters: [], scenes: [], steps: [], turns: [], total: 0 };
+  if (!enc || !enc.storyRef) return empty;
+  const t = ts(enc);
+  const ref = enc.storyRef;
+  const after = (x) => ts(x) > t && sameThread(x.storyRef, ref);
+  const out = {
+    encounters: encounters(campaign).filter((e) => e.id !== id && after(e)),
+    scenes: (campaign.scenes || []).filter((s) => after(s) && s.id !== enc.sceneId),
+    steps: (campaign.journal || []).filter((j) => after(j)),
+    turns: ref.kind === 'turn' ? listTurnRecords(campaign, ref.slot).filter((r) => ts(r) > t && r.id !== ref.turnId) : [],
+  };
+  out.total = out.encounters.length + out.scenes.length + out.steps.length + out.turns.length;
+  return out;
+}
+
+function setTurnCounter(c, slot, n) {
+  if (slot === 'colony') {
+    if (!c.colony || typeof c.colony !== 'object') c.colony = {};
+    c.colony.fields = { ...(c.colony.fields || {}), campaignTurn: n };
+  } else if (slot === 'starship' || slot === 'warband') {
+    c.party = { ...(c.party || {}), [`${slot}CampaignTurn`]: n };
+  }
+}
+
+/** Reopens Encounter `id` (Active again) and continues the story from it.
+ *  `mode` 'deactivate' keeps what came after it, set aside: Encounters
+ *  Inactive, scenes, steps and turns marked `inactive`; 'delete' removes
+ *  them (with the turns' own records). Then play goes back to it: its
+ *  scene becomes the scene being played, and on a turn workflow the step
+ *  and Campaign Turn it was played at become current. */
+export function reopenEncounter(campaign, id, mode = 'deactivate') {
+  const enc0 = encounters(campaign).find((e) => e.id === id);
+  if (!enc0) return campaign;
+  const later = laterStoryItems(campaign, id);
+  let next = clone(campaign);
+  const ids = (xs) => new Set(xs.map((x) => x.id));
+  const encIds = ids(later.encounters); const sceneIds = ids(later.scenes); const stepIds = ids(later.steps); const turnIds = ids(later.turns);
+  if (mode === 'delete') {
+    const gone = [...encIds, ...later.turns.map((r) => r.entityId).filter(Boolean)];
+    next.scenes = (next.scenes || []).filter((s) => !sceneIds.has(s.id));
+    next.journal = (next.journal || []).filter((j) => !stepIds.has(j.id));
+    if (next.story && Array.isArray(next.story.turns)) next.story.turns = next.story.turns.filter((r) => !turnIds.has(r.id));
+    for (const eid of gone) if (encounters(next).some((e) => e.id === eid) || ((next.entities && next.entities.items) || []).some((e) => e.id === eid)) next = removeEntity(next, eid);
+    for (const e of encounters(next)) if (e.sceneId && sceneIds.has(e.sceneId)) { e.sceneId = null; e.sceneNumber = null; }
+    renumberScenes(next);
+  } else {
+    for (const e of encounters(next)) if (encIds.has(e.id)) e.status = 'inactive';
+    for (const s of next.scenes || []) if (sceneIds.has(s.id)) s.inactive = true;
+    for (const j of next.journal || []) if (stepIds.has(j.id)) j.inactive = true;
+    for (const r of (next.story && next.story.turns) || []) if (turnIds.has(r.id)) r.inactive = true;
+  }
+  const enc = encounters(next).find((e) => e.id === id);
+  enc.status = 'active';
+  // Its scene is the one being played (the last in campaign.scenes). With
+  // no scene of its own, a scene set aside or none at all can't be played
+  // on, so a fresh one starts, filed where the Encounter was played (so it
+  // is never filed at the step play just left).
+  if (!Array.isArray(next.scenes)) next.scenes = [];
+  const own = enc.sceneId ? next.scenes.findIndex((s) => s.id === enc.sceneId) : -1;
+  if (own >= 0) {
+    const [s] = next.scenes.splice(own, 1); delete s.inactive; next.scenes.push(s);
+  } else {
+    const last = next.scenes[next.scenes.length - 1];
+    if (!last || last.inactive) {
+      const number = next.scenes.reduce((n, s) => Math.max(n, Number(s.number) || 0), 0) + 1;
+      next.scenes.push({ id: `scn_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, number, createdAt: new Date().toISOString(), summary: enc.name || '', storyRef: enc.storyRef ? { ...enc.storyRef } : undefined, protagonistIds: [], antagonistIds: [], bystanderIds: [], assetIds: [], locationIds: [], npcStates: {}, dismissedFactionIds: [] });
+      if (!next.scenes[next.scenes.length - 1].storyRef) delete next.scenes[next.scenes.length - 1].storyRef;
+    }
+  }
+  const r = enc.storyRef;
+  if (r && r.kind === 'turn') {
+    // Its turn record is live again, and the workflow is back at its step.
+    for (const t of (next.story && next.story.turns) || []) if (t.id === r.turnId) delete t.inactive;
+    setTurnCounter(next, r.slot, Math.max(1, Number(r.turn) || 1));
+    if (r.groupId) {
+      if (!next.turnStepProgress || typeof next.turnStepProgress !== 'object') next.turnStepProgress = {};
+      next.turnStepProgress = { ...next.turnStepProgress, [r.slot]: { groupId: r.groupId, stepIndex: Math.max(0, Number(r.stepIndex) || 0), returnStack: [] } };
+    }
+  }
+  // And it is the current Encounter: the Composer edits it.
+  return loadEncounterIntoComposer(next, id);
 }
