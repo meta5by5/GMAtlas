@@ -323,7 +323,9 @@ export function loadEncounterIntoComposer(campaign, id) {
 
 /** Every Encounter, oldest first. */
 export function listEncounters(campaign) {
-  return listEntities(campaign, ['conflict']).slice().sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+  // A Campaign Turn's own record (storyStructure.js) is the turn, not an
+  // Encounter played in it.
+  return listEntities(campaign, ['conflict']).filter((e) => !e.campaignTurnId).sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
 }
 
 // --- AI prompt -------------------------------------------------------------

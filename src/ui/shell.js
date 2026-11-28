@@ -10,7 +10,7 @@ import { imageSrc, setBlobResolver } from './imageSrc.js';
 import { BUILD } from '../core/buildInfo.js';
 import { CONTEXT_QUESTIONS } from '../core/schema.js';
 import { continueStory, restartStory, applyStoryShift, rollOracle, addNote, setJournalDraft, submitJournalDraft, editNote, patchContext, editContextText, logRoll, generateNpc, deepenNpc, drawSuggestionLenses, suggestNextWithLens, drawSuggestedOracles, drawFactionActivityOracles, drawConsequenceOracles, updateSceneField, rollNpcSceneField, editNpcSceneField, rollLocationSensoryField, editLocationSensoryField, rollLocationFantasyField, editLocationFantasyField, rollWhereDetailField, addContextEntity, removeContextEntity } from '../domain/session.js';
-import { storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure, stepTitleAndDetails } from '../domain/storyStructure.js';
+import { storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure, stepTitleAndDetails, linkTurnRecords } from '../domain/storyStructure.js';
 import { moveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber } from '../domain/timelineEdit.js';
 import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor, placeSceneActor, sceneActorCandidates } from '../domain/scenes.js';
 import { buildStoryOptions, gatherSceneContext, composeNarrativeDraft } from '../domain/copilot.js';
@@ -1898,8 +1898,9 @@ function hookEncounterStore() {
       // changed turn starts a new turn record (story-structure.md).
       const storyIds = storyItemIds(d);
       const out = encounterScope ? applyToEncounter(d, encounterScope, mutator) : (mutator(d) || d);
-      const stamped = stampNewStoryItems(storyIds, syncCurrentEncounter(before, out), ref);
-      if (storyEncounterSlot && ((stamped.entities && stamped.entities.items) || []).some((e) => e.type === 'conflict' && !storyIds.entityIds.has(e.id))) storyEncounterSlot = '';
+      // Then each Campaign Turn's own record and the links to it.
+      const stamped = linkTurnRecords(stampNewStoryItems(storyIds, syncCurrentEncounter(before, out), ref));
+      if (storyEncounterSlot && ((stamped.entities && stamped.entities.items) || []).some((e) => e.type === 'conflict' && !e.campaignTurnId && !storyIds.entityIds.has(e.id))) storyEncounterSlot = '';
       return stamped;
     }, opts);
   };

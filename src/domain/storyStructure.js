@@ -8,7 +8,7 @@
 // profile or the turn-step lists (storyMode, storyRefNow, upcomingTurnSteps)
 // take the overlaid document store.get() returns, not a raw update() draft.
 
-import { getEntity } from './entities.js';
+import { getEntity, createEntity } from './entities.js';
 import { getCurrentTurnStep, advanceTurnStep } from './turnSteps.js';
 import { getColonyFields } from './colony.js';
 import { campaignHistory } from './factionChanges.js';
@@ -134,6 +134,92 @@ export function startTurnRecord(campaign, slot, number, { at } = {}) {
   return next;
 }
 
+// --- a Campaign Turn's own record ---------------------------------------------
+// Each Campaign Turn is also an Encounter-type ('conflict') entity (direct
+// request, 2026-11-27), `campaignTurnId` naming its turn record and the
+// record's `entityId` naming it. The Encounters played in the turn link to
+// it (a 'part of' relationship), and its logged turn steps carry its id as
+// `turnEntityId`. It is the turn itself, not an Encounter played in it, so
+// listEncounters, the Timeline and the step lists leave it out.
+
+/** True for a Campaign Turn's own entity. */
+export function isTurnEntity(e) {
+  return !!(e && e.type === 'conflict' && e.campaignTurnId);
+}
+
+const TURN_ENTITY_NAME = /^(?:Starship |Warband |Colony )?Campaign Turn \d+$/;
+const turnEntityName = (rec) => `${rec.slot === 'colony' ? 'Colony ' : ''}Campaign Turn ${rec.number}`;
+const turnEntityRef = (rec) => ({ kind: 'turn', slot: rec.slot, turnId: rec.id, turn: rec.number });
+
+/** Keeps each Campaign Turn record's entity and the links to it current:
+ *  a record with no entity yet gets one (one deleted from Entities is not
+ *  made again); its name (until renamed by hand) and storyRef follow the
+ *  turn's number; every other Encounter stamped with a turn links to that
+ *  turn's entity and to no other; every journal entry stamped with a turn
+ *  carries `turnEntityId`. Returns `campaign` itself when nothing changes. */
+export function linkTurnRecords(campaign) {
+  const turns = (campaign && campaign.story && campaign.story.turns) || [];
+  if (!turns.length) return campaign;
+  let next = null;
+  const draft = () => (next || (next = clone(campaign)));
+  for (const t of turns) {
+    if (t.entityId) continue;
+    const c = draft();
+    const keepActive = c.entities && c.entities.activeId;
+    const rec = c.story.turns.find((x) => x.id === t.id);
+    const made = createEntity(c, { type: 'conflict', name: turnEntityName(rec) });
+    next = made.campaign;
+    const e = getEntity(next, made.id);
+    e.campaignTurnId = rec.id;
+    e.storyRef = turnEntityRef(rec);
+    e.tags = [...new Set([...(e.tags || []), 'campaign-turn'])];
+    next.entities.activeId = keepActive === undefined ? null : keepActive;
+    next.story.turns.find((x) => x.id === rec.id).entityId = made.id;
+  }
+  const cur = () => next || campaign;
+  const byTurn = new Map();
+  for (const t of cur().story.turns) if (t.entityId && getEntity(cur(), t.entityId)) byTurn.set(t.id, t);
+  const turnEntityIds = new Set([...byTurn.values()].map((t) => t.entityId));
+  for (const t of byTurn.values()) {
+    const e = getEntity(cur(), t.entityId);
+    const ref = turnEntityRef(t);
+    const rename = TURN_ENTITY_NAME.test(String(e.name || '')) && e.name !== turnEntityName(t);
+    if (!rename && JSON.stringify(e.storyRef) === JSON.stringify(ref) && e.campaignTurnId === t.id) continue;
+    const d = getEntity(draft(), t.entityId);
+    d.storyRef = ref; d.campaignTurnId = t.id;
+    if (rename) d.name = turnEntityName(t);
+  }
+  const items = () => (cur().entities && cur().entities.items) || [];
+  for (const e0 of items()) {
+    if (e0.type !== 'conflict' || turnEntityIds.has(e0.id)) continue;
+    const r = e0.storyRef;
+    const want = r && r.kind === 'turn' && r.turnId && byTurn.has(r.turnId) ? byTurn.get(r.turnId).entityId : '';
+    const has = (e0.relationships || []).filter((x) => turnEntityIds.has(x.to)).map((x) => x.to);
+    if ((want ? has.length === 1 && has[0] === want : !has.length)) continue;
+    const c = draft();
+    const e = getEntity(c, e0.id);
+    for (const old of has) {
+      if (old === want) continue;
+      e.relationships = e.relationships.filter((x) => x.to !== old);
+      const t = getEntity(c, old);
+      if (t) t.relationships = (t.relationships || []).filter((x) => x.to !== e.id);
+    }
+    if (want && !e.relationships.some((x) => x.to === want)) {
+      const t = getEntity(c, want);
+      e.relationships.push({ to: want, label: 'part of', type: 'linked', strength: 0 });
+      if (!(t.relationships || []).some((x) => x.to === e.id)) (t.relationships = t.relationships || []).push({ to: e.id, label: 'includes', type: 'linked', strength: 0 });
+    }
+  }
+  for (const j0 of cur().journal || []) {
+    const r = j0 && j0.storyRef;
+    const want = r && r.kind === 'turn' && r.turnId && byTurn.has(r.turnId) ? byTurn.get(r.turnId).entityId : '';
+    if ((j0.turnEntityId || '') === want) continue;
+    const j = draft().journal.find((x) => x.id === j0.id);
+    if (want) j.turnEntityId = want; else delete j.turnEntityId;
+  }
+  return next || campaign;
+}
+
 // --- the connection between play and the structure ---------------------------
 
 /** What new play is stamped with right now: the act being played, or the
@@ -182,7 +268,7 @@ export function stampNewStoryItems(before, after, ref, { at } = {}) {
   const oldScenes = prior.sceneIds; const oldEntities = prior.entityIds; const oldJournal = prior.journalIds;
   const changedTurns = TURN_WORKFLOWS.filter((w) => prior.turnNumbers && prior.turnNumbers[w.slot] !== campaignTurnFor(after, w.slot));
   const newScenes = ref ? (after.scenes || []).filter((s) => s && !oldScenes.has(s.id) && !s.storyRef) : [];
-  const newEnc = ref ? ((after.entities && after.entities.items) || []).filter((e) => e && e.type === 'conflict' && !oldEntities.has(e.id) && !e.storyRef) : [];
+  const newEnc = ref ? ((after.entities && after.entities.items) || []).filter((e) => e && e.type === 'conflict' && !e.campaignTurnId && !oldEntities.has(e.id) && !e.storyRef) : [];
   const newSteps = ref ? (after.journal || []).filter((j) => j && !oldJournal.has(j.id) && j.timeline === 'turn-step' && !j.storyRef) : [];
   if (!changedTurns.length && !newScenes.length && !newEnc.length && !newSteps.length) return after;
   const next = clone(after);
@@ -215,7 +301,7 @@ export function stampNewStoryItems(before, after, ref, { at } = {}) {
 export function encountersAtStep(campaign, { slot, turn, stepId, turnId }) {
   const n = Math.max(1, Number(turn) || 1);
   return ((campaign && campaign.entities && campaign.entities.items) || []).filter((e) => {
-    const r = e.type === 'conflict' && e.storyRef;
+    const r = e.type === 'conflict' && !e.campaignTurnId && e.storyRef;
     if (!r || r.kind !== 'turn' || r.slot !== slot || r.stepId !== stepId) return false;
     if (turnId && r.turnId) return r.turnId === turnId;
     return Math.max(1, Number(r.turn) || 1) === n;
@@ -325,12 +411,13 @@ function turnsTimeline(campaign, items, refOf, slot) {
     .map((it) => ({ it, turn: Number((TURN_NUMBER.exec(it.label) || [])[1]) })).filter((c) => Number.isFinite(c.turn));
   const legacyChanges = changes.filter((c) => firstRecordAt === null || String(c.it.at) < firstRecordAt);
   const nodes = [];
-  const makeNode = (id, number, startedAt, record) => {
-    const g = { kind: 'turn', id, turn: number, title: `Campaign Turn ${number}`, startedAt: startedAt || '', record: !!record, lead: [], steps: [] };
+  const makeNode = (id, number, startedAt, record, entityId = '') => {
+    const g = { kind: 'turn', id, turn: number, title: `Campaign Turn ${number}`, startedAt: startedAt || '', record: !!record, entityId, lead: [], steps: [] };
     nodes.push(g);
     return g;
   };
-  for (const r of records) makeNode(r.id, r.number, r.startedAt, true);
+  // entityId: the turn's own record (linkTurnRecords), when it still exists.
+  for (const r of records) makeNode(r.id, r.number, r.startedAt, true, r.entityId && getEntity(campaign, r.entityId) ? r.entityId : '');
   for (const c of legacyChanges) makeNode(`legacy:${c.it.id}`, Math.max(1, c.turn), c.it.at, false);
   const byStart = () => nodes.slice().sort((x, y) => String(x.startedAt).localeCompare(String(y.startedAt)));
   // The node an item belongs to: its turn record, else the latest node with

@@ -5402,7 +5402,6 @@ function colony(doc, ui = {}) {
     : `<a href="#" class="timeline-label" data-open-entity="${esc(e.id)}" title="Open this encounter">${esc(String(e.label || '').replace(/^Turn \d+:\s*/, ''))}</a>`}
       <div class="timeline-step-meta">
         ${e.status ? `<span class="chip sm">${esc(e.status)}</span>` : ''}
-        <span class="timeline-label">${esc(g.turn != null ? `Turn ${g.turn}` : g.title)}:</span>
         <span class="small"><b>${esc(src)}</b></span>
       </div>
     </li>`).join('');
@@ -5425,8 +5424,10 @@ function colony(doc, ui = {}) {
     const steps = lead + g.steps.map((s) => stepNode(s, g)).join('');
     const legacyJournal = !g.record && /^legacy:(?!turn:)/.test(String(g.id)) ? String(g.id).slice('legacy:'.length) : '';
     const title = editing && g.record
-      ? `<span class="timeline-label"><b>${esc(flowLabel(g.slot))}Campaign Turn</b></span><input type="number" min="1" class="rel-strength-input timeline-edit-num" data-tl-turn-number="${esc(g.id)}" value="${esc(String(g.turn))}" aria-label="Campaign Turn number">${del('turn', g.id, 'Campaign Turn')}`
-      : `<span class="timeline-label"><b>${esc(flowLabel(g.slot))}${esc(g.title)}</b></span>${editing && legacyJournal ? del('campaign-turn', legacyJournal, 'Campaign Turn change') : ''}`;
+      ? `<span class="timeline-label"><b>${esc(flowLabel(g.slot))}Campaign Turn</b></span><input type="number" min="1" class="rel-strength-input timeline-edit-num" data-tl-turn-number="${esc(g.id)}" value="${esc(String(g.turn))}" aria-label="Campaign Turn number">${g.entityId ? `<a href="#" class="icon-btn" data-open-entity="${esc(g.entityId)}" title="Open this Campaign Turn's record">↗</a>` : ''}${del('turn', g.id, 'Campaign Turn')}`
+      // A Campaign Turn is its own record (an Encounter-type entity); its
+      // name opens it (direct request, 2026-11-27).
+      : `${g.entityId ? `<a href="#" class="timeline-label" data-open-entity="${esc(g.entityId)}" title="Open this Campaign Turn's record"><b>${esc(flowLabel(g.slot))}${esc(g.title)}</b></a>` : `<span class="timeline-label"><b>${esc(flowLabel(g.slot))}${esc(g.title)}</b></span>`}${editing && legacyJournal ? del('campaign-turn', legacyJournal, 'Campaign Turn change') : ''}`;
     return `<li class="timeline-node timeline-turn-node${g.current ? ' timeline-current' : ''}"${drop(turnTarget)}>
       <span class="timeline-dot" aria-hidden="true">⟳</span>
       ${steps ? toggle(turnKey) : ''}

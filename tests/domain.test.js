@@ -15940,6 +15940,39 @@ test('startStepEncounter: makes a named Encounter record at once, current in the
   assert.equal(getEntity(withOverview.campaign, withOverview.id).overview, 'Turn 1: Pre-Battle Steps 1/6\n\nEvery character heals.');
 });
 
+test('story: linkTurnRecords makes each Campaign Turn its own Encounter-type record, linked from its Encounters and turn steps', async () => {
+  const EN = await import('../src/domain/encounters.js');
+  let c = defaultCampaign();
+  c.story = { acts: [], turns: [{ id: 'T1', slot: 'starship', number: 1, startedAt: '2026-01-01' }, { id: 'T2', slot: 'starship', number: 2, startedAt: '2026-01-02' }] };
+  const made = createEntity(c, { type: 'conflict', name: 'Ambush' });
+  c = made.campaign;
+  getEntity(c, made.id).storyRef = { kind: 'turn', slot: 'starship', turn: 1, turnId: 'T1', stepId: 's1' };
+  c.journal = [{ id: 'j1', text: 'Upkeep', timeline: 'turn-step', storyRef: { kind: 'turn', slot: 'starship', turn: 1, turnId: 'T1', stepId: 's1' } }];
+  const out = SS.linkTurnRecords(c);
+  const t1 = out.story.turns.find((t) => t.id === 'T1');
+  const rec = getEntity(out, t1.entityId);
+  assert.equal(rec.type, 'conflict');
+  assert.equal(rec.name, 'Campaign Turn 1');
+  assert.ok(SS.isTurnEntity(rec));
+  assert.ok(getEntity(out, made.id).relationships.some((r) => r.to === rec.id), 'the Encounter links to its turn');
+  assert.ok(rec.relationships.some((r) => r.to === made.id), 'and the turn back to it');
+  assert.equal(out.journal[0].turnEntityId, rec.id, 'the turn step carries its turn');
+  assert.ok(!EN.listEncounters(out).some((e) => e.id === rec.id), 'the turn is not listed as an Encounter played');
+  assert.equal(SS.linkTurnRecords(out), out, 'nothing more to do');
+  // Moved to turn 2: the link moves with it.
+  const moved = structuredClone(out);
+  getEntity(moved, made.id).storyRef.turnId = 'T2';
+  const relinked = SS.linkTurnRecords(moved);
+  const t2e = relinked.story.turns.find((t) => t.id === 'T2').entityId;
+  assert.deepEqual(getEntity(relinked, made.id).relationships.map((r) => r.to), [t2e]);
+  assert.ok(!getEntity(relinked, rec.id).relationships.some((r) => r.to === made.id));
+  // Renumbered: its name follows; deleted from Entities, it is not made again.
+  const renum = structuredClone(relinked); renum.story.turns[0].number = 5;
+  assert.equal(getEntity(SS.linkTurnRecords(renum), rec.id).name, 'Campaign Turn 5');
+  const gone = removeEntity(relinked, rec.id);
+  assert.ok(!getEntity(SS.linkTurnRecords(gone), rec.id) && SS.linkTurnRecords(gone).entities.items.filter((e) => e.campaignTurnId === 'T1').length === 0);
+});
+
 test('story: stepTitleAndDetails splits a step into its title and its details', () => {
   assert.deepEqual(SS.stepTitleAndDetails('Recovery — every character in Sick Bay heals (@[Core p.57|doc#59]).'),
     { title: 'Recovery', details: 'Every character in Sick Bay heals (@[Core p.57|doc#59]).' });
