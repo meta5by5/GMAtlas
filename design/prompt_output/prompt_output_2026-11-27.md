@@ -193,4 +193,23 @@ The new scene button under warband campaign should generate different results ea
 
 #### Response
 
-All passing. Docs, build info, then commit/merge/deploy.
+▶ New scene now gives each scene its own title, and scenes merge into their turn step on the Timeline the way Encounters do. It's live on dev as v0.139.0, committed on main and merged into server; nothing is pushed.
+
+**Same result every click:** each scene was rolled differently, but its title was always "Discovery at the current location". That title is what the Story card and Timeline show, so every scene looked identical. The title is now built from the scene's own roll. Three clicks in a Warband campaign gave:
+- "Steal amid ruin at the harbor"
+- "Uncover amid kinship at the ledger"
+- "Ambush amid decay at the ruin"
+
+If you've filled in the place under WHERE, that place is used instead of the rolled one. Scenes you already have keep their old title; you can rename them in the Timeline's edit mode.
+
+**Merging with the Timeline:** in a fresh Warband campaign, new scenes were already being tied to the current turn step and listed under it. But they sat under a separate "Preparation Stage 1/7 · not logged" step header. I took "doesn't merge" to mean that. Scenes at an unlogged step now show as the step itself: "Scene 1: Steal amid ruin at the harbor" on top, the date and "Preparation Stage 1/7" underneath, and the scene's Encounters nested under it. If you meant something else — for example, scenes missing from the Timeline entirely in your existing campaign — tell me what you see there, because I couldn't make that happen in a fresh campaign.
+
+All tests pass on main and server, including a new one checking that titles vary in both the sci-fi and fantasy tables. A new simulated-browser check of the Warband case passes: three different titles, all three merged into the step, no console errors. Not yet tried on a real device.
+
+### 10. Prompt (22:36)
+
+When clicking 'new scene' validate the scene summary and prompt user if it hasnt changed since last scene since the same details would not happen in two different scenes
+
+#### Response
+
+Now a unit test and a browser check that forces a repeat.
