@@ -89,4 +89,20 @@ The new encounter is added to the Encounter editor but the editor must come to t
 
 #### Response
 
-The phone path works too: it switches to the Composer tab and focuses the name. Running the suite and related checks, then shipping.
+After **＋ New Encounter for this step**, the Composer now comes to the front with the new Encounter's name selected, so you can type a new name or move on to the details straight away. It's live on dev as v0.134.0 and committed on main and server; nothing is pushed.
+
+- **On desktop**, the Composer's card scrolls so the Encounter name is at the top.
+- **On a phone**, the app switches to the Composer tab and selects the name there.
+- **If your profile puts the Composer somewhere else**, such as a drawer tab, that's opened instead.
+
+At first the name field was being focused and then lost a moment later, when the app redrew the screen after saving. The focus is now put back after that redraw. This only happens for a second and a half, and only if you haven't clicked somewhere else in the meantime.
+
+All tests pass (1008 app tests and 43 server tests). In the simulated browser, the name field ends up focused and stays focused, both at desktop width and at phone width, where the Composer tab becomes the active one. The other related checks still pass. The smooth scroll itself can't be seen in the simulated browser, so I haven't seen it on a real screen.
+
+### 5. Prompt (19:20)
+
+Rearrange the turn step layout in the Timeline from the current format requirements\Untitled0.png to requirements\Untitled.png. Also, when creating the Encounter record, the step title is inserted as title, but the description of step number and step details go into the overview.
+
+#### Response
+
+Committed on main; now merging into server and deploying to dev.
