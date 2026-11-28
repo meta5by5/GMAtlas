@@ -79,7 +79,9 @@ import {
   addHexRiverSegment, clearHexRivers, removeHexRiverSegment, setHexLake, edgeNeighbor,
   addHexRoadSegment, clearHexRoads, removeHexRoadSegment,
   setHexVertexConflict, clearHexVertexConflict,
+  createHexMapOfMode, setHexMapMode, hexMapMode, locationFitsHexMap, unchartedSectors,
 } from '../domain/hexcrawls.js';
+import { isSciFiPlaces } from '../data/locationGroups.js';
 import {
   listDungeonMaps, getDungeonMap, getActiveDungeonMap, createDungeonMap, renameDungeonMap, deleteDungeonMap,
   setActiveDungeonMap, getDungeonTile, placeDungeonTile, removeDungeonTile, setDungeonTileNotes,
@@ -3902,10 +3904,7 @@ function onClick(ev) {
     return;
   }
   const hexAdd = hit('[data-hexcrawl-add]');
-  if (hexAdd) {
-    openInlinePrompt('hexcrawl-add', { label: 'Map name', placeholder: 'e.g. The Borderlands', anchorRect: hexAdd.getBoundingClientRect() });
-    return;
-  }
+  if (hexAdd) return openHexMapPrompt(hexAdd.getBoundingClientRect(), null);
   // Direct follow-up request: "Make the hexcrawl map title field readonly
   // with an edit pencil icon to switch to edit mode" — same read-only-
   // text-plus-pencil-opens-openInlinePrompt convention Campaign/Profile
@@ -5029,8 +5028,7 @@ function onClick(ev) {
   if (tsMapCreateHex) {
     const turnStepLink = entityPicker && entityPicker.scope;
     entityPicker = null; renderEntityPickerOverlay();
-    openInlinePrompt('hexcrawl-add', { label: 'Map name', placeholder: 'e.g. The Borderlands', meta: { turnStepLink }, anchorRect: tsMapCreateHex.getBoundingClientRect() });
-    return;
+    return openHexMapPrompt(tsMapCreateHex.getBoundingClientRect(), { turnStepLink });
   }
   const tsMapCreateDun = hit('[data-turnstep-map-create-dungeoncrawl]');
   if (tsMapCreateDun) {
@@ -6807,6 +6805,9 @@ function onClick(ev) {
     store.update((d) => {
       const created = createEntity(d, { type: 'location', name: '' });
       newId = created.id;
+      // A new Location on a star chart is a system, so the chart takes it.
+      const map = getHexMap(created.campaign, mapId);
+      if (map && map.mode === 'starchart') { const e = created.campaign.entities.items.find((x) => x.id === newId); if (e) e.tags = [...new Set([...(e.tags || []), 'system'])]; }
       return setHexLocation(created.campaign, mapId, q, r, newId);
     });
     if (newId) {
@@ -8035,6 +8036,15 @@ function onChange(ev) {
   // dropdown selecting the active map" — same reset-every-ephemeral-UI-
   // state posture the old chip buttons' own onClick handler had, just
   // triggered by 'change' (a <select>'s own event) instead of 'click'.
+  // A sci-fi hex map's kind, while no Location is placed on it.
+  const hexModeSel = t.closest('[data-hexcrawl-mode]');
+  if (hexModeSel) {
+    let refused = '';
+    store.update((d) => { const r = setHexMapMode(d, hexModeSel.dataset.hexcrawlMode, t.value); refused = r.error || ''; return r.campaign; });
+    hexcrawlPlacingIcon = null;
+    if (refused) { toast(refused); return render(); }
+    return toast(t.value === 'starchart' ? 'Now a star chart of its sector' : 'Now a planetary surface');
+  }
   const dcMapSelect = t.closest('[data-dungeoncrawl-select]');
   if (dcMapSelect) {
     dungeonCrawlPending = null; dungeonCrawlSelected = null; dungeonCrawlMergeMode = false; dungeonCrawlMergeSelection = new Set(); dungeonCrawlDetailZoom = 1; dungeonCrawlArmedDressing = ''; dungeonCrawlConvertEntrance = false;
@@ -11663,6 +11673,22 @@ function renderInlinePrompt(anchorRect) {
   if (first) { first.focus(); if (first.select) first.select(); }
 }
 
+/** Hexcrawl's New Map prompt: the name, and in a sci-fi campaign the kind
+ *  of map and, for a star chart, which sector (one star chart a sector). */
+function openHexMapPrompt(anchorRect, meta) {
+  const doc = store.get();
+  if (!isSciFiPlaces(doc.settings)) return openInlinePrompt('hexcrawl-add', { label: 'Map name', placeholder: 'e.g. The Borderlands', meta, anchorRect });
+  const sectors = unchartedSectors(doc);
+  return openInlinePrompt('hexcrawl-add', {
+    meta, anchorRect,
+    fields: [
+      { key: 'value', label: 'Map name', placeholder: 'e.g. Kessler Drift, or Tarsis Highlands', value: '' },
+      { key: 'mode', type: 'select', label: 'Kind of map', value: 'surface', options: [{ value: 'surface', label: 'Planetary surface' }, { value: 'starchart', label: 'Star chart of a sector' }] },
+      { key: 'sector', type: 'select', label: 'Sector (a star chart only; one chart per sector)', value: '', options: [{ value: '', label: 'A sector named after the map' }, ...sectors.map((e) => ({ value: e.id, label: e.name || 'Unnamed sector' }))] },
+    ],
+  });
+}
+
 /** Reopens an Encounter (reopenEncounter) and puts it in the Composer, so
  *  play continues from it. */
 function finishReopenEncounter(id, mode) {
@@ -11783,7 +11809,15 @@ function commitInlinePrompt() {
   } else if (kind === 'hexcrawl-add') {
     hexcrawlCamera = { scale: 1, x: 0, y: 0 }; hexcrawlSelectedHex = null; hexcrawlPlacingIcon = null; hexcrawlRiverStart = null; hexcrawlRoadStart = null;
     let newId = null;
-    store.update((d) => { const r = createHexMap(d, value); newId = r.id; return r.campaign; });
+    // A sci-fi map has a kind: a planetary surface, or a sector's star
+    // chart (direct request, 2026-11-27); a fantasy map has none.
+    let refused = '';
+    store.update((d) => {
+      const r = values.mode ? createHexMapOfMode(d, value, values.mode, { sectorId: values.sector || '' }) : createHexMap(d, value);
+      newId = r.id; refused = r.error || '';
+      return r.campaign;
+    });
+    if (refused) return toast(refused);
     if (meta && meta.turnStepLink && newId) { navigatorStepMapLink = { ...navigatorStepMapLink, [meta.turnStepLink.slot]: { stepId: meta.turnStepLink.stepId, mapType: 'hexcrawl', mapId: newId, mapName: value.trim() || 'New Map' } }; render(); }
   } else if (kind === 'hexcrawl-rename') {
     store.update((d) => renameHexMap(d, meta.id, value));
@@ -13012,8 +13046,13 @@ function renderEntityPickerOverlay() {
     const linkedIds = new Set(Object.entries((map && map.hexes) || {})
       .filter(([k]) => k !== `${scope.q},${scope.r}`)
       .map(([, h]) => h.locationEntityId).filter(Boolean));
-    candidates = listEntities(doc, ['location']).filter((l) => !linkedIds.has(l.id));
-    emptyMessage = 'No available Location entities — every one is already linked elsewhere on this map, or add one in Entities first.';
+    // A sci-fi map offers only what fits it: stellar objects on a star
+    // chart, places on a world on a surface (locationFitsHexMap).
+    candidates = listEntities(doc, ['location']).filter((l) => !linkedIds.has(l.id) && locationFitsHexMap(map, l));
+    emptyMessage = map && map.mode === 'starchart'
+      ? 'No available stellar Locations: a star chart takes planets, systems and other stellar objects (tag a Location #system, #star, #planet…), or create one below.'
+      : map && map.mode ? 'No available planetary Locations: a planetary surface takes places on a world, not systems or planets, or create one below.'
+        : 'No available Location entities — every one is already linked elsewhere on this map, or add one in Entities first.';
   } else if (entityPicker.entityType === 'dungeoncrawl-location') {
     // Direct follow-up request: "link map records to a location using the
     // look up feature with create a location if needed" — unlike Hexcrawl

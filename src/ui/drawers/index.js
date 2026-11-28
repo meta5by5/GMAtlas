@@ -66,8 +66,9 @@ import { listGalleryImages, listGalleryTagVocabulary, getGalleryImage, isGallery
 import { listTocSources, findReferenceToc, isTocDeclined } from '../../domain/toc.js';
 import { listBattlemaps, getActiveBattlemap } from '../../domain/battlemaps.js';
 import { BATTLEMAP_ICONS, findBattlemapIcon } from '../../data/battlemapIcons.js';
-import { listHexMaps, getActiveHexMap, getHex, axialToPixel, hexVertexPoints, HEX_SIZE, ENCOUNTER_VERTEX_ORDER, hexEdgeMidpoints, edgeNeighbor } from '../../domain/hexcrawls.js';
-import { HEXCRAWL_GEOGRAPHY_ICONS, findHexcrawlGeography, HEXCRAWL_THREAT_ICONS, findHexcrawlThreat } from '../../data/hexcrawlIcons.js';
+import { listHexMaps, getActiveHexMap, getHex, axialToPixel, hexVertexPoints, HEX_SIZE, ENCOUNTER_VERTEX_ORDER, hexEdgeMidpoints, edgeNeighbor, hexMapMode, hexMapHasLocation } from '../../domain/hexcrawls.js';
+import { isSciFiPlaces } from '../../data/locationGroups.js';
+import { HEXCRAWL_GEOGRAPHY_ICONS, findHexcrawlGeography, HEXCRAWL_THREAT_ICONS, findHexcrawlThreat, HEXCRAWL_STARCHART_GEOGRAPHY_ICONS, HEXCRAWL_STARCHART_THREAT_ICONS } from '../../data/hexcrawlIcons.js';
 import {
   listDungeonMaps, getActiveDungeonMap, getDungeonTile, computeDungeonAppendCells, computeMergeRectangle, dungeonNeedsEntrance,
   listDungeonFloors, floorLabel, DUNGEON_GRID_SIZE,
@@ -6750,8 +6751,14 @@ function hexcrawlMenuButton(ui, { kind, icon, label, title, items, armedKey }) {
     </div>`;
 }
 
-function hexcrawlPalette(ui, doc) {
+function hexcrawlPalette(ui, doc, map = null) {
   const armed = ui.hexcrawlPlacingIcon;
+  // A star chart paints space, marks space's points of interest, and draws
+  // jump routes (a road's mechanics) instead of rivers, lakes and roads.
+  const chart = hexMapMode(map) === 'starchart';
+  const geoIcons = chart ? HEXCRAWL_STARCHART_GEOGRAPHY_ICONS : HEXCRAWL_GEOGRAPHY_ICONS;
+  const threatIcons = chart ? HEXCRAWL_STARCHART_THREAT_ICONS : HEXCRAWL_THREAT_ICONS;
+  const overlayItems = chart ? [{ key: 'road', glyph: '✨', label: 'Jump route' }] : HEXCRAWL_OVERLAY_ITEMS;
   // F8: paint faction turf. Each faction is its initial on its turf color,
   // plus its name, never color alone.
   const factions = doc ? listEntities(doc, ['faction']).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))) : [];
@@ -6762,11 +6769,11 @@ function hexcrawlPalette(ui, doc) {
   const threatKey = armed && armed.layer === 'threat' && !quickEncounterArmed ? armed.key : null;
   const overlayKey = armed && ['river', 'lake', 'road'].includes(armed.layer) ? armed.layer : null;
   return `
-    ${hexcrawlMenuButton(ui, { kind: 'geography', icon: '🗺️', label: 'Geography', title: 'Pick a terrain, then click a hex to paint it.', items: HEXCRAWL_GEOGRAPHY_ICONS, armedKey: geoKey })}
-    ${hexcrawlMenuButton(ui, { kind: 'threat', icon: '📍', label: 'Locations', title: 'Pick a Location, then click a hex — it fills the next open corner, clockwise from top-right. With a Location armed, clicking a filled corner prompts to remove it.', items: HEXCRAWL_THREAT_ICONS, armedKey: threatKey })}
+    ${hexcrawlMenuButton(ui, { kind: 'geography', icon: chart ? '🌌' : '🗺️', label: chart ? 'Space' : 'Geography', title: chart ? 'Pick what fills a hex of space, then click a hex to paint it.' : 'Pick a terrain, then click a hex to paint it.', items: geoIcons, armedKey: geoKey })}
+    ${hexcrawlMenuButton(ui, { kind: 'threat', icon: '📍', label: 'Locations', title: 'Pick a Location, then click a hex — it fills the next open corner, clockwise from top-right. With a Location armed, clicking a filled corner prompts to remove it.', items: threatIcons, armedKey: threatKey })}
     <button type="button" class="hexcrawl-menu-btn ${quickEncounterArmed ? 'active' : ''}" data-hexcrawl-arm-quick-encounter aria-pressed="${quickEncounterArmed}" aria-label="Encounter" title="Encounter${quickEncounterArmed ? ' — armed (click again to stop)' : ''}. Adds an encounter of unknown type to the next open corner of the hex you click; set its actual type later from the Encounter entity it links to.">⚔️</button>
     ${turfItems.length ? hexcrawlMenuButton(ui, { kind: 'turf', icon: '🚩', label: 'Turf', title: 'Pick a faction, then click hexes to paint its turf; Clear turf removes it. A hex with a Location also shows who holds that place, from Factions.', items: turfItems, armedKey: turfKey }) : ''}
-    ${hexcrawlMenuButton(ui, { kind: 'overlay', icon: '〰️', label: 'Overlays', title: 'River: click one border, then another, to draw a segment; clicking a line prompts to remove it. Lake: click a hex to add one (remove it from Hex Detail). Road: like River, but connects to a hex\'s own Location.', items: HEXCRAWL_OVERLAY_ITEMS, armedKey: overlayKey })}`;
+    ${hexcrawlMenuButton(ui, { kind: 'overlay', icon: '〰️', label: 'Overlays', title: chart ? 'Jump route: click one border, then another, to draw a segment; it connects to a hex\'s own Location; clicking a line prompts to remove it.' : 'River: click one border, then another, to draw a segment; clicking a line prompts to remove it. Lake: click a hex to add one (remove it from Hex Detail). Road: like River, but connects to a hex\'s own Location.', items: overlayItems, armedKey: overlayKey })}`;
 }
 
 function hexcrawlGrid(doc, mapId, ui) {
@@ -6997,6 +7004,23 @@ export function hexcrawlHeadExtra(maximizeHtml = '') {
   return `<button type="button" class="icon-btn" data-hexcrawl-add title="New Map" aria-label="New Map">＋</button>${maximizeHtml}${helpTip(HEXCRAWL_HELP, { align: 'end' })}`;
 }
 
+// A sci-fi map's kind (direct request, 2026-11-27): a planetary surface or a
+// sector's star chart. It can change until a Location is placed on the map
+// (the Location filter depends on it); after that it is shown, fixed.
+function hexMapKindControl(doc, map) {
+  if (!isSciFiPlaces(doc.settings)) return '';
+  const chart = hexMapMode(map) === 'starchart';
+  const sector = chart && map.sectorId ? getEntity(doc, map.sectorId) : null;
+  const sectorChip = sector ? `<button type="button" class="chip sm" data-open-entity="${esc(sector.id)}" title="The sector this star chart charts">🌌 ${esc(sector.name || 'Sector')}</button>` : '';
+  if (map.mode && hexMapHasLocation(map)) {
+    return `<span class="chip sm hexcrawl-kind" title="Fixed: a Location is placed on this map, and which Locations it takes depends on its kind">${chart ? '✦ Star chart' : '🪐 Planetary surface'}</span>${sectorChip}`;
+  }
+  return `<select class="hexcrawl-kind" data-hexcrawl-mode="${esc(map.id)}" aria-label="Kind of map" title="A star chart takes planets, systems and other stellar objects; a planetary surface takes places on a world. Fixed once a Location is placed.">
+      <option value="surface" ${chart ? '' : 'selected'}>🪐 Planetary surface</option>
+      <option value="starchart" ${chart ? 'selected' : ''}>✦ Star chart</option>
+    </select>${sectorChip}`;
+}
+
 // The panel reads: the header row (above), the row of open maps, then the
 // map itself, led by its tools (direct request, 2026-11-27). The active map's
 // tab is shown selected and carries its own ✎ rename and ✕ delete, so no
@@ -7006,18 +7030,18 @@ function hexcrawl(doc, ui = {}) {
   const active = getActiveHexMap(doc);
   const tabs = maps.map((m) => (active && active.id === m.id
     ? `<span class="hexcrawl-tab is-active" role="group" aria-label="${esc(m.name)}, the map shown">
-        <button type="button" class="hexcrawl-tab-name" data-hexcrawl-select="${esc(m.id)}" aria-pressed="true">${esc(m.name)}</button>
+        <button type="button" class="hexcrawl-tab-name" data-hexcrawl-select="${esc(m.id)}" aria-pressed="true">${hexMapMode(m) === 'starchart' ? '✦ ' : ''}${esc(m.name)}</button>
         <button type="button" class="icon-btn" data-hexcrawl-rename-open="${esc(m.id)}" title="Rename map" aria-label="Rename map">✎</button>
         <button type="button" class="icon-btn" data-hexcrawl-remove="${esc(m.id)}" title="Delete this map" aria-label="Delete map">✕</button>
       </span>`
-    : `<button type="button" class="hexcrawl-tab" data-hexcrawl-select="${esc(m.id)}" aria-pressed="false">${esc(m.name)}</button>`)).join('');
+    : `<button type="button" class="hexcrawl-tab" data-hexcrawl-select="${esc(m.id)}" aria-pressed="false">${hexMapMode(m) === 'starchart' ? '✦ ' : ''}${esc(m.name)}</button>`)).join('');
   const head = maps.length ? `<div class="battlemap-tabs hexcrawl-tabs">${tabs}</div>` : '';
 
   if (!active) return `${head}<p class="ws-placeholder">No hex maps yet: ＋ in the header makes one.</p>`;
 
   const cam = ui.hexcrawlCamera || { scale: 1, x: 0, y: 0 };
   return `${head}
-    <div class="hexcrawl-palette">${hexcrawlPalette(ui, doc)}
+    <div class="hexcrawl-palette">${hexMapKindControl(doc, active)}${hexcrawlPalette(ui, doc, active)}
       <span class="battlemap-camera-controls">
         <button type="button" class="icon-btn" data-hexcrawl-camera-zoom="out" title="Zoom out">－</button>
         <button type="button" class="icon-btn" data-hexcrawl-camera-zoom="in" title="Zoom in">＋</button>

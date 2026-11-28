@@ -17,6 +17,7 @@
 // or null, addressed by plain array index like 5PFH's weapon table).
 
 import { findHexcrawlGeography } from '../data/hexcrawlIcons.js';
+import { getEntity, createEntity } from './entities.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 
@@ -96,6 +97,108 @@ export function createHexMap(campaign, name) {
   hexcrawls.maps.push({ id, name: (name || '').trim() || 'New Map', createdAt: new Date().toISOString(), hexes: {} });
   hexcrawls.activeId = id;
   return { campaign: next, id };
+}
+
+// --- star charts (direct request, 2026-11-27) --------------------------------
+// A sci-fi hex map is either a planetary surface (as a fantasy map is) or a
+// star chart of one sector. A surface takes only places on a world; a star
+// chart takes only planets, systems and other stellar objects. A map's mode
+// is fixed once a Location is placed on it (the filter depends on it), and
+// a sector has at most one star chart (`map.sectorId`, a Location tagged
+// #sector or #zone). Maps from before have no mode: a surface.
+
+/** Tags that make a Location a stellar object (a star chart's). */
+export const STELLAR_TAGS = ['system', 'star', 'planet', 'world', 'moon', 'gas-giant', 'asteroid', 'asteroid-belt', 'nebula', 'black-hole', 'comet', 'stellar'];
+/** Tags that make a Location a sector (what a star chart charts). */
+export const SECTOR_TAGS = ['sector', 'zone'];
+
+const tagsOf = (e) => ((e && e.tags) || []).map((t) => String(t).trim().toLowerCase());
+export function isStellarLocation(e) { return !!e && e.type === 'location' && tagsOf(e).some((t) => STELLAR_TAGS.includes(t)); }
+export function isSectorLocation(e) { return !!e && e.type === 'location' && tagsOf(e).some((t) => SECTOR_TAGS.includes(t)); }
+
+/** 'starchart' or 'surface' (a map with no kind reads as a surface). */
+export function hexMapMode(map) { return map && map.mode === 'starchart' ? 'starchart' : 'surface'; }
+
+/** Whether any hex on the map has a Location placed (which fixes its mode). */
+export function hexMapHasLocation(map) {
+  return !!map && Object.values(map.hexes || {}).some((h) => h && h.locationEntityId);
+}
+
+/** Whether Location `entity` may be placed on `map`: a stellar object on a
+ *  star chart, anything else (a place on a world) on a surface. Sectors go
+ *  on neither: a star chart is the sector's map. */
+export function locationFitsHexMap(map, entity) {
+  // Only a map given a kind (a sci-fi map) filters; a fantasy map, or one
+  // from before, takes any Location as it always has.
+  if (!map || !map.mode) return !!entity;
+  if (!entity || entity.type !== 'location' || isSectorLocation(entity)) return false;
+  return hexMapMode(map) === 'starchart' ? isStellarLocation(entity) : !isStellarLocation(entity);
+}
+
+/** The star chart charting sector `sectorId`, if any. */
+export function starChartForSector(campaign, sectorId) {
+  return listHexMaps(campaign).find((m) => hexMapMode(m) === 'starchart' && m.sectorId === sectorId) || null;
+}
+
+/** Sector Locations with no star chart yet, by name. */
+export function unchartedSectors(campaign) {
+  return ((campaign.entities && campaign.entities.items) || []).filter((e) => isSectorLocation(e) && !starChartForSector(campaign, e.id))
+    .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+}
+
+/** Makes map `mapId` a star chart of sector `sectorId` (or, with none, of a
+ *  sector Location named after the map, made if there is none), or a
+ *  surface. Refused (`{campaign, error}`) once a Location is placed, or
+ *  when the sector already has a star chart. */
+export function setHexMapMode(campaign, mapId, mode, { sectorId = '' } = {}) {
+  const map = getHexMap(campaign, mapId);
+  if (!map) return { campaign, error: 'No such map.' };
+  const want = mode === 'starchart' ? 'starchart' : 'surface';
+  if (map.mode && hexMapMode(map) === want && (want === 'surface' || !sectorId || map.sectorId === sectorId)) return { campaign };
+  if (hexMapHasLocation(map)) return { campaign, error: 'A Location is placed on this map, so its kind is fixed.' };
+  let next = clone(campaign);
+  if (want === 'surface') {
+    const m = ensure(next).maps.find((x) => x.id === mapId);
+    m.mode = 'surface'; delete m.sectorId;
+    return { campaign: next };
+  }
+  let sid = sectorId;
+  if (sid) {
+    const sector = getEntity(next, sid);
+    if (!isSectorLocation(sector)) return { campaign, error: 'That is not a sector.' };
+    const other = starChartForSector(next, sid);
+    if (other && other.id !== mapId) return { campaign, error: `${sector.name || 'That sector'} already has a star chart (${other.name}).` };
+  } else {
+    const wanted = String(map.name || '').trim().toLowerCase();
+    const named = ((next.entities && next.entities.items) || []).find((e) => isSectorLocation(e) && String(e.name || '').trim().toLowerCase() === wanted);
+    if (named) {
+      const other = starChartForSector(next, named.id);
+      if (other && other.id !== mapId) return { campaign, error: `${named.name} already has a star chart (${other.name}).` };
+      sid = named.id;
+    } else {
+      const keepActive = next.entities && next.entities.activeId;
+      const made = createEntity(next, { type: 'location', name: map.name || 'Sector' });
+      next = made.campaign;
+      const e = getEntity(next, made.id);
+      e.tags = [...new Set([...(e.tags || []), 'sector'])];
+      next.entities.activeId = keepActive === undefined ? null : keepActive;
+      sid = made.id;
+    }
+  }
+  const m = ensure(next).maps.find((x) => x.id === mapId);
+  m.mode = 'starchart';
+  m.sectorId = sid;
+  return { campaign: next };
+}
+
+/** A new sci-fi map of either kind ('surface' or 'starchart'): createHexMap,
+ *  then setHexMapMode. A refused star chart makes nothing (`{campaign, id:
+ *  null, error}`). A fantasy map is plain createHexMap (no kind). */
+export function createHexMapOfMode(campaign, name, mode = 'surface', { sectorId = '' } = {}) {
+  const made = createHexMap(campaign, name);
+  const r = setHexMapMode(made.campaign, made.id, mode === 'starchart' ? 'starchart' : 'surface', { sectorId });
+  if (r.error) return { campaign, id: null, error: r.error };
+  return { campaign: r.campaign, id: made.id };
 }
 
 export function renameHexMap(campaign, id, name) {
@@ -197,6 +300,10 @@ export function setHexLocation(campaign, mapId, q, r, entityId) {
   const next = clone(campaign);
   const m = ensure(next).maps.find((x) => x.id === mapId);
   if (!m || !entityId) return next;
+  // A star chart takes only stellar objects, a surface only places on a
+  // world (locationFitsHexMap); anything else is refused, unchanged.
+  const ent = getEntity(next, entityId);
+  if (ent && !locationFitsHexMap(m, ent)) return campaign;
   touchHex(m, q, r).locationEntityId = entityId;
   return next;
 }

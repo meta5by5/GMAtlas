@@ -16089,6 +16089,44 @@ test('retelling: an Active Encounter turns Complete when play moves to another s
   assert.deepEqual(cut.story.turns.map((t) => t.id), ['T1']);
 });
 
+test('star charts: a sci-fi hex map is a planetary surface or one sector\'s star chart, each taking only its own Locations, fixed once one is placed', async () => {
+  const HX = await import('../src/domain/hexcrawls.js');
+  let c = defaultCampaign();
+  const mk = (name, tags) => { const r = createEntity(c, { type: 'location', name }); c = r.campaign; getEntity(c, r.id).tags = tags; return r.id; };
+  const sys = mk('Vega', ['system']); const planet = mk('Tarsis', ['planet']); const city = mk('Port Ada', []); const sector = mk('Kessler Drift', ['sector']);
+  // A star chart of a new sector named after the map.
+  const chart = HX.createHexMapOfMode(c, 'Orion Reach', 'starchart');
+  c = chart.campaign;
+  const cm = HX.getHexMap(c, chart.id);
+  assert.equal(HX.hexMapMode(cm), 'starchart');
+  const made = getEntity(c, cm.sectorId);
+  assert.ok(made && made.name === 'Orion Reach' && made.tags.includes('sector'), 'a sector Location is made for it');
+  // A surface.
+  const surf = HX.createHexMapOfMode(c, 'Tarsis Highlands', 'surface');
+  c = surf.campaign;
+  const sm = HX.getHexMap(c, surf.id);
+  assert.ok(HX.locationFitsHexMap(cm, getEntity(c, sys)) && HX.locationFitsHexMap(cm, getEntity(c, planet)) && !HX.locationFitsHexMap(cm, getEntity(c, city)), 'a star chart takes stellar objects only');
+  assert.ok(HX.locationFitsHexMap(sm, getEntity(c, city)) && !HX.locationFitsHexMap(sm, getEntity(c, planet)), 'a surface takes places on a world only');
+  assert.ok(!HX.locationFitsHexMap(cm, getEntity(c, sector)), 'a sector goes on no map');
+  assert.equal(HX.setHexLocation(c, surf.id, 0, 0, planet), c, 'a misfit is refused');
+  c = HX.setHexLocation(c, chart.id, 0, 0, sys);
+  assert.equal(HX.getHex(c, chart.id, 0, 0).locationEntityId, sys);
+  // Fixed once a Location is placed.
+  const flip = HX.setHexMapMode(c, chart.id, 'surface');
+  assert.ok(flip.error && flip.campaign === c);
+  // One star chart a sector.
+  const second = HX.createHexMapOfMode(c, 'Duplicate', 'starchart', { sectorId: cm.sectorId });
+  assert.ok(second.error && second.id === null && second.campaign === c);
+  const byName = HX.createHexMapOfMode(c, 'Orion Reach', 'starchart');
+  assert.ok(byName.error, 'nor by naming it the same');
+  const other = HX.createHexMapOfMode(c, 'Elsewhere', 'starchart', { sectorId: sector });
+  assert.ok(!other.error && HX.getHexMap(other.campaign, other.id).sectorId === sector);
+  assert.ok(!HX.unchartedSectors(other.campaign).some((e) => e.id === sector));
+  // A fantasy (or older) map has no kind and takes any Location.
+  const plain = HX.createHexMap(c, 'Borderlands');
+  assert.ok(HX.locationFitsHexMap(HX.getHexMap(plain.campaign, plain.id), getEntity(c, planet)));
+});
+
 test('story: stepTitleAndDetails splits a step into its title and its details', () => {
   assert.deepEqual(SS.stepTitleAndDetails('Recovery — every character in Sick Bay heals (@[Core p.57|doc#59]).'),
     { title: 'Recovery', details: 'Every character in Sick Bay heals (@[Core p.57|doc#59]).' });
