@@ -61,7 +61,11 @@ is drawn as what was played at it: each Encounter's or scene's name on
 top, then its status (a scene's date) and the step under it; a scene's own
 Encounters stay under the scene. A new scene is titled from what was
 rolled for it (`sceneSummary`: "Bargain amid ruin at the keep hall"), so no
-two read alike.
+two read alike. The same details don't happen in two different scenes: when
+a new scene's summary still matches the scene before it
+(`sceneRepeatsPrevious`, ignoring case and spacing), ▶ New scene opens the
+inline prompt, prefilled, asking what is different; the same text again is
+asked again, a different one is saved.
 
 **Every Timeline node is its own record**, in every genre and both
 structures. Each Campaign Turn record, each Act and the Opening also gets an

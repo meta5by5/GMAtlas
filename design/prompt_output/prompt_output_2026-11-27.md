@@ -165,4 +165,32 @@ The timeline changes applies to all genr÷ and acts-scene as well as campaign tu
 
 #### Response
 
-Doing the doc edits with the edit tool instead.
+Acts and Scenes now work like Campaign Turns, in every genre: the Opening and each Act are their own Encounter-type records, and what's played in them links back. It's live on dev as v0.138.0, committed on main and merged into server; nothing is pushed.
+
+**The records:**
+- **Opening:** titled "Adventure begins", with "Opening (in media res)" as its overview. It's the Acts-mode counterpart of the first Campaign Turn.
+- **Each Act:** takes the act's title (for example "Debts"), with "Act 1", "Act 2" and so on as its overview. Renaming the act on the Timeline renames its record.
+- **Campaign Turns:** unchanged from before: "Adventure begins" for the first, then "Campaign Turn 2" and on, with the turn number in each overview.
+- **Your own edits are kept:** a name or overview you change yourself is left alone.
+- **Deleting:** deleting an act on the Timeline deletes its record, and its Encounters relink to the Opening. A record you delete from Entities isn't recreated.
+
+**Links back:**
+- **Encounters** played in the Opening or an act link to its record, and the record links back. Moving an Encounter to another act moves its link.
+- **Scenes** and logged turn steps store their record's id. They aren't Entities, so they don't appear in the record's relationship list.
+- **None of these records** shows up as a played Encounter in Encounter lists or on the Timeline.
+
+**On the Timeline:**
+- **Headings:** clicking the Opening's or an act's heading opens its record. In edit mode there's a ↗ next to the act's name.
+- **Encounters filed directly under an act** now show the same two-line layout as a step's Encounter: the name on top, then status and date.
+
+**Existing campaigns:** older acts and turns get their records the next time you change anything in the campaign.
+
+All tests pass on main and server, including a new one for Acts and the Opening. The simulated-browser checks confirm both records exist, the Encounters link back, and both headings open their records, with no console errors. Not yet tried on a real device.
+
+### 9. Prompt (22:19)
+
+The new scene button under warband campaign should generate different results each click but is the same for each scene... also this does not appear to merge with the timeline. So this needs to be fixed
+
+#### Response
+
+All passing. Docs, build info, then commit/merge/deploy.
