@@ -319,4 +319,26 @@ Update the 'anyone, anywhere' filtter on timeline to show options that exist in 
 
 #### Response
 
-All pass. Docs, build info, commit, merge, deploy:
+The Timeline's "Anyone, anywhere" filter now lists only entities that appear in the Timeline being shown, or are linked to its Encounters. Before, it listed every NPC, Location, Faction and Conflict in the campaign. It's live on dev as v0.142.0, committed on main and merged into server; nothing is pushed.
+
+**What it offers now:**
+- The people, places and factions in the listed scenes and logged steps.
+- The listed Encounters themselves.
+- Anything linked to one of those Encounters, such as a faction it's tied to.
+- Any entity type, not just the four it used to offer, sorted by type and then name.
+
+**How it behaves:**
+- **Kind chips:** it follows them. Pick "Turn steps" only, and the list shrinks to what those steps involve.
+- **Every choice works:** each entity offered shows at least one entry when picked, because the list uses the same matching rule as the filter itself.
+- **Left out:** the Timeline's own node records (Adventure begins, acts, Campaign Turns). Each of those links to everything played under it, so picking one wouldn't narrow anything.
+- **Current pick:** whatever you have selected stays in the list even if it no longer appears.
+
+All tests pass on main and server, including a new one for the filter. A new simulated-browser check confirms the list contains a scene's character, an Encounter and the faction linked to it. It leaves out an unrelated NPC, an unused Location and "Adventure begins", with no console errors. Not yet tried on a real device.
+
+### 14. Prompt (23:37)
+
+move the tooltip icon to the left adjacent to the X on same row as header on the Hexcrawl panel. Make the '+ new Map' a '+' icon also on the header row on Hexcrawl. Make the active map appear selected in the list of open maps on the row of maps of Hexcrawl. Then move the 'x' to close the current map to the active map button in the menu and remove the redundant reference to the active map so that row isn't needed. The end goal is to have the header row, the row of open maps and then the map itself leading with the map formatting dropdowns and the map iself below that.
+
+#### Response
+
+All pass. Updating docs that mention the old layout, then build info and release:
