@@ -105,4 +105,24 @@ Rearrange the turn step layout in the Timeline from the current format requireme
 
 #### Response
 
-Committed on main; now merging into server and deploying to dev.
+Both changes are done and live on dev as v0.135.0. They're committed on main and merged into server; nothing is pushed.
+
+**Timeline layout:** a step is now drawn as its Encounter when the step hasn't been logged and only Encounters were played at it (the case in your screenshot). The Encounter's name is on top. Under it are its status chip, "Turn 1:" and the step, such as "Pre-Battle Steps 1/6". The separate step header and "not logged" are gone. The leading "Turn 1:" is also dropped from older Encounter names in this view, so existing Encounters look the same. Edit mode still gives these rows rename, move and delete. Two cases keep the old layout:
+- **A step you logged to the Journal:** it keeps its own header with the logged text.
+- **A step with a scene played at it:** it keeps the step-then-scene layout.
+
+**Naming a new step Encounter:**
+- **Name:** the step's title, which is the text before its " — ". For example, "Recovery".
+- **Overview:** "Turn 1: Pre-Battle Steps 1/6", a blank line, then the rest of the step text: "Every character in Sick Bay heals, reducing remaining recovery time by 1 turn; …". Rulebook page links such as Core p.57 stay as links.
+
+Many Starship steps have no " — " in their text. For those, the whole sentence becomes the name and the overview holds only the turn and step. For example: "Update status (injuries, cargo, heat, rivals, favors, reputation)." with overview "Turn 1: Daily Life 1/8".
+
+All tests pass on main and server, including two new ones for the naming and overview. The simulated-browser check confirms the new name, the overview and the new Timeline row, with no console errors. I haven't looked at it on a real screen.
+
+### 6. Prompt (20:24)
+
+Remove the 'Turn #:' from the footnote.  The node for campaign turn should be a conflict record. The turn steps and encounters link back to the conflict.
+
+#### Response
+
+All checks pass. Updating docs and build info.
