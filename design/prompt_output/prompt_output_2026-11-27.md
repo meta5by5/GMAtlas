@@ -212,4 +212,64 @@ When clicking 'new scene' validate the scene summary and prompt user if it hasnt
 
 #### Response
 
-Now a unit test and a browser check that forces a repeat.
+▶ New scene now checks the new scene's summary against the scene before it, and asks you for a different one if they match. It's live on dev as v0.140.0, committed on main and merged into server; nothing is pushed.
+
+- **When it asks:** if the new summary matches the previous scene's (ignoring capitals and extra spaces), a small entry box opens by the button. It says "Scene 2 has the same summary as Scene 1. What is different about this scene?", with the summary filled in and selected so you can type straight over it.
+- **What it accepts:** entering the same summary again keeps the box open and asks again. A different summary is saved, and the Story card and Timeline show it.
+- **When it stays quiet:** a new scene whose summary already differs opens nothing, as before. This applies to the Advisor's ▶ Scene and Continue Story buttons too.
+
+If you close the box with ✕ instead, the scene keeps the repeated summary. You can still rename it in the Timeline's edit mode. If you'd rather closing the box undo the new scene entirely, that's a small change.
+
+All tests pass on main and server, including a new one for the repeat check. A new simulated-browser check forces two identical scenes and confirms the box opens, refuses the same text, saves a different one, and stays closed for a scene that differs, with no console errors. The other Timeline and Warband checks still pass. Not yet tried on a real device.
+
+### 11. Prompt (23:01)
+
+What is the workflow that adds a prefix statement appended to the 'scene summary'? Seems the button sshould make the scne from the scene summary only and the summary should be already compiled with all the information. Where does the scene location get set that makes up the summary and where should the rest of the summary statement be determined and assembled into the summary?
+
+#### Response
+
+The ▶ New scene button doesn't use the Navigator's Scene Summary at all. Two separate texts are both called a scene "summary", and they're built in different places. I haven't changed anything.
+
+**1. The Navigator's Scene Summary box** (with the 📋 ➜📖 🗑 🔄 buttons)
+- **How it's built:** `composeNarrativeDraft` in [copilot.js:344](src/domain/copilot.js#L344) joins these into one paragraph, in this order:
+  1. WHERE's **Site Description** and **Immediate Surroundings**, joined as "site — surroundings".
+  2. Leftover text from WHO's retired Focus field, if an old campaign still has any.
+  3. WHAT's situation.
+  4. The Story Options you've ticked in the Advisor.
+  5. WHY's objective, with the fixed prefix **"The party's aim right now: …"**.
+- **What gets added to the end:** once you type in it, Clear it or Reload it, it becomes your own text and stops following WHO/WHERE/WHAT/WHY live. Other features add to its end ([shell.js:11889](src/ui/shell.js#L11889)), each as a new paragraph:
+  - oracle rolls while the Oracle panel or Navigator is active;
+  - Story Option rolls and WHO/WHERE field rolls;
+  - the Mission, Creature, Site and Adventure-seed generators and faction rumours ("added to the Journal and Scene Summary").
+- **It isn't saved.** It's held on screen only, so it's lost on reload and never stored on any scene.
+
+The "prefix statement" you're seeing is probably "The party's aim right now:", or the WHERE site text that always leads. Tell me which one you mean.
+
+**2. The scene's own title** (shown on the Story card and the Timeline)
+- **How it's built:** ▶ New scene calls `continueStory` → `generateScene` ([scenes.js](src/domain/scenes.js)). That rolls its own action, theme and focus from the oracle tables and builds the title with `sceneSummary` ("Bargain amid ruin at the keep hall").
+- **It ignores the Scene Summary box entirely**, and the box doesn't change or reset when a new scene starts.
+
+**Where the location comes from**
+- **The text:** WHERE's Site Description and Immediate Surroundings fields ([workspace/index.js:493](src/ui/workspace/index.js#L493)). These are campaign-wide, not per scene, so they carry from one scene to the next until you change them. When both are empty, the title uses the rolled focus ("the harbor").
+- **What's not used:** the Location entities you pick under WHERE for the current scene. They don't feed either summary.
+
+**Where it should be assembled, as I understand you**
+
+`composeNarrativeDraft` is already the place that compiles everything, so it should be the one source. The change would be:
+1. **The box saves:** ▶ New scene stores the current Scene Summary text as the new scene's summary, instead of rolling its own. That gives the scene a saved copy, which fixes the "lost on reload" problem for anything you've filed as a scene.
+2. **Titles come from it:** the Story card and Timeline title is that summary's first line.
+3. **Location entities count:** the scene's chosen WHERE Locations are added to the compiled text, after the site description.
+4. **Oracle rolls are only a fallback:** they're used only when the Scene Summary is empty, or offered as a ticked Story Option, rather than decided automatically.
+5. **The repeat check moves:** the "same as the last scene" check runs on this compiled summary before the scene is created, rather than after.
+
+That's a real change to how scenes are made, so I'll wait for your go-ahead. I also need two answers:
+- **The fixed prefix:** should "The party's aim right now:" stay, or should the objective go in unlabelled?
+- **The box after a new scene:** should it clear for the next scene, or keep its text so you can edit it forward?
+
+### 12. Prompt (23:17)
+
+Move all help text to tooltip icons such as 'Told in Campaign Turns...'
+
+#### Response
+
+All pass; the settings check prints no summary line, both before and after this change. Committing, merging and deploying:
