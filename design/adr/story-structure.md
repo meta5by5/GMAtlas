@@ -58,7 +58,21 @@ Encounters and scenes played at that step. A record without a `storyRef`
 started, a turn by the "Campaign Turn advanced to N" entries, a step by the
 latest step logged before it. Nothing is migrated. A step not logged
 whose only entries are Encounters is drawn as those Encounters: each one's
-name on top, then its status, the turn and the step under it.
+name on top, then its status and the step under it.
+
+**A Campaign Turn is its own record.** Each turn record in
+`story.turns` also gets an Encounter-type (`conflict`) entity, named
+"Campaign Turn N" ("Colony Campaign Turn N" for Colony), tagged
+`#campaign-turn`, with `campaignTurnId` naming the record and the record's
+`entityId` naming it (`linkTurnRecords`, run after every store update). The
+Encounters played in the turn link to it ('part of' / 'includes'), moving
+with their stamps, and its logged turn steps carry `turnEntityId`. It is
+the turn, not an Encounter played in it, so `listEncounters`, the step
+lists and the Timeline leave it out; the Timeline's turn name opens it.
+Its name follows the turn's number until renamed by hand; deleting the
+turn on the Timeline deletes it, and one deleted from Entities is not made
+again. All three fields are additive; records from before get their
+entity on the next update.
 
 `campaign.story = { acts: [] }` is new and additive; a document without it
 reads as no acts yet. Old exports stay importable.

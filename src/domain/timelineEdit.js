@@ -14,7 +14,7 @@ import { listTurnRecords } from './storyStructure.js';
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 
 const STEP_FIELDS = ['groupId', 'groupLabel', 'stepId', 'stepIndex', 'total'];
-const encounters = (c) => ((c.entities && c.entities.items) || []).filter((e) => e && e.type === 'conflict');
+const encounters = (c) => ((c.entities && c.entities.items) || []).filter((e) => e && e.type === 'conflict' && !e.campaignTurnId);
 const sceneById = (c, id) => (c.scenes || []).find((s) => s.id === id) || null;
 const journalById = (c, id) => (c.journal || []).find((j) => j.id === id) || null;
 const turnRecord = (c, id) => ((c.story && c.story.turns) || []).find((t) => t.id === id) || null;
@@ -201,7 +201,9 @@ export function deleteStoryItem(campaign, kind, id) {
       else { const { turnId, ...rest } = r; x.storyRef = rest; }
     }
     next.story.turns = next.story.turns.filter((t) => t.id !== id);
-    return next;
+    // The turn's own record goes with it; its Encounters' links move with
+    // their stamps (linkTurnRecords).
+    return rec.entityId && next.entities && (next.entities.items || []).some((e) => e.id === rec.entityId) ? removeEntity(next, rec.entityId) : next;
   }
   return campaign;
 }
