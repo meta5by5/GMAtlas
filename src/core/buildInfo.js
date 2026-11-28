@@ -12,9 +12,10 @@
 // display site now reads just `v${BUILD.version} — ${BUILD.label}`.
 
 export const BUILD = {
-  version: '0.131.0',
-  label: 'Each new scene is titled from its own roll and merges into its step',
+  version: '0.132.0',
+  label: 'A new scene that reads like the last one asks for its own summary',
   notes: [
+    "2026-11-27 Direct request (design/adr/story-structure.md). ▶ New scene checks the new scene's summary against the scene before it; when they read the same (ignoring case and spacing), the inline prompt opens prefilled, asking what is different about this scene. The same summary again is asked again; a different one is saved.",
     "2026-11-27 Direct request (design/adr/story-structure.md). ▶ New scene titled every scene 'Discovery at the current location', so each click looked the same; a scene is now titled from what was rolled for it (e.g. 'Bargain amid ruin at the keep hall', or WHERE's place when set). On the Timeline, scenes played at a step not logged merge into the step the way Encounters do: the scene's name on top, its date and the step under it, its Encounters under the scene.",
     "2026-11-27 Direct request (design/adr/story-structure.md). What Campaign Turns got now applies to Acts and Scenes, in every genre: the Opening and each Act are their own Encounter-type records in Entities (the Opening titled 'Adventure begins', an act its title; the overview says which node it is), opened from their Timeline heading. The Encounters played in them link to them, and their scenes (and logged turn steps) carry the record's id. An Encounter played straight in an act shows its name on top, status and date under it. Deleting an act on the Timeline deletes its record.",
     "2026-11-27 Direct request (design/adr/story-structure.md). The first Campaign Turn's own record is titled 'Adventure begins', and every turn record's overview says which Campaign Turn it is ('Campaign Turn 1'). Both follow the turn until rewritten by hand; existing records update on the next change.",

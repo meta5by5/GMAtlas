@@ -23,6 +23,20 @@ export function sceneSummary({ action, theme, focus, intent, where } = {}) {
   return `${verb}${theme ? ` amid ${theme.toLowerCase()}` : ''} at ${place}`;
 }
 
+const sameText = (a, b) => String(a || '').trim().replace(/\s+/g, ' ').toLowerCase() === String(b || '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** The scene before `sceneId` (default: the latest scene) when both have
+ *  the same summary, else null. The same details don't happen in two
+ *  different scenes, so a new scene that reads like the last one is asked
+ *  about (direct request, 2026-11-27). */
+export function sceneRepeatsPrevious(campaign, sceneId) {
+  const scenes = (campaign && campaign.scenes) || [];
+  const i = sceneId ? scenes.findIndex((s) => s.id === sceneId) : scenes.length - 1;
+  if (i < 1) return null;
+  const prev = scenes[i - 1];
+  return String(scenes[i].summary || '').trim() && sameText(scenes[i].summary, prev.summary) ? prev : null;
+}
+
 /** Generate the next scene from current context. Returns a scene object.
  *  `lensCategories` (docs/adr/0009-situation-engine-revisited.md, Decision
  *  item 3), if given a non-empty array of [group, table] Oracle paths,

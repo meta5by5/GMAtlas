@@ -23,7 +23,7 @@ import { parseShadowdark, importShadowdark } from '../domain/shadowdarkImport.js
 import { COMPOSER_STEPS } from './workspace/index.js';
 import { addOracleEntry, updateOracleEntry, removeOracleEntry, resetOracleTable, addOracleTag, removeOracleTag, currentTableEntries } from '../domain/oracles.js';
 import { formatFieldRoll, WHERE_DETAIL_ORACLE_PATH } from '../domain/session.js';
-import { getNpcSceneState, NPC_SCENE_FIELD_ORACLE_PATH } from '../domain/scenes.js';
+import { getNpcSceneState, NPC_SCENE_FIELD_ORACLE_PATH, sceneRepeatsPrevious } from '../domain/scenes.js';
 import { LOCATION_SENSORY_ORACLE_PATH, LOCATION_FANTASY_FIELD_ORACLE_PATH } from '../domain/entities.js';
 import { oracleLinkTagsFor } from '../data/entityFieldOracleLinks.js';
 import { addThread, advanceThread, removeThread, setThreadStatus, setThreadPriority } from '../domain/threads.js';
@@ -3338,8 +3338,16 @@ function onClick(ev) {
   // toJournal:true default is untouched (still tested, still the right
   // default for any other caller) — only these two Quick Apply call
   // sites opt out.
-  if (hit('[data-continue-story]')) {
+  const continueBtn = hit('[data-continue-story]');
+  if (continueBtn) {
     store.update((d) => continueStory(d, { toJournal: false, genrePack: store.get().settings.genrePack }));
+    // The same details don't happen in two different scenes (direct
+    // request, 2026-11-27): a new scene whose summary reads like the last
+    // one's asks for what's different, in the inline prompt.
+    const d1 = store.get();
+    const sc = (d1.scenes || []).at(-1);
+    const prev = sc && sceneRepeatsPrevious(d1, sc.id);
+    if (prev) return promptSceneSummary(sc, prev, continueBtn.getBoundingClientRect());
     return toast('Scene generated');
   }
   // "Restart Story" (Advisor Quick Apply, direct follow-up request) — a
@@ -11633,6 +11641,16 @@ function renderInlinePrompt(anchorRect) {
   if (first) { first.focus(); if (first.select) first.select(); }
 }
 
+/** Asks for a new scene's summary when it reads the same as the scene
+ *  before it ('scene-summary' in commitInlinePrompt). */
+function promptSceneSummary(sc, prev, anchorRect) {
+  openInlinePrompt('scene-summary', {
+    label: `Scene ${sc.number} has the same summary as Scene ${prev.number}. What is different about this scene?`,
+    value: sc.summary || '', meta: { sceneId: sc.id, prevId: prev.id }, anchorRect,
+  });
+  toast(`Scene ${sc.number} reads the same as Scene ${prev.number}: give it its own summary`);
+}
+
 function closeInlinePrompt() {
   inlinePrompt = null;
   const el = root && root.querySelector('[data-inline-prompt]');
@@ -11655,6 +11673,17 @@ function commitInlinePrompt() {
   if (kind === 'image-link') {
     if (value) addImageFromLink(value, meta && meta.entityId);
     return;
+  }
+  if (kind === 'scene-summary') {
+    // Still the same as the scene before: asked again, not saved.
+    const d0 = store.get();
+    const sc = (d0.scenes || []).find((s) => s.id === meta.sceneId);
+    const prev = (d0.scenes || []).find((s) => s.id === meta.prevId);
+    if (!sc) return;
+    if (value) store.update((d) => renameStoryItem(d, 'scene', sc.id, value));
+    const again = sceneRepeatsPrevious(store.get(), sc.id);
+    if (again && prev) return promptSceneSummary(sc, prev, null);
+    return toast(`Scene ${sc.number}: ${value || sc.summary}`);
   }
   if (kind === 'fx-memory') {
     if (value) store.update((d) => addFactionMemory(d, meta.factionId, { kind: values.kind, text: value }));

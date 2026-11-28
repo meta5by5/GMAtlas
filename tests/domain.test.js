@@ -16026,6 +16026,16 @@ test('scenes: each new scene is titled from what was rolled for it, not the same
   }
 });
 
+test('scenes: sceneRepeatsPrevious finds a scene whose summary reads the same as the one before it', async () => {
+  const SC = await import('../src/domain/scenes.js');
+  const c = defaultCampaign();
+  c.scenes = [{ id: 'a', number: 1, summary: 'Steal amid ruin at the harbor' }, { id: 'b', number: 2, summary: ' steal amid  ruin at the Harbor' }, { id: 'c', number: 3, summary: 'Ambush at the ford' }];
+  assert.equal(SC.sceneRepeatsPrevious(c, 'b').id, 'a', 'case and spacing do not make it different');
+  assert.equal(SC.sceneRepeatsPrevious(c, 'c'), null);
+  assert.equal(SC.sceneRepeatsPrevious(c), null, 'defaults to the latest scene');
+  assert.equal(SC.sceneRepeatsPrevious(c, 'a'), null, 'the first scene has nothing before it');
+});
+
 test('story: stepTitleAndDetails splits a step into its title and its details', () => {
   assert.deepEqual(SS.stepTitleAndDetails('Recovery — every character in Sick Bay heals (@[Core p.57|doc#59]).'),
     { title: 'Recovery', details: 'Every character in Sick Bay heals (@[Core p.57|doc#59]).' });
