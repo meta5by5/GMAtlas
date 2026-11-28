@@ -12,7 +12,7 @@ import { BUILD } from '../core/buildInfo.js';
 import { CONTEXT_QUESTIONS } from '../core/schema.js';
 import { continueStory, restartStory, applyStoryShift, rollOracle, addNote, setJournalDraft, submitJournalDraft, editNote, patchContext, editContextText, logRoll, generateNpc, deepenNpc, drawSuggestionLenses, suggestNextWithLens, drawSuggestedOracles, drawFactionActivityOracles, drawConsequenceOracles, updateSceneField, rollNpcSceneField, editNpcSceneField, rollLocationSensoryField, editLocationSensoryField, rollLocationFantasyField, editLocationFantasyField, rollWhereDetailField, addContextEntity, removeContextEntity } from '../domain/session.js';
 import { storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure, stepTitleAndDetails, linkStoryRecords } from '../domain/storyStructure.js';
-import { moveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber } from '../domain/timelineEdit.js';
+import { moveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, laterStoryItems, reopenEncounter } from '../domain/timelineEdit.js';
 import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor, placeSceneActor, sceneActorCandidates } from '../domain/scenes.js';
 import { buildStoryOptions, gatherSceneContext, composeNarrativeDraft } from '../domain/copilot.js';
 import { applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved, startStepEncounter } from '../domain/encounters.js';
@@ -2622,6 +2622,27 @@ function onClick(ev) {
     blurActiveField();
     timelineEditing = !timelineEditing;
     return renderDrawerBody();
+  }
+  // A Complete or Inactive Encounter's status on the Timeline reopens it,
+  // to retell the story from there (direct request, 2026-11-27). What came
+  // after it is set aside or deleted, asked in the inline prompt.
+  const tlReopen = hit('[data-tl-reopen]');
+  if (tlReopen) {
+    const id = tlReopen.dataset.tlReopen;
+    const d0 = store.get();
+    const rec = getEntity(d0, id);
+    const later = laterStoryItems(d0, id);
+    if (!later.total) { finishReopenEncounter(id, 'deactivate'); return; }
+    const parts = [[later.encounters.length, 'Encounter'], [later.scenes.length, 'scene'], [later.steps.length, 'turn step'], [later.turns.length, 'Campaign Turn']]
+      .filter(([n]) => n).map(([n, w]) => `${n} ${w}${n === 1 ? '' : 's'}`).join(', ');
+    return openInlinePrompt('encounter-reopen', {
+      fields: [{
+        key: 'mode', type: 'select', value: 'deactivate',
+        label: `Reopen “${(rec && rec.name) || 'this Encounter'}” and continue the story from it. What came after it (${parts})?`,
+        options: [{ value: 'deactivate', label: 'Set it aside: keep it, marked inactive' }, { value: 'delete', label: 'Delete it' }],
+      }],
+      meta: { id }, anchorRect: tlReopen.getBoundingClientRect(),
+    });
   }
   const tlDelete = hit('[data-tl-delete]');
   if (tlDelete) {
@@ -11642,6 +11663,16 @@ function renderInlinePrompt(anchorRect) {
   if (first) { first.focus(); if (first.select) first.select(); }
 }
 
+/** Reopens an Encounter (reopenEncounter) and puts it in the Composer, so
+ *  play continues from it. */
+function finishReopenEncounter(id, mode) {
+  // reopenEncounter also makes it the current Encounter, and starts any
+  // scene it needs already filed at its own step.
+  store.update((d) => reopenEncounter(d, id, mode));
+  const e = getEntity(store.get(), id);
+  toast(`${(e && e.name) || 'The Encounter'} is active again: the story continues from it${mode === 'delete' ? '; what came after it was deleted' : '; what came after it is set aside'}`);
+}
+
 /** Asks for a new scene's summary when it reads the same as the scene
  *  before it ('scene-summary' in commitInlinePrompt). */
 function promptSceneSummary(sc, prev, anchorRect) {
@@ -11674,6 +11705,10 @@ function commitInlinePrompt() {
   if (kind === 'image-link') {
     if (value) addImageFromLink(value, meta && meta.entityId);
     return;
+  }
+  if (kind === 'encounter-reopen') {
+    if (values.mode === 'delete' && !window.confirm('Delete everything filed after this Encounter? This cannot be undone.')) return;
+    return finishReopenEncounter(meta.id, values.mode === 'delete' ? 'delete' : 'deactivate');
   }
   if (kind === 'scene-summary') {
     // Still the same as the scene before: asked again, not saved.

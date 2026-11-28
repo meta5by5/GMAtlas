@@ -12,9 +12,10 @@
 // display site now reads just `v${BUILD.version} — ${BUILD.label}`.
 
 export const BUILD = {
-  version: '0.136.0',
-  label: "Hexcrawl's center ＋ shows only while Encounter is armed",
+  version: '0.137.0',
+  label: 'Encounters complete as play moves on, and can be reopened to retell the story',
   notes: [
+    "2026-11-27 Direct requests (design/adr/story-structure.md). (1) An Encounter still Active at an earlier turn step becomes Complete when something new is filed at a later step of that workflow. (2) On the Timeline, a Complete or Inactive status is a ↺ button that reopens the Encounter to retell the story from it: the inline prompt asks whether what came after it on that workflow is set aside (kept, marked Inactive, dimmed) or deleted; the Encounter becomes Active and current in the Composer, its scene is the one being played, and the step and Campaign Turn go back to its own. Encounter status gains Complete and Inactive. (3) Hexcrawl's center ＋ (while ⚔️ Encounter is armed) shows only on mouseover again.",
     "2026-11-27 Direct request. An empty hex's center ＋ (link a Location) is drawn only while ⚔️ Encounter is armed, shown plainly on a gray disc; otherwise a Location is linked from Hex Detail's ＋ Link Location. The ⚔️ Encounter button loses its dropdown-looking caret: it is a plain on/off button.",
     "2026-11-27 Direct request. The Hexcrawl panel now reads header row, row of open maps, then the map: ＋ New Map is an icon in the header, with the help as an ⓘ tooltip right beside ✕; the active map's tab is shown selected and carries its own ✎ rename and ✕ delete; the row that named the active map is gone, and zoom joins the palette row that leads the map.",
     "2026-11-27 Direct request. The Timeline's 'Anyone, anywhere' filter listed every NPC, Location, Faction and Conflict; it now lists only the entities the listed Timeline involves (in its scenes, Encounters and steps, its Encounters, and entities related to those Encounters), any type, following the kind chips, so each choice shows something (timelineEntityIds). Timeline node records (Adventure begins, acts, turns) aren't offered.",

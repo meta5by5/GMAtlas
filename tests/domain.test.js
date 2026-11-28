@@ -16052,6 +16052,43 @@ test('timelineEntityIds: the Timeline filter offers only entities in, or related
   assert.ok(!FC.timelineEntityIds(c, { kinds: ['turnstep'] }).has(hero), 'follows the kind filter');
 });
 
+test('retelling: an Active Encounter turns Complete when play moves to another step; reopening sets aside or deletes what came after', async () => {
+  const TE = await import('../src/domain/timelineEdit.js');
+  const step = (turnId, turn, stepId, stepIndex) => ({ kind: 'turn', slot: 'starship', turnId, turn, groupId: 'g', groupLabel: 'G', stepId, stepIndex, total: 3 });
+  let c = defaultCampaign();
+  c.story = { acts: [], turns: [{ id: 'T1', slot: 'starship', number: 1, startedAt: '2026-01-01' }, { id: 'T2', slot: 'starship', number: 2, startedAt: '2026-01-05' }] };
+  c.party = { ...(c.party || {}), starshipCampaignTurn: 2 };
+  const enc = (id, at, ref, extra = {}) => ({ id, type: 'conflict', name: id, tags: [], relationships: [], status: 'active', createdAt: at, storyRef: ref, ...extra });
+  c.entities.items.push(enc('e1', '2026-01-02', step('T1', 1, 's1', 0)), enc('e2', '2026-01-03', step('T1', 1, 's2', 1)), enc('e3', '2026-01-06', step('T2', 2, 's1', 0)), enc('other', '2026-01-07', { kind: 'turn', slot: 'colony', turnId: 'C1', turn: 1, stepId: 'c1' }));
+  c.scenes = [{ id: 'scA', number: 1, createdAt: '2026-01-02', storyRef: step('T1', 1, 's1', 0) }, { id: 'scB', number: 2, createdAt: '2026-01-06', storyRef: step('T2', 2, 's1', 0) }];
+  c.entities.items.find((e) => e.id === 'e1').sceneId = 'scA';
+  c.journal = [{ id: 'j9', text: 'Upkeep', timeline: 'turn-step', createdAt: '2026-01-06', storyRef: step('T2', 2, 's1', 0) }];
+  // Play moves on: something filed at T2 s1 completes Active Encounters at other steps.
+  SS.completePastEncounters(c, step('T2', 2, 's1', 0));
+  const st = (x, id) => getEntity(x, id).status;
+  assert.equal(st(c, 'e1'), 'complete'); assert.equal(st(c, 'e2'), 'complete');
+  assert.equal(st(c, 'e3'), 'active', 'the step being played stays Active');
+  assert.equal(st(c, 'other'), 'active', 'another workflow is untouched');
+  const later = TE.laterStoryItems(c, 'e1');
+  assert.deepEqual([later.encounters.map((e) => e.id), later.scenes.map((s) => s.id), later.steps.map((j) => j.id), later.turns.map((t) => t.id)], [['e2', 'e3'], ['scB'], ['j9'], ['T2']]);
+  // Set aside: kept, marked; play is back at e1's step and turn.
+  const kept = TE.reopenEncounter(c, 'e1', 'deactivate');
+  assert.equal(st(kept, 'e1'), 'active');
+  assert.equal(st(kept, 'e2'), 'inactive'); assert.equal(st(kept, 'e3'), 'inactive');
+  assert.ok(kept.scenes.find((s) => s.id === 'scB').inactive && kept.journal[0].inactive && kept.story.turns.find((t) => t.id === 'T2').inactive);
+  assert.equal(kept.scenes.at(-1).id, 'scA', 'its scene is the one being played');
+  assert.equal(kept.party.starshipCampaignTurn, 1);
+  assert.deepEqual(kept.turnStepProgress.starship, { groupId: 'g', stepIndex: 0, returnStack: [] });
+  assert.equal(SS.currentTurnRecord(kept, 'starship').id, 'T1', 'the set-aside turn is not the one being played');
+  assert.equal(st(kept, 'other'), 'active');
+  // Delete: gone.
+  const cut = TE.reopenEncounter(c, 'e1', 'delete');
+  assert.ok(!getEntity(cut, 'e2') && !getEntity(cut, 'e3') && getEntity(cut, 'other'));
+  assert.deepEqual(cut.scenes.map((s) => s.id), ['scA']);
+  assert.equal(cut.journal.length, 0);
+  assert.deepEqual(cut.story.turns.map((t) => t.id), ['T1']);
+});
+
 test('story: stepTitleAndDetails splits a step into its title and its details', () => {
   assert.deepEqual(SS.stepTitleAndDetails('Recovery — every character in Sick Bay heals (@[Core p.57|doc#59]).'),
     { title: 'Recovery', details: 'Every character in Sick Bay heals (@[Core p.57|doc#59]).' });

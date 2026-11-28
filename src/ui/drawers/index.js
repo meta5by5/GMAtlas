@@ -668,6 +668,9 @@ const ANVIL_ICON = '<svg class="anvil-icon" viewBox="0 0 20 16" width="18" heigh
 
 export const CONFLICT_STATUS_OPTIONS = [
   ['cold', 'Cold'], ['simmering', 'Simmering'], ['active', 'Active'], ['escalated', 'Escalated'], ['open_war', 'Open War'], ['resolved', 'Resolved'],
+  // Set by the Timeline (direct request, 2026-11-27): Complete once play
+  // moves past its step; Inactive when set aside by a retelling.
+  ['complete', 'Complete'], ['inactive', 'Inactive'],
 ];
 
 /** Faction Conflict (Living Faction Engine, docs/design/faction-
@@ -5347,21 +5350,28 @@ function colony(doc, ui = {}) {
     const j = (doc.journal || []).find((x) => x.id === id);
     return j ? String(j.text || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : '';
   };
+  // An Encounter's status. Complete or Inactive is a button that reopens it
+  // to retell the story from there (direct request, 2026-11-27:
+  // reopenEncounter, timelineEdit.js); Active is just shown.
+  const statusChip = (e) => (e.status === 'complete' || e.status === 'inactive'
+    ? `<button type="button" class="chip sm timeline-reopen" data-tl-reopen="${esc(e.id)}" title="Reopen this Encounter and continue the story from it">${esc(e.status)} ↺</button>`
+    : `<span class="chip sm">${esc(e.status)}</span>`);
+  const dim = (on) => (on ? ' timeline-inactive' : '');
   const encounterNode = (e, branch) => `
-    <li class="timeline-node timeline-encounter ${branch ? 'timeline-branch' : ''}">
+    <li class="timeline-node timeline-encounter ${branch ? 'timeline-branch' : ''}${dim(e.status === 'inactive')}">
       <span class="timeline-dot" aria-hidden="true">◆</span>
       ${editing ? `${handle('encounter', e.id)}${nameInput('encounter', e.id, e.label, 'Encounter')}<a href="#" class="icon-btn" data-open-entity="${esc(e.id)}" title="Open this encounter">↗</a>${moveSelect('encounter', e.id)}${del('encounter', e.id, 'Encounter')}`
     : `<a href="#" class="timeline-label" data-open-entity="${esc(e.id)}" title="Open this encounter">${esc(e.label)}</a>`}
-      ${branch ? (e.status ? `<span class="chip sm">${esc(e.status)}</span>` : '')
+      ${branch ? (e.status ? statusChip(e) : '')
     // An Encounter played straight in an act: its name on top, its status
     // and date under it, as a turn step's Encounter shows.
-    : `<div class="timeline-step-meta">${e.status ? `<span class="chip sm">${esc(e.status)}</span>` : ''}<span class="dim small">${esc(day(e.at))}</span></div>`}
+    : `<div class="timeline-step-meta">${e.status ? statusChip(e) : ''}<span class="dim small">${esc(day(e.at))}</span></div>`}
     </li>`;
   const node = (it) => {
     if (it.kind === 'scene') {
       const key = `scene:${it.id}`;
       const sc = (doc.scenes || []).find((x) => x.id === it.id) || {};
-      return `<li class="timeline-node timeline-scene"${drop(`scene::${it.id}`)}>
+      return `<li class="timeline-node timeline-scene${dim(sc.inactive)}"${drop(`scene::${it.id}`)}>
       <span class="timeline-dot" aria-hidden="true">${esc(String(it.number || '•'))}</span>
       ${it.encounters.length ? toggle(key) : ''}
       ${editing ? `${handle('scene', it.id)}<span class="timeline-label">Scene ${esc(String(it.number || ''))}:</span>${nameInput('scene', it.id, sc.summary || it.label, 'scene')}${moveSelect('scene', it.id)}${del('scene', it.id, 'scene')}`
@@ -5414,7 +5424,7 @@ function colony(doc, ui = {}) {
         if (e.kind === 'scene') {
           const sk = `scene:${e.id}`;
           const sc = (doc.scenes || []).find((x) => x.id === e.id) || {};
-          return `<li class="timeline-node timeline-turn-step timeline-step-encounter timeline-scene"${drop(`scene::${e.id}`)}>
+          return `<li class="timeline-node timeline-turn-step timeline-step-encounter timeline-scene${dim(sc.inactive)}"${drop(`scene::${e.id}`)}>
       <span class="timeline-dot" aria-hidden="true">${esc(String(e.number || '•'))}</span>
       ${e.encounters.length ? toggle(sk) : ''}
       ${editing ? `${handle('scene', e.id)}<span class="timeline-label">Scene ${esc(String(e.number || ''))}:</span>${nameInput('scene', e.id, sc.summary || e.label, 'scene')}${moveSelect('scene', e.id)}${del('scene', e.id, 'scene')}`
@@ -5423,18 +5433,18 @@ function colony(doc, ui = {}) {
       ${e.encounters.length ? kids(sk, `<ul class="timeline-branches">${e.encounters.map((x) => encounterNode(x, true)).join('')}</ul>`) : ''}
     </li>`;
         }
-        return `<li class="timeline-node timeline-turn-step timeline-step-encounter"${drop(target)}>
+        return `<li class="timeline-node timeline-turn-step timeline-step-encounter${dim(e.status === 'inactive')}"${drop(target)}>
       <span class="timeline-dot" aria-hidden="true">▸</span>
       ${editing ? `${handle('encounter', e.id)}${nameInput('encounter', e.id, e.label, 'Encounter')}<a href="#" class="icon-btn" data-open-entity="${esc(e.id)}" title="Open this encounter">↗</a>${moveSelect('encounter', e.id)}${del('encounter', e.id, 'Encounter')}`
     : `<a href="#" class="timeline-label" data-open-entity="${esc(e.id)}" title="Open this encounter">${esc(String(e.label || '').replace(/^Turn \d+:\s*/, ''))}</a>`}
       <div class="timeline-step-meta">
-        ${e.status ? `<span class="chip sm">${esc(e.status)}</span>` : ''}
+        ${e.status ? statusChip(e) : ''}
         <span class="small"><b>${esc(src)}</b></span>
       </div>
     </li>`;
       }).join('');
     }
-    return `<li class="timeline-node timeline-turn-step${s.item.unlogged ? ' timeline-unlogged' : ''}"${drop(target)}>
+    return `<li class="timeline-node timeline-turn-step${s.item.unlogged ? ' timeline-unlogged' : ''}${dim(!s.item.unlogged && ((doc.journal || []).find((j) => j.id === s.item.id) || {}).inactive)}"${drop(target)}>
       <span class="timeline-dot" aria-hidden="true">▸</span>
       ${s.encounters.length ? toggle(key) : ''}
       ${editing && logged ? `${handle('turn-step', s.item.id)}<span class="timeline-label small"><b>${esc(src)}</b></span>${nameInput('turn-step', s.item.id, journalText(s.item.id), 'turn step')}${moveSelect('turn-step', s.item.id)}${del('turn-step', s.item.id, 'turn step')}`
@@ -5456,7 +5466,7 @@ function colony(doc, ui = {}) {
       // A Campaign Turn is its own record (an Encounter-type entity); its
       // name opens it (direct request, 2026-11-27).
       : `${g.entityId ? `<a href="#" class="timeline-label" data-open-entity="${esc(g.entityId)}" title="Open this Campaign Turn's record"><b>${esc(flowLabel(g.slot))}${esc(g.title)}</b></a>` : `<span class="timeline-label"><b>${esc(flowLabel(g.slot))}${esc(g.title)}</b></span>`}${editing && legacyJournal ? del('campaign-turn', legacyJournal, 'Campaign Turn change') : ''}`;
-    return `<li class="timeline-node timeline-turn-node${g.current ? ' timeline-current' : ''}"${drop(turnTarget)}>
+    return `<li class="timeline-node timeline-turn-node${g.current ? ' timeline-current' : ''}${dim(g.inactive)}"${drop(turnTarget)}>
       <span class="timeline-dot" aria-hidden="true">⟳</span>
       ${steps ? toggle(turnKey) : ''}
       ${title}

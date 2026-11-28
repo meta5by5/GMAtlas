@@ -88,6 +88,21 @@ again. Every field is additive; nodes from before get their record on the
 next update. An Encounter played straight in an act shows its name on top,
 its status and date under it, as a step's Encounter does.
 
+**Complete, and retelling.** An Encounter's status gains Complete and
+Inactive. When something new is filed at a turn step, every Active
+Encounter at another step of that workflow becomes Complete
+(`completePastEncounters`, in `stampNewStoryItems`). On the Timeline a
+Complete or Inactive status is a ↺ button that reopens the Encounter
+(`reopenEncounter`, timelineEdit.js) to retell the story from it: the inline
+prompt asks whether what was filed after it on the same workflow
+(`laterStoryItems`: Encounters, scenes, logged steps, Campaign Turn records)
+is set aside (kept, Encounters Inactive, the rest marked `inactive`, dimmed)
+or deleted. It becomes Active and the current Encounter; its scene becomes
+the scene being played (or a fresh scene starts, filed at its step); the
+workflow's step and Campaign Turn go back to its own. A set-aside turn
+record is never the one being played (`currentTurnRecord` skips it). The
+step position is restored without any branch return stack.
+
 `campaign.story = { acts: [] }` is new and additive; a document without it
 reads as no acts yet. Old exports stay importable.
 

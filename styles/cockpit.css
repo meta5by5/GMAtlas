@@ -1732,9 +1732,10 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
    (no fill/border/shadow/"+" glyph), same "invisible but still a real,
    full-size clickable target, revealed on hover for discoverability"
    posture as .hex-vertex just below. */
-/* Drawn only while ⚔️ Encounter is armed (hexcrawlGrid), so shown plainly. */
-.hex-center-empty { background: #e6e6e6; border: 1px solid #000; box-shadow: 0 1px 3px rgba(0,0,0,0.5); color: #000; }
-.hex-center-empty:hover { background: #fff; }
+/* Drawn only while ⚔️ Encounter is armed (hexcrawlGrid), and even then
+   shown only on mouseover (direct request, 2026-11-27). */
+.hex-center-empty { background: transparent; border: none; box-shadow: none; opacity: 0; color: #000; }
+.hex-center-empty:hover, .hex-center-empty:focus-visible { opacity: 1; background: #e6e6e6; border: 1px solid #000; box-shadow: 0 1px 3px rgba(0,0,0,0.5); }
 /* display:block (direct follow-up clarification: "the location thumbnail
    image must be increased as needed to fill the entire circle with no
    background showing... [transparency] was only to explain how the
@@ -3798,6 +3799,9 @@ input[type="number"] { -moz-appearance: textfield; }
 .timeline-turn-node > .timeline-label { color: var(--accent); }
 .timeline-turn-node + .timeline-turn-node { border-top: 1px solid var(--border); }
 .timeline-current > .timeline-dot { color: var(--accent-strong); }
+/* Set aside by a retelling (reopenEncounter): kept, dimmed. */
+.timeline-inactive { opacity: .5; }
+.timeline-reopen { cursor: pointer; }
 .timeline-empty { flex-basis: 100%; }
 /* The Timeline's edit mode. */
 .timeline-edit-name { flex: 1 1 10rem; min-width: 0; width: auto; text-align: left; color: var(--text); }

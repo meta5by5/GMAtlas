@@ -193,7 +193,7 @@ styles/
   portal.css       portal surface layout: account, sign-in, wiki (shares tokens.css only)
   site.css         the GMAtlas brand: landing page and docs (design/adr/published-site.md)
 tests/
-  domain.test.js   976 tests — domain modules, incl. sync-merge convergence
+  domain.test.js   977 tests — domain modules, incl. sync-merge convergence
   migrate.test.js  27 tests — legacy-key absorption + round-trip
 scripts/
   build.js         zero-dependency bundler (see below) — re-run after any src/ edit;

@@ -113,7 +113,9 @@ export function listTurnRecords(campaign, slot) {
 
 /** The turn being played on a workflow: its latest record, or null. */
 export function currentTurnRecord(campaign, slot) {
-  const list = listTurnRecords(campaign, slot);
+  // A turn set aside by a retelling (reopenEncounter, timelineEdit.js) is
+  // never the one being played.
+  const list = listTurnRecords(campaign, slot).filter((t) => !t.inactive);
   return list.length ? list[list.length - 1] : null;
 }
 
@@ -349,7 +351,7 @@ export function stampNewStoryItems(before, after, ref, { at } = {}) {
   if (!newScenes.length && !newEnc.length && !newSteps.length) return next;
   if (ref.kind === 'turn') {
     const recs = listTurnRecords(next, ref.slot);
-    let rec = [...recs].reverse().find((t) => t.number === Math.max(1, Number(ref.turn) || 1));
+    let rec = [...recs].reverse().find((t) => !t.inactive && t.number === Math.max(1, Number(ref.turn) || 1));
     if (!rec) rec = pushTurnRecord(next, ref.slot, ref.turn, now);
     ref = { ...ref, turnId: rec.id, turn: rec.number };
   }
@@ -358,7 +360,23 @@ export function stampNewStoryItems(before, after, ref, { at } = {}) {
   for (const s of next.scenes || []) if (sIds.has(s.id)) s.storyRef = { ...ref };
   for (const e of next.entities.items || []) if (eIds.has(e.id)) e.storyRef = { ...ref };
   for (const j of next.journal || []) if (jIds.has(j.id)) j.storyRef = { ...ref };
-  return next;
+  return ref.kind === 'turn' && ref.stepId ? completePastEncounters(next, ref) : next;
+}
+
+/** Play has moved on to the step `ref` (something new was filed there):
+ *  every Active Encounter at another step of that workflow is now Complete
+ *  (direct request, 2026-11-27). Mutates and returns `campaign`, a draft
+ *  stampNewStoryItems already cloned. Reopening one is reopenEncounter
+ *  (timelineEdit.js). */
+export function completePastEncounters(campaign, ref) {
+  for (const e of (campaign.entities && campaign.entities.items) || []) {
+    const r = e && e.type === 'conflict' && !e.campaignTurnId && !e.storyActId && e.status === 'active' && e.storyRef;
+    if (!r || r.kind !== 'turn' || r.slot !== ref.slot || !r.stepId) continue;
+    const sameTurn = r.turnId && ref.turnId ? r.turnId === ref.turnId : Number(r.turn) === Number(ref.turn);
+    if (sameTurn && r.stepId === ref.stepId) continue;
+    e.status = 'complete';
+  }
+  return campaign;
 }
 
 /** The Encounters stamped with one turn step of one Campaign Turn: the
@@ -478,12 +496,12 @@ function turnsTimeline(campaign, items, refOf, slot) {
   const legacyChanges = changes.filter((c) => firstRecordAt === null || String(c.it.at) < firstRecordAt);
   const nodes = [];
   const makeNode = (id, number, startedAt, record, entityId = '') => {
-    const g = { kind: 'turn', id, turn: number, title: `Campaign Turn ${number}`, startedAt: startedAt || '', record: !!record, entityId, lead: [], steps: [] };
+    const g = { kind: 'turn', id, turn: number, title: `Campaign Turn ${number}`, startedAt: startedAt || '', record: !!record, inactive: !!(record && record.inactive), entityId, lead: [], steps: [] };
     nodes.push(g);
     return g;
   };
   // entityId: the turn's own record (linkStoryRecords), when it still exists.
-  for (const r of records) makeNode(r.id, r.number, r.startedAt, true, r.entityId && getEntity(campaign, r.entityId) ? r.entityId : '');
+  for (const r of records) makeNode(r.id, r.number, r.startedAt, r, r.entityId && getEntity(campaign, r.entityId) ? r.entityId : '');
   for (const c of legacyChanges) makeNode(`legacy:${c.it.id}`, Math.max(1, c.turn), c.it.at, false);
   const byStart = () => nodes.slice().sort((x, y) => String(x.startedAt).localeCompare(String(y.startedAt)));
   // The node an item belongs to: its turn record, else the latest node with
@@ -537,7 +555,8 @@ function turnsTimeline(campaign, items, refOf, slot) {
   }
   for (const g of nodes) g.steps.sort((a, b) => String(a.item.at).localeCompare(String(b.item.at)));
   const out = byStart();
-  if (out.length) out[out.length - 1].current = true;
+  const playing = out.filter((g) => !g.inactive);
+  if (playing.length) playing[playing.length - 1].current = true;
   return out;
 }
 
