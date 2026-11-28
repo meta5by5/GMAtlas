@@ -125,4 +125,27 @@ Remove the 'Turn #:' from the footnote.  The node for campaign turn should be a 
 
 #### Response
 
-All checks pass. Updating docs and build info.
+Each Campaign Turn is now its own Encounter-type record, and the Encounters and logged turn steps in that turn link back to it. "Turn N:" is gone from the step footnote, so it now shows just the status chip and the step, such as "Pre-Battle Steps 1/6". This is live on dev as v0.136.0, committed on main and merged into server; nothing is pushed.
+
+**The turn record:**
+- **Name:** "Campaign Turn 1", "Campaign Turn 2" and so on, or "Colony Campaign Turn N" for the Colony workflow so the two don't clash. It's tagged #campaign-turn.
+- **Where it appears:** in Entities as an Encounter. Click a turn's name on the Timeline to open it; in edit mode there's a ↗ beside the turn number.
+- **Where it doesn't appear:** in "Encounters at this step" or as a played Encounter on the Timeline, because it's the turn itself.
+- **Name changes:** if you renumber the turn, the name follows, unless you've renamed it yourself.
+- **Deleting:** deleting the turn on the Timeline deletes its record too. If you delete only the record from Entities, it isn't recreated.
+
+**Links back to the turn:**
+- **Encounters** played in the turn get a "part of" link to the record, and the record gets an "includes" link back. If you move an Encounter to another turn, its link moves with it.
+- **Logged turn steps** store the turn record's id. Steps are Journal entries rather than Entities, so they don't appear in the record's relationship list.
+
+**Existing campaigns:** turns you already have get their records and links the next time you change anything in the campaign, not the moment you open it.
+
+All tests pass on main and server, including a new one covering the records and links. The simulated-browser checks pass, with no console errors. Not yet tried on a real device.
+
+### 7. Prompt (21:53)
+
+Make the title 'Adventure begins' and move the 'Camapign turn #' into the overview for the first encounter
+
+#### Response
+
+Passing. Docs, build info, commit, merge, deploy.
