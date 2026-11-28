@@ -409,4 +409,4 @@ update the 'active' field to 'complete' when a subsequent turn step is added to 
 
 #### Response
 
-Finishing this release first, then I'll take the Hexcrawl star chart request.
+All pass. Writing a short ADR and updating the docs, then releasing:
