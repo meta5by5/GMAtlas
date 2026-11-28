@@ -16012,6 +16012,20 @@ test('story: linkStoryRecords gives the Opening and each Act their own records t
   assert.deepEqual(getEntity(deleted, b.id).relationships.map((r) => r.to), [opening.id]);
 });
 
+test('scenes: each new scene is titled from what was rolled for it, not the same line every time', async () => {
+  const SC = await import('../src/domain/scenes.js');
+  const { tablesWithOverrides, makeRng } = await import('../src/domain/oracles.js');
+  assert.equal(SC.sceneSummary({ action: 'bargain', theme: 'Ruin', focus: 'keep hall' }), 'Bargain amid ruin at the keep hall');
+  assert.equal(SC.sceneSummary({ action: 'Track', theme: 'Debt', focus: 'ruin', where: 'Blackwater ford' }), 'Track amid debt at Blackwater ford');
+  assert.equal(SC.sceneSummary({ intent: 'Discovery' }), 'Discovery at the current location');
+  for (const pack of ['scifi', 'fantasy']) {
+    const t = tablesWithOverrides({}, pack);
+    const rng = makeRng(7);
+    const titles = new Set(Array.from({ length: 6 }, () => SC.generateScene(defaultCampaign(), t, rng).summary));
+    assert.ok(titles.size >= 5, `${pack}: ${[...titles].join(' / ')}`);
+  }
+});
+
 test('story: stepTitleAndDetails splits a step into its title and its details', () => {
   assert.deepEqual(SS.stepTitleAndDetails('Recovery — every character in Sick Bay heals (@[Core p.57|doc#59]).'),
     { title: 'Recovery', details: 'Every character in Sick Bay heals (@[Core p.57|doc#59]).' });
