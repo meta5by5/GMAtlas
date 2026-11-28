@@ -260,12 +260,13 @@ export function saveComposerEncounter(campaign, { name } = {}) {
  *  `sceneId` is the scene it belongs to, or null to hang it off the turn
  *  step directly (the store wrapper stamps it with the step). Returns
  *  {campaign, id}. */
-export function startStepEncounter(campaign, { name, sceneId = null } = {}) {
+export function startStepEncounter(campaign, { name, sceneId = null, overview = '' } = {}) {
   const made = createEntity(newComposerEncounter(campaign), { type: 'conflict', name: text(name) || 'New Encounter' });
   let next = patchEncounter(made.campaign, { id: made.id, name: getEntity(made.campaign, made.id).name, status: 'active' });
   const scene = sceneId ? (next.scenes || []).find((s) => s.id === sceneId) : null;
   next = updateEntity(next, made.id, { sceneId: scene ? scene.id : null, sceneNumber: scene ? scene.number : null });
   next = saveComposerEncounter(next).campaign;
+  if (text(overview)) next = updateEntity(next, made.id, { overview: String(overview).trim() });
   return { campaign: next, id: made.id };
 }
 

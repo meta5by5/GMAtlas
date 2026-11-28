@@ -45,7 +45,8 @@ scene is started or a turn step is logged, it is stamped with `storyRef`:
 The Navigator's step card lists the Encounters stamped with the current
 step, and its "＋ New Encounter for this step" creates one that is: the
 Encounter record is made at once (`startStepEncounter`), named for the
-turn and step, stamped with the step, and made the current Encounter, so
+step's title (the text before its " — ", `stepTitleAndDetails`), with
+"Turn N: Group i/total" and the step's details as its overview, stamped with the step, and made the current Encounter, so
 the Composer edits it; the Composer comes to the front, its Encounter name focused (`revealComposerEncounter` in shell.js). It goes under the scene being played only when that
 scene is at the same step; otherwise it hangs off the step. A record keeps
 the scene it was made in when it is edited later from another scene.
@@ -55,7 +56,9 @@ Opening, then Act → Scene → Encounter; or Campaign Turn → Turn Step →
 Encounters and scenes played at that step. A record without a `storyRef`
 (anything from before this change) is placed by time: an act by when it
 started, a turn by the "Campaign Turn advanced to N" entries, a step by the
-latest step logged before it. Nothing is migrated.
+latest step logged before it. Nothing is migrated. A step not logged
+whose only entries are Encounters is drawn as those Encounters: each one's
+name on top, then its status, the turn and the step under it.
 
 `campaign.story = { acts: [] }` is new and additive; a document without it
 reads as no acts yet. Old exports stay importable.
