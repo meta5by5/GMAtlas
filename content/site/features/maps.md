@@ -17,6 +17,8 @@ updated: 2026-11-24
 - **Overlays**: rivers and roads (click one border, then another) and lakes.
 - **Turf**: paint hexes with a faction's territory. A hex whose Location a faction holds shows that faction too.
 
+In a sci-fi campaign a hex map is one of two kinds, chosen when you make it: a **planetary surface** (as above) or a **star chart** of a sector. A star chart paints space (nebulae, asteroid fields, ion storms…), marks space's points of interest and draws jump routes, and takes only planets, systems and other stellar objects (Locations tagged #system, #star, #planet and so on). A planetary surface takes only places on a world. A sector has one star chart; a campaign can have as many planetary surfaces as it needs. The kind can change until a Location is placed on the map; after that it is fixed.
+
 Click a hex to open **Hex Detail**, with its terrain, Location, encounters, turf and notes; **＋ Link Location** there links a Location from Entities. While **Encounter** is on, empty hexes also show a **＋** at their centre that does the same. A linked hex's centre icon opens its Location. Drag to pan; zoom with the buttons. On a phone, drag with one finger to move the map and pinch with two to zoom; tapping a hex scrolls its Hex Detail into view below the map.
 
 ## Dungeon Crawl

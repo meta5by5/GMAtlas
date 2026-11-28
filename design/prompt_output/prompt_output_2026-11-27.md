@@ -393,4 +393,20 @@ The hexes in hexcrawl show a + in the middle for selecting a location but should
 
 #### Response
 
-Passing. Updating the help text and docs that say to click a hex's centre to link a Location:
+The ＋ in the middle of empty hexes now appears only while the ⚔️ Encounter button is on, and that button has lost its dropdown arrow. It's live on dev as v0.144.0, committed on main and merged into server; nothing is pushed.
+
+- **The centre ＋:** with Encounter off, empty hexes have nothing in the middle, so clicking anywhere on a hex opens Hex Detail. With Encounter on, the ＋ shows plainly on the same gray disc as Location icons. It does what it always did: link a Location to the hex. Clicking elsewhere on the hex still drops an encounter in its next open corner.
+- **Linking a Location otherwise:** without turning Encounter on, use **＋ Link Location** in Hex Detail. That button already existed. A linked hex's centre icon still opens its Location at any time.
+- **The Encounter button:** the small mark beside ⚔️ was a "＋" styled like the other buttons' dropdown arrows, but this button has no menu; it only turns encounter placement on and off. It's now a plain ⚔️ button that stays highlighted while on.
+
+I updated the panel's ⓘ help and the help site's Maps page to say where linking a Location lives now.
+
+All tests pass on main and server. The new Hexcrawl browser check confirms there's no centre ＋ by default, the ＋ appears when Encounter is turned on and goes away when it's turned off, and the button has no arrow, with no console errors. The other Hexcrawl checks still pass. I haven't seen it on a real screen.
+
+### 17. Prompt (23:49)
+
+update the 'active' field to 'complete' when a subsequent turn step is added to the timeline. Allow a past status button to be reactivated which then prompts user if the future events should be deactivated or deleted to retell the story and continue from the earlier scene.
+
+#### Response
+
+Finishing this release first, then I'll take the Hexcrawl star chart request.

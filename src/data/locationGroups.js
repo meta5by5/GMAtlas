@@ -30,6 +30,12 @@ export const LOCATION_GROUP_SCHEMES = {
   },
 };
 
+/** Whether a campaign's places are sci-fi ones (star charts and planetary
+ *  surfaces, Hexcrawl's two kinds of map), from its settings. */
+export function isSciFiPlaces(settings) {
+  return locationGroupScheme(settings) === LOCATION_GROUP_SCHEMES.scifi;
+}
+
 /** Genre packs (and rulesets) whose places are grouped the fantasy way. */
 const FANTASY_GENRE_PACKS = ['fantasy', 'dnd5e', 'shadowdark'];
 

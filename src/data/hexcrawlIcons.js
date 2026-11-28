@@ -88,8 +88,20 @@ export const HEXCRAWL_GEOGRAPHY_ICONS = [
   },
 ];
 
+// A sci-fi star chart's own terrain (direct request, 2026-11-27): what a
+// hex of a sector holds between its systems. Plain glyphs, no art.
+export const HEXCRAWL_STARCHART_GEOGRAPHY_ICONS = [
+  { key: 'deep-space', label: 'Deep space', glyph: '🌑', color: '#10131c' },
+  { key: 'nebula', label: 'Nebula', glyph: '🌫️', color: '#4b2d5e' },
+  { key: 'asteroid-field', label: 'Asteroid field', glyph: '🪨', color: '#4a4036' },
+  { key: 'dust-cloud', label: 'Dust cloud', glyph: '☁️', color: '#5a5048' },
+  { key: 'ion-storm', label: 'Ion storm', glyph: '⚡', color: '#25476b' },
+  { key: 'gravity-well', label: 'Gravity well', glyph: '🕳️', color: '#1c1c2a' },
+  { key: 'rift', label: 'Rift', glyph: '💫', color: '#3a1f4d' },
+];
+
 export function findHexcrawlGeography(key) {
-  return HEXCRAWL_GEOGRAPHY_ICONS.find((i) => i.key === key) || null;
+  return HEXCRAWL_GEOGRAPHY_ICONS.find((i) => i.key === key) || HEXCRAWL_STARCHART_GEOGRAPHY_ICONS.find((i) => i.key === key) || null;
 }
 
 // Displayed to a GM as "Encounters" (direct follow-up request — the
@@ -114,6 +126,19 @@ export const HEXCRAWL_THREAT_ICONS = [
   { key: 'unknown', label: 'Unknown', glyph: '❓' },
 ];
 
+// A star chart's corner points of interest. 'unknown' keeps its key, so
+// the Encounter button works the same on either kind of map.
+export const HEXCRAWL_STARCHART_THREAT_ICONS = [
+  { key: 'pirates', label: 'Pirates / Raiders', glyph: '☠️' },
+  { key: 'space-patrol', label: 'Patrol', glyph: '🚩' },
+  { key: 'derelict', label: 'Derelict', glyph: '🛸' },
+  { key: 'station', label: 'Station', glyph: '🛰️' },
+  { key: 'beacon', label: 'Beacon', glyph: '📡' },
+  { key: 'space-hazard', label: 'Hazard', glyph: '☢️' },
+  { key: 'space-anomaly', label: 'Anomaly', glyph: '🌀' },
+  { key: 'unknown', label: 'Unknown', glyph: '❓' },
+];
+
 export function findHexcrawlThreat(key) {
-  return HEXCRAWL_THREAT_ICONS.find((i) => i.key === key) || null;
+  return HEXCRAWL_THREAT_ICONS.find((i) => i.key === key) || HEXCRAWL_STARCHART_THREAT_ICONS.find((i) => i.key === key) || null;
 }
