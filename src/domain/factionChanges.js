@@ -676,6 +676,27 @@ export function journalTimelineKind(entry) {
   return '';
 }
 
+/** The entities the Timeline (with these `kinds`) involves, as its
+ *  entity filter reads "involves": every entity whose id appears in a
+ *  listed scene, Encounter (its record, relationships included, so the
+ *  entities related to it count) or turn-step/Campaign Turn entry. So each
+ *  one, picked as the filter, lists something (direct request,
+ *  2026-11-27). Returns a Set of ids; the Encounters listed are in it too. */
+export function timelineEntityIds(campaign, { kinds = [] } = {}) {
+  const parts = [];
+  for (const it of campaignHistory(campaign, { kinds })) {
+    if (it.kind === 'scene') {
+      parts.push(JSON.stringify((campaign.scenes || []).find((s) => s.id === it.id) || it));
+      for (const e of it.encounters || []) parts.push(JSON.stringify(getEntity(campaign, e.id) || e));
+    } else if (it.kind === 'encounter') parts.push(JSON.stringify(getEntity(campaign, it.id) || it));
+    else parts.push(JSON.stringify((campaign.journal || []).find((j) => j.id === it.id) || it));
+  }
+  const blob = parts.join('\n');
+  const ids = new Set();
+  for (const e of (campaign.entities && campaign.entities.items) || []) if (e && e.id && blob.includes(e.id)) ids.add(e.id);
+  return ids;
+}
+
 /** The Timeline, oldest first: scenes (with the Encounters made from them),
  *  loose Encounters, Campaign Turn changes and turn steps. Filters: `kinds`
  *  (TIMELINE_KINDS ids; empty means all) and `entityId` (keeps only items
