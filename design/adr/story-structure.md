@@ -57,8 +57,11 @@ Encounters and scenes played at that step. A record without a `storyRef`
 (anything from before this change) is placed by time: an act by when it
 started, a turn by the "Campaign Turn advanced to N" entries, a step by the
 latest step logged before it. Nothing is migrated. A step not logged
-whose only entries are Encounters is drawn as those Encounters: each one's
-name on top, then its status and the step under it.
+is drawn as what was played at it: each Encounter's or scene's name on
+top, then its status (a scene's date) and the step under it; a scene's own
+Encounters stay under the scene. A new scene is titled from what was
+rolled for it (`sceneSummary`: "Bargain amid ruin at the keep hall"), so no
+two read alike.
 
 **Every Timeline node is its own record**, in every genre and both
 structures. Each Campaign Turn record, each Act and the Opening also gets an

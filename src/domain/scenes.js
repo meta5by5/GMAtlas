@@ -12,6 +12,17 @@ function safePick(tables, rng, ...path) {
   return Array.isArray(t) && t.length ? pick(t, rng) : null;
 }
 
+/** A new scene's title, from what was rolled for it, so each scene reads
+ *  differently (direct request, 2026-11-27: every scene was "Discovery at
+ *  the current location"): "Bargain amid ruin at the keep hall". WHERE's
+ *  own description, when set, is the place; else the rolled focus. */
+export function sceneSummary({ action, theme, focus, intent, where } = {}) {
+  const place = where || (focus ? `the ${focus}` : 'the current location');
+  if (!action) return `${intent || 'Discovery'} at ${place}`;
+  const verb = action.charAt(0).toUpperCase() + action.slice(1);
+  return `${verb}${theme ? ` amid ${theme.toLowerCase()}` : ''} at ${place}`;
+}
+
 /** Generate the next scene from current context. Returns a scene object.
  *  `lensCategories` (docs/adr/0009-situation-engine-revisited.md, Decision
  *  item 3), if given a non-empty array of [group, table] Oracle paths,
@@ -75,7 +86,7 @@ export function generateScene(campaign, tables, rng = Math.random, lensCategorie
     number,
     createdAt: new Date().toISOString(),
     intent,
-    summary: `${intent} at ${location}`,
+    summary: sceneSummary({ action, theme, focus, intent, where: [where.siteDescription, where.surroundings].filter(Boolean).join(' — ') }),
     memory: location,
     threat,
     mystery,
