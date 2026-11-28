@@ -341,4 +341,56 @@ move the tooltip icon to the left adjacent to the X on same row as header on the
 
 #### Response
 
-All pass. Updating docs that mention the old layout, then build info and release:
+The Hexcrawl panel now reads in the order you asked: header row, then the row of open maps, then the map tools and the map. It's live on dev as v0.143.0, committed on main and merged into server; nothing is pushed.
+
+1. **Header row:** "Hexcrawl", then ＋ (New Map) and the maximize button, then the ⓘ help right next to ✕. The help is a hover/tap tooltip that opens leftward so it isn't cut off at the panel edge. It replaces the old "?" toggle that expanded text inside the panel.
+2. **Row of open maps:** one tab per map. The map being shown is highlighted in the accent color and carries its own ✎ (rename) and ✕. Clicking another tab switches to that map.
+3. **The map:** the row that repeated the active map's name is gone. The zoom −/+/⟲ buttons moved to the end of the Geography/Locations/Encounter/Turf/Overlays row, which now leads straight into the map.
+
+**The ✕ on the active tab deletes the map; it doesn't just close it.** That's what the old ✕ did too: it asks "Delete this hex map? This cannot be undone." first. If you'd rather ✕ only hid a map from the row and kept it, say so; that would need a new "open maps" list.
+
+**Tools row on phones:** it can now wrap onto a second line on a narrow screen instead of being forced onto one line, so the zoom buttons don't push it off the edge.
+
+All tests pass on main and server. A new simulated-browser check confirms the header holds ＋ with the ⓘ right beside ✕ and the active tab is selected with its own ✎ and ✕. It also confirms the name row is gone, the order is tabs → tools → map, and switching tabs works, with no console errors. The other Hexcrawl, maximize and layout checks still pass. I haven't seen it on a real screen.
+
+### 15. Prompt (23:43)
+
+Also, the timeline entries show 'now' and 'active' buttons that do not appear to do anything, and do not appear to have any way to change their state to something like 'inactive', 'complete' or otherwise as appropriate. What are these buttons for? How are they updated? what other functionality is affected or affects them?
+
+#### Response
+
+Both are display-only labels. Neither is a button, and nothing on the Timeline can change them.
+
+**"now"** (on a Campaign Turn node)
+- **What it means:** this is the Campaign Turn being played on that workflow (Starship, Warband, Colony). With two workflows, each one's latest turn gets its own "now".
+- **How it's updated:** automatically. When the Timeline is drawn, the most recently started turn record on each workflow is marked ([storyStructure.js:540](src/domain/storyStructure.js#L540)). It moves when the workflow's Campaign Turn changes: ▸ at the turn's last step, typing a new turn number, or renumbering or deleting a turn in the Timeline's edit mode.
+- **What it affects:** nothing; it isn't stored anywhere. It matches what the Navigator's Story card shows as the current turn.
+
+**"active"** (on an Encounter)
+- **What it is:** the Encounter's **status** field, shown read-only.
+- **The values:** Cold, Simmering, Active, Escalated, Open War, Resolved ([drawers/index.js:669](src/ui/drawers/index.js#L669)). This list was originally built for faction conflicts escalating, which is why it has no "Inactive" or "Complete". "Resolved" is the nearest to done.
+- **How it gets set:**
+  - **＋ New Encounter for this step:** sets it to Active.
+  - **Saving from the Composer:** stores whatever the Composer holds; a fresh Composer starts at Active.
+  - **Changing it later:** only from the "Encounter status" list among the Encounter's detail fields in the Composer, or in the Encounter's record when you open it in Entities.
+- **What reads it:**
+  - The Timeline and the Encounter lists show it as that chip.
+  - The wiki infobox shows it, and players can see it in the player view.
+  - The Composer treats a status other than Active as an unsaved change, for its "replace the unsaved Encounter?" warning.
+  - **Nothing else uses it.** A Resolved Encounter still appears under "Encounters at this step", in the Advisor's Story Options and in the Timeline filter. Nothing sets it automatically: finishing a turn step or starting a new turn doesn't resolve its Encounters.
+
+**What I'd suggest, if you want them to do something:**
+1. **Make the status chip a small menu on the Timeline.** Tapping it changes the Encounter's status in place, with no need to open the record.
+2. **Simplify the list for Encounters.** Give Encounters a shorter set, for example Planned, Active, Complete, Abandoned, and keep the escalation ladder for faction Conflicts. Existing values would map across: Resolved → Complete, the rest → Active.
+3. **Let status mean something.** Complete or Abandoned Encounters would be dimmed on the Timeline and dropped from "Encounters at this step" and the Advisor's suggestions. Moving past a step could offer to complete its Active Encounters.
+4. **"now":** either keep it as a plain label without the chip styling, so it doesn't look clickable, or make it jump to the Navigator's Story card for that turn.
+
+Tell me which of these you want and I'll build them.
+
+### 16. Prompt (23:46)
+
+The hexes in hexcrawl show a + in the middle for selecting a location but should only be visible with the Encounter button is active. Also the dropdown arrow on the Encounter button does not appear to do anything, which if intended should then not have a dropdown arrow and just appear as a button.
+
+#### Response
+
+Passing. Updating the help text and docs that say to click a hex's centre to link a Location:
