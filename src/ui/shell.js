@@ -139,7 +139,7 @@ import { addTemplateSystem, addTemplateField, updateTemplateField, removeTemplat
 import { universalSearch } from '../domain/search.js';
 import { positionCardHtml, composerBodyHtml, navigatorBodyHtml } from './workspace/index.js';
 import { renderCopilot } from './copilotPanel.js';
-import { renderDrawer, formatBytes, helpToggle, partyMemberCard, isProtectedEntityTag, fiveLeaguesActiveWeaponSelectHtml } from './drawers/index.js';
+import { renderDrawer, formatBytes, helpToggle, partyMemberCard, isProtectedEntityTag, fiveLeaguesActiveWeaponSelectHtml, hexcrawlHeadExtra } from './drawers/index.js';
 import { listCombatTrackerEntries, addCombatTrackerEntity, removeCombatTrackerEntry, moveCombatTrackerEntry, clearCombatTracker, getCombatTrackerActiveEntryId, setCombatTrackerActiveEntry, addAllPartyMembersToCombatTracker } from '../domain/combatTracker.js';
 import { hasCharacterTag } from '../domain/statblocks.js';
 import {
@@ -13881,6 +13881,7 @@ function headExtraForDrawer(id) {
   const headEntity = entityForDrawer(store.get(), id);
   if (headEntity) return entityHeadControlsHtml(headEntity);
   if (id === 'battlemap') return mapMaximizeButtonHtml(id, false) + battlemapSpanControlsHtml();
+  if (id === 'hexcrawl') return hexcrawlHeadExtra(mapMaximizeButtonHtml(id, false));
   if (MAXIMIZABLE_MAPS.includes(id)) return mapMaximizeButtonHtml(id, false);
   // (Party's ＋ picker lives on the Party panel's own "Party" section header.)
   // Guide/Documents' top-of-drawer intro tips have no in-content header of

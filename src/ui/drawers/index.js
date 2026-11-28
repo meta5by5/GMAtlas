@@ -6974,39 +6974,42 @@ function hexDetailPanel(doc, mapId, ui) {
     </div>`;
 }
 
+// The Hexcrawl panel's header row, left of its ✕ (direct request,
+// 2026-11-27): ＋ New Map as an icon, the maximize toggle, then the help as an
+// ⓘ tooltip right beside ✕. shell.js's headExtraForDrawer passes the
+// maximize button in.
+const HEXCRAWL_HELP = "Pick a Geography or Location icon below, then click a hex to paint it — a Location icon fills the next open corner automatically and offers to link (or create) a Conflict entity for the encounter that happens there, since one place can see many encounters over time. River: click one border, then another, to draw a segment between them; it keeps going into the next hex, and clicking an existing river line prompts to remove it. Lake: click a hex to add one, or click again for a new shape — rivers can connect to it from any border; remove one from the Hex Detail panel. Road: works just like River, but connects to a hex's own linked Location instead of a lake or the ocean. Click a hex's center to link a Location entity — click it again to open that entity. Click anywhere else on a hex to see/edit its details below the map. Scroll to pan, wheel to zoom.";
+export function hexcrawlHeadExtra(maximizeHtml = '') {
+  return `<button type="button" class="icon-btn" data-hexcrawl-add title="New Map" aria-label="New Map">＋</button>${maximizeHtml}${helpTip(HEXCRAWL_HELP, { align: 'end' })}`;
+}
+
+// The panel reads: the header row (above), the row of open maps, then the
+// map itself, led by its tools (direct request, 2026-11-27). The active map's
+// tab is shown selected and carries its own ✎ rename and ✕ delete, so no
+// separate row names the active map.
 function hexcrawl(doc, ui = {}) {
-  const helpKey = 'hexcrawl-intro';
   const maps = listHexMaps(doc);
   const active = getActiveHexMap(doc);
+  const tabs = maps.map((m) => (active && active.id === m.id
+    ? `<span class="hexcrawl-tab is-active" role="group" aria-label="${esc(m.name)}, the map shown">
+        <button type="button" class="hexcrawl-tab-name" data-hexcrawl-select="${esc(m.id)}" aria-pressed="true">${esc(m.name)}</button>
+        <button type="button" class="icon-btn" data-hexcrawl-rename-open="${esc(m.id)}" title="Rename map" aria-label="Rename map">✎</button>
+        <button type="button" class="icon-btn" data-hexcrawl-remove="${esc(m.id)}" title="Delete this map" aria-label="Delete map">✕</button>
+      </span>`
+    : `<button type="button" class="hexcrawl-tab" data-hexcrawl-select="${esc(m.id)}" aria-pressed="false">${esc(m.name)}</button>`)).join('');
+  const head = maps.length ? `<div class="battlemap-tabs hexcrawl-tabs">${tabs}</div>` : '';
 
-  // Direct follow-up request: "remove the subtitle 'Hexcrawl' below the
-  // section header" — this panel's own h3 used to repeat the drawer
-  // chrome's own <h2 data-drawer-title> ("Hexcrawl"), reading as a
-  // pointless duplicate (unlike Battlemap's own equivalent title, which
-  // says something the drawer chrome doesn't: "Planetfall Grid
-  // Battlemap"). Keeps just the help toggle.
-  const head = `<div class="section-head-row"><span class="entity-chip-row">${helpToggle(helpKey)}</span></div>
-    ${helpBody(helpKey, "Pick a Geography or Location icon below, then click a hex to paint it — a Location icon fills the next open corner automatically and offers to link (or create) a Conflict entity for the encounter that happens there, since one place can see many encounters over time. River: click one border, then another, to draw a segment between them; it keeps going into the next hex, and clicking an existing river line prompts to remove it. Lake: click a hex to add one, or click again for a new shape — rivers can connect to it from any border; remove one from the Hex Detail panel. Road: works just like River, but connects to a hex's own linked Location instead of a lake or the ocean. Click a hex's center to link a Location entity — click it again to open that entity. Click anywhere else on a hex to see/edit its details below the map. Scroll to pan, wheel to zoom.", ui)}
-    <div class="battlemap-tabs">
-      ${maps.map((m) => `<button type="button" class="btn ghost sm ${active && active.id === m.id ? 'active' : ''}" data-hexcrawl-select="${esc(m.id)}">${esc(m.name)}</button>`).join('')}
-      <button type="button" class="chip sm" data-hexcrawl-add>＋ New Map</button>
-    </div>`;
-
-  if (!active) return `${head}<p class="ws-placeholder">No hex maps yet — create one to get started.</p>`;
+  if (!active) return `${head}<p class="ws-placeholder">No hex maps yet: ＋ in the header makes one.</p>`;
 
   const cam = ui.hexcrawlCamera || { scale: 1, x: 0, y: 0 };
   return `${head}
-    <div class="battlemap-toolbar">
-      <span class="hexcrawl-map-name">${esc(active.name)}</span>
-      <button type="button" class="icon-btn" data-hexcrawl-rename-open="${esc(active.id)}" title="Rename map">✎</button>
-      <button type="button" class="icon-btn" data-hexcrawl-remove="${esc(active.id)}" title="Delete this map" aria-label="Delete map">✕</button>
+    <div class="hexcrawl-palette">${hexcrawlPalette(ui, doc)}
       <span class="battlemap-camera-controls">
         <button type="button" class="icon-btn" data-hexcrawl-camera-zoom="out" title="Zoom out">－</button>
         <button type="button" class="icon-btn" data-hexcrawl-camera-zoom="in" title="Zoom in">＋</button>
         <button type="button" class="icon-btn" data-hexcrawl-camera-reset title="Reset view">⟲</button>
       </span>
     </div>
-    <div class="hexcrawl-palette">${hexcrawlPalette(ui, doc)}</div>
     <div class="hexcrawl-viewport ${ui.hexcrawlPlacingIcon ? 'placing' : ''}" data-hexcrawl-canvas="${esc(active.id)}">
       <div class="hexcrawl-world" style="transform:translate(${cam.x}px,${cam.y}px) scale(${cam.scale})">
         ${hexcrawlGrid(doc, active.id, ui)}

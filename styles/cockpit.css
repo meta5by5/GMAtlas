@@ -1346,6 +1346,7 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
   padding: var(--sp-2); background: var(--bg-raised); color: var(--text); border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm); box-shadow: var(--shadow); font-size: 0.8rem; line-height: 1.35; font-weight: normal; font-style: normal;
 }
+.help-tip-end:hover::after, .help-tip-end:focus::after { left: auto; right: 0; }
 .btn-col { display: flex; flex-direction: column; gap: var(--sp-2); }
 .file-btn { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .content-pack-checks { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-2); }
@@ -1433,6 +1434,13 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
 
 /* Planetfall Grid Battlemap (Phase 11, docs/adr/0023) */
 .battlemap-tabs { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; margin-bottom: var(--sp-2); }
+/* Hexcrawl's row of open maps (direct request, 2026-11-27): the active map's
+   tab is shown selected (accent fill) and holds its own ✎ and ✕. */
+.hexcrawl-tab { display: inline-flex; align-items: center; gap: 2px; padding: 2px var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: transparent; color: var(--text); font: inherit; font-size: .85rem; cursor: pointer; }
+.hexcrawl-tab:hover { border-color: var(--accent); }
+.hexcrawl-tab.is-active { background: var(--accent); border-color: var(--accent-strong); color: var(--bg); padding-right: 2px; cursor: default; }
+.hexcrawl-tab-name { background: none; border: 0; padding: 0 var(--sp-1); color: inherit; font: inherit; font-weight: 600; cursor: default; }
+.hexcrawl-tab.is-active .icon-btn { color: inherit; }
 .battlemap-toolbar { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; margin-bottom: var(--sp-2); }
 .battlemap-name-input { width: auto; flex: 1 1 12rem; min-width: 8rem; }
 /* Direct follow-up request: "Make the hexcrawl map title field readonly
@@ -1556,7 +1564,7 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
    scale apply relative to the viewport's own top-left corner. */
 /* Hexcrawl palette: one row of icon buttons (Geography, Locations,
    Encounter, Overlays); each menu drops down under its own button. */
-.hexcrawl-palette { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: nowrap; margin: var(--sp-2) 0; }
+.hexcrawl-palette { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; margin: var(--sp-2) 0; }
 .hexcrawl-menu-wrap { position: relative; }
 .hexcrawl-menu-btn {
   display: inline-flex; align-items: center; gap: 0.15rem;

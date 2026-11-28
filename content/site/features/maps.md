@@ -9,7 +9,7 @@ updated: 2026-11-24
 
 ## Hexcrawl
 
-**Hexcrawl** (⬡) is a hex map you paint as the party explores. Start with **＋ New Map**, then use the palette:
+**Hexcrawl** (⬡) is a hex map you paint as the party explores. Start with **＋** in the panel's header (beside ⓘ and ✕). Your maps sit in a row of tabs under the header; the one shown is highlighted and has its own ✎ to rename it and ✕ to delete it. Below that is the palette, with zoom at its end:
 
 - **Geography**: pick a terrain and click hexes to paint it. It stays picked until you choose another.
 - **Locations**: place a site icon in a hex's corners.
