@@ -243,6 +243,18 @@ export function firstLine(text) {
   return plain.replace(/^#+\s*/, '').replace(/\*\*/g, '').slice(0, 90);
 }
 
+/** A turn step's text split into its title and its details: "Recovery —
+ *  every character…" is {title: 'Recovery', details: 'Every character…'}.
+ *  A step with no " — " is all title (its first line) and no details. The
+ *  details keep their @[…] mentions. */
+export function stepTitleAndDetails(text) {
+  const plain = String(text || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const m = plain.match(/^(.{1,80}?)\s+[—–]\s+([\s\S]+)$/);
+  if (!m) return { title: firstLine(text), details: '' };
+  const details = m[2].trim();
+  return { title: firstLine(m[1]), details: details.charAt(0).toUpperCase() + details.slice(1) };
+}
+
 // --- the Timeline as the story ----------------------------------------------
 
 const TURN_SOURCE_SLOT = { Planetfall: 'colony', Starship: 'starship', Warband: 'warband' };

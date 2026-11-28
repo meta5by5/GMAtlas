@@ -5392,6 +5392,21 @@ function colony(doc, ui = {}) {
     const key = `step:${g.id}:${s.item.id}`;
     const target = g.record && s.ref && s.ref.kind === 'turn' && s.ref.stepId ? `step::${g.id}::${s.ref.stepId}` : '';
     const logged = !s.item.unlogged;
+    // A step not logged, with only Encounters played at it, shows each
+    // Encounter as the step itself (direct request, 2026-11-27): its name
+    // on top, then its status, the turn and the step under it.
+    if (!logged && s.encounters.length && s.encounters.every((e) => e.kind !== 'scene')) {
+      return s.encounters.map((e) => `<li class="timeline-node timeline-turn-step timeline-step-encounter"${drop(target)}>
+      <span class="timeline-dot" aria-hidden="true">▸</span>
+      ${editing ? `${handle('encounter', e.id)}${nameInput('encounter', e.id, e.label, 'Encounter')}<a href="#" class="icon-btn" data-open-entity="${esc(e.id)}" title="Open this encounter">↗</a>${moveSelect('encounter', e.id)}${del('encounter', e.id, 'Encounter')}`
+    : `<a href="#" class="timeline-label" data-open-entity="${esc(e.id)}" title="Open this encounter">${esc(String(e.label || '').replace(/^Turn \d+:\s*/, ''))}</a>`}
+      <div class="timeline-step-meta">
+        ${e.status ? `<span class="chip sm">${esc(e.status)}</span>` : ''}
+        <span class="timeline-label">${esc(g.turn != null ? `Turn ${g.turn}` : g.title)}:</span>
+        <span class="small"><b>${esc(src)}</b></span>
+      </div>
+    </li>`).join('');
+    }
     return `<li class="timeline-node timeline-turn-step${s.item.unlogged ? ' timeline-unlogged' : ''}"${drop(target)}>
       <span class="timeline-dot" aria-hidden="true">▸</span>
       ${s.encounters.length ? toggle(key) : ''}

@@ -3774,6 +3774,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .timeline-edit-name { flex: 1 1 10rem; min-width: 0; width: auto; text-align: left; color: var(--text); }
 .timeline-edit-num { width: 3.5rem; color: var(--text); }
 .timeline-drag { cursor: grab; }
+.timeline-step-meta { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); }
 .campaign-timeline { list-style: none; margin: 0; padding: 0 0 0 var(--sp-2); position: relative; }
 .campaign-timeline::before { content: ''; position: absolute; left: calc(var(--sp-2) + 0.75rem); top: 0.5rem; bottom: 0.5rem; width: 2px; background: var(--border); }
 .campaign-timeline .timeline-node { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); padding: var(--sp-2) 0 var(--sp-2) 2.25rem; }

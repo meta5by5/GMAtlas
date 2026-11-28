@@ -10,7 +10,7 @@ import { imageSrc, setBlobResolver } from './imageSrc.js';
 import { BUILD } from '../core/buildInfo.js';
 import { CONTEXT_QUESTIONS } from '../core/schema.js';
 import { continueStory, restartStory, applyStoryShift, rollOracle, addNote, setJournalDraft, submitJournalDraft, editNote, patchContext, editContextText, logRoll, generateNpc, deepenNpc, drawSuggestionLenses, suggestNextWithLens, drawSuggestedOracles, drawFactionActivityOracles, drawConsequenceOracles, updateSceneField, rollNpcSceneField, editNpcSceneField, rollLocationSensoryField, editLocationSensoryField, rollLocationFantasyField, editLocationFantasyField, rollWhereDetailField, addContextEntity, removeContextEntity } from '../domain/session.js';
-import { storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure, firstLine } from '../domain/storyStructure.js';
+import { storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure, stepTitleAndDetails } from '../domain/storyStructure.js';
 import { moveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber } from '../domain/timelineEdit.js';
 import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor, placeSceneActor, sceneActorCandidates } from '../domain/scenes.js';
 import { buildStoryOptions, gatherSceneContext, composeNarrativeDraft } from '../domain/copilot.js';
@@ -2657,13 +2657,17 @@ function onClick(ev) {
     storyEncounterSlot = storyNewEnc.dataset.storyNewEncounter || '';
     const ref = storyRefNow(d0, { slot: storyEncounterSlot });
     const cur = ref.kind === 'turn' ? getCurrentTurnStep(d0, ref.slot) : null;
-    const stepName = cur ? (firstLine(cur.step.text) || `${cur.group.label || 'Step'} ${cur.index + 1}`) : '';
-    const name = stepName ? `Turn ${ref.turn}: ${stepName}` : 'New Encounter';
+    // The step's title is the Encounter's name; which step it is and the
+    // step's details go into its overview (direct request, 2026-11-27).
+    const parts = cur ? stepTitleAndDetails(cur.step.text) : { title: '', details: '' };
+    const groupLabel = cur ? `${cur.group.label || 'Step'} ${cur.index + 1}/${(cur.group.steps || []).length || ref.total || ''}`.replace(/\/$/, '') : '';
+    const name = parts.title || (cur ? groupLabel : '') || 'New Encounter';
+    const overview = cur ? [`Turn ${ref.turn}: ${groupLabel}`, parts.details].filter(Boolean).join('\n\n') : '';
     const scene = (d0.scenes || []).at(-1);
     const sr = scene && scene.storyRef;
     const sameStep = !!sr && ref.kind === 'turn' && sr.kind === 'turn' && sr.slot === ref.slot && sr.stepId === ref.stepId && Number(sr.turn) === Number(ref.turn);
     let made = null;
-    store.update((d) => { const r = startStepEncounter(d, { name, sceneId: sameStep ? scene.id : null }); made = r.id; return r.campaign; });
+    store.update((d) => { const r = startStepEncounter(d, { name, overview, sceneId: sameStep ? scene.id : null }); made = r.id; return r.campaign; });
     storyEncounterSlot = '';
     if (!made || !getEntity(store.get(), made)) return toast('The Encounter could not be created');
     showComposerTab('who');

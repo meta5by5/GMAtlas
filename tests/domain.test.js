@@ -15936,6 +15936,14 @@ test('startStepEncounter: makes a named Encounter record at once, current in the
   const under = EN.startStepEncounter(c, { name: 'x', sceneId: 'sc1' });
   assert.equal(getEntity(under.campaign, under.id).sceneId, 'sc1');
   assert.equal(getEntity(under.campaign, under.id).sceneNumber, 1);
+  const withOverview = EN.startStepEncounter(c, { name: 'Recovery', overview: 'Turn 1: Pre-Battle Steps 1/6\n\nEvery character heals.' });
+  assert.equal(getEntity(withOverview.campaign, withOverview.id).overview, 'Turn 1: Pre-Battle Steps 1/6\n\nEvery character heals.');
+});
+
+test('story: stepTitleAndDetails splits a step into its title and its details', () => {
+  assert.deepEqual(SS.stepTitleAndDetails('Recovery — every character in Sick Bay heals (@[Core p.57|doc#59]).'),
+    { title: 'Recovery', details: 'Every character in Sick Bay heals (@[Core p.57|doc#59]).' });
+  assert.deepEqual(SS.stepTitleAndDetails('Upkeep'), { title: 'Upkeep', details: '' });
 });
 
 test('story: upcomingTurnSteps lists the steps after the current one, following branches', () => {
