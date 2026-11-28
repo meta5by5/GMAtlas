@@ -14,7 +14,7 @@ import { listTurnRecords } from './storyStructure.js';
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 
 const STEP_FIELDS = ['groupId', 'groupLabel', 'stepId', 'stepIndex', 'total'];
-const encounters = (c) => ((c.entities && c.entities.items) || []).filter((e) => e && e.type === 'conflict' && !e.campaignTurnId);
+const encounters = (c) => ((c.entities && c.entities.items) || []).filter((e) => e && e.type === 'conflict' && !e.campaignTurnId && !e.storyActId);
 const sceneById = (c, id) => (c.scenes || []).find((s) => s.id === id) || null;
 const journalById = (c, id) => (c.journal || []).find((j) => j.id === id) || null;
 const turnRecord = (c, id) => ((c.story && c.story.turns) || []).find((t) => t.id === id) || null;
@@ -184,9 +184,10 @@ export function deleteStoryItem(campaign, kind, id) {
     if (i < 0) return campaign;
     const into = i > 0 ? acts[i - 1].id : null;
     for (const x of stamped(next)) if (x.storyRef.kind === 'act' && x.storyRef.actId === id) x.storyRef = { ...x.storyRef, actId: into };
-    acts.splice(i, 1);
+    const gone = acts.splice(i, 1)[0];
     acts.forEach((a, k) => { a.number = k + 1; });
-    return next;
+    // The act's own record goes with it (linkStoryRecords).
+    return gone.entityId && (next.entities.items || []).some((e) => e.id === gone.entityId) ? removeEntity(next, gone.entityId) : next;
   }
   if (kind === 'turn') {
     const rec = turnRecord(next, id);
@@ -202,7 +203,7 @@ export function deleteStoryItem(campaign, kind, id) {
     }
     next.story.turns = next.story.turns.filter((t) => t.id !== id);
     // The turn's own record goes with it; its Encounters' links move with
-    // their stamps (linkTurnRecords).
+    // their stamps (linkStoryRecords).
     return rec.entityId && next.entities && (next.entities.items || []).some((e) => e.id === rec.entityId) ? removeEntity(next, rec.entityId) : next;
   }
   return campaign;

@@ -325,7 +325,7 @@ export function loadEncounterIntoComposer(campaign, id) {
 export function listEncounters(campaign) {
   // A Campaign Turn's own record (storyStructure.js) is the turn, not an
   // Encounter played in it.
-  return listEntities(campaign, ['conflict']).filter((e) => !e.campaignTurnId).sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+  return listEntities(campaign, ['conflict']).filter((e) => !e.campaignTurnId && !e.storyActId).sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
 }
 
 // --- AI prompt -------------------------------------------------------------

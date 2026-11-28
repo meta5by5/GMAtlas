@@ -134,78 +134,131 @@ export function startTurnRecord(campaign, slot, number, { at } = {}) {
   return next;
 }
 
-// --- a Campaign Turn's own record ---------------------------------------------
-// Each Campaign Turn is also an Encounter-type ('conflict') entity (direct
-// request, 2026-11-27), `campaignTurnId` naming its turn record and the
-// record's `entityId` naming it. The Encounters played in the turn link to
-// it (a 'part of' relationship), and its logged turn steps carry its id as
-// `turnEntityId`. It is the turn itself, not an Encounter played in it, so
-// listEncounters, the Timeline and the step lists leave it out.
+// --- each node's own record ----------------------------------------------------
+// Every node of the Timeline is also an Encounter-type ('conflict') entity
+// (direct requests, 2026-11-27), in every genre and both structures: each
+// Campaign Turn (`campaignTurnId` names its turn record), each Act
+// (`storyActId` its act) and the Opening (`storyActId: 'opening'`); the
+// node's `entityId` (the Opening's `story.openingEntityId`) names it. The
+// Encounters played in it link to it ('part of' / 'includes'), and its
+// scenes and logged turn steps carry its id as `storyEntityId`. It is the
+// node itself, not an Encounter played in it, so listEncounters, the
+// Timeline and the step lists leave it out. The first node is titled
+// "Adventure begins" (the Opening, or a workflow's first Campaign Turn);
+// its overview says which node it is ("Campaign Turn 1", "Act 2"). Name and
+// overview follow the node until the GM rewrites them (`storyAuto` keeps
+// what was last written automatically).
 
-/** True for a Campaign Turn's own entity. */
-export function isTurnEntity(e) {
-  return !!(e && e.type === 'conflict' && e.campaignTurnId);
+/** True for a Timeline node's own entity (a Campaign Turn, Act or the Opening). */
+export function isStoryEntity(e) {
+  return !!(e && e.type === 'conflict' && (e.campaignTurnId || e.storyActId));
 }
 
-// The first turn's record is titled "Adventure begins" (direct request,
-// 2026-11-27); every turn record's overview names its Campaign Turn. Both
-// follow the turn until the GM rewrites them by hand.
-const TURN_ENTITY_NAME = /^(?:(?:Starship |Warband |Colony )?Campaign Turn \d+|Adventure begins(?: \(Colony\))?)$/;
-const TURN_ENTITY_OVERVIEW = /^(?:Colony )?Campaign Turn \d+$/;
+// Names and overviews written before `storyAuto` existed (turn records only).
+const LEGACY_TURN_NAME = /^(?:(?:Starship |Warband |Colony )?Campaign Turn \d+|Adventure begins(?: \(Colony\))?)$/;
+const LEGACY_TURN_OVERVIEW = /^(?:Colony )?Campaign Turn \d+$/;
 const turnLabel = (rec) => `${rec.slot === 'colony' ? 'Colony ' : ''}Campaign Turn ${rec.number}`;
 const isFirstTurn = (c, rec) => { const recs = listTurnRecords(c, rec.slot); return !!recs.length && recs[0].id === rec.id; };
-const turnEntityName = (c, rec) => (isFirstTurn(c, rec) ? `Adventure begins${rec.slot === 'colony' ? ' (Colony)' : ''}` : turnLabel(rec));
-const turnEntityRef = (rec) => ({ kind: 'turn', slot: rec.slot, turnId: rec.id, turn: rec.number });
 
-/** Keeps each Campaign Turn record's entity and the links to it current:
- *  a record with no entity yet gets one (one deleted from Entities is not
- *  made again); its name (until renamed by hand) and storyRef follow the
- *  turn's number; every other Encounter stamped with a turn links to that
- *  turn's entity and to no other; every journal entry stamped with a turn
- *  carries `turnEntityId`. Returns `campaign` itself when nothing changes. */
-export function linkTurnRecords(campaign) {
-  const turns = (campaign && campaign.story && campaign.story.turns) || [];
-  if (!turns.length) return campaign;
+/** The nodes that get a record: turn records, acts, and the Opening when
+ *  anything is filed in Acts and Scenes. */
+function storyNodes(c) {
+  const out = [];
+  for (const t of (c.story && c.story.turns) || []) {
+    out.push({
+      holder: (d) => d.story.turns.find((x) => x.id === t.id), field: 'entityId',
+      name: isFirstTurn(c, t) ? `Adventure begins${t.slot === 'colony' ? ' (Colony)' : ''}` : turnLabel(t),
+      overview: turnLabel(t), tag: 'campaign-turn', legacy: true,
+      mark: { campaignTurnId: t.id }, ref: { kind: 'turn', slot: t.slot, turnId: t.id, turn: t.number },
+      has: (r) => r.kind === 'turn' && r.turnId === t.id,
+    });
+  }
+  const acts = (c.story && c.story.acts) || [];
+  const refs = [...(c.scenes || []), ...((c.entities && c.entities.items) || []), ...(c.journal || [])]
+    .filter((x) => x && !(x.campaignTurnId || x.storyActId)).map((x) => x.storyRef).filter(Boolean);
+  if (acts.length || refs.some((r) => r.kind === 'act')) {
+    out.push({
+      holder: (d) => d.story, field: 'openingEntityId',
+      name: 'Adventure begins', overview: `${STORY_OPENING.title} (in media res)`, tag: 'act',
+      mark: { storyActId: 'opening' }, ref: { kind: 'act', actId: null },
+      has: (r) => r.kind === 'act' && !r.actId,
+    });
+  }
+  for (const a of acts) {
+    out.push({
+      holder: (d) => d.story.acts.find((x) => x.id === a.id), field: 'entityId',
+      name: a.title || `Act ${a.number}`, overview: `Act ${a.number}`, tag: 'act',
+      mark: { storyActId: a.id }, ref: { kind: 'act', actId: a.id },
+      has: (r) => r.kind === 'act' && r.actId === a.id,
+    });
+  }
+  return out;
+}
+
+/** Whether a name or overview still follows its node: blank, or what was
+ *  last written automatically (or, for an old turn record, its old form). */
+function followsNode(e, field, legacy) {
+  const v = String(e[field] || '').trim();
+  if (!v) return true;
+  if (e.storyAuto && e.storyAuto[field] !== undefined) return v === e.storyAuto[field];
+  return !!legacy && (field === 'name' ? LEGACY_TURN_NAME : LEGACY_TURN_OVERVIEW).test(v);
+}
+
+/** Keeps every Timeline node's own record and the links to it current: a
+ *  node with no record yet gets one (one deleted from Entities is not made
+ *  again); its name and overview follow the node until rewritten by hand;
+ *  every other Encounter links to its node's record and no other; scenes
+ *  and journal entries carry `storyEntityId`. Returns `campaign` itself
+ *  when nothing changes. */
+export function linkStoryRecords(campaign) {
+  if (!campaign || !campaign.story) return campaign;
   let next = null;
   const draft = () => (next || (next = clone(campaign)));
-  for (const t of turns) {
-    if (t.entityId) continue;
+  const cur = () => next || campaign;
+  for (const n of storyNodes(campaign)) {
+    const h = n.holder(cur());
+    if (!h || h[n.field]) continue;
     const c = draft();
     const keepActive = c.entities && c.entities.activeId;
-    const rec = c.story.turns.find((x) => x.id === t.id);
-    const made = createEntity(c, { type: 'conflict', name: turnEntityName(c, rec) });
+    const made = createEntity(c, { type: 'conflict', name: n.name });
     next = made.campaign;
     const e = getEntity(next, made.id);
-    e.campaignTurnId = rec.id;
-    e.storyRef = turnEntityRef(rec);
-    e.tags = [...new Set([...(e.tags || []), 'campaign-turn'])];
+    Object.assign(e, n.mark, { storyRef: { ...n.ref }, overview: n.overview, storyAuto: { name: n.name, overview: n.overview } });
+    e.tags = [...new Set([...(e.tags || []), n.tag])];
     next.entities.activeId = keepActive === undefined ? null : keepActive;
-    next.story.turns.find((x) => x.id === rec.id).entityId = made.id;
+    n.holder(next)[n.field] = made.id;
   }
-  const cur = () => next || campaign;
-  const byTurn = new Map();
-  for (const t of cur().story.turns) if (t.entityId && getEntity(cur(), t.entityId)) byTurn.set(t.id, t);
-  const turnEntityIds = new Set([...byTurn.values()].map((t) => t.entityId));
-  for (const t of byTurn.values()) {
-    const e = getEntity(cur(), t.entityId);
-    const ref = turnEntityRef(t);
-    const name = turnEntityName(cur(), t);
-    const rename = TURN_ENTITY_NAME.test(String(e.name || '')) && e.name !== name;
-    const ov = String(e.overview || '').trim();
-    const reword = (!ov || TURN_ENTITY_OVERVIEW.test(ov)) && ov !== turnLabel(t);
-    if (!rename && !reword && JSON.stringify(e.storyRef) === JSON.stringify(ref) && e.campaignTurnId === t.id) continue;
-    const d = getEntity(draft(), t.entityId);
-    d.storyRef = ref; d.campaignTurnId = t.id;
-    if (rename) d.name = name;
-    if (reword) d.overview = turnLabel(t);
+  const live = [];
+  for (const n of storyNodes(cur())) {
+    const h = n.holder(cur());
+    const e = h && h[n.field] ? getEntity(cur(), h[n.field]) : null;
+    if (!e) continue;
+    live.push({ ...n, id: e.id });
+    const followName = followsNode(e, 'name', n.legacy);
+    const followOverview = followsNode(e, 'overview', n.legacy);
+    const rename = followName && e.name !== n.name;
+    const reword = followOverview && String(e.overview || '').trim() !== n.overview;
+    const auto = {
+      name: followName ? n.name : (e.storyAuto && e.storyAuto.name) || '',
+      overview: followOverview ? n.overview : (e.storyAuto && e.storyAuto.overview) || '',
+    };
+    const marked = Object.entries(n.mark).every(([k, v]) => e[k] === v);
+    const autoSame = JSON.stringify(e.storyAuto || null) === JSON.stringify(auto);
+    if (!rename && !reword && marked && autoSame && JSON.stringify(e.storyRef) === JSON.stringify(n.ref)) continue;
+    const d = getEntity(draft(), e.id);
+    Object.assign(d, n.mark);
+    d.storyRef = { ...n.ref };
+    if (rename) d.name = n.name;
+    if (reword) d.overview = n.overview;
+    d.storyAuto = auto;
   }
-  const items = () => (cur().entities && cur().entities.items) || [];
-  for (const e0 of items()) {
-    if (e0.type !== 'conflict' || turnEntityIds.has(e0.id)) continue;
-    const r = e0.storyRef;
-    const want = r && r.kind === 'turn' && r.turnId && byTurn.has(r.turnId) ? byTurn.get(r.turnId).entityId : '';
-    const has = (e0.relationships || []).filter((x) => turnEntityIds.has(x.to)).map((x) => x.to);
-    if ((want ? has.length === 1 && has[0] === want : !has.length)) continue;
+  const nodeIds = new Set(live.map((n) => n.id));
+  const wantFor = (r) => { if (!r) return ''; const n = live.find((x) => x.has(r)); return n ? n.id : ''; };
+  for (const e0 of (cur().entities && cur().entities.items) || []) {
+    if (e0.type !== 'conflict' || nodeIds.has(e0.id) || isStoryEntity(e0)) continue;
+    const want = wantFor(e0.storyRef);
+    const has = (e0.relationships || []).filter((x) => nodeIds.has(x.to)).map((x) => x.to);
+    if (want ? has.length === 1 && has[0] === want : !has.length) continue;
     const c = draft();
     const e = getEntity(c, e0.id);
     for (const old of has) {
@@ -220,12 +273,15 @@ export function linkTurnRecords(campaign) {
       if (!(t.relationships || []).some((x) => x.to === e.id)) (t.relationships = t.relationships || []).push({ to: e.id, label: 'includes', type: 'linked', strength: 0 });
     }
   }
-  for (const j0 of cur().journal || []) {
-    const r = j0 && j0.storyRef;
-    const want = r && r.kind === 'turn' && r.turnId && byTurn.has(r.turnId) ? byTurn.get(r.turnId).entityId : '';
-    if ((j0.turnEntityId || '') === want) continue;
-    const j = draft().journal.find((x) => x.id === j0.id);
-    if (want) j.turnEntityId = want; else delete j.turnEntityId;
+  for (const list of ['scenes', 'journal']) {
+    for (const x0 of cur()[list] || []) {
+      if (!x0) continue;
+      const want = wantFor(x0.storyRef);
+      if ((x0.storyEntityId || '') === want && !('turnEntityId' in x0)) continue;
+      const x = draft()[list].find((y) => y.id === x0.id);
+      delete x.turnEntityId; // its earlier name, on dev only (2026-11-27)
+      if (want) x.storyEntityId = want; else delete x.storyEntityId;
+    }
   }
   return next || campaign;
 }
@@ -278,7 +334,7 @@ export function stampNewStoryItems(before, after, ref, { at } = {}) {
   const oldScenes = prior.sceneIds; const oldEntities = prior.entityIds; const oldJournal = prior.journalIds;
   const changedTurns = TURN_WORKFLOWS.filter((w) => prior.turnNumbers && prior.turnNumbers[w.slot] !== campaignTurnFor(after, w.slot));
   const newScenes = ref ? (after.scenes || []).filter((s) => s && !oldScenes.has(s.id) && !s.storyRef) : [];
-  const newEnc = ref ? ((after.entities && after.entities.items) || []).filter((e) => e && e.type === 'conflict' && !e.campaignTurnId && !oldEntities.has(e.id) && !e.storyRef) : [];
+  const newEnc = ref ? ((after.entities && after.entities.items) || []).filter((e) => e && e.type === 'conflict' && !e.campaignTurnId && !e.storyActId && !oldEntities.has(e.id) && !e.storyRef) : [];
   const newSteps = ref ? (after.journal || []).filter((j) => j && !oldJournal.has(j.id) && j.timeline === 'turn-step' && !j.storyRef) : [];
   if (!changedTurns.length && !newScenes.length && !newEnc.length && !newSteps.length) return after;
   const next = clone(after);
@@ -311,7 +367,7 @@ export function stampNewStoryItems(before, after, ref, { at } = {}) {
 export function encountersAtStep(campaign, { slot, turn, stepId, turnId }) {
   const n = Math.max(1, Number(turn) || 1);
   return ((campaign && campaign.entities && campaign.entities.items) || []).filter((e) => {
-    const r = e.type === 'conflict' && !e.campaignTurnId && e.storyRef;
+    const r = e.type === 'conflict' && !e.campaignTurnId && !e.storyActId && e.storyRef;
     if (!r || r.kind !== 'turn' || r.slot !== slot || r.stepId !== stepId) return false;
     if (turnId && r.turnId) return r.turnId === turnId;
     return Math.max(1, Number(r.turn) || 1) === n;
@@ -426,7 +482,7 @@ function turnsTimeline(campaign, items, refOf, slot) {
     nodes.push(g);
     return g;
   };
-  // entityId: the turn's own record (linkTurnRecords), when it still exists.
+  // entityId: the turn's own record (linkStoryRecords), when it still exists.
   for (const r of records) makeNode(r.id, r.number, r.startedAt, true, r.entityId && getEntity(campaign, r.entityId) ? r.entityId : '');
   for (const c of legacyChanges) makeNode(`legacy:${c.it.id}`, Math.max(1, c.turn), c.it.at, false);
   const byStart = () => nodes.slice().sort((x, y) => String(x.startedAt).localeCompare(String(y.startedAt)));
