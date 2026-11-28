@@ -5341,8 +5341,10 @@ function colony(doc, ui = {}) {
       <span class="timeline-dot" aria-hidden="true">◆</span>
       ${editing ? `${handle('encounter', e.id)}${nameInput('encounter', e.id, e.label, 'Encounter')}<a href="#" class="icon-btn" data-open-entity="${esc(e.id)}" title="Open this encounter">↗</a>${moveSelect('encounter', e.id)}${del('encounter', e.id, 'Encounter')}`
     : `<a href="#" class="timeline-label" data-open-entity="${esc(e.id)}" title="Open this encounter">${esc(e.label)}</a>`}
-      ${e.status ? `<span class="chip sm">${esc(e.status)}</span>` : ''}
-      ${branch ? '' : `<span class="dim small">${esc(day(e.at))}</span>`}
+      ${branch ? (e.status ? `<span class="chip sm">${esc(e.status)}</span>` : '')
+    // An Encounter played straight in an act: its name on top, its status
+    // and date under it, as a turn step's Encounter shows.
+    : `<div class="timeline-step-meta">${e.status ? `<span class="chip sm">${esc(e.status)}</span>` : ''}<span class="dim small">${esc(day(e.at))}</span></div>`}
     </li>`;
   const node = (it) => {
     if (it.kind === 'scene') {
@@ -5441,9 +5443,15 @@ function colony(doc, ui = {}) {
     if (g.kind === 'turn') return turnNode(g);
     const guide = g.kind === 'opening' ? STORY_OPENING : actGuidance(g.act);
     const key = `act:${g.act ? g.act.id : 'opening'}`;
+    // The Opening and each act are their own records too (direct request,
+    // 2026-11-27: the Timeline changes apply to Acts and Scenes as well).
+    const recId = g.act ? g.act.entityId : doc.story && doc.story.openingEntityId;
+    const rec = recId && getEntity(doc, recId) ? recId : '';
+    const open = rec ? `<a href="#" class="icon-btn" data-open-entity="${esc(rec)}" title="Open this ${g.act ? 'act' : 'Opening'}'s record">↗</a>` : '';
+    const headLabel = esc(g.kind === 'opening' ? `${STORY_OPENING.title} (in media res)` : g.title);
     const head = editing && g.act
-      ? `${toggle(key)} ❖ Act ${esc(String(g.act.number))}: ${nameInput('act', g.act.id, g.act.title, 'act')}${del('act', g.act.id, 'act')}`
-      : `${toggle(key)} ${g.kind === 'opening' ? '✦' : '❖'} ${esc(g.kind === 'opening' ? `${STORY_OPENING.title} (in media res)` : g.title)}`;
+      ? `${toggle(key)} ❖ Act ${esc(String(g.act.number))}: ${nameInput('act', g.act.id, g.act.title, 'act')}${open}${del('act', g.act.id, 'act')}`
+      : `${toggle(key)} ${g.kind === 'opening' ? '✦' : '❖'} ${rec ? `<a href="#" class="timeline-label" data-open-entity="${esc(rec)}" title="Open this ${g.act ? 'act' : 'Opening'}'s record">${headLabel}</a>` : headLabel}`;
     return `<li class="timeline-group"${drop(g.act ? `act::${g.act.id}` : 'opening')}><div class="timeline-group-head">${head}</div>
       ${kids(key, `${guide.purpose ? `<p class="dim small timeline-group-purpose">${esc(guide.purpose)}</p>` : ''}
       <ol class="campaign-timeline">${g.items.length ? g.items.map(node).join('') : '<li class="dim small">Nothing played in this act yet.</li>'}</ol>`)}</li>`;

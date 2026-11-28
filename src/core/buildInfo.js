@@ -12,9 +12,10 @@
 // display site now reads just `v${BUILD.version} — ${BUILD.label}`.
 
 export const BUILD = {
-  version: '0.129.0',
-  label: "The first Campaign Turn's record is titled Adventure begins",
+  version: '0.130.0',
+  label: 'Acts and the Opening are their own records too, in every genre',
   notes: [
+    "2026-11-27 Direct request (design/adr/story-structure.md). What Campaign Turns got now applies to Acts and Scenes, in every genre: the Opening and each Act are their own Encounter-type records in Entities (the Opening titled 'Adventure begins', an act its title; the overview says which node it is), opened from their Timeline heading. The Encounters played in them link to them, and their scenes (and logged turn steps) carry the record's id. An Encounter played straight in an act shows its name on top, status and date under it. Deleting an act on the Timeline deletes its record.",
     "2026-11-27 Direct request (design/adr/story-structure.md). The first Campaign Turn's own record is titled 'Adventure begins', and every turn record's overview says which Campaign Turn it is ('Campaign Turn 1'). Both follow the turn until rewritten by hand; existing records update on the next change.",
     "2026-11-27 Direct request (design/adr/story-structure.md). Each Campaign Turn is now also its own Encounter-type record in Entities ('Campaign Turn N'), opened from the turn's name on the Timeline. The Encounters played in the turn link to it (and move their link when moved to another turn), and its logged turn steps carry its id. It isn't listed as an Encounter played. Existing turns get theirs on the next change. The step row's footnote no longer repeats 'Turn N:'.",
     "2026-11-27 Direct request (design/adr/story-structure.md). ＋ New Encounter for this step names the Encounter for the step's title (the text before its ' — '), and puts the turn, the step (e.g. 'Turn 1: Pre-Battle Steps 1/6') and the step's details in its overview. On the Timeline, a step not logged whose only entries are Encounters shows each Encounter as the step: its name on top, then its status, the turn and the step under it.",

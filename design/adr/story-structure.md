@@ -60,20 +60,26 @@ latest step logged before it. Nothing is migrated. A step not logged
 whose only entries are Encounters is drawn as those Encounters: each one's
 name on top, then its status and the step under it.
 
-**A Campaign Turn is its own record.** Each turn record in
-`story.turns` also gets an Encounter-type (`conflict`) entity, named
-"Campaign Turn N" ("Colony Campaign Turn N" for Colony), the first turn's
-"Adventure begins", with "Campaign Turn N" as its overview, tagged
-`#campaign-turn`, with `campaignTurnId` naming the record and the record's
-`entityId` naming it (`linkTurnRecords`, run after every store update). The
-Encounters played in the turn link to it ('part of' / 'includes'), moving
-with their stamps, and its logged turn steps carry `turnEntityId`. It is
-the turn, not an Encounter played in it, so `listEncounters`, the step
-lists and the Timeline leave it out; the Timeline's turn name opens it.
-Its name and overview follow the turn until rewritten by hand; deleting the
-turn on the Timeline deletes it, and one deleted from Entities is not made
-again. All three fields are additive; records from before get their
-entity on the next update.
+**Every Timeline node is its own record**, in every genre and both
+structures. Each Campaign Turn record, each Act and the Opening also gets an
+Encounter-type (`conflict`) entity (`linkStoryRecords`, run after every
+store update): `campaignTurnId` or `storyActId` (`'opening'` for the
+Opening) names its node, and the node's `entityId` (the Opening's
+`story.openingEntityId`) names it. The first node is titled "Adventure
+begins" (the Opening, or a workflow's first Campaign Turn; "(Colony)" for
+Colony's); later turns are "Campaign Turn N", an act takes its title. The
+overview says which node it is ("Campaign Turn 1", "Act 2", "Opening (in
+media res)"). Name and overview follow the node until rewritten by hand
+(`storyAuto` keeps what was last written automatically). Tagged
+`#campaign-turn` or `#act`. The Encounters played in the node link to it
+('part of' / 'includes'), moving with their stamps; its scenes and logged
+turn steps carry `storyEntityId`. It is the node, not an Encounter played in
+it, so `listEncounters`, the step lists and the Timeline leave it out; the
+Timeline's turn name, act or Opening heading opens it. Deleting the turn or
+act on the Timeline deletes it, and one deleted from Entities is not made
+again. Every field is additive; nodes from before get their record on the
+next update. An Encounter played straight in an act shows its name on top,
+its status and date under it, as a step's Encounter does.
 
 `campaign.story = { acts: [] }` is new and additive; a document without it
 reads as no acts yet. Old exports stay importable.
