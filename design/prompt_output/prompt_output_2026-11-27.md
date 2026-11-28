@@ -148,4 +148,21 @@ Make the title 'Adventure begins' and move the 'Camapign turn #' into the overvi
 
 #### Response
 
-Passing. Docs, build info, commit, merge, deploy.
+The first Campaign Turn's record is now titled "Adventure begins", and its overview reads "Campaign Turn 1". It's live on dev as v0.137.0, committed on main and merged into server; nothing is pushed.
+
+- **Later turns:** their records are still named "Campaign Turn 2", "Campaign Turn 3" and so on. Each one's overview also says which turn it is, so every turn record has its number there.
+- **Colony:** when Planetfall runs alongside Five Parsecs, the Colony's first record is "Adventure begins (Colony)", so the two first turns don't share a name.
+- **Your own edits are kept:** if you change the record's name or overview yourself, it's left alone. Until then both follow the turn; renumbering it updates the overview.
+- **Existing campaigns:** a record already named "Campaign Turn 1" becomes "Adventure begins" the next time you change anything in the campaign.
+
+On the Timeline, the turn's own row still says "Campaign Turn 1"; clicking it opens the "Adventure begins" record. If you'd rather the row show the record's title instead, that's a small change.
+
+All tests pass on main and server, and the simulated-browser checks pass. Not yet tried on a real device.
+
+### 8. Prompt (22:02)
+
+The timeline changes applies to all genr÷ and acts-scene as well as campaign turn.
+
+#### Response
+
+Doing the doc edits with the edit tool instead.
