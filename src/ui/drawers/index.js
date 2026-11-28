@@ -6754,12 +6754,13 @@ function hexcrawlPalette(ui, doc) {
   return `
     ${hexcrawlMenuButton(ui, { kind: 'geography', icon: '🗺️', label: 'Geography', title: 'Pick a terrain, then click a hex to paint it.', items: HEXCRAWL_GEOGRAPHY_ICONS, armedKey: geoKey })}
     ${hexcrawlMenuButton(ui, { kind: 'threat', icon: '📍', label: 'Locations', title: 'Pick a Location, then click a hex — it fills the next open corner, clockwise from top-right. With a Location armed, clicking a filled corner prompts to remove it.', items: HEXCRAWL_THREAT_ICONS, armedKey: threatKey })}
-    <button type="button" class="hexcrawl-menu-btn ${quickEncounterArmed ? 'active' : ''}" data-hexcrawl-arm-quick-encounter aria-pressed="${quickEncounterArmed}" aria-label="Encounter" title="Encounter${quickEncounterArmed ? ' — armed (click again to stop)' : ''}. Adds an encounter of unknown type to the next open corner of the hex you click; set its actual type later from the Encounter entity it links to.">⚔️<span class="hexcrawl-menu-caret">＋</span></button>
+    <button type="button" class="hexcrawl-menu-btn ${quickEncounterArmed ? 'active' : ''}" data-hexcrawl-arm-quick-encounter aria-pressed="${quickEncounterArmed}" aria-label="Encounter" title="Encounter${quickEncounterArmed ? ' — armed (click again to stop)' : ''}. Adds an encounter of unknown type to the next open corner of the hex you click; set its actual type later from the Encounter entity it links to.">⚔️</button>
     ${turfItems.length ? hexcrawlMenuButton(ui, { kind: 'turf', icon: '🚩', label: 'Turf', title: 'Pick a faction, then click hexes to paint its turf; Clear turf removes it. A hex with a Location also shows who holds that place, from Factions.', items: turfItems, armedKey: turfKey }) : ''}
     ${hexcrawlMenuButton(ui, { kind: 'overlay', icon: '〰️', label: 'Overlays', title: 'River: click one border, then another, to draw a segment; clicking a line prompts to remove it. Lake: click a hex to add one (remove it from Hex Detail). Road: like River, but connects to a hex\'s own Location.', items: HEXCRAWL_OVERLAY_ITEMS, armedKey: overlayKey })}`;
 }
 
 function hexcrawlGrid(doc, mapId, ui) {
+  const encounterArmed = !!(ui.hexcrawlPlacingIcon && ui.hexcrawlPlacingIcon.layer === 'threat' && ui.hexcrawlPlacingIcon.key === 'unknown');
   // Direct bug report (bisected to Firefox for Android specifically —
   // same code/data renders fine in Chrome) — shell.js's own hexcrawlRange
   // module-level default doc comment has the full story on why this
@@ -6789,7 +6790,10 @@ function hexcrawlGrid(doc, mapId, ui) {
               : locTypeIcon ? `<span class="hex-center-type-icon" title="${esc(locTypeIcon.label)}">${locTypeIcon.glyph}</span>`
               : `<span class="hex-center-fallback">${esc((loc.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>`}
           </button>`
-        : `<button type="button" class="hex-center hex-center-empty" data-hex-center="${esc(mapId)}::${q}::${r}" title="Link a Location">＋</button>`;
+        // The empty center's ＋ shows only while ⚔️ Encounter is armed (direct
+        // request, 2026-11-27); otherwise the hex has no center control, and
+        // Hex Detail's ＋ Link Location links one.
+        : encounterArmed ? `<button type="button" class="hex-center hex-center-empty" data-hex-center="${esc(mapId)}::${q}::${r}" title="Link a Location">＋</button>` : '';
       // .hex-vertex buttons are DOM siblings of .hex-cell (see the CSS
       // comment) — positioned in .hexcrawl-world's own coordinate space,
       // same as the cell itself, so their left/top is the hex's world
@@ -6978,7 +6982,7 @@ function hexDetailPanel(doc, mapId, ui) {
 // 2026-11-27): ＋ New Map as an icon, the maximize toggle, then the help as an
 // ⓘ tooltip right beside ✕. shell.js's headExtraForDrawer passes the
 // maximize button in.
-const HEXCRAWL_HELP = "Pick a Geography or Location icon below, then click a hex to paint it — a Location icon fills the next open corner automatically and offers to link (or create) a Conflict entity for the encounter that happens there, since one place can see many encounters over time. River: click one border, then another, to draw a segment between them; it keeps going into the next hex, and clicking an existing river line prompts to remove it. Lake: click a hex to add one, or click again for a new shape — rivers can connect to it from any border; remove one from the Hex Detail panel. Road: works just like River, but connects to a hex's own linked Location instead of a lake or the ocean. Click a hex's center to link a Location entity — click it again to open that entity. Click anywhere else on a hex to see/edit its details below the map. Scroll to pan, wheel to zoom.";
+const HEXCRAWL_HELP = "Pick a Geography or Location icon below, then click a hex to paint it — a Location icon fills the next open corner automatically and offers to link (or create) a Conflict entity for the encounter that happens there, since one place can see many encounters over time. River: click one border, then another, to draw a segment between them; it keeps going into the next hex, and clicking an existing river line prompts to remove it. Lake: click a hex to add one, or click again for a new shape — rivers can connect to it from any border; remove one from the Hex Detail panel. Road: works just like River, but connects to a hex's own linked Location instead of a lake or the ocean. Link a Location entity to a hex from its Hex Detail (＋ Link Location), or, with ⚔️ Encounter armed, from the ＋ at its center; click a linked hex's center icon to open that entity. Click anywhere else on a hex to see/edit its details below the map. Scroll to pan, wheel to zoom.";
 export function hexcrawlHeadExtra(maximizeHtml = '') {
   return `<button type="button" class="icon-btn" data-hexcrawl-add title="New Map" aria-label="New Map">＋</button>${maximizeHtml}${helpTip(HEXCRAWL_HELP, { align: 'end' })}`;
 }

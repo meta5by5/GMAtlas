@@ -12,9 +12,10 @@
 // display site now reads just `v${BUILD.version} — ${BUILD.label}`.
 
 export const BUILD = {
-  version: '0.135.0',
-  label: 'Hexcrawl: header row, map tabs, then the map',
+  version: '0.136.0',
+  label: "Hexcrawl's center ＋ shows only while Encounter is armed",
   notes: [
+    "2026-11-27 Direct request. An empty hex's center ＋ (link a Location) is drawn only while ⚔️ Encounter is armed, shown plainly on a gray disc; otherwise a Location is linked from Hex Detail's ＋ Link Location. The ⚔️ Encounter button loses its dropdown-looking caret: it is a plain on/off button.",
     "2026-11-27 Direct request. The Hexcrawl panel now reads header row, row of open maps, then the map: ＋ New Map is an icon in the header, with the help as an ⓘ tooltip right beside ✕; the active map's tab is shown selected and carries its own ✎ rename and ✕ delete; the row that named the active map is gone, and zoom joins the palette row that leads the map.",
     "2026-11-27 Direct request. The Timeline's 'Anyone, anywhere' filter listed every NPC, Location, Faction and Conflict; it now lists only the entities the listed Timeline involves (in its scenes, Encounters and steps, its Encounters, and entities related to those Encounters), any type, following the kind chips, so each choice shows something (timelineEntityIds). Timeline node records (Adventure begins, acts, turns) aren't offered.",
     "2026-11-27 Direct requests. (1) Help text that sat on the page as dim paragraphs (the Timeline's 'Told in Campaign Turns…', the Story card, Advisor, Factions, Settings, Party and more, 47 places) is now an ⓘ tooltip icon, shown on hover or tap (src/ui/helpTip.js). The Timeline's sit at the end of its filter row. Empty states and anything with a button or link stay on the page. (2) Editing an entity's name, the field is 80% of the panel's width so the whole name shows. (3) A Location's icon on a hexcrawl hex sits on an opaque 10% gray disc so it stands out from the terrain image.",

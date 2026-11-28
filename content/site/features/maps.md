@@ -17,7 +17,7 @@ updated: 2026-11-24
 - **Overlays**: rivers and roads (click one border, then another) and lakes.
 - **Turf**: paint hexes with a faction's territory. A hex whose Location a faction holds shows that faction too.
 
-Click a hex's centre to link a Location from Entities, and click elsewhere on a hex to open **Hex Detail**, with its terrain, Location, encounters, turf and notes. Drag to pan; zoom with the buttons. On a phone, drag with one finger to move the map and pinch with two to zoom; tapping a hex scrolls its Hex Detail into view below the map.
+Click a hex to open **Hex Detail**, with its terrain, Location, encounters, turf and notes; **＋ Link Location** there links a Location from Entities. While **Encounter** is on, empty hexes also show a **＋** at their centre that does the same. A linked hex's centre icon opens its Location. Drag to pan; zoom with the buttons. On a phone, drag with one finger to move the map and pinch with two to zoom; tapping a hex scrolls its Hex Detail into view below the map.
 
 ## Dungeon Crawl
 
