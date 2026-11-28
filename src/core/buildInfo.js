@@ -12,9 +12,10 @@
 // display site now reads just `v${BUILD.version} — ${BUILD.label}`.
 
 export const BUILD = {
-  version: '0.132.0',
-  label: 'A new scene that reads like the last one asks for its own summary',
+  version: '0.133.0',
+  label: 'Help text moves into ⓘ tooltips; wider name field; gray hex icon discs',
   notes: [
+    "2026-11-27 Direct requests. (1) Help text that sat on the page as dim paragraphs (the Timeline's 'Told in Campaign Turns…', the Story card, Advisor, Factions, Settings, Party and more, 47 places) is now an ⓘ tooltip icon, shown on hover or tap (src/ui/helpTip.js). The Timeline's sit at the end of its filter row. Empty states and anything with a button or link stay on the page. (2) Editing an entity's name, the field is 80% of the panel's width so the whole name shows. (3) A Location's icon on a hexcrawl hex sits on an opaque 10% gray disc so it stands out from the terrain image.",
     "2026-11-27 Direct request (design/adr/story-structure.md). ▶ New scene checks the new scene's summary against the scene before it; when they read the same (ignoring case and spacing), the inline prompt opens prefilled, asking what is different about this scene. The same summary again is asked again; a different one is saved.",
     "2026-11-27 Direct request (design/adr/story-structure.md). ▶ New scene titled every scene 'Discovery at the current location', so each click looked the same; a scene is now titled from what was rolled for it (e.g. 'Bargain amid ruin at the keep hall', or WHERE's place when set). On the Timeline, scenes played at a step not logged merge into the step the way Encounters do: the scene's name on top, its date and the step under it, its Encounters under the scene.",
     "2026-11-27 Direct request (design/adr/story-structure.md). What Campaign Turns got now applies to Acts and Scenes, in every genre: the Opening and each Act are their own Encounter-type records in Entities (the Opening titled 'Adventure begins', an act its title; the overview says which node it is), opened from their Timeline heading. The Encounters played in them link to them, and their scenes (and logged turn steps) carry the record's id. An Encounter played straight in an act shows its name on top, status and date under it. Deleting an act on the Timeline deletes its record.",

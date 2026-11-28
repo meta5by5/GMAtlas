@@ -11,6 +11,7 @@
 //
 // Pure render: every control is a data-* attribute handled by shell.js.
 
+import { helpTip } from '../helpTip.js';
 import { listEntities, getEntity, entityTypeLabel } from '../../domain/entities.js';
 import {
   factionProfile, standing, standingBreakdown, stanceLabel, factionObjectives, currentFactionTurn,
@@ -178,7 +179,7 @@ function knowledgeForm(doc, { aboutId = '', knowerId = '' } = {}) {
 
 function knowledgeTabHtml(doc) {
   const list = factionsState(doc).knowledge;
-  return `<p class="dim small">Who knows what. Each record is a fact, rumor, belief, suspicion or deception, about someone, known by factions, the party or a character. Players see only what is public or player-known, or what the party or a character knows (never anything hidden). A successful Investigate or Observe teaches the mover the oldest thing about its target it didn’t know; a successful Expose makes what it knows public.</p>
+  return `${helpTip(`Who knows what. Each record is a fact, rumor, belief, suspicion or deception, about someone, known by factions, the party or a character. Players see only what is public or player-known, or what the party or a character knows (never anything hidden). A successful Investigate or Observe teaches the mover the oldest thing about its target it didn’t know; a successful Expose makes what it knows public.`)}
     ${knowledgeForm(doc)}
     <div class="fx-know-list">${list.slice().reverse().map((k) => knowledgeRow(doc, k)).join('') || '<p class="dim small">Nothing recorded yet.</p>'}</div>`;
 }
@@ -205,11 +206,11 @@ function analyticsHtml(doc) {
     </div>
     <h4>Pacing, last ${a.pacing.length} turns</h4>
     <div class="fx-pace" role="img" aria-label="Moves per faction turn; the darker part of each bar is loud moves">${bars}</div>
-    <p class="dim small">Bar: moves that turn. Darker part: loud moves. Undone moves don’t count.</p>
+    ${helpTip(`Bar: moves that turn. Darker part: loud moves. Undone moves don’t count.`)}
     <h4>Wins and losses</h4>
     <div class="fx-table-wrap"><table class="fx-table"><thead><tr><th scope="col">Faction</th><th scope="col">Moves</th><th scope="col">Wins</th><th scope="col">Losses</th><th scope="col">Stalemates</th><th scope="col">Win rate</th><th scope="col">Favorite moves</th><th scope="col">Head to head (won–lost)</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
-    <p class="dim small">A win is a success of any kind (decisive, with cost, partial); a loss is a setback, failure or reversal. Head to head counts moves aimed at another faction.</p>
+    ${helpTip(`A win is a success of any kind (decisive, with cost, partial); a loss is a setback, failure or reversal. Head to head counts moves aimed at another faction.`)}
   </div>`;
 }
 
@@ -331,7 +332,7 @@ function turnPreviewHtml(doc, ui) {
   return `<div class="fx-run">
     <div class="fx-run-top"><b>${run.reaction ? `A reaction, within Faction Turn ${esc(String(run.turn))}` : `Faction Turn ${esc(String(run.turn))}`}</b>
       <span class="dim small">${esc(lab(FACTION_MODES, run.mode))} · ${esc(lab(FACTION_PRESSURES, run.pressure))} · ${esc(lab(RESOLUTION_STYLES, run.style))} · ${run.actions.length} action${run.actions.length === 1 ? '' : 's'}${run.budget.loud !== null ? ` · loud moves ${run.budget.loudUsed}/${run.budget.loud}` : ''}${run.rerollOf ? ' · rerolled' : ''}</span></div>
-    <p class="dim small">Nothing has changed yet. Untick anything you don't want, set or override a band, then commit. Routine and brief moves apply when you commit; high-impact and critical moves wait in the Review Queue for their own decision. Everything applied is recorded in History and can be undone.</p>
+    ${helpTip(`Nothing has changed yet. Untick anything you don't want, set or override a band, then commit. Routine and brief moves apply when you commit; high-impact and critical moves wait in the Review Queue for their own decision. Everything applied is recorded in History and can be undone.`)}
     ${run.reaction ? '<p class="dim small">The party just did something that touched these factions, and they respond at once. Committing doesn’t move the faction clock on.</p>' : ''}
     ${run.actions.length > LARGE_RUN_ACTIONS ? `<p class="dim small">A large turn (${run.actions.length} moves) is always shown here first, even when every move is routine.</p>` : ''}
     ${run.actions.map((a) => runActionCard(doc, run, a, ui)).join('') || '<p class="dim small">No faction is moved to act this turn. Committing still moves the faction clock on.</p>'}
@@ -441,7 +442,7 @@ function reviewHtml(doc, ui) {
       ${routine || (briefs.briefs.length ? '' : '<p class="dim small">Nothing was applied without asking.</p>')}`;
   }
   return `${head}
-    <p class="dim small">Only <b>Accept</b> changes your campaign. Shortcuts with a card focused: A accept, M modify, R reject, D defer.</p>
+    ${helpTip(`Only <b>Accept</b> changes your campaign. Shortcuts with a card focused: A accept, M modify, R reject, D defer.`)}
     ${items.map((i) => decisionCard(doc, i, ui)).join('') || '<p class="dim small">Nothing needs a decision.</p>'}
     ${bulk > 1 ? `<div class="action-bar"><button type="button" class="btn ghost sm" data-fx-rv-accept-all title="Accept every item except critical ones and ones changed since proposed">Accept all ${bulk} (not critical)</button></div>` : ''}
     ${later.length ? `<details class="fx-rv-later"><summary class="small">Deferred (${later.length})</summary>${later.map((i) => `<div class="small">${impactChip(i.impact)} ${esc(i.title)} <span class="dim">· ${esc(deferredText(i.deferred))}</span></div>`).join('')}</details>` : ''}`;
@@ -460,7 +461,7 @@ function overviewHtml(doc, ui = {}) {
         <button type="button" class="btn ghost sm" data-fx-generate-one>🎲 Generate one faction</button>
         <button type="button" class="btn ghost sm" data-fx-new>＋ New faction</button>
       </div>
-      <p class="dim small">A trio is three factions whose goals collide, so the status quo is already under strain. Everything generated is editable.</p>
+      ${helpTip(`A trio is three factions whose goals collide, so the status quo is already under strain. Everything generated is editable.`)}
     </div>`;
   }
   const conflicts = listEntities(doc, ['faction-conflict']).filter((c) => c.conflictStatus !== 'resolved')
@@ -598,7 +599,7 @@ function webHtml(doc, ui) {
         <button type="button" class="btn ghost sm" data-fx-web-pair="${esc(b.id)}::${esc(a.id)}">Why</button></div>`);
     }
   }
-  return `<p class="dim small">Each row shows how that faction regards each column. Tap a cell for the reasons.</p>
+  return `${helpTip(`Each row shows how that faction regards each column. Tap a cell for the reasons.`)}
     <div class="fx-web-matrix"><table class="fx-web">${head}${rows}</table></div>
     <div class="fx-web-list">${list.join('')}</div>
     ${pf && pt && getEntity(doc, pf) ? breakdownHtml(doc, pf, pt) : ''}`;
@@ -698,7 +699,7 @@ function conflictsHtml(doc) {
   const live = all.filter((c) => c.conflictStatus !== 'resolved').sort((a, b) => (b.stage || 1) - (a.stage || 1));
   const done = all.filter((c) => c.conflictStatus === 'resolved');
   const brew = brewing(doc, 6, 3);
-  return `<p class="dim small">Every move is recorded in History and can be undone. A full pressure clock proposes the next stage; tension of ${TENSION_PROPOSE_AT} or more lets a Faction Turn propose a new Conflict. Both wait in Review.</p>
+  return `${helpTip(`Every move is recorded in History and can be undone. A full pressure clock proposes the next stage; tension of ${TENSION_PROPOSE_AT} or more lets a Faction Turn propose a new Conflict. Both wait in Review.`)}
     ${live.map((c) => conflictCard(doc, c)).join('') || '<p class="dim small">No active Conflicts.</p>'}
     ${brew.length ? `<section class="fx-ov-section"><h4>Brewing</h4>${brew.map((t) => brewingRow(doc, t)).join('')}</section>` : ''}
     ${done.length ? `<details class="fx-run-idle"><summary class="small">Resolved (${done.length})</summary>${done.map((c) => conflictCard(doc, c)).join('')}</details>` : ''}`;
@@ -792,7 +793,7 @@ function hooksHtml(doc, ui) {
       ${sel('type', [['', 'Any type'], ...['mission', 'encounter', 'rumor', 'discovery', 'complication', 'open-thread'].map((t) => [t, hookTypeLabel(t)])], filt.type || '')}
       ${sel('factionId', [['', 'Any faction'], ...factions.map((f) => [f.id, f.name || 'Unnamed'])], filt.factionId || '')}
     </div>
-    <p class="dim small">A Hook is what a faction event offers the table. Promote it into play: a Mission, an Encounter (opened in the Composer), a rumor or discovery, or an open thread. Each promotion is undoable from History.</p>
+    ${helpTip(`A Hook is what a faction event offers the table. Promote it into play: a Mission, an Encounter (opened in the Composer), a rumor or discovery, or an open thread. Each promotion is undoable from History.`)}
     ${list.map((h) => hookCard(doc, h, ui)).join('') || '<p class="dim small">No Hooks here. Faction Turns, Conflicts and the session-start roll surface them.</p>'}`;
 }
 
@@ -839,7 +840,7 @@ function territoryHtml(doc) {
         ${holdSelect('data-fx-terr-new="hold"', 'permanent', false)}
         <button type="button" class="btn primary sm" data-fx-terr-add>＋ Add</button>
       </div>
-      <p class="dim small">Control and ownership are different: many factions can claim or contest one place. Each change is recorded and undoable from History.</p>
+      ${helpTip(`Control and ownership are different: many factions can claim or contest one place. Each change is recorded and undoable from History.`)}
     </section>
     <section class="fx-ov-section"><h4>Assets</h4>
       ${assets || '<p class="dim small">No faction owns an Asset or Item yet. Link one with Owns from Entities.</p>'}

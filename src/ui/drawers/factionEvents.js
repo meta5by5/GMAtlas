@@ -28,6 +28,7 @@
 // this panel. Only ever one faction's full card at a time, matching that
 // function's own single-entity-card design.
 
+import { helpTip } from '../helpTip.js';
 import { listEntities, getEntity, computeFactionMaxHp } from '../../domain/entities.js';
 import { factionProviderFor } from '../../data/factionRulesProviders.js';
 import { factionsPresentAt, factionsAtLocation, getCurrentWhereLocations, getFactionGoalTrack, factionEventsByRound, getConflictEscalationTrack } from '../../domain/factionTurnEngine.js';
@@ -414,7 +415,7 @@ export function renderFactionEvents(doc, { factionEventsDrafts, factionEventsFac
   if (!classicInUse) {
     return `
     ${dockRow}
-    <p class="dim small">Faction turns run from ▶ Faction Turn in the Factions panel. For SWN-style rolls, set Settings › Factions › Resolution style to Campaign ruleset (SWN).</p>
+    ${helpTip(`Faction turns run from ▶ Faction Turn in the Factions panel. For SWN-style rolls, set Settings › Factions › Resolution style to Campaign ruleset (SWN).`)}
     <button type="button" class="btn primary sm" data-fx-turn-start>▶ Faction Turn</button>
     <hr class="field-divider">
     ${renderFactionRoster(doc, factionEventsFactionFilterId, activeFactions, activeLocation ? activeLocation.id : null)}

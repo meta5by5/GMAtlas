@@ -3,6 +3,7 @@
 // global function reassignment, no timing hacks. Every mutation goes through a
 // pure domain function via store.update().
 
+import { helpTip } from './helpTip.js';
 import { store } from '../core/store.js';
 import { account } from '../core/account.js';
 import { sync } from '../core/sync.js';
@@ -12092,7 +12093,7 @@ function renderNewCampaignWizard() {
           ${profiles.map((p) => `<option value="${escapeHtml(p.id)}" ${p.id === current ? 'selected' : ''}>${escapeHtml(p.name || 'Untitled profile')}</option>`).join('')}
         </select>
       </label>
-      <p class="dim small">The profile sets the game system, genre and which panels show. You can change it, and everything else, in Settings later.</p>
+      ${helpTip(`The profile sets the game system, genre and which panels show. You can change it, and everything else, in Settings later.`)}
       <div class="new-campaign-actions">
         <button type="button" class="btn ghost" data-new-campaign-cancel>Cancel</button>
         <button type="button" class="btn" data-new-campaign-create ${profiles.length ? '' : 'disabled'}>Create campaign</button>

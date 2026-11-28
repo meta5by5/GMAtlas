@@ -2,6 +2,7 @@
 // Graph, Documents, Settings). Each is a pure render(doc) -> html string;
 // interactions are handled by the shell's delegated event handlers.
 
+import { helpTip } from '../helpTip.js';
 import {
   SCENE_TABLES, buildGroupedOracleTree, filterOracleTree, tablesWithOverrides, excludeFactionOracleTables,
   hasOracleOverride, getOracleTags, isOracleTagLocked, listOracleTagVocabulary,
@@ -223,7 +224,7 @@ export function entities(doc, ui) {
     ${entityTagFilterRow(doc, ui, typeFilter, search)}
     ${catalogPickerBlock(ui)}
     ${armed ? `<div class="entity-link-banner" role="status">🔗 Linking <b>${esc(armed.name || 'Unnamed')}</b>: drag it onto another entity to link them, or onto the Journal or a field to mention it. <button type="button" class="btn ghost sm" data-entity-link-cancel>Cancel</button></div>`
-      : '<p class="dim small entity-link-hint">Double-click or long-press an entity to link it, then drag.</p>'}
+      : helpTip('Double-click or long-press an entity to link it, then drag.')}
     <div class="entity-list">
       ${items.length ? items.map((e) => {
         const isArmed = armed && armed.id === e.id;
@@ -507,7 +508,7 @@ function inspector(doc, e, ui) {
       </div>${relPickerBlock(doc, e, ui)}`
     : '<p class="dim small">Add another entity to create relationships.</p>';
   const relBodyHtml = `
-      <p class="dim small">Drag another entity's ⠿ handle onto this one (or vice versa), pick one below, or find one to link.</p>
+      ${helpTip(`Drag another entity's ⠿ handle onto this one (or vice versa), pick one below, or find one to link.`)}
       <div class="rel-list">${rels || '<span class="dim small">None yet.</span>'}</div>
       ${relAddHtml}`;
   const relBlockHtml = `<div class="rel-block">
@@ -1080,7 +1081,7 @@ function fantasyLocationFieldsSection(doc, e, ui = {}) {
     <div class="faction-card">
       ${partySectionHeaderHtml(key, 'Location Details', !open)}
       ${open ? `
-      <p class="dim small">Popular fantasy location-generator fields — roll 🎲 any one from its own real oracle table, or type your own.</p>
+      ${helpTip(`Popular fantasy location-generator fields — roll 🎲 any one from its own real oracle table, or type your own.`)}
       ${Object.keys(LOCATION_FANTASY_FIELD_ORACLE_PATH).map((field) => fantasyOracleFieldRow(FANTASY_LOCATION_FIELD_LABELS[field], e[field] || '', e.id, field)).join('')}
       ` : ''}
     </div>`;
@@ -1168,7 +1169,7 @@ function worldProfileSection(doc, e, ui = {}) {
     <div class="faction-card">
       ${partySectionHeaderHtml(worldProfileKey, 'World Profile (UWP)', !open)}
       ${open ? `
-      <p class="dim small">HOSTILE's own Universal World Profile format — reference only, doesn't affect Trade pricing. See Settings → Trade Economy Model for the full digit-meaning legend.</p>
+      ${helpTip(`HOSTILE's own Universal World Profile format — reference only, doesn't affect Trade pricing. See Settings → Trade Economy Model for the full digit-meaning legend.`)}
       ${(system && system.id !== e.id) || (star && star.id !== e.id) ? `<div class="location-summary">
         ${system && system.id !== e.id ? `<span class="location-summary-item"><span class="location-summary-label"><span class="dim small">System</span> <button type="button" class="entity-chip" data-open-entity="${esc(system.id)}">${esc(system.name || 'Unnamed')}</button></span></span>` : ''}
         ${star && star.id !== e.id ? `<span class="location-summary-item"><span class="location-summary-label"><span class="dim small">Star</span> <button type="button" class="entity-chip" data-open-entity="${esc(star.id)}">${esc(star.name || 'Unnamed')}</button></span></span>` : ''}
@@ -1279,7 +1280,7 @@ function worldDemographicsSection(doc, e, ui = {}) {
       </label>
       ${codeSelect('population', 'Population', POPULATIONS, e.population)}
       ${codeSelect('government', 'Government', GOVERNMENTS, e.government)}
-      <p class="dim small">Economy biases Trade prices for this Location (Settings → Trade Economy Model has the full dial reference) — leave unset to price as before.</p>
+      ${helpTip(`Economy biases Trade prices for this Location (Settings → Trade Economy Model has the full dial reference) — leave unset to price as before.`)}
       ` : ''}
     </div>`;
 }
@@ -2780,7 +2781,7 @@ export function generatorsSection(ui, doc) {
   const header = partySectionHeaderHtml('navigator-generators', 'Generators', collapsed);
   if (collapsed) return header;
   return `${header}
-    <p class="dim small">Each result is added to the Journal.</p>
+    ${helpTip(`Each result is added to the Journal.`)}
     <div class="drawer-note-actions">
       <button class="btn ghost" data-generate-mission title="Roll a ${quest ? 'quest' : 'job'}: payout/deadline scaled by the current Threat, plus a complication">🎲 Generate ${quest ? 'Quest' : 'Mission'}</button>
       ${ui.factionsActive === false ? '' : `<button class="btn ghost" data-advance-faction-turns title="Advance every tracked faction's pressure by one tick and roll a rumor for each">🎲 Advance Faction Turns</button>`}
@@ -3029,7 +3030,7 @@ function settings(doc, ui = {}) {
       </div>
       <div class="settings-group">
         <h4 style="margin-top: var(--sp-3);">Export/Import Docs separately</h4>
-        <p class="dim small">Import/Export PDFs in the active Doc Library live in this browser's own storage, separate from the campaign file — bundle them as a zip to carry to another browser.</p>
+        ${helpTip(`Import/Export PDFs in the active Doc Library live in this browser's own storage, separate from the campaign file — bundle them as a zip to carry to another browser.`)}
         <div class="btn-col">
           <button class="btn ghost" data-ref-library-export title="Download every imported Reference Library doc, plus your title/tag edits, as one zip">⬇ Export Library</button>
           <label class="btn ghost file-btn">⬆ Import Library<input type="file" data-ref-library-import accept=".zip,.json,application/zip,application/json" hidden></label>
@@ -3040,7 +3041,7 @@ function settings(doc, ui = {}) {
       <div class="settings-group">
         ${sectionHeadRow('h3', 'Editor preferences', 'settings-editor')}
         <label class="chip sm"><input type="checkbox" data-settings-toolbar-default ${doc.settings.toolbarCollapsedByDefault ? 'checked' : ''}> Rich-text formatting toolbars start collapsed</label>
-        <p class="dim small">Every field's own toolbar (Journal, Overview, Guide, …) still has its own ▸/▾ icon to override this per-field for the rest of the session.</p>
+        ${helpTip(`Every field's own toolbar (Journal, Overview, Guide, …) still has its own ▸/▾ icon to override this per-field for the rest of the session.`)}
       </div>
       <div class="settings-group">
         ${sectionHeadRow('h3', 'Companion tools', 'settings-companion')}
@@ -3048,7 +3049,7 @@ function settings(doc, ui = {}) {
         <div class="btn-col">
           <a class="btn ghost" href="https://starforged-crew-link.scottbenton.dev" target="_blank" rel="noreferrer">Open Crew Link ↗</a>
         </div>
-        <p class="dim small">Opens in a new tab — never embedded, so it can't get stuck behind an in-app frame.</p>
+        ${helpTip(`Opens in a new tab — never embedded, so it can't get stuck behind an in-app frame.`)}
       </div>
       <div class="settings-group">
         <h3>Build</h3>
@@ -3472,7 +3473,7 @@ function rulesConstitutionSection(doc, ui) {
       ${sectionHeadRow('h3', 'Rules Constitution', 'settings-rules-constitution')}
       ${helpBody('settings-rules-constitution', "What this profile actually uses, area by area. Every row starts on the Module for Profile; pick another owned game system or supplement to add it for just that area — e.g. a Compendium's Origins under Character creation without its enemies under Bestiary. Only books ticked in Licenses appear here, and owning a book turns nothing on until it's picked.", ui)}
       <label class="chip sm"><input type="checkbox" data-rpe-show-all-genre-packs ${showAll ? 'checked' : ''}> Show all Genre Packs</label>
-      <p class="dim small">Providers and Game Systems below default to <b>${esc(activePackLabel)}</b> — check the box to see every Genre Pack's own.</p>
+      ${helpTip(`Providers and Game Systems below default to <b>${esc(activePackLabel)}</b> — check the box to see every Genre Pack's own.`)}
       <div class="tablewrap-narrow">
         <table class="rules-constitution-table">
           <thead><tr><th>Gameplay area</th><th>Provider</th></tr></thead>
@@ -3617,7 +3618,7 @@ function turnStepsSettingsSection(doc, ui, systems = []) {
     ${listsCollapsed ? '' : (groups.length ? groupBlocks : (editingList ? '<div class="settings-group"><p class="dim small">No categories yet — add one above.</p></div>' : ''))}
     <div class="settings-group">
       <h3>Turn Step Assignments</h3>
-      <p class="dim small">Which Turn Step List backs each Campaign-panel tab.</p>
+      ${helpTip(`Which Turn Step List backs each Campaign-panel tab.`)}
       <div class="field-row2">
         ${systems.includes('planetfall') ? `<label class="field-label sm">Colony tab uses<select data-turnstep-slot-assign="colony">${slotOptions('colony')}</select></label>` : ''}
         ${systems.includes('fivepfh') ? `<label class="field-label sm">Starship tab uses<select data-turnstep-slot-assign="starship">${slotOptions('starship')}</select></label>` : ''}
@@ -3680,7 +3681,7 @@ function factionPacingSection(doc) {
       <label class="field-label">Scenes per faction round
         ${numStepper(`<input type="number" min="0" data-faction-pacing-scenes-per-round value="${Number(p.scenesPerRound) || 0}">`)}
       </label>
-      <p class="dim small">The Advisor suggests a Step or Full Round in Factions › History once this many scenes have passed since the last one committed (currently ${Number(p.scenesSinceLastRound) || 0} since). Set to 0 to turn the reminder off.</p>
+      ${helpTip(`The Advisor suggests a Step or Full Round in Factions › History once this many scenes have passed since the last one committed (currently ${Number(p.scenesSinceLastRound) || 0} since). Set to 0 to turn the reminder off.`)}
     </div>`;
 }
 
@@ -3710,14 +3711,14 @@ function factionTurnSettingsGroup(doc, ui) {
       ${check('reactions', s.reactions, 'React at once to the party', 'In Standard and Advanced, a quick action (Helped, Hurt, Betrayed…) lets the faction it touched respond straight away, as a small run within the current turn. Off: it responds at the next Faction Turn instead.')}
       ${check('frozen', s.frozen, 'Freeze all factions', 'No faction moves, by turn or reaction, until you unfreeze. Quick actions and events are still recorded and wait for the next turn. A faction’s own Mode, pause and mute are on its page under Turn controls.')}
       <h4>What needs your approval</h4>
-      <p class="dim small">Each impact level's default. Needs approval: waits in the Review Queue. Brief: applies when you commit the turn, can be unticked first. Routine: applies with no review item.</p>
+      ${helpTip(`Each impact level's default. Needs approval: waits in the Review Queue. Brief: applies when you commit the turn, can be unticked first. Routine: applies with no review item.`)}
       ${['low', 'moderate', 'high'].map((lvl) => `<label class="fx-field"><span>${esc((IMPACT_LEVELS.find((l) => l.id === lvl) || {}).label || lvl)}</span>${select(`approval.${lvl}`, APPROVAL_POLICIES, s.approval[lvl])}</label>`).join('')}
       <label class="fx-field"><span>Critical</span><select disabled><option>Needs approval</option></select></label><p class="dim small">Critical changes always need your explicit approval and are never part of Accept all. This can't be changed.</p>
       ${(doc.factions && Array.isArray(doc.factions.suppressed) && doc.factions.suppressed.length) ? `<h4>Never proposed again</h4>${doc.factions.suppressed.map((x) => `<div class="fx-row small">${esc(x.label)}${x.reason ? ` <span class="dim">· ${esc(x.reason)}</span>` : ''} <button type="button" class="btn ghost sm" data-fx-lift-suppress="${esc(x.fingerprint)}">Allow again</button></div>`).join('')}` : ''}
       ${check('retaliation', s.retaliation, 'Factions retaliate', 'A wronged faction may answer the wrong in kind. Off: it remembers but never strikes back on its own.')}
       ${check('relationshipRoll', s.relationshipRoll, 'Session-start relationship roll', 'Once a day, a d6 for each faction whose standing with the party isn’t 0; a 6 surfaces a Hook. Off: no roll is offered; nothing else changes.')}
       <h4>Advanced (optional)</h4>
-      <p class="dim small">Internal politics, resource pools and who knows what are on each faction’s page and work at any Mode. They move on their own (coups, income and spending) only for factions running at Advanced.</p>
+      ${helpTip(`Internal politics, resource pools and who knows what are on each faction’s page and work at any Mode. They move on their own (coups, income and spending) only for factions running at Advanced.`)}
       ${check('perPcStanding', s.perPcStanding, 'Standing toward each character', 'Shows how a faction regards each party member (NPCs tagged #character) beside the party as a whole, under Relationships. Each change is recorded and undoable.')}
       ${check('retell', s.retell, '✨ Retell this digest', 'Adds a button to the “While you were away” digest that writes the news as a prompt you can copy into an AI tool of your own. GMAtlas sends nothing anywhere, and the AI decides nothing: it only retells.')}
     </div>`;
@@ -3839,7 +3840,7 @@ function licenseRow(doc, lic, ui) {
         + '<input type="file" accept="application/pdf,.pdf" multiple hidden data-license-docs-files="' + esc(lic.id) + '"></label>';
   }
   const importNote = owned && source === 'import' && lic.docs.length
-    ? '<p class="dim small">Sourcebooks aren’t downloadable from this site: they’re the publisher’s. Import your own copy of each PDF; it stays in this browser.</p>'
+    ? helpTip('Sourcebooks aren’t downloadable from this site: they’re the publisher’s. Import your own copy of each PDF; it stays in this browser.')
     : '';
   const extra = lic.id === 'hostile' && owned ? hostileWorldInformationSection(doc, ui)
     : lic.id === 'shadowdark' && owned ? shadowdarkImportSection(ui) : '';
@@ -3863,7 +3864,7 @@ function shadowdarkImportSection(ui) {
   return `
         <div class="shadowdark-import">
           <p class="dim small license-packs-head">Import monsters &amp; gear into this campaign</p>
-          <p class="dim small">From your own copy. <b>Monsters:</b> paste stat blocks as printed (name, description, the “AC …, HP …, ATK …, MV …, S +1 … AL N, LV 2” line, then specials) or JSON. <b>Gear:</b> one item per line, “Name, Cost, Gear Slots, Damage, Range, AC, Properties”, or JSON. Names already in the campaign are skipped.</p>
+          ${helpTip(`From your own copy. <b>Monsters:</b> paste stat blocks as printed (name, description, the “AC …, HP …, ATK …, MV …, S +1 … AL N, LV 2” line, then specials) or JSON. <b>Gear:</b> one item per line, “Name, Cost, Gear Slots, Damage, Range, AC, Properties”, or JSON. Names already in the campaign are skipped.`)}
           <textarea class="shadowdark-paste" data-shadowdark-paste rows="5" placeholder="GOBLIN&#10;AC 11, HP 5, ATK 1 club +0 (1d4), MV near, S +0, D +1, C +0, I -1, W -1, Ch -2, AL C, LV 1&#10;Keen Senses. Can see in the dark."></textarea>
           <div class="shadowdark-import-actions">
             <button type="button" class="btn sm" data-shadowdark-import="monsters">Import pasted monsters</button>
@@ -4111,7 +4112,7 @@ function tradeEconomyModelSection(doc, ui) {
       <button type="button" class="field-label-static actor-group-toggle" data-actor-group-toggle="${esc(biomesKey)}">${biomesCollapsed ? '▸' : '▾'} Biomes (${esc(biomesLabel)})</button>
     </div>`;
   const biomesBodyHtml = biomesCollapsed ? '' : `
-      <p class="dim small">Set a Location's Biome (on its Location card) to one of these to bias prices by resource type, independent of and compounding with Development Level. Dials are 0-10, 0 = locally abundant/cheap, 10 = scarce/expensive.</p>
+      ${helpTip(`Set a Location's Biome (on its Location card) to one of these to bias prices by resource type, independent of and compounding with Development Level. Dials are 0-10, 0 = locally abundant/cheap, 10 = scarce/expensive.`)}
       <ul class="rules-provider-legend">${biomeRows}</ul>`;
   const bodyHtml = sectionCollapsed ? '' : `
       ${helpBody('settings-trade-economy', 'Set a Location\'s Development Level (on its Location card) to one of these to bias its market prices beyond the manual supply/demand dials — unset Locations are unaffected. Only one model is active at a time, but a Location already tagged the old way (a matching tag instead of the field) keeps working if you switch.', ui)}
@@ -4673,7 +4674,7 @@ function partyRelationshipsSectionHtml(doc, ui) {
   return `
     ${partySectionHeaderHtml('relationships', 'Relationships', collapsed)}
     ${collapsed ? '' : `
-    <p class="dim small">The Party's own relationships to other entities (direct follow-up request — the Party treated as an entity for mapping purposes). Pick one below to link.</p>
+    ${helpTip(`The Party's own relationships to other entities (direct follow-up request — the Party treated as an entity for mapping purposes). Pick one below to link.`)}
     <div class="rel-chips">${rels || '<span class="dim small">None yet.</span>'}</div>
     ${others.length ? `<div class="rel-add">
       <select data-party-link-type>${relTypeOptions('linked')}</select>
@@ -5276,12 +5277,15 @@ function colony(doc, ui = {}) {
   const items = campaignHistory(doc, { kinds, entityId });
   const filterOpts = listEntities(doc, ['faction', 'location', 'faction-conflict', 'npc'])
     .sort((a, b) => String(a.type).localeCompare(String(b.type)) || String(a.name || '').localeCompare(String(b.name || '')));
-  const filters = `<div class="timeline-filters">
+  // The Timeline's help sits as ⓘ tooltips at the end of this row (direct
+  // request, 2026-11-27).
+  const filterRow = (tips = '') => `<div class="timeline-filters">
       <button type="button" class="chip sm${kinds.length ? '' : ' active'}" data-tl-kind="" aria-pressed="${!kinds.length}">All</button>
       ${TIMELINE_KINDS.map((k) => `<button type="button" class="chip sm${kinds.includes(k.id) ? ' active' : ''}" data-tl-kind="${k.id}" aria-pressed="${kinds.includes(k.id)}">${esc(k.label)}</button>`).join('')}
       <select data-tl-entity aria-label="Only items involving"><option value="">Anyone, anywhere</option>${filterOpts.map((e) => `<option value="${esc(e.id)}" ${e.id === entityId ? 'selected' : ''}>${esc(entityTypeLabel(e.type, doc.settings.genrePack))}: ${esc(e.name || 'Unnamed')}</option>`).join('')}</select>
-      <button type="button" class="chip sm${ui.timelineEditing ? ' active' : ''}" data-tl-edit aria-pressed="${!!ui.timelineEditing}" title="${ui.timelineEditing ? 'Leave edit mode' : 'Rename, move or delete anything on the Timeline'}">${ui.timelineEditing ? '✓ Done' : '✎ Edit'}</button>
+      <button type="button" class="chip sm${ui.timelineEditing ? ' active' : ''}" data-tl-edit aria-pressed="${!!ui.timelineEditing}" title="${ui.timelineEditing ? 'Leave edit mode' : 'Rename, move or delete anything on the Timeline'}">${ui.timelineEditing ? '✓ Done' : '✎ Edit'}</button>${tips}
     </div>`;
+  const filters = filterRow();
   // Turns draw their records; acts draw their acts even before anything is
   // played in them, so they can be edited.
   if (!items.length && (kinds.length || entityId || (storyMode(doc) !== 'turns' && !listActs(doc).length))) {
@@ -5382,7 +5386,7 @@ function colony(doc, ui = {}) {
   // the campaign's structure, Opening then Act -> Scene -> Encounter, or
   // Campaign Turn -> Turn Step -> what was played at that step.
   const groups = storyTimeline(doc, { mode, slots: flows.map((w) => w.slot), kinds, entityId });
-  const editHelp = editing ? '<p class="dim small">Edit mode: rename anything in place; move an entry with ⠿ (drag it onto a turn, step, act or scene) or its Move to… list, and what is under it moves too; ✕ deletes. Moving or deleting changes the records themselves, not just this view.</p>' : '';
+  const editHelp = editing ? helpTip('Edit mode: rename anything in place; move an entry with ⠿ (drag it onto a turn, step, act or scene) or its Move to… list, and what is under it moves too; ✕ deletes. Moving or deleting changes the records themselves, not just this view.') : '';
   // Campaign Turns are a tree (direct request, 2026-11-26): the turn is the
   // top node, its turn steps under it, the scenes played at each step under
   // the step, and each scene's Encounters under the scene. A loose Encounter
@@ -5477,14 +5481,10 @@ function colony(doc, ui = {}) {
     }
     const nTurns = groups.length;
     const now = flows.map((w) => { const g = groups.find((x) => x.slot === w.slot && x.current); return g ? `${flows.length > 1 ? `${w.label} ` : ''}Turn ${g.turn}` : ''; }).filter(Boolean).join(', ');
-    return `${filters}
-    <p class="dim small">Told in Campaign Turns and Turn Steps: ${nTurns} Campaign Turn${nTurns === 1 ? '' : 's'}, oldest first${now ? `, now on ${esc(now)}` : ''}. Each turn holds its steps, each step the scenes played at it, each scene its Encounters.</p>
-    ${editHelp}
+    return `${filterRow(helpTip(`Told in Campaign Turns and Turn Steps: ${nTurns} Campaign Turn${nTurns === 1 ? '' : 's'}, oldest first${now ? `, now on ${esc(now)}` : ''}. Each turn holds its steps, each step the scenes played at it, each scene its Encounters.`) + editHelp)}
     <ol class="campaign-timeline timeline-tree">${groups.map(groupHtml).join('')}</ol>`;
   }
-  return `${filters}
-    <p class="dim small">${parts.length ? `${parts.join(' · ')}, oldest first, told` : 'Told'} in Acts and Scenes.</p>
-    ${editHelp}
+  return `${filterRow(helpTip(`${parts.length ? `${parts.join(' · ')}, oldest first, told` : 'Told'} in Acts and Scenes.`) + editHelp)}
     <ol class="timeline-groups">${groups.map(groupHtml).join('')}</ol>`;
 }
 
@@ -5683,7 +5683,7 @@ function trade(doc, ui = {}) {
 
   return `
     <div class="statblock-head"><h4>Merchant — Market</h4></div>
-    <p class="dim small">Supply/demand at each Location drive price — buying drains supply and raises the next price there, selling floods it and lowers it, so two Locations never agree.</p>
+    ${helpTip(`Supply/demand at each Location drive price — buying drains supply and raises the next price there, selling floods it and lowers it, so two Locations never agree.`)}
     ${tagVocab.length ? `<label class="field-label">Filter by tag
       <select data-trade-location-tag-filter>
         <option value="">— all tags —</option>
@@ -5727,7 +5727,7 @@ function guide(doc, ui = {}) {
         <button type="button" class="icon-btn guide-reorder-toggle ${ui.guideReorderMode ? 'active' : ''}" data-guide-reorder-toggle aria-pressed="${!!ui.guideReorderMode}" title="${ui.guideReorderMode ? 'Done moving documents' : 'Move documents: drop one onto another to put it above that one; hold over it for 2 seconds to put it inside'}" aria-label="Move documents">↕</button>
       </div>
       ${ui.guideReorderMode ? `
-      <p class="dim small guide-reorder-hint">Drag a document onto another to put it just above it. Hold it there for 2 seconds to put it inside instead.</p>
+      ${helpTip(`Drag a document onto another to put it just above it. Hold it there for 2 seconds to put it inside instead.`)}
       <div class="guide-tree-drop-root" data-drop-guide-node="__root__" title="Drag a document here to make it top-level">📄 Top level</div>` : ''}
       <div class="guide-tree ${ui.guideReorderMode ? 'reordering' : ''}">${tree.map((node) => guideTreeRow(node, ui, active.id, 0)).join('')}</div>
     </div>`;
@@ -5840,7 +5840,7 @@ function graph(doc, ui = {}) {
     const parts = factionLensSvgParts(doc, g, pos);
     return `
       ${graphLensBar(doc, lens)}
-      <p class="dim small">Factions are squares, faces and places circles. A line between factions shows the colder of their two stances (glyph and number); a thicker line is more strongly felt. Click a node to open it.</p>
+      ${helpTip(`Factions are squares, faces and places circles. A line between factions shows the colder of their two stances (glyph and number); a thicker line is more strongly felt. Click a node to open it.`)}
       <div class="graph-toolbar">
         <button class="icon-btn" data-graph-zoom="in" title="Zoom in">＋</button>
         <button class="icon-btn" data-graph-zoom="out" title="Zoom out">－</button>
@@ -5889,7 +5889,7 @@ function graph(doc, ui = {}) {
 
   return `
     ${graphLensBar(doc, lens)}
-    <p class="dim small">Click a node to open it.</p>
+    ${helpTip(`Click a node to open it.`)}
     <div class="graph-legend">${legend}</div>
     <div class="graph-toolbar">
       <button class="icon-btn" data-graph-zoom="in" title="Zoom in">＋</button>
@@ -7561,17 +7561,17 @@ function worldTrackerActionsTab(doc) {
       <h3>Campaign Progress</h3>
       <p>Turn <b>${turn}</b> <button class="btn ghost sm" data-world-turn-advance title="Advance to the next turn — also clears any camp's 'moved from' marker">End Turn ▸</button></p>
       <p>Milestones <span class="num-stepper"><button type="button" class="icon-btn num-stepper-btn" data-world-milestone-dec title="-1">−</button> <b>${milestones} / 7</b> <button type="button" class="icon-btn num-stepper-btn" data-world-milestone-inc title="+1">＋</button></span></p>
-      <p class="dim small">Shared with Colony's own Turn Sheet (Campaign Turn/Campaign Milestones) — editing either place updates the same value.</p>
+      ${helpTip(`Shared with Colony's own Turn Sheet (Campaign Turn/Campaign Milestones) — editing either place updates the same value.`)}
     </div>
     <div class="settings-group">
       <h3>Home Base</h3>
       ${hb ? `<p>Sector <b>${hb.x},${hb.y}</b></p>` : `<p class="dim small">Not set yet.</p>`}
       <div class="btn-col"><button class="btn ghost sm" data-home-base-roll>🎲 Roll Home Base (1d6 × 1d6)</button></div>
-      <p class="dim small">Or open a sector in the Sectors tab and use "Set as Home Base."</p>
+      ${helpTip(`Or open a sector in the Sectors tab and use "Set as Home Base."`)}
     </div>
     <div class="settings-group">
       <h3>Reset</h3>
-      <p class="dim small">Clears every sector, the home base, and the world-level notes — starts the grid over from scratch. This cannot be undone.</p>
+      ${helpTip(`Clears every sector, the home base, and the world-level notes — starts the grid over from scratch. This cannot be undone.`)}
       <button class="btn ghost" data-world-tracker-reset>🗑 Reset Planetfall</button>
     </div>`;
 }

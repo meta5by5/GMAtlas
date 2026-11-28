@@ -544,6 +544,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .drawer-title-name.is-readonly { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 input.drawer-title-name { border-color: var(--border); background: var(--bg-inset); }
 input.drawer-title-name:focus { border-color: var(--accent); outline: none; }
+/* Editing the name (direct request, 2026-11-27): the field is 80% of the
+   panel's width so the whole name shows. The title takes the whole row
+   (the kind beside the field, or above it on a narrow panel), and the
+   row's 💾/✕ controls wrap to the right of the next line. */
+.mc-drawer .drawer-head:has(input.drawer-title-name) { flex-wrap: wrap; row-gap: var(--sp-1); }
+.mc-drawer .drawer-head:has(input.drawer-title-name) h2.drawer-title-entity { flex: 1 0 100%; flex-wrap: wrap; }
+.mc-drawer .drawer-head:has(input.drawer-title-name) .drawer-head-actions { margin-left: auto; }
+.mc-drawer h2.drawer-title-entity input.drawer-title-name { flex: 0 0 80%; width: 80%; }
 .drawer-head-extra { display: flex; align-items: center; gap: 2px; }
 .drawer-head-extra .icon-btn.active { color: var(--accent); }
 .inspector-head { justify-content: flex-end; }
@@ -1328,6 +1336,16 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
 .help-icon { border: 1px solid var(--border); border-radius: 50%; width: 1.3rem; height: 1.3rem; line-height: 1; padding: 0; flex: 0 0 auto; }
 .help-icon:hover { color: var(--text); border-color: var(--accent); }
 .help-text { margin-top: var(--sp-1); }
+/* helpTip (src/ui/helpTip.js): help text as an ⓘ tooltip, shown on hover or
+   tap/focus. Pure CSS; the text is the icon's data-tip. */
+.help-tip { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 1.1rem; height: 1.1rem; margin: 0 var(--sp-1); border-radius: 50%; color: var(--text-dim); font-size: 0.85rem; line-height: 1; cursor: help; vertical-align: middle; outline: none; }
+.help-tip:hover, .help-tip:focus-visible, .help-tip:focus { color: var(--accent); }
+.help-tip:hover::after, .help-tip:focus::after {
+  content: attr(data-tip); position: absolute; top: calc(100% + 4px); left: 0; z-index: 60;
+  width: max-content; max-width: min(320px, 80vw); white-space: normal; text-align: left;
+  padding: var(--sp-2); background: var(--bg-raised); color: var(--text); border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm); box-shadow: var(--shadow); font-size: 0.8rem; line-height: 1.35; font-weight: normal; font-style: normal;
+}
 .btn-col { display: flex; flex-direction: column; gap: var(--sp-2); }
 .file-btn { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .content-pack-checks { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-2); }
@@ -1698,7 +1716,9 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
   display: flex; align-items: center; justify-content: center;
   font-size: 1rem;
 }
-.hex-center-filled { background: transparent; border: 1px solid #000; box-shadow: 0 1px 3px rgba(0,0,0,0.5); }
+/* An opaque 10% gray disc behind a Location's icon, so it stands out from
+   the hex's terrain image (direct request, 2026-11-27). */
+.hex-center-filled { background: #e6e6e6; border: 1px solid #000; box-shadow: 0 1px 3px rgba(0,0,0,0.5); }
 /* Direct follow-up request: "make the + and circle in the hex invisible
    so that the geography icon is visible" — fully transparent at rest
    (no fill/border/shadow/"+" glyph), same "invisible but still a real,
