@@ -147,8 +147,14 @@ export function isTurnEntity(e) {
   return !!(e && e.type === 'conflict' && e.campaignTurnId);
 }
 
-const TURN_ENTITY_NAME = /^(?:Starship |Warband |Colony )?Campaign Turn \d+$/;
-const turnEntityName = (rec) => `${rec.slot === 'colony' ? 'Colony ' : ''}Campaign Turn ${rec.number}`;
+// The first turn's record is titled "Adventure begins" (direct request,
+// 2026-11-27); every turn record's overview names its Campaign Turn. Both
+// follow the turn until the GM rewrites them by hand.
+const TURN_ENTITY_NAME = /^(?:(?:Starship |Warband |Colony )?Campaign Turn \d+|Adventure begins(?: \(Colony\))?)$/;
+const TURN_ENTITY_OVERVIEW = /^(?:Colony )?Campaign Turn \d+$/;
+const turnLabel = (rec) => `${rec.slot === 'colony' ? 'Colony ' : ''}Campaign Turn ${rec.number}`;
+const isFirstTurn = (c, rec) => { const recs = listTurnRecords(c, rec.slot); return !!recs.length && recs[0].id === rec.id; };
+const turnEntityName = (c, rec) => (isFirstTurn(c, rec) ? `Adventure begins${rec.slot === 'colony' ? ' (Colony)' : ''}` : turnLabel(rec));
 const turnEntityRef = (rec) => ({ kind: 'turn', slot: rec.slot, turnId: rec.id, turn: rec.number });
 
 /** Keeps each Campaign Turn record's entity and the links to it current:
@@ -167,7 +173,7 @@ export function linkTurnRecords(campaign) {
     const c = draft();
     const keepActive = c.entities && c.entities.activeId;
     const rec = c.story.turns.find((x) => x.id === t.id);
-    const made = createEntity(c, { type: 'conflict', name: turnEntityName(rec) });
+    const made = createEntity(c, { type: 'conflict', name: turnEntityName(c, rec) });
     next = made.campaign;
     const e = getEntity(next, made.id);
     e.campaignTurnId = rec.id;
@@ -183,11 +189,15 @@ export function linkTurnRecords(campaign) {
   for (const t of byTurn.values()) {
     const e = getEntity(cur(), t.entityId);
     const ref = turnEntityRef(t);
-    const rename = TURN_ENTITY_NAME.test(String(e.name || '')) && e.name !== turnEntityName(t);
-    if (!rename && JSON.stringify(e.storyRef) === JSON.stringify(ref) && e.campaignTurnId === t.id) continue;
+    const name = turnEntityName(cur(), t);
+    const rename = TURN_ENTITY_NAME.test(String(e.name || '')) && e.name !== name;
+    const ov = String(e.overview || '').trim();
+    const reword = (!ov || TURN_ENTITY_OVERVIEW.test(ov)) && ov !== turnLabel(t);
+    if (!rename && !reword && JSON.stringify(e.storyRef) === JSON.stringify(ref) && e.campaignTurnId === t.id) continue;
     const d = getEntity(draft(), t.entityId);
     d.storyRef = ref; d.campaignTurnId = t.id;
-    if (rename) d.name = turnEntityName(t);
+    if (rename) d.name = name;
+    if (reword) d.overview = turnLabel(t);
   }
   const items = () => (cur().entities && cur().entities.items) || [];
   for (const e0 of items()) {

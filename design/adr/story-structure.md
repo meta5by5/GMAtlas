@@ -62,14 +62,15 @@ name on top, then its status and the step under it.
 
 **A Campaign Turn is its own record.** Each turn record in
 `story.turns` also gets an Encounter-type (`conflict`) entity, named
-"Campaign Turn N" ("Colony Campaign Turn N" for Colony), tagged
+"Campaign Turn N" ("Colony Campaign Turn N" for Colony), the first turn's
+"Adventure begins", with "Campaign Turn N" as its overview, tagged
 `#campaign-turn`, with `campaignTurnId` naming the record and the record's
 `entityId` naming it (`linkTurnRecords`, run after every store update). The
 Encounters played in the turn link to it ('part of' / 'includes'), moving
 with their stamps, and its logged turn steps carry `turnEntityId`. It is
 the turn, not an Encounter played in it, so `listEncounters`, the step
 lists and the Timeline leave it out; the Timeline's turn name opens it.
-Its name follows the turn's number until renamed by hand; deleting the
+Its name and overview follow the turn until rewritten by hand; deleting the
 turn on the Timeline deletes it, and one deleted from Entities is not made
 again. All three fields are additive; records from before get their
 entity on the next update.
