@@ -17,7 +17,7 @@ export function buildGraph(campaign) {
     id: e.id,
     name: e.name || 'Unnamed',
     type: e.type || 'npc',
-    degree: Array.isArray(e.relationships) ? e.relationships.length : 0,
+    degree: 0,
   }));
   const seen = new Set();
   const edges = [];
@@ -30,6 +30,12 @@ export function buildGraph(campaign) {
       edges.push({ a: e.id, b: r.to, label: r.label || '' });
     }
   }
+  // A node's degree counts the edges drawn to it, from either end: a link
+  // saved on one side only (an import) still links both, and a link to
+  // something deleted links nothing.
+  for (const n of nodes) n.degree = 0;
+  const node = new Map(nodes.map((n) => [n.id, n]));
+  for (const e of edges) { node.get(e.a).degree += 1; node.get(e.b).degree += 1; }
   return { nodes, edges };
 }
 
