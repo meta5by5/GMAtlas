@@ -66,7 +66,8 @@ import { listGalleryImages, listGalleryTagVocabulary, getGalleryImage, isGallery
 import { listTocSources, findReferenceToc, isTocDeclined } from '../../domain/toc.js';
 import { listBattlemaps, getActiveBattlemap } from '../../domain/battlemaps.js';
 import { BATTLEMAP_ICONS, findBattlemapIcon } from '../../data/battlemapIcons.js';
-import { listHexMaps, getActiveHexMap, getHex, axialToPixel, hexVertexPoints, HEX_SIZE, ENCOUNTER_VERTEX_ORDER, hexEdgeMidpoints, edgeNeighbor, hexMapMode, hexMapHasLocation } from '../../domain/hexcrawls.js';
+import { listHexMaps, getActiveHexMap, getHex, axialToPixel, hexVertexPoints, HEX_SIZE, ENCOUNTER_VERTEX_ORDER, hexEdgeMidpoints, edgeNeighbor, hexMapMode, hexMapHasLocation, hexBodyArt } from '../../domain/hexcrawls.js';
+import { STARCHART_BODIES } from '../../data/starchartArt.js';
 import { isSciFiPlaces } from '../../data/locationGroups.js';
 import { HEXCRAWL_GEOGRAPHY_ICONS, findHexcrawlGeography, HEXCRAWL_THREAT_ICONS, findHexcrawlThreat, HEXCRAWL_STARCHART_GEOGRAPHY_ICONS, HEXCRAWL_STARCHART_THREAT_ICONS } from '../../data/hexcrawlIcons.js';
 import {
@@ -6715,7 +6716,9 @@ function riverMouthHtml(end, nearWaypoint) {
 function hexGeoGlyphHtml(geo, geoVariant) {
   if (Array.isArray(geo.iconArt) && geo.iconArt.length) {
     const file = geo.iconArt[geoVariant % geo.iconArt.length] || geo.iconArt[0];
-    return `<img class="hex-geo-glyph hex-geo-glyph-img" src="./assets/hexcrawl-icons/${esc(file)}" alt="" style="width:${HEX_GEO_GLYPH_SIZE.toFixed(1)}px;height:${HEX_GEO_GLYPH_SIZE.toFixed(1)}px">`;
+    // Star chart art fills the hex; a surface's ink art keeps its size.
+    const size = (geo.artDir ? HEX_H : HEX_GEO_GLYPH_SIZE).toFixed(1);
+    return `<img class="hex-geo-glyph hex-geo-glyph-img" draggable="false" src="./assets/${geo.artDir || 'hexcrawl-icons'}/${esc(file)}" alt="" style="width:${size}px;height:${size}px">`;
   }
   if (geo.svgArt) {
     return `<svg class="hex-geo-glyph hex-geo-glyph-svg" width="${HEX_GEO_GLYPH_SIZE.toFixed(1)}" height="${HEX_GEO_GLYPH_SIZE.toFixed(1)}" viewBox="-32 -32 64 64">${geo.svgArt}</svg>`;
@@ -6739,11 +6742,14 @@ const HEXCRAWL_OVERLAY_ITEMS = [
 function hexcrawlMenuButton(ui, { kind, icon, label, title, items, armedKey }) {
   const open = ui.hexcrawlPaletteMenu === kind;
   const armedItem = items.find((i) => i.key === armedKey);
-  const face = armedItem ? armedItem.glyph : icon;
+  // An item with a picture (`img`) shows it, else its glyph; items with a
+  // `group` sit under a heading.
+  const iconOf = (i) => (i.img ? `<img class="hexcrawl-menu-img" src="./assets/starchart/${esc(i.img)}" alt="">` : i.glyph);
+  const face = armedItem ? iconOf(armedItem) : icon;
   const menu = open ? `
       <div class="hexcrawl-menu" role="menu">
         <button type="button" role="menuitem" data-hexcrawl-pick="${kind}::" class="${armedItem ? '' : 'selected'}">— None</button>
-        ${items.map((i) => `<button type="button" role="menuitem" data-hexcrawl-pick="${kind}::${esc(i.key)}" class="${i.key === armedKey ? 'selected' : ''}">${i.glyph} ${esc(i.label)}</button>`).join('')}
+        ${items.map((i, n) => `${i.group && i.group !== (items[n - 1] || {}).group ? `<div class="hexcrawl-menu-group">${esc(i.group)}</div>` : ''}<button type="button" role="menuitem" data-hexcrawl-pick="${kind}::${esc(i.key)}" class="${i.key === armedKey ? 'selected' : ''}">${iconOf(i)} ${esc(i.label)}</button>`).join('')}
       </div>` : '';
   return `
     <div class="hexcrawl-menu-wrap">
@@ -6756,8 +6762,10 @@ function hexcrawlPalette(ui, doc, map = null) {
   // A star chart paints space, marks space's points of interest, and draws
   // jump routes (a road's mechanics) instead of rivers, lakes and roads.
   const chart = hexMapMode(map) === 'starchart';
-  const geoIcons = chart ? HEXCRAWL_STARCHART_GEOGRAPHY_ICONS : HEXCRAWL_GEOGRAPHY_ICONS;
-  const threatIcons = chart ? HEXCRAWL_STARCHART_THREAT_ICONS : HEXCRAWL_THREAT_ICONS;
+  const geoIcons = chart ? HEXCRAWL_STARCHART_GEOGRAPHY_ICONS.map((i) => ({ ...i, img: i.iconArt[0] })) : HEXCRAWL_GEOGRAPHY_ICONS;
+  const threatIcons = chart ? HEXCRAWL_STARCHART_THREAT_ICONS.map((i) => ({ ...i, img: `poi-${i.key}.svg` })) : HEXCRAWL_THREAT_ICONS;
+  const bodyItems = [{ key: '__clear', glyph: '⌫', label: 'Remove star or world' }, ...STARCHART_BODIES.map((b) => ({ key: b.key, label: b.label, group: b.group, img: b.art[0] }))];
+  const bodyKey = armed && armed.layer === 'body' ? armed.key : null;
   const overlayItems = chart ? [{ key: 'road', glyph: '✨', label: 'Jump route' }] : HEXCRAWL_OVERLAY_ITEMS;
   // F8: paint faction turf. Each faction is its initial on its turf color,
   // plus its name, never color alone.
@@ -6770,6 +6778,7 @@ function hexcrawlPalette(ui, doc, map = null) {
   const overlayKey = armed && ['river', 'lake', 'road'].includes(armed.layer) ? armed.layer : null;
   return `
     ${hexcrawlMenuButton(ui, { kind: 'geography', icon: chart ? '🌌' : '🗺️', label: chart ? 'Space' : 'Geography', title: chart ? 'Pick what fills a hex of space, then click a hex to paint it.' : 'Pick a terrain, then click a hex to paint it.', items: geoIcons, armedKey: geoKey })}
+    ${chart ? hexcrawlMenuButton(ui, { kind: 'body', icon: '🪐', label: 'Stars & worlds', title: 'Pick a star, planet or moon, then click a hex to place it.', items: bodyItems, armedKey: bodyKey }) : ''}
     ${hexcrawlMenuButton(ui, { kind: 'threat', icon: '📍', label: 'Locations', title: 'Pick a Location, then click a hex — it fills the next open corner, clockwise from top-right. With a Location armed, clicking a filled corner prompts to remove it.', items: threatIcons, armedKey: threatKey })}
     <button type="button" class="hexcrawl-menu-btn ${quickEncounterArmed ? 'active' : ''}" data-hexcrawl-arm-quick-encounter aria-pressed="${quickEncounterArmed}" aria-label="Encounter" title="Encounter${quickEncounterArmed ? ' — armed (click again to stop)' : ''}. Adds an encounter of unknown type to the next open corner of the hex you click; set its actual type later from the Encounter entity it links to.">⚔️</button>
     ${turfItems.length ? hexcrawlMenuButton(ui, { kind: 'turf', icon: '🚩', label: 'Turf', title: 'Pick a faction, then click hexes to paint its turf; Clear turf removes it. A hex with a Location also shows who holds that place, from Factions.', items: turfItems, armedKey: turfKey }) : ''}
@@ -6782,6 +6791,7 @@ function hexcrawlGrid(doc, mapId, ui) {
   // same code/data renders fine in Chrome) — shell.js's own hexcrawlRange
   // module-level default doc comment has the full story on why this
   // fallback shrank from a 17x17 (289-hex) default to 11x11 (121).
+  const chart = hexMapMode(listHexMaps(doc).find((m) => m.id === mapId)) === 'starchart';
   const range = ui.hexcrawlRange || { qMin: -5, qMax: 5, rMin: -5, rMax: 5 };
   const riverToolArmed = !!(ui.hexcrawlPlacingIcon && ui.hexcrawlPlacingIcon.layer === 'river');
   const roadToolArmed = !!(ui.hexcrawlPlacingIcon && ui.hexcrawlPlacingIcon.layer === 'road');
@@ -6801,7 +6811,15 @@ function hexcrawlGrid(doc, mapId, ui) {
       // fallback UNDER a real Gallery thumbnail but ABOVE the plain
       // initial-letter fallback.
       const locTypeIcon = loc && !locThumb && loc.locationTypeIcon ? findLocationTypeIcon(loc.locationTypeIcon) : null;
-      const centerHtml = loc
+      // A star chart hex shows its star or world on black: the one painted on
+      // it, else the Location's own photo, else one that fits the Location.
+      const bodyArt = chart ? hexBodyArt(hex, loc) : null;
+      const starArt = bodyArt && (bodyArt.painted || !locThumb) ? bodyArt : null;
+      const starSize = starArt ? (HEX_SIZE * 1.5 * starArt.body.scale).toFixed(0) : 0;
+      const starImg = starArt ? `<img class="hex-star-body" draggable="false" src="./assets/starchart/${esc(starArt.file)}" alt="${esc(starArt.body.label)}" style="width:${starSize}px;height:${starSize}px">` : '';
+      const centerHtml = loc && starArt
+        ? `<button type="button" class="hex-center hex-center-star" data-hex-center="${esc(mapId)}::${q}::${r}" title="${esc(loc.name || 'Unnamed')} (${esc(starArt.body.label)})" aria-label="${esc(loc.name || 'Unnamed')}"></button><span class="hex-star-name">${esc(loc.name || 'Unnamed')}</span>`
+        : loc
         ? `<button type="button" class="hex-center hex-center-filled" data-hex-center="${esc(mapId)}::${q}::${r}" title="${esc(loc.name || 'Unnamed')}">
             ${locThumb ? `<img class="hex-center-img" src="${esc(imageSrc(locThumb))}" alt="">`
               : locTypeIcon ? `<span class="hex-center-type-icon" title="${esc(locTypeIcon.label)}">${locTypeIcon.glyph}</span>`
@@ -6831,7 +6849,7 @@ function hexcrawlGrid(doc, mapId, ui) {
         const linkedConflict = linkedConflictId ? getEntity(doc, linkedConflictId) : null;
         const title = !t ? '' : threatToolArmed ? `${esc(t.label)} — click to remove`
           : linkedConflict ? `${esc(t.label)} — ${esc(linkedConflict.name || 'Unnamed')} (click to open)` : `${esc(t.label)} — click to link an Encounter`;
-        return `<button type="button" class="hex-vertex ${t ? 'hex-vertex-filled' : ''}" data-hex-vertex="${esc(mapId)}::${q}::${r}::${i}" style="left:${vx}px;top:${vy}px" title="${title}">${t ? t.glyph : ''}</button>`;
+        return `<button type="button" class="hex-vertex ${t ? 'hex-vertex-filled' : ''}" data-hex-vertex="${esc(mapId)}::${q}::${r}::${i}" style="left:${vx}px;top:${vy}px" title="${title}">${!t ? '' : chart && HEXCRAWL_STARCHART_THREAT_ICONS.some((i) => i.key === t.key) ? `<img class="hex-poi" draggable="false" src="./assets/starchart/poi-${esc(t.key)}.svg" alt="">` : t.glyph}</button>`;
       }).join('');
       // Direct follow-up request (river feature): "clicking one side/
       // border of the hex and then another." Edge buttons are DOM
@@ -6903,7 +6921,7 @@ function hexcrawlGrid(doc, mapId, ui) {
       // requirement and moves for the identical reason.
       cells.push(`
         <svg class="hex-shape" style="left:${cellLeft}px;top:${cellTop}px" width="${HEX_W.toFixed(1)}" height="${HEX_H.toFixed(1)}">
-          <polygon points="${HEX_SVG_POINTS}" fill="${geo ? geo.color : 'var(--hex-default-fill)'}" class="hex-shape-outline ${active ? 'active' : ''}" />
+          <polygon points="${HEX_SVG_POINTS}" fill="${chart ? 'none' : geo ? geo.color : 'var(--hex-default-fill)'}" class="hex-shape-outline ${active ? 'active' : ''}" />
           ${turfShape}
           ${hexLakeSvgHtml(hex, shapeCx, shapeCy)}
           ${hexRiverSvgHtml(doc, mapId, q, r, hex, shapeCx, shapeCy)}
@@ -6912,6 +6930,7 @@ function hexcrawlGrid(doc, mapId, ui) {
         <div class="hex-cell" style="left:${cellLeft}px;top:${cellTop}px;width:${HEX_W.toFixed(1)}px;height:${HEX_H.toFixed(1)}px;clip-path:${HEX_CLIP_PATH}"
              data-hex-select="${esc(mapId)}::${q}::${r}">
           ${geo ? hexGeoGlyphHtml(geo, hex.geoVariant) : ''}
+          ${starImg}
           ${centerHtml}
           ${turfBadge}
         </div>
@@ -7000,8 +7019,8 @@ function hexDetailPanel(doc, mapId, ui) {
 // ⓘ tooltip right beside ✕. shell.js's headExtraForDrawer passes the
 // maximize button in.
 const HEXCRAWL_HELP = "Pick a Geography or Location icon below, then click a hex to paint it — a Location icon fills the next open corner automatically and offers to link (or create) a Conflict entity for the encounter that happens there, since one place can see many encounters over time. River: click one border, then another, to draw a segment between them; it keeps going into the next hex, and clicking an existing river line prompts to remove it. Lake: click a hex to add one, or click again for a new shape — rivers can connect to it from any border; remove one from the Hex Detail panel. Road: works just like River, but connects to a hex's own linked Location instead of a lake or the ocean. Link a Location entity to a hex from its Hex Detail (＋ Link Location), or, with ⚔️ Encounter armed, from the ＋ at its center; click a linked hex's center icon to open that entity. Click anywhere else on a hex to see/edit its details below the map. Scroll to pan, wheel to zoom.";
-export function hexcrawlHeadExtra(maximizeHtml = '') {
-  return `<button type="button" class="icon-btn" data-hexcrawl-add title="New Map" aria-label="New Map">＋</button>${maximizeHtml}${helpTip(HEXCRAWL_HELP, { align: 'end' })}`;
+export function hexcrawlHeadExtra(maximizeHtml = '', align = 'end') {
+  return `<button type="button" class="icon-btn" data-hexcrawl-add title="New Map" aria-label="New Map">＋</button>${maximizeHtml}${helpTip(HEXCRAWL_HELP, { align })}`;
 }
 
 // A sci-fi map's kind (direct request, 2026-11-27): a planetary surface or a
@@ -7048,7 +7067,7 @@ function hexcrawl(doc, ui = {}) {
         <button type="button" class="icon-btn" data-hexcrawl-camera-reset title="Reset view">⟲</button>
       </span>
     </div>
-    <div class="hexcrawl-viewport ${ui.hexcrawlPlacingIcon ? 'placing' : ''}" data-hexcrawl-canvas="${esc(active.id)}">
+    <div class="hexcrawl-viewport ${hexMapMode(active) === 'starchart' ? 'hexcrawl-starchart ' : ''}${ui.hexcrawlPlacingIcon ? 'placing' : ''}" data-hexcrawl-canvas="${esc(active.id)}">
       <div class="hexcrawl-world" style="transform:translate(${cam.x}px,${cam.y}px) scale(${cam.scale})">
         ${hexcrawlGrid(doc, active.id, ui)}
       </div>

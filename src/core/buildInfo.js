@@ -12,9 +12,10 @@
 // display site now reads just `v${BUILD.version} — ${BUILD.label}`.
 
 export const BUILD = {
-  version: '0.138.0',
-  label: 'Sci-fi Hexcrawl: star charts and planetary surfaces',
+  version: '0.139.0',
+  label: 'Star charts: stars, worlds and space art on black',
   notes: [
+    "2026-12-01 Direct request (design/adr/hexcrawl-star-charts.md). Star charts are drawn on black with new 512px art on transparent backgrounds: 12 kinds of star, 11 planet classes (23 pictures) and 6 moons, placed from the new Stars & worlds menu; 16 pictures of space terrain; 8 point-of-interest icons; glowing jump routes. A Location with nothing placed on its hex gets a fitting star or world. Menus show the pictures. Fixed: ＋ New Map and the help icon were missing when Hexcrawl was maximized or docked on the Storyboard.",
     "2026-11-27 Direct request (design/adr/hexcrawl-star-charts.md). A sci-fi hex map is a planetary surface or a star chart of a sector. New Map asks which, and for a star chart which sector (one star chart a sector; a sector named after the map is made if needed). A star chart takes only planets, systems and other stellar objects and paints space, with its own points of interest and jump routes; a surface takes only places on a world. The kind can change until a Location is placed, then it is fixed. Fantasy maps are unchanged.",
     "2026-11-27 Direct requests (design/adr/story-structure.md). (1) An Encounter still Active at an earlier turn step becomes Complete when something new is filed at a later step of that workflow. (2) On the Timeline, a Complete or Inactive status is a ↺ button that reopens the Encounter to retell the story from it: the inline prompt asks whether what came after it on that workflow is set aside (kept, marked Inactive, dimmed) or deleted; the Encounter becomes Active and current in the Composer, its scene is the one being played, and the step and Campaign Turn go back to its own. Encounter status gains Complete and Inactive. (3) Hexcrawl's center ＋ (while ⚔️ Encounter is armed) shows only on mouseover again.",
     "2026-11-27 Direct request. An empty hex's center ＋ (link a Location) is drawn only while ⚔️ Encounter is armed, shown plainly on a gray disc; otherwise a Location is linked from Hex Detail's ＋ Link Location. The ⚔️ Encounter button loses its dropdown-looking caret: it is a plain on/off button.",

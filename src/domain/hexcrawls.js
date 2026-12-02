@@ -18,6 +18,7 @@
 
 import { findHexcrawlGeography } from '../data/hexcrawlIcons.js';
 import { getEntity, createEntity } from './entities.js';
+import { findStarchartBody, STAR_WORDS, PLANET_WORDS, MOON_WORDS } from '../data/starchartArt.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 
@@ -199,6 +200,49 @@ export function createHexMapOfMode(campaign, name, mode = 'surface', { sectorId 
   const r = setHexMapMode(made.campaign, made.id, mode === 'starchart' ? 'starchart' : 'surface', { sectorId });
   if (r.error) return { campaign, id: null, error: r.error };
   return { campaign: r.campaign, id: made.id };
+}
+
+/** Puts a star or world on a star chart hex (a falsy key clears it). Which
+ *  of its pictures is chosen once and kept (`bodyVariant`). Refused on a
+ *  surface. */
+export function setHexBody(campaign, mapId, q, r, bodyKey, rng = Math.random) {
+  const body = bodyKey ? findStarchartBody(bodyKey) : null;
+  if (hexMapMode(getHexMap(campaign, mapId)) !== 'starchart' || (bodyKey && !body)) return campaign;
+  const next = clone(campaign);
+  const hex = touchHex(ensure(next).maps.find((x) => x.id === mapId), q, r);
+  if (!body) { delete hex.body; delete hex.bodyVariant; return next; }
+  hex.body = body.key;
+  hex.bodyVariant = Math.floor(rng() * body.art.length);
+  return next;
+}
+
+/** The star or world that fits a stellar Location, from its tags, type,
+ *  biome and overview: a system or star is a sun (orange unless it says
+ *  otherwise), a moon a moon, a planet or world a planet (rocky unless it
+ *  says otherwise). Null for anything else (a nebula, an asteroid belt). */
+export function guessStarchartBody(entity) {
+  if (!isStellarLocation(entity)) return null;
+  const tags = tagsOf(entity);
+  const words = [tags.join(' '), entity.objectType, entity.biome, String(entity.overview || '').replace(/<[^>]*>/g, ' ')].filter(Boolean).join(' ');
+  const pick = (list, fallback) => (list.find(([re]) => re.test(words)) || [null, fallback])[1];
+  if (tags.includes('black-hole')) return findStarchartBody('sun-black-hole');
+  if (tags.includes('moon') || entity.objectType === 'Moon') return findStarchartBody(`moon-${pick(MOON_WORDS, 'barren')}`);
+  if (tags.includes('star') || tags.includes('system')) return findStarchartBody(`sun-${pick(STAR_WORDS, 'orange')}`);
+  if (tags.includes('gas-giant')) return findStarchartBody('planet-jovian');
+  if (tags.includes('planet') || tags.includes('world')) return findStarchartBody(`planet-${pick(PLANET_WORDS, 'rocky')}`);
+  return null;
+}
+
+/** The picture a star chart hex shows: the body painted on it, else one that
+ *  fits its Location. `{ body, file, painted }`, or null. */
+export function hexBodyArt(hex, loc) {
+  const painted = hex && hex.body ? findStarchartBody(hex.body) : null;
+  if (painted) return { body: painted, file: painted.art[(hex.bodyVariant || 0) % painted.art.length], painted: true };
+  const body = loc ? guessStarchartBody(loc) : null;
+  if (!body) return null;
+  // The same Location always gets the same picture.
+  const n = [...String(loc.id)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 9973, 7);
+  return { body, file: body.art[n % body.art.length], painted: false };
 }
 
 export function renameHexMap(campaign, id, name) {

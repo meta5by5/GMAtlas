@@ -32,6 +32,14 @@ neither readable.
   space instead of terrain, space points of interest, and a Jump route
   overlay (the road's mechanics) instead of rivers, lakes and roads.
 
+- A star chart is drawn on black with no hex fill. Its art is our own:
+  transparent WebP in `assets/starchart/`, rendered by
+  `scripts/starchart-art.py` (dev-only, numpy and Pillow), plus SVG points
+  of interest. `src/data/starchartArt.js` lists the stars, planets and moons
+  (Starforged's planet classes and star types). A hex shows the body painted
+  on it (`hex.body`, `setHexBody`), else its Location's photo, else one that
+  fits the Location's tags, type, biome and overview (`hexBodyArt`).
+
 ## Consequences
 
 - `mode` and `sectorId` are additive map fields; old exports import as maps

@@ -16127,6 +16127,32 @@ test('star charts: a sci-fi hex map is a planetary surface or one sector\'s star
   assert.ok(HX.locationFitsHexMap(HX.getHexMap(plain.campaign, plain.id), getEntity(c, planet)));
 });
 
+test('star charts: stars and worlds are painted on a hex, or fit its Location, and every picture exists', async () => {
+  const HX = await import('../src/domain/hexcrawls.js');
+  const { STARCHART_BODIES } = await import('../src/data/starchartArt.js');
+  const { HEXCRAWL_STARCHART_GEOGRAPHY_ICONS, HEXCRAWL_STARCHART_THREAT_ICONS } = await import('../src/data/hexcrawlIcons.js');
+  const { existsSync } = await import('node:fs');
+  const files = [...STARCHART_BODIES, ...HEXCRAWL_STARCHART_GEOGRAPHY_ICONS].flatMap((b) => b.art || b.iconArt).concat(HEXCRAWL_STARCHART_THREAT_ICONS.map((i) => `poi-${i.key}.svg`));
+  for (const f of files) assert.ok(existsSync(new URL(`../assets/starchart/${f}`, import.meta.url)), f);
+  const chart = HX.createHexMapOfMode(defaultCampaign(), 'Reach', 'starchart');
+  let c = HX.setHexBody(chart.campaign, chart.id, 1, 2, 'planet-jovian', () => 0.99);
+  const hex = HX.getHex(c, chart.id, 1, 2);
+  assert.equal(hex.body, 'planet-jovian');
+  assert.equal(HX.hexBodyArt(hex, null).file, 'planet-jovian-3.webp');
+  assert.equal(HX.setHexBody(c, chart.id, 1, 2, 'no-such'), c);
+  c = HX.setHexBody(c, chart.id, 1, 2, '');
+  assert.equal(HX.hexBodyArt(HX.getHex(c, chart.id, 1, 2), null), null);
+  const surf = HX.createHexMapOfMode(c, 'Ground', 'surface');
+  assert.equal(HX.setHexBody(surf.campaign, surf.id, 0, 0, 'sun-red'), surf.campaign, 'not on a surface');
+  const g = (tags, extra = {}) => (HX.guessStarchartBody({ id: 'x', type: 'location', tags, ...extra }) || {}).key;
+  assert.equal(g(['system']), 'sun-orange');
+  assert.equal(g(['star'], { overview: 'A cold red dwarf.' }), 'sun-red');
+  assert.equal(g(['planet'], { biome: 'Frozen tundra' }), 'planet-ice');
+  assert.equal(g(['planet', 'moon']), 'moon-barren');
+  assert.equal(g(['nebula']), undefined);
+  assert.equal(g([]), undefined, 'a place on a world has no star chart picture');
+});
+
 test('story: stepTitleAndDetails splits a step into its title and its details', () => {
   assert.deepEqual(SS.stepTitleAndDetails('Recovery — every character in Sick Bay heals (@[Core p.57|doc#59]).'),
     { title: 'Recovery', details: 'Every character in Sick Bay heals (@[Core p.57|doc#59]).' });

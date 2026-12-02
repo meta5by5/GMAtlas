@@ -79,7 +79,7 @@ import {
   addHexRiverSegment, clearHexRivers, removeHexRiverSegment, setHexLake, edgeNeighbor,
   addHexRoadSegment, clearHexRoads, removeHexRoadSegment,
   setHexVertexConflict, clearHexVertexConflict,
-  createHexMapOfMode, setHexMapMode, hexMapMode, locationFitsHexMap, unchartedSectors,
+  createHexMapOfMode, setHexMapMode, hexMapMode, setHexBody, locationFitsHexMap, unchartedSectors,
 } from '../domain/hexcrawls.js';
 import { isSciFiPlaces } from '../data/locationGroups.js';
 import {
@@ -354,11 +354,11 @@ function renderStoryboardGrid(doc, ui, profile) {
   if (composerContentId === navigatorContentId) composerContentId = BUILTIN_SLOT_CONTENT.composer;
   const maxMap = mapMaximized();
   if (maxMap) {
-    const label = `${escapeHtml((drawerMeta(maxMap) || {}).label || maxMap)} ${mapMaximizeButtonHtml(maxMap, true)}`;
+    const label = `${escapeHtml((drawerMeta(maxMap) || {}).label || maxMap)} ${maxMap === 'hexcrawl' ? hexcrawlHeadExtra(mapMaximizeButtonHtml(maxMap, true), '') : mapMaximizeButtonHtml(maxMap, true)}`;
     return `<div class="storyboard-grid">${positionCardHtml(label, renderPositionContent(maxMap, doc, ui), 'map-maximized-card storyboard-span-2' + (maxMap === 'battlemap' ? ' battlemap-card' : ''))}</div>`;
   }
   const titleWithUnanchor = (label, anchoredId) => anchoredId
-    ? `${escapeHtml(label)}${MAXIMIZABLE_MAPS.includes(anchoredId) ? ' ' + mapMaximizeButtonHtml(anchoredId, false) : ''}${anchoredId === 'battlemap' ? battlemapSpanControlsHtml() : ''} <button type="button" class="icon-btn storyboard-unanchor" data-storyboard-unanchor="${escapeHtml(anchoredId)}" title="Return to the tab strip" aria-label="Return to the tab strip">⇤</button>`
+    ? `${escapeHtml(label)}${MAXIMIZABLE_MAPS.includes(anchoredId) ? ' ' + (anchoredId === 'hexcrawl' ? hexcrawlHeadExtra(mapMaximizeButtonHtml(anchoredId, false), '') : mapMaximizeButtonHtml(anchoredId, false)) : ''}${anchoredId === 'battlemap' ? battlemapSpanControlsHtml() : ''} <button type="button" class="icon-btn storyboard-unanchor" data-storyboard-unanchor="${escapeHtml(anchoredId)}" title="Return to the tab strip" aria-label="Return to the tab strip">⇤</button>`
     : escapeHtml(label);
   const composerLabel = titleWithUnanchor((drawerMeta(composerContentId) || DRAWER_META.composer).label, anchoredComposerId);
   const navigatorLabel = titleWithUnanchor((drawerMeta(navigatorContentId) || DRAWER_META.navigator).label, anchoredNavigatorId);
@@ -3839,6 +3839,10 @@ function onClick(ev) {
       return store.update((d) => setHexGeography(d, mapId, qn, rn, hexcrawlPlacingIcon.key));
     }
     // F8: an armed Turf paints (or clears) the faction's turf on the hex.
+    // A star chart's armed star or world goes on (or comes off) the hex.
+    if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'body') {
+      return store.update((d) => setHexBody(d, mapId, qn, rn, hexcrawlPlacingIcon.key === '__clear' ? '' : hexcrawlPlacingIcon.key));
+    }
     if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'turf') {
       return store.update((d) => setHexTurf(d, mapId, qn, rn, hexcrawlPlacingIcon.key === '__clear' ? '' : hexcrawlPlacingIcon.key));
     }
@@ -3872,6 +3876,10 @@ function onClick(ev) {
       return store.update((d) => setHexGeography(d, mapId, qn, rn, hexcrawlPlacingIcon.key));
     }
     // F8: an armed Turf paints (or clears) the faction's turf on the hex.
+    // A star chart's armed star or world goes on (or comes off) the hex.
+    if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'body') {
+      return store.update((d) => setHexBody(d, mapId, qn, rn, hexcrawlPlacingIcon.key === '__clear' ? '' : hexcrawlPlacingIcon.key));
+    }
     if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'turf') {
       return store.update((d) => setHexTurf(d, mapId, qn, rn, hexcrawlPlacingIcon.key === '__clear' ? '' : hexcrawlPlacingIcon.key));
     }
