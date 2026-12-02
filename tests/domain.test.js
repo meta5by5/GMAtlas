@@ -16153,6 +16153,18 @@ test('star charts: stars and worlds are painted on a hex, or fit its Location, a
   assert.equal(g([]), undefined, 'a place on a world has no star chart picture');
 });
 
+test('graph: a link saved on one side only still links both ends; a dangling one links nothing', async () => {
+  const G = await import('../src/domain/graph.js');
+  const c = defaultCampaign();
+  const e = (id, rels) => ({ id, type: 'npc', name: id, tags: [], relationships: rels.map((to) => ({ to, label: '', type: 'linked', strength: 0 })) });
+  c.entities.items = [e('a', ['b']), e('b', []), e('c', ['gone'])];
+  const g = G.buildGraph(c);
+  assert.deepEqual(g.nodes.map((n) => [n.id, n.degree]), [['a', 1], ['b', 1], ['c', 0]]);
+  // The Graph panel draws the linked nodes: every edge end has a place.
+  const pos = G.computeLayout({ nodes: g.nodes.filter((n) => n.degree > 0), edges: g.edges });
+  assert.ok(g.edges.every((x) => pos.has(x.a) && pos.has(x.b)));
+});
+
 test('story: stepTitleAndDetails splits a step into its title and its details', () => {
   assert.deepEqual(SS.stepTitleAndDetails('Recovery — every character in Sick Bay heals (@[Core p.57|doc#59]).'),
     { title: 'Recovery', details: 'Every character in Sick Bay heals (@[Core p.57|doc#59]).' });

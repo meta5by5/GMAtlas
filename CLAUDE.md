@@ -62,9 +62,9 @@ non-trivial change; this file only covers day-to-day mechanics.
   from it (open questions, UX changes across panels U1–U15, phases
   F0–F8, tests). F0–F8 are built, except F8's multiplayer player view
   (waiting on ACCOUNTS-SYNC S5).
-- **`design/GRAPHIC-DESIGN-SPEC.md`** — the proposed (unbuilt) look for the
+- **`design/GRAPHIC-DESIGN-SPEC.md`** — the look for the
   sci-fi and fantasy genres: color roles, type, building blocks, icons, art,
-  and phases G0–G9.
+  and phases G0–G9 (G0 built).
 - **`PROGRESS.md`** — the phase-by-phase status ledger. Check it when a
   phase number is ambiguous.
 - New architectural decisions (a new engine, a schema shape change, a
@@ -196,7 +196,7 @@ styles/
   portal.css       portal surface layout: account, sign-in, wiki (shares tokens.css only)
   site.css         the GMAtlas brand: landing page and docs (design/adr/published-site.md)
 tests/
-  domain.test.js   979 tests — domain modules, incl. sync-merge convergence
+  domain.test.js   980 tests — domain modules, incl. sync-merge convergence
   migrate.test.js  27 tests — legacy-key absorption + round-trip
 scripts/
   build.js         zero-dependency bundler (see below) — re-run after any src/ edit;
@@ -294,11 +294,11 @@ production release.
 ## Testing workflow (do this after every change)
 
 ```bash
-npm test              # node --test tests/domain.test.js tests/migrate.test.js
+npm test              # node --test tests/domain.test.js tests/migrate.test.js tests/styles.test.js
 node scripts/build.js # rebuild dist/app.bundle.js
 ```
 
-`npm test`'s `test` script names the two test files explicitly rather than a
+`npm test`'s `test` script names the three test files explicitly rather than a
 bare `node --test` — the latter recursively discovers `*.test.*` files from
 the current directory down, and `requirements/` can contain files that would
 get swept in and fail on unrelated missing dependencies. If `npm test` ever

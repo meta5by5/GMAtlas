@@ -1,7 +1,7 @@
 # GMAtlas Graphic Design Spec and Roadmap
 
-**Status:** Proposed (2026-12-01). Nothing here is built yet, except the star
-chart art.
+**Status:** G0 is built (2026-12-01), and so is the star chart art. G1 to G9
+are proposed.
 **Source:** `requirements/css-initial-concept.md` (the "concept"). It covers
 sci-fi only. The fantasy half is new, built on the same rules.
 **Scope:** how GMAtlas looks. It changes no features, saved data, navigation
@@ -44,8 +44,8 @@ Problems you can see today:
   contrast. Normal text needs 4.5.
 - **Lancelot is hard to read.** The theme already swaps it out for labels,
   numbers and hints.
-- **One color is missing.** `--bg-main` is used in `cockpit.css` but never
-  defined, so one open Five Leagues info button has the wrong text color.
+- **One color was missing** (fixed in G0). `--bg-main` was used but never
+  defined, so one Five Leagues info button had the wrong text color.
 
 ## 3. What we keep, change and leave out of the concept
 
@@ -331,6 +331,16 @@ one work session, M is two or three, L is four or more.
   using the Edge browser already on this PC.
 - Add a test that fails if a `var(--x)` has no definition. Fix `--bg-main`.
 - Done when: pictures are saved and the test passes.
+- **Built.** `scripts/design-shots.mjs` takes the pictures (into
+  `design/shots/`, not saved in git) and reports any screen that won't open,
+  logs an error or scrolls sideways. `tests/styles.test.js` is the test.
+- **Seen in the pictures, to fix later:**
+  1. Some text boxes are plain gray or white, not themed, in both genres (G3).
+  2. Desktop and tablet: with many tabs open, they cover the top of the
+     panel title (G5).
+  3. Phone: the last header button sits under the dice button (G5).
+  4. Fantasy: unpainted hexes are navy blue on parchment (G1).
+  5. Fantasy: the Navigator's guide link is browser blue (G1).
 
 **G1 Colors**
 - Add the new roles. Set both palettes. Replace the 84 fixed colors, except

@@ -15,3 +15,6 @@ server/.dev.vars
 server/.wrangler/
 _site/
 src/data/siteContent.js
+
+# design-shots.mjs output (before/after pictures)
+design/shots/
