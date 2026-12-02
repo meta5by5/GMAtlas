@@ -62,6 +62,9 @@ non-trivial change; this file only covers day-to-day mechanics.
   from it (open questions, UX changes across panels U1–U15, phases
   F0–F8, tests). F0–F8 are built, except F8's multiplayer player view
   (waiting on ACCOUNTS-SYNC S5).
+- **`design/GRAPHIC-DESIGN-SPEC.md`** — the proposed (unbuilt) look for the
+  sci-fi and fantasy genres: color roles, type, building blocks, icons, art,
+  and phases G0–G9.
 - **`PROGRESS.md`** — the phase-by-phase status ledger. Check it when a
   phase number is ambiguous.
 - New architectural decisions (a new engine, a schema shape change, a
