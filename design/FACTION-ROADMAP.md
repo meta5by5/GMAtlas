@@ -264,9 +264,9 @@ conflict and activity (SRS 4.7).
 - Never color alone.
 - Respect reduced motion: clocks fill without animation.
 - In the fantasy look:
-  - titles use Metamorphous;
+  - titles use Cinzel;
   - numbers and labels use `--font-ref`;
-  - brief prose uses Lancelot;
+  - brief prose uses Alegreya;
   - generated guidance uses `--font-guide`.
 
 ---

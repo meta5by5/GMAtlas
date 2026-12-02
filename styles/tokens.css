@@ -2,6 +2,19 @@
    variables so hierarchy is a system property, not a per-screen decision.
    No !important anywhere in this codebase (the v0.53 specificity wars are over). */
 
+/* Type (design/GRAPHIC-DESIGN-SPEC.md 4.3, 5.2). The fonts are stored in the app
+   (SIL OFL, licenses beside them), so they work offline and from file://.
+   "Inter App", not "Inter": the public site keeps its own system font. */
+@font-face { font-family: "Inter App"; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url("../assets/fonts/inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Inter App"; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url("../assets/fonts/inter-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-0130, U+0132-0151, U+0154-017F, U+0218-021B, U+1E9E, U+20BD, U+2190, U+2192; }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 400 600; font-display: swap;
+  src: url("../assets/fonts/jetbrains-mono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
 :root {
   color-scheme: dark;
 
@@ -48,7 +61,22 @@
   /* Spacing / shape / type */
   --sp-1: 0.25rem; --sp-2: 0.5rem; --sp-3: 0.75rem; --sp-4: 1rem; --sp-6: 1.5rem;
   --radius: 0.7rem; --radius-sm: 0.45rem;
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font: "Inter App", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-title: var(--font);  /* panel and page titles */
+  --font-ref: var(--font);    /* labels, tables and stats */
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  /* The only text sizes (tests/styles.test.js checks). In rem, so a person's
+     own browser text size still works. */
+  --fs-xs:   0.6875rem;  /* 11px: tags, codes */
+  --fs-sm:   0.75rem;    /* 12px: supporting text */
+  --fs-md:   0.875rem;   /* 14px: normal text */
+  --fs-lg:   0.9375rem;  /* 15px: section headings */
+  --fs-xl:   1.125rem;   /* 18px: panel titles */
+  --fs-2xl:  1.375rem;   /* 22px: page titles */
+  --fs-read: 1rem;       /* 16px: journal, wiki and guide */
+  --lh: 1.45;
+  --lh-read: 1.65;
   --shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
 
   /* Guidance voice (the Encounter wizard's questions and hints): a warm
@@ -71,7 +99,7 @@
      shell.js no longer overrides this per-drawer; every drawer is this
      one width now. */
   --drawer-w: 26.25rem;
-  --edge-w: 3.25rem;
+  --edge-w: 3.75rem;
 }
 
 /* Phone tier (docs/adr/0032) — a denser spacing scale, scoped to this one

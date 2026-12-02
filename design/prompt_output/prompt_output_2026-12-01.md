@@ -129,4 +129,35 @@ start G0
 
 #### Response
 
-All 72 pictures are made. They also show five visual bugs that text checks can't see. I'll add those to the spec, then release G0.
+G0 is done and live on dev (v0.148.0). The app looks the same, as planned. All tests pass on main and server, and nothing is pushed.
+
+## What G0 added
+
+- **Before-pictures:** 72 in all. They show 12 screens in both genres at desktop, tablet and phone widths. They're on this PC in `design/shots/before`, but not in git.
+- **A picture tool:** it retakes the same pictures after each step, so we can compare. It also warns if a screen won't open, shows an error or scrolls sideways.
+- **A new test:** it fails if the styles use a color or size that was never set.
+
+## Bugs I fixed
+
+- **Five Leagues info button:** its text had no color set when the button was open.
+- **Graph:** it crashed if a link was saved on only one of the two linked entities. An imported campaign could cause that.
+
+## Problems the pictures showed
+
+I haven't fixed these yet. Each is now in the plan:
+
+| Problem | Where | Fix in |
+|---|---|---|
+| Empty hexes are navy blue on parchment | Fantasy Hexcrawl | G1 |
+| The guide link is plain browser blue | Fantasy Navigator | G1 |
+| Some text boxes are plain gray or white | Both genres | G3 |
+| With many tabs open, they cover the panel's title | Desktop and tablet | G5 |
+| The last header button sits under the dice | Phone | G5 |
+
+The pictures come from a desktop browser set to each width, not from a real phone.
+
+## Next: G1, colors
+
+This is the first step you'll see. Sci-fi changes from navy to graphite, and fantasy gets cleaner paper and darker ink.
+
+Say **"start G1"** when you're ready.

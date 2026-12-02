@@ -1,7 +1,7 @@
 # GMAtlas Graphic Design Spec and Roadmap
 
-**Status:** G0 (2026-12-01), G1 (2026-12-02) and the star chart art are
-built. G2 to G9 are proposed.
+**Status:** G0 (2026-12-01), G1 and G2 (2026-12-02) and the star chart art
+are built. G3 to G9 are proposed.
 **Source:** `requirements/css-initial-concept.md` (the "concept"). It covers
 sci-fi only. The fantasy half is new, built on the same rules.
 **Scope:** how GMAtlas looks. It changes no features, saved data, navigation
@@ -357,6 +357,11 @@ one work session, M is two or three, L is four or more.
 - Map the 56 sizes to seven. Remove the Lancelot fixes.
 - Done when: no other font sizes remain, and nothing is cut off in the
   72 pictures.
+- **Built.** Digits in fantasy come from Alegreya Sans, because Alegreya's 1
+  looks like I. Marks drawn on a map keep their own sizes. `portal.css` and
+  `site.css` are unchanged in size. `tests/styles.test.js` fails on any other
+  size, and `scripts/design-shots.mjs` lists cut-off text. The right strip is
+  60px wide, up from 52, so "Battlemap" fits.
 
 **G3 Building blocks**
 - Make `components.css`. Add a hidden page that shows every block in every

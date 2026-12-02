@@ -120,6 +120,34 @@ const seed = (fantasy) => `${HELPERS}
   await sleep(500); await document.fonts.ready;
   return document.documentElement.dataset.genre;`;
 
+// Text that runs past its button, or past a box that hides the rest of it.
+const CUT = `const out = [];
+const w = document.createTreeWalker(document.querySelector('#app'), NodeFilter.SHOW_TEXT);
+const name = (e) => e.tagName.toLowerCase() + '.' + String(e.className).split(' ').slice(0, 2).join('.');
+while (w.nextNode()) {
+  const n = w.currentNode; const p = n.parentElement;
+  if (!n.data.trim() || !p.getClientRects().length || p.closest('svg, select, textarea')) continue;
+  const r = document.createRange(); r.selectNodeContents(n); const t = r.getBoundingClientRect();
+  for (let a = p, up = 0; a && up < 4; a = a.parentElement, up++) {
+    const c = getComputedStyle(a); const b = a.getBoundingClientRect();
+    const hide = c.overflowX === 'hidden' || c.overflowX === 'clip';
+    const tall = (c.overflowY === 'hidden' || c.overflowY === 'clip') && t.bottom > b.bottom + 3;
+    if ((a.tagName === 'BUTTON' || hide) && t.width && (t.right > b.right + 1 || t.left < b.left - 1 || tall)) { out.push(name(a) + ' "' + n.data.trim().slice(0, 24) + '"'); break; }
+    if (c.overflowX === 'auto' || c.overflowX === 'scroll') break;
+  }
+}
+const pen = document.createElement('canvas').getContext('2d');
+for (const e of document.querySelectorAll('#app input, #app select')) {
+  if (!e.getClientRects().length || /checkbox|radio|range|color|file/.test(e.type)) continue;
+  const c = getComputedStyle(e); pen.font = c.font;
+  if (!e.value) pen.font = c.font.replace(/[\\d.]+px/, getComputedStyle(e, '::placeholder').fontSize);
+  const text = e.tagName === 'SELECT' ? (e.selectedOptions[0] || {}).text || '' : e.value || e.placeholder;
+  const room = e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - (e.tagName === 'SELECT' ? 16 : 0);
+  if (text && pen.measureText(text).width > room + 1) out.push(name(e) + ' "' + text.slice(0, 24) + '"');
+}
+return out;`;
+const cut = new Set();
+
 mkdirSync(OUT, { recursive: true });
 let made = 0; const problems = [];
 for (const genre of genres) {
@@ -140,6 +168,7 @@ for (const genre of genres) {
           await b.run(`${HELPERS} ${code}; await sleep(450);`);
           const wide = await b.run('return document.documentElement.scrollWidth - innerWidth;');
           if (wide > 1) problems.push(`${label}: ${wide}px too wide (scrolls sideways)`);
+          for (const c of await b.run(CUT)) cut.add(`${genre} ${w} ${screen}: ${c}`);
           const r = await b.send('Page.captureScreenshot', { format: 'webp', quality: 82 });
           if (hashes.has(r.result.data)) problems.push(`${label}: same picture as ${hashes.get(r.result.data)}`);
           hashes.set(r.result.data, label);
@@ -153,5 +182,7 @@ for (const genre of genres) {
   }
 }
 console.log(`${made} of ${genres.length * WIDTHS.length * SCREENS.length} pictures in ${OUT}`);
+writeFileSync(join(OUT, 'cut-off.txt'), [...cut].sort().join('\n'));
+console.log(`${cut.size} pieces of text cut off or shortened (cut-off.txt)`);
 for (const p of problems) console.log('PROBLEM', p);
 process.exit(problems.length ? 1 : 0);
