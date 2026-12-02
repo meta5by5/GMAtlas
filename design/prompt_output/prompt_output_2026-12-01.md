@@ -84,4 +84,49 @@ try again
 
 #### Response
 
-The fantasy colors all pass. In sci-fi, five colors fall short on one background, the soft fill behind selected items. A slightly darker fill should fix it.
+Written for: you and whoever builds it.
+
+The file came through this time, and the design spec and roadmap are written: [design/GRAPHIC-DESIGN-SPEC.md](design/GRAPHIC-DESIGN-SPEC.md). It's a plan only, so the app looks the same as before. It's committed on main and merged into server, not pushed.
+
+## The idea
+
+GMAtlas stays one product with two settings. Layout and buttons stay the same. Colors, fonts, textures and icons change.
+
+| | Sci-fi: operations center | Fantasy: chronicler's desk |
+|---|---|---|
+| **Colors** | Dark graphite, cyan, amber | Paper, ink, dark red |
+| **Fonts** | Inter, JetBrains Mono | Cinzel, Alegreya, Alegreya Sans |
+| **Details** | Small data labels, cut corners | Ink lines, wax seals, large first letters |
+
+Your file covers only sci-fi, so the fantasy half is new. It follows the same rules.
+
+## What I changed from your file
+
+- **Colors:** some of your text colors were too faint to read easily, so I adjusted them. Every text color in the spec now passes the standard readability test in both genres.
+- **Text size:** 14px instead of 13px.
+- **Star charts:** they stay pure black, as you asked. The rest of sci-fi is graphite.
+- **Left out:** Vue, because GMAtlas doesn't use it, and new features such as grid view, because this plan covers looks only.
+
+## The roadmap
+
+There are ten steps, G0 to G9, and each can ship on its own.
+
+I suggest starting with **G0 to G2**: safety checks, then colors, then fonts. They make the biggest visible change for the least risk.
+
+## Questions for you
+
+1. Are Cinzel and Alegreya OK for fantasy? They replace the fonts you found hard to read. I assumed yes.
+2. Is 14px text OK? I assumed yes.
+3. Should sci-fi change from navy to graphite, as your file says? I assumed yes.
+4. Should the public website match? I assumed no.
+5. Should cyberpunk and horror get their own colors? I assumed later.
+
+If those all work for you, say **"start G0"** and I'll begin.
+
+### 5. Prompt (23:23)
+
+start G0
+
+#### Response
+
+All 72 pictures are made. They also show five visual bugs that text checks can't see. I'll add those to the spec, then release G0.
