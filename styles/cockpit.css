@@ -1781,6 +1781,24 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
 .hex-vertex-filled { opacity: 1; background: var(--tier3-bg); border: 1px solid var(--border-strong); }
 .hex-vertex-filled:hover { opacity: 1; }
 .hex-detail-panel { margin-top: var(--sp-2); }
+/* Star charts (design/adr/hexcrawl-star-charts.md): art with transparent
+   backgrounds on black. Literal colors: space is black in every theme. */
+.hexcrawl-starchart { background-color: #000; }
+.hexcrawl-starchart .hex-shape-outline { stroke: rgba(120, 165, 230, 0.38); stroke-width: 1; }
+.hexcrawl-starchart .hex-shape-outline.active { stroke: var(--accent); stroke-width: 2.5; }
+.hexcrawl-starchart .hex-geo-glyph { opacity: 1; }
+.hex-star-body { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: none; object-fit: contain; pointer-events: none; }
+.hex-center-star { background: transparent; border: none; box-shadow: none; padding: 0; }
+.hex-center-star:hover, .hex-center-star:focus-visible { background: transparent; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75); }
+.hex-star-name { position: absolute; left: 50%; bottom: 17px; transform: translateX(-50%); max-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; color: #fff; font-size: 9px; font-weight: 600; line-height: 1.1; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 2px #000; }
+.hexcrawl-starchart .hex-vertex-filled { width: 1.5rem; height: 1.5rem; background: transparent; border: none; }
+.hex-poi { display: block; width: 100%; height: 100%; pointer-events: none; }
+.hexcrawl-starchart .hex-road { stroke: #6ae4ff; stroke-width: 2.5; stroke-dasharray: 7 5; filter: drop-shadow(0 0 3px #2aa8ff); }
+/* A map's menu is solid, so the map behind it never shows through. */
+.hexcrawl-palette .hexcrawl-menu { background: var(--bg-raised); }
+.hexcrawl-menu-img { width: 1.9rem; height: 1.9rem; object-fit: contain; vertical-align: middle; background: #000; border-radius: var(--radius-sm); }
+.hexcrawl-menu-btn .hexcrawl-menu-img { width: 1.2rem; height: 1.2rem; }
+.hexcrawl-menu-group { padding: var(--sp-2) 0.5rem 2px; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); }
 /* A dungeon map with no entrance left (direct request, 2026-11-26). */
 /* A Location record groups its linked Locations: Zone, System, Planet... */
 .rel-group + .rel-group { margin-top: var(--sp-2); }
