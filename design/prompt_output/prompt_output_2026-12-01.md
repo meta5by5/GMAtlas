@@ -16,4 +16,72 @@ fix the starchart graphics to have transparent backgrounds and be prominent on a
 
 #### Response
 
-The test tool's files were partly deleted by a temp-folder cleanup. I'll reinstall it in the temp folder and run the checks again.
+The star chart art is done and live on dev (v0.147.0). **I haven't started the design spec, because `requirements\css-initial-concept.md` is empty (0 bytes).** It was created today at 22:32, so it may not have been saved yet.
+
+## Star charts
+
+The map is now pure black, and all the art has a transparent background. It's all original, at 512 pixels.
+
+| Art | What's included |
+|---|---|
+| Stars | 12 kinds: red, orange, blue, young, white dwarf, corrupted, neutron, binary, black hole, hypergiant, artificial, unstable |
+| Planets | Starforged's 11 classes, in 23 pictures |
+| Moons | 6 kinds: barren, ice, volcanic, ocean, jungle, hazy |
+| Space terrain | 16 pictures, such as nebulae, asteroid fields and ion storms |
+| Points of interest | 8 icons that stay sharp when you zoom in |
+| Jump routes | Glowing blue dashed lines |
+
+Starforged doesn't name moon types, so I chose those six.
+
+- **To place a star, planet or moon:** use the new 🪐 **Stars & worlds** menu, then click a hex.
+- **Locations get a picture on their own:** if nothing is placed on the hex, GMAtlas picks one from the Location's tags and description. For example, a frozen planet looks icy. A Location's own photo is used instead if it has one.
+- **Names:** a Location's name now shows on its hex when it has a star or world picture.
+
+## A bug of mine, now fixed
+
+My earlier header change hid **＋ New Map** and **ⓘ** when Hexcrawl was maximized or docked on the Storyboard. Both buttons are back.
+
+## Checks
+
+- All tests pass on main and server.
+- I viewed the star chart in a real desktop browser (Edge), and it showed no errors. I haven't tried it on a phone.
+- Everything is committed on main and merged into server. Nothing is pushed.
+
+## Your turn
+
+For the sci-fi and fantasy design spec, please save the concept file again or paste its text here. I didn't want to guess at your ideas.
+
+### 3. Prompt (23:09)
+
+requirements\css-initial-concept.md
+
+#### Response
+
+The file you sent is still empty: `requirements\css-initial-concept.md` is 0 bytes and was last changed at 22:32 on Dec 1. Your text hasn't reached the disk, so I still can't see your ideas.
+
+**The most likely cause is that the file is open in VS Code with unsaved changes.** A dot (●) instead of an ✕ on its tab means it isn't saved.
+
+To fix it, do one of these:
+
+1. **Save it.** Click into the file, press **Ctrl+S**, and tell me it's done.
+2. **Paste the text here.** This works even if the save is failing.
+3. **If your text is gone,** press **Ctrl+Z** in the file. If that doesn't bring it back, right-click the file in VS Code and choose **Open Timeline**. Older saved copies will be listed there if VS Code kept any.
+
+I haven't changed the file or started the spec.
+
+I did use the time to read the current sci-fi and fantasy styles. Four things the spec will need to deal with:
+
+- **The two looks aren't equally developed.** Fantasy has its own colors, fonts and parchment background. Sci-fi has only a faint starfield and one terminal-style font, on top of the app's default colors.
+- **Some colors are locked in.** The main style file has fixed colors on 33 lines, and fixed colors don't change with the genre. Fantasy already has to override some of them one by one.
+- **The fantasy fonts have known reading problems.** The theme already swaps in a plainer font for labels, numbers and hints because Lancelot is hard to read there.
+- **Most icons are emoji.** They look different on every device and don't match either genre. The new star chart art shows how custom pictures could replace them.
+
+Once I have your text, I'll write one document in `design/`. It will cover colors, fonts, backgrounds, panels, icons and motion for both genres, then a step-by-step build plan.
+
+### 4. Prompt (23:10)
+
+try again
+
+#### Response
+
+The fantasy colors all pass. In sci-fi, five colors fall short on one background, the soft fill behind selected items. A slightly darker fill should fix it.
