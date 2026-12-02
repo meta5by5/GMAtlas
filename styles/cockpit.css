@@ -18,6 +18,8 @@
 html, body { height: 100%; margin: 0; }
 body {
   font-family: var(--font);
+  font-size: var(--fs-md);
+  line-height: var(--lh);
   background: var(--bg);
   color: var(--text);
   overflow: hidden;
@@ -25,6 +27,32 @@ body {
 button { font: inherit; color: inherit; cursor: pointer; }
 /* A plain link takes the genre's accent, not the browser's blue. */
 :where(#app) a { color: var(--accent); }
+:where(#app) h1 { font-size: var(--fs-2xl); }
+:where(#app) h2 { font-size: var(--fs-xl); }
+:where(#app) h3 { font-size: var(--fs-lg); }
+:where(#app) h4 { font-size: var(--fs-md); }
+:where(#app) small { font-size: var(--fs-sm); }
+button, input, select, textarea { font-family: inherit; font-variant-numeric: inherit; }
+code, pre, kbd { font-family: var(--font-mono); }
+
+/* Titles, and the plain face for labels, tables, stats and controls. In
+   sci-fi both are the body font; fantasy gives each its own. */
+h1, h2, h3, .dashboard-section-title, .drawer-title-name, .mc-header .campaign-title,
+.campaign-row-title, .campaign-switcher-row-title, .doc-viewer-tab-title,
+.composer-tabs [data-composer-tab], .section-toggle, .dashboard-trackers-section-head,
+.dice-roll-label, .encounter-composer-head { font-family: var(--font-title); }
+.btn, .chip, th, td, select, input[type="number"], .field-label, .field-label-static, .drawer-title-kind,
+.small, .help-tip, .statblock-key, .statblock-val, .statblock-key-roll, .attr-key, .attr-val-input,
+.statblock-block :is(input, textarea), .statblock-weapons :is(input, textarea), .statblock-weapon-headrow, .weapon-pick-label,
+.actor-thumb-toplabel, .entity-type-tag, .inline-prompt-label, .search-group-head,
+.character-sheet-resources, .character-sheet-stats,
+.party-headline-counter-label, .party-stat-group-label, .party-stat-pill-label,
+.party-stat-track-expansion-label, .party-tracker-name-input, .party-tracker-value-input,
+.party-tracker-draft-max-input, .wiki-gm-tag { font-family: var(--font-ref); }
+.field-label > :is(input[type="text"], textarea, .mention-editor), .field-label .mention-editor { letter-spacing: normal; text-transform: none; }
+.mention-editor { font-family: var(--font); }
+/* Codes, dice results and timers: figures that line up. */
+.dice-roll-formula, .torch-remaining { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
 .cockpit {
   display: grid;
@@ -68,10 +96,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* Compact: the wordmark and "|" drop out, but the logo and its caret stay,
    since they open the GMAtlas menu (account, Settings, Help). */
 .mc-header-compact .brand-name, .mc-header-compact .brand-sep { display: none; }
-.mc-header h1 { font-size: 1.05rem; margin: 0; letter-spacing: 0.02em; }
-.mc-header .tagline { font-size: 0.72rem; color: var(--text-dim); }
+.mc-header h1 { font-size: var(--fs-xl); margin: 0; letter-spacing: 0.02em; }
+.mc-header .tagline { font-size: var(--fs-xs); color: var(--text-dim); }
 .mc-header .brand-sep { color: var(--text-dim); }
-.mc-header .campaign-title { font-size: 0.85rem; color: var(--accent); }
+.mc-header .campaign-title { font-size: var(--fs-md); color: var(--accent); }
 /* Phone: the "GMAtlas" wordmark and "|" give way to a wireframe-planet
    icon to save space — kept even when fitHeaderToOneRow goes compact,
    since it costs barely more than nothing. */
@@ -101,7 +129,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .campaign-switcher-list { display: flex; flex-direction: column; gap: var(--sp-1); margin-bottom: var(--sp-2); }
 .campaign-switcher-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: 0.3rem 0.4rem; border-radius: var(--radius-sm); }
 .campaign-switcher-row.active { background: var(--bg-inset); }
-.campaign-switcher-row-title { font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.campaign-switcher-row-title { font-size: var(--fs-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .campaign-switcher-new { width: 100%; }
 
 /* The GMAtlas logo/title is the menu button (account, sign in/out, sync,
@@ -113,15 +141,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .brand-menu-toggle:hover, .brand-menu-toggle[aria-expanded="true"] { background: var(--bg-hover); }
 .brand-menu-toggle:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 1px; }
-.brand-caret { font-size: 0.7rem; color: var(--text-dim); }
-.brand-menu-account { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.7rem 0.9rem 0.6rem; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
-.brand-menu-account strong { font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brand-caret { font-size: var(--fs-xs); color: var(--text-dim); }
+.brand-menu-account { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.7rem 0.9rem 0.6rem; border-bottom: 1px solid var(--border); font-size: var(--fs-md); }
+.brand-menu-account strong { font-size: var(--fs-lg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brand-menu-account span { color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; }
 .brand-menu-account .brand-menu-sync { margin-top: 0.2rem; }
 .brand-menu-account .brand-menu-sync[data-sync-state="live"] { color: var(--ok); }
 .brand-menu-account .brand-menu-sync[data-sync-state="error"], .brand-menu-account .brand-menu-sync[data-sync-state="locked"] { color: var(--warn); }
 .settings-menu hr { border: 0; border-top: 1px solid var(--border); margin: 0.2rem 0; }
-.brand-menu-account .brand-menu-presence { font-size: 0.8rem; }
+.brand-menu-account .brand-menu-presence { font-size: var(--fs-sm); }
 /* Sync-status dot (S2): sits on the logo's planet, so it survives compact
    headers that hide the name. Colour carries the state; the title and
    aria-label carry it in words. */
@@ -184,7 +212,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   box-shadow: var(--shadow); overflow: hidden;
 }
 .settings-menu[hidden] { display: none; }
-.settings-menu button { text-align: left; background: none; border: none; color: var(--text); padding: 0.65rem 0.9rem; font-size: 1rem; }
+.settings-menu button { text-align: left; background: none; border: none; color: var(--text); padding: 0.65rem 0.9rem; font-size: var(--fs-lg); }
 .settings-menu button:hover { background: var(--bg-hover); }
 
 /* Party/Colony/Journal's header tab group (right-aligned in .header-actions,
@@ -230,7 +258,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   width: min(22rem, 92vw); text-align: center;
 }
 .startup-logo { width: 6rem; height: 6rem; object-fit: contain; }
-.startup-card h1 { margin: 0; font-size: 1.4rem; }
+.startup-card h1 { margin: 0; font-size: var(--fs-2xl); }
 .startup-campaigns { display: flex; flex-direction: column; gap: var(--sp-2); width: 100%; }
 .startup-campaign-btn { width: 100%; }
 .startup-version { margin-top: var(--sp-4); }
@@ -243,7 +271,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background: var(--bg-raised);
   border-bottom: 1px solid var(--border);
   border-left: 1px solid var(--border);
-  font-size: 0.75rem; color: var(--text-dim);
+  font-size: var(--fs-sm); color: var(--text-dim);
   overflow-x: auto; white-space: nowrap;
 }
 .mc-breadcrumb .crumb { color: var(--text-dim); }
@@ -297,7 +325,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   flex-direction: column;
   min-height: 0;
 }
-.workspace-card h2 { margin: 0 var(--sp-6) 10px 0; font-size: 1.2rem; flex: 0 0 auto; }
+.workspace-card h2 { margin: 0 var(--sp-6) 10px 0; font-size: var(--fs-xl); flex: 0 0 auto; }
 .workspace-card .lead { color: var(--text-dim); margin: 0 var(--sp-6) var(--sp-4) 0; flex: 0 0 auto; }
 /* Direct bug report: "Hexcrawl fails to load... when you make it a
    selected position on the Storyboard" — reproduces on Chrome too (ruled
@@ -348,14 +376,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .workspace-card-head-text { flex: 1 1 14rem; }
 .workspace-card-head-row .workspace-card-head-text h2,
 .workspace-card-head-row .workspace-card-head-text .lead { margin-bottom: 0; }
-.location-summary { display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.8rem; flex: 0 0 auto; }
+.location-summary { display: flex; flex-direction: column; gap: 0.15rem; font-size: var(--fs-sm); flex: 0 0 auto; }
 /* A read-only System/Star reference row (drawers/index.js's
    worldProfileSection) — label left, resolved entity chip right, split
    into two clusters so a future action control has somewhere to sit
    without restyling this. */
 .location-summary-item { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 .location-summary-label { display: flex; align-items: center; gap: 0.3rem; }
-.location-summary-item .entity-chip { font-size: 0.75rem; padding: 0.15rem 0.5rem; }
+.location-summary-item .entity-chip { font-size: var(--fs-sm); padding: 0.15rem 0.5rem; }
 
 /* WHERE's docked Faction Events card (direct request: a down-arrow on the
    Faction Events card relocates it here as a right column; an up-arrow
@@ -379,7 +407,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   overflow: auto;
 }
 .faction-events-dock-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-bottom: var(--sp-2); }
-.faction-events-dock-row h3 { margin: 0; font-size: 1rem; }
+.faction-events-dock-row h3 { margin: 0; font-size: var(--fs-lg); }
 /* A drawer whose render threw (direct bug report: a panel going blank
    with no way to recover) — renderActiveDrawerHtml's own catch block,
    shell.js. Danger-tinted so it reads as a real error, not another empty
@@ -395,8 +423,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .ws-fields { display: grid; gap: var(--sp-3); margin-top: var(--sp-4); }
 .ws-field { display: grid; gap: 2px; }
-.ws-field .k { font-size: 0.68rem; letter-spacing: 0.1em; color: var(--text-dim); }
-.ws-field .v { font-size: 0.95rem; }
+.ws-field .k { font-size: var(--fs-xs); letter-spacing: 0.1em; color: var(--text-dim); }
+.ws-field .v { font-size: var(--fs-lg); }
 
 /* --- Co-Pilot (primary, always visible) ----------------------------- */
 /* Direct follow-up request: the Advisor's default (always-visible desktop
@@ -427,7 +455,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   box-shadow: var(--shadow);
   overflow: auto;
 }
-.mc-copilot h2 { margin: 0 var(--sp-6) 10px 0; font-size: 1.2rem; }
+.mc-copilot h2 { margin: 0 var(--sp-6) 10px 0; font-size: var(--fs-xl); }
 .copilot-card {
   background: var(--tier2-bg);
   border: 1px solid var(--tier2-border);
@@ -435,8 +463,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   padding: var(--sp-3);
   margin-bottom: var(--sp-3);
 }
-.copilot-card h3 { margin: 0 0 var(--sp-1); font-size: 0.72rem; letter-spacing: 0.08em; color: var(--text-dim); text-transform: uppercase; }
-.copilot-card p { margin: 0; font-size: 0.85rem; }
+.copilot-card h3 { margin: 0 0 var(--sp-1); font-size: var(--fs-xs); letter-spacing: 0.08em; color: var(--text-dim); text-transform: uppercase; }
+.copilot-card p { margin: 0; font-size: var(--fs-md); }
 /* Condensed Story Options card (docs/adr/0039 Phase 2) — several stacked
    suggestions inside one .copilot-card, each with its own roll/journal
    chips right under it. */
@@ -457,7 +485,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
    editable draft + Apply button sits at the bottom of whichever card owns
    it (Suggested oracles / If nothing changes), consistent regardless of
    how many entries/chips are above it. */
-.advisor-oracle-result { display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem; background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.2rem 0.4rem; }
+.advisor-oracle-result { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-sm); background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.2rem 0.4rem; }
 .advisor-oracle-result-text { max-width: 16rem; }
 .advisor-suggestion-editor { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); padding-top: var(--sp-2); border-top: 1px solid var(--border); }
 .advisor-suggestion-input { width: 100%; resize: vertical; }
@@ -478,7 +506,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
    below) since it's the whole drawer's content, not one section of it. */
 .drawer-head-actions { display: flex; align-items: center; gap: var(--sp-2); }
 .entity-generate-select {
-  width: auto; font-size: 0.7rem; padding: 0.1rem 0.35rem; border-radius: var(--radius-sm);
+  width: auto; font-size: var(--fs-xs); padding: 0.1rem 0.35rem; border-radius: var(--radius-sm);
   background: var(--bg-inset); color: var(--text-dim); border: 1px solid var(--border);
 }
 .mc-drawer .entity-list { max-height: none; margin-top: var(--sp-2); }
@@ -509,11 +537,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .mc-edge button {
   display: flex; flex-direction: column; align-items: center; gap: 2px;
   padding: var(--sp-2) 0; background: none; border: none;
-  color: var(--text-dim); font-size: 0.6rem;
+  color: var(--text-dim); font-size: var(--fs-xs);
   position: relative; transition: color 0.15s;
 }
 .mc-edge button:hover, .mc-edge button[aria-expanded="true"] { color: var(--accent); }
-.mc-edge .glyph { font-size: 1.1rem; }
+.mc-edge button > span:not(.glyph) { font-weight: 500; letter-spacing: -0.02em; }
+.mc-edge .glyph { font-size: var(--fs-xl); }
 
 .mc-drawer {
   position: fixed; top: var(--header-h); right: var(--edge-w); bottom: 0;
@@ -531,7 +560,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .mc-drawer[data-open="true"] { transform: translateX(0); visibility: visible; pointer-events: auto; }
 .mc-drawer .drawer-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-3); }
-.mc-drawer h2 { margin: 0; font-size: 1rem; }
+.mc-drawer h2 { margin: 0; font-size: var(--fs-xl); }
 /* Cast drawer only (see render()'s [data-drawer-title] handling in shell.js)
    — the drawer's own title doubles as the Cast-list collapse toggle, so
    there's one "Cast" label instead of the title plus a second collapsible
@@ -541,7 +570,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
    which is the name field itself — an input that reads as the title until
    focused (✎ at the row's right edge focuses it). */
 .mc-drawer h2.drawer-title-entity { display: flex; align-items: baseline; gap: var(--sp-2); flex: 1; min-width: 0; }
-.drawer-title-kind { flex: none; color: var(--text-dim); font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.drawer-title-kind { flex: none; color: var(--text-dim); font-size: var(--fs-sm); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
 .drawer-title-name { flex: 1; min-width: 0; font: inherit; font-weight: 600; color: inherit; background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 2px 4px; }
 .drawer-title-name.is-readonly { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 input.drawer-title-name { border-color: var(--border); background: var(--bg-inset); }
@@ -586,7 +615,7 @@ input.drawer-title-name:focus { border-color: var(--accent); outline: none; }
 .drawer-tab {
   display: flex; align-items: center; gap: var(--sp-1); flex: 0 0 auto; max-width: 12rem;
   padding: var(--sp-2) var(--sp-2); background: none; border: none; border-right: 1px solid var(--tier1-border);
-  font-size: 0.78rem; color: var(--text-dim); cursor: pointer;
+  font-size: var(--fs-sm); color: var(--text-dim); cursor: pointer;
 }
 .drawer-tab.active { background: var(--tier3-bg); color: var(--accent); }
 /* The Advisor's pseudo-tab flagged with a decision waiting (design/UX-
@@ -610,7 +639,7 @@ input.drawer-title-name:focus { border-color: var(--accent); outline: none; }
    renderStoryboardGrid) — sits inline in the <h2> title text, so it needs
    to be small and vertically centered against the title's own line-height
    rather than full icon-btn sizing. */
-.storyboard-unanchor { font-size: 0.75em; padding: 0 2px; vertical-align: middle; }
+.storyboard-unanchor { font-size: var(--fs-xs); padding: 0 2px; vertical-align: middle; }
 /* Placeholder shown in the ordinary drawer body for a panel that's
    currently anchored elsewhere (its real content lives in the Storyboard
    now) — plain centered text, no special chrome needed since it's a rare,
@@ -622,7 +651,7 @@ input.drawer-title-name:focus { border-color: var(--accent); outline: none; }
 .drawer-tabs-close-all {
   flex: 0 0 auto; display: flex; align-items: center; padding: 0 var(--sp-3);
   background: none; border: none; border-left: 1px solid var(--tier1-border);
-  color: var(--text-dim); cursor: pointer; font-size: 0.85rem;
+  color: var(--text-dim); cursor: pointer; font-size: var(--fs-md);
 }
 .drawer-tabs-close-all:hover { background: var(--bg-hover); color: var(--accent); }
 /* Collapse arrow — hides the whole drawer panel (keeping every tab open)
@@ -631,7 +660,7 @@ input.drawer-title-name:focus { border-color: var(--accent); outline: none; }
 .drawer-tabs-collapse {
   flex: 0 0 auto; display: flex; align-items: center; padding: 0 var(--sp-2);
   background: none; border: none; border-left: 1px solid var(--tier1-border);
-  color: var(--text-dim); cursor: pointer; font-size: 0.85rem;
+  color: var(--text-dim); cursor: pointer; font-size: var(--fs-md);
 }
 .drawer-tabs-collapse:hover { background: var(--bg-hover); color: var(--accent); }
 /* The floating icon that replaces the drawer entirely while collapsed —
@@ -641,7 +670,7 @@ input.drawer-title-name:focus { border-color: var(--accent); outline: none; }
   position: fixed; top: calc(var(--header-h) + var(--sp-3)); right: calc(var(--edge-w) + var(--sp-3));
   z-index: 15; width: 2.4rem; height: 2.4rem; border-radius: 50%;
   background: var(--tier3-bg); border: 1px solid var(--border-strong); box-shadow: var(--shadow);
-  color: var(--accent); font-size: 1.1rem; cursor: pointer;
+  color: var(--accent); font-size: var(--fs-xl); cursor: pointer;
 }
 .drawer-collapsed-restore:hover { background: var(--bg-hover); }
 .drawer-collapsed-restore[hidden] { display: none; }
@@ -781,10 +810,10 @@ input.drawer-title-name:focus { border-color: var(--accent); outline: none; }
     border-bottom: 1px solid var(--border);
   }
   .statblock-key {
-    font-size: 0.72rem; letter-spacing: 0.02em; text-transform: uppercase;
+    font-size: var(--fs-xs); letter-spacing: 0.02em; text-transform: uppercase;
     white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.3;
   }
-  .statblock-val { font-size: 0.95rem; width: 100%; min-height: 2.25rem; padding: 0.4rem 0.5rem; }
+  .statblock-val { font-size: var(--fs-lg); width: 100%; min-height: 2.25rem; padding: 0.4rem 0.5rem; }
 
   /* Label column narrowed again (5rem/34% -> 4.5rem/28%, direct request) so
      a full track's worth of boxes (Health, Strain, ...) has the best
@@ -802,7 +831,7 @@ input.drawer-title-name:focus { border-color: var(--accent); outline: none; }
   }
   .track-row .statblock-key { align-self: center; }
   .track-row .track-widget { justify-content: flex-end; }
-  .track-row .track-box { width: 1.55rem; height: 1.55rem; font-size: 0.72rem; }
+  .track-row .track-box { width: 1.55rem; height: 1.55rem; font-size: var(--fs-xs); }
 
   /* The read-only Combat/Danger-style summary badges above the field list
      (attributeBadges()) get the same "room to breathe" treatment, so a
@@ -810,8 +839,8 @@ input.drawer-title-name:focus { border-color: var(--accent); outline: none; }
      crowding a fixed-width pill. */
   .attribute-badges { gap: var(--sp-2); }
   .attr-badge { min-width: 5.5rem; min-height: 2.75rem; padding: 0.45rem 0.65rem; }
-  .attr-key { font-size: 0.66rem; }
-  .attr-val { font-size: 0.95rem; }
+  .attr-key { font-size: var(--fs-xs); }
+  .attr-val { font-size: var(--fs-lg); }
 }
 
 /* ============================================================
@@ -819,34 +848,34 @@ input.drawer-title-name:focus { border-color: var(--accent); outline: none; }
    ============================================================ */
 
 .header-actions { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
-.campaign-title { font-size: 0.85rem; color: var(--accent); cursor: pointer; }
+.campaign-title { font-size: var(--fs-md); color: var(--accent); cursor: pointer; }
 .campaign-title:hover { text-decoration: underline; }
 
 /* Buttons */
 .btn {
   background: var(--tier2-bg); color: var(--text);
   border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
-  padding: 0.45rem 0.8rem; font-size: 0.82rem; transition: background 0.15s, border-color 0.15s;
+  padding: 0.45rem 0.8rem; font-size: var(--fs-sm); transition: background 0.15s, border-color 0.15s;
 }
 .btn:hover { border-color: var(--accent); background: var(--bg-hover); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .btn.primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
 .btn.ghost { background: transparent; }
-.btn.sm { padding: 0.3rem 0.6rem; font-size: 0.75rem; }
+.btn.sm { padding: 0.3rem 0.6rem; font-size: var(--fs-sm); }
 .btn.danger { color: var(--danger); border-color: var(--danger); }
 .btn.danger:hover { background: var(--danger); color: var(--on-accent); }
-.icon-btn { background: none; border: none; color: var(--text-dim); padding: 0.15rem 0.4rem; border-radius: var(--radius-sm); font-size: 0.9rem; }
+.icon-btn { background: none; border: none; color: var(--text-dim); padding: 0.15rem 0.4rem; border-radius: var(--radius-sm); font-size: var(--fs-md); }
 .icon-btn:hover { color: var(--accent); background: var(--bg-hover); }
 
 .chip {
   background: var(--tier2-bg); color: var(--text); border: 1px solid var(--border);
-  border-radius: 999px; padding: 0.3rem 0.7rem; font-size: 0.75rem;
+  border-radius: 999px; padding: 0.3rem 0.7rem; font-size: var(--fs-sm);
 }
 .chip:hover { border-color: var(--accent); color: var(--accent); }
 
 /* Form fields */
-.field-label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.7rem; letter-spacing: 0.08em; color: var(--text-dim); text-transform: uppercase; margin-top: var(--sp-3); }
-.field-label .metric { color: var(--accent); font-size: 0.85rem; }
+.field-label { display: flex; flex-direction: column; gap: 0.25rem; font-size: var(--fs-xs); letter-spacing: 0.08em; color: var(--text-dim); text-transform: uppercase; margin-top: var(--sp-3); }
+.field-label .metric { color: var(--accent); font-size: var(--fs-md); }
 /* A field's optional 🔮 "jump to relevant Oracle(s)" link (docs/adr/0016) —
    right-aligned on the label's own line via margin-left:auto. */
 .field-label-row { display: flex; align-items: center; width: 100%; }
@@ -934,7 +963,7 @@ input.drawer-title-name:focus { border-color: var(--accent); outline: none; }
    an optional label. A read-only tracker (another ruleset's own Party
    Trackers, shown here but only ever EDITED on the Party panel) uses the
    Entity Editor's statblock pill (.attr-row-compact, .attr-val-static). */
-.dashboard-trackers-section-head { margin: 0 0 var(--sp-1); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); }
+.dashboard-trackers-section-head { margin: 0 0 var(--sp-1); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); }
 /* Each former W-tab, now a collapsible section (dashboardSection(),
    ui/workspace/index.js) — reuses .section-head-row (drawers/index.js's
    Bases of Influence toggle already established this exact convention)
@@ -946,7 +975,7 @@ input.drawer-title-name:focus { border-color: var(--accent); outline: none; }
    an <h3>, not a real button-shaped control. */
 .dashboard-section { border-top: 1px solid var(--border); padding-top: var(--sp-3); margin-top: var(--sp-3); }
 .dashboard-section:first-child { border-top: none; padding-top: 0; margin-top: 0; }
-.dashboard-section-toggle { background: none; border: none; padding: 0; text-align: left; cursor: pointer; font-size: 0.85rem; font-weight: 700; color: var(--accent); }
+.dashboard-section-toggle { background: none; border: none; padding: 0; text-align: left; cursor: pointer; font-size: var(--fs-md); font-weight: 700; color: var(--accent); }
 .dashboard-section-summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 55%; }
 .dashboard-section-lead { margin-top: var(--sp-1); }
 .narrative-composer-preview { min-height: 3rem; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--sp-3); background: var(--bg-inset); margin: var(--sp-2) 0; }
@@ -1001,18 +1030,18 @@ input.drawer-title-name:focus { border-color: var(--accent); outline: none; }
 .actor-thumb-circle { position: relative; }
 .actor-thumb { display: block; background: none; border: none; color: var(--text); padding: 0; }
 .actor-thumb-photo { width: 2.75rem; height: 2.75rem; border-radius: 50%; object-fit: cover; border: 2px solid var(--border); background: var(--bg-inset); display: block; }
-.actor-thumb-photo-empty { display: flex; align-items: center; justify-content: center; font-size: 1rem; font-weight: 600; color: var(--text-dim); }
-.actor-thumb-name { font-size: 0.7rem; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; margin-top: 0.4rem; }
+.actor-thumb-photo-empty { display: flex; align-items: center; justify-content: center; font-size: var(--fs-lg); font-weight: 600; color: var(--text-dim); }
+.actor-thumb-name { font-size: var(--fs-xs); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; margin-top: 0.4rem; }
 /* WHERE Location details' "District"/"Site" top label (direct follow-up
    request) — mirrors .actor-thumb-name's own type treatment but sits
    flush above the circle instead of below it, so it reads as a category
    tag rather than a second name. */
-.actor-thumb-toplabel { font-size: 0.62rem; text-align: center; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); line-height: 1; margin-bottom: 0.2rem; }
+.actor-thumb-toplabel { font-size: var(--fs-xs); text-align: center; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); line-height: 1; margin-bottom: 0.2rem; }
 .actor-thumb-badge {
   position: absolute; bottom: -0.3rem; width: 1.1rem; height: 1.1rem; line-height: 1;
   display: flex; align-items: center; justify-content: center; padding: 0;
   border-radius: 50%; border: 1px solid var(--border-strong); background: var(--tier3-bg); color: var(--text-dim);
-  font-size: 0.58rem;
+  font-size: var(--fs-xs);
 }
 .actor-thumb-badge:hover { color: var(--accent); border-color: var(--accent); }
 .actor-thumb-badge-expand { left: -0.6rem; }
@@ -1039,9 +1068,9 @@ button.actor-group-toggle { background: none; border: none; padding: 0; cursor: 
 /* The System's own name — direct follow-up request: moved off the
    thumbnail (a plain photo now, no name underneath) to this new first
    line, above the Star name. */
-.location-hierarchy-system { font-size: 0.95rem; font-weight: 700; }
-.location-hierarchy-star { font-size: 0.9rem; font-weight: 600; }
-.location-hierarchy-zonehex { font-size: 0.75rem; }
+.location-hierarchy-system { font-size: var(--fs-lg); font-weight: 700; }
+.location-hierarchy-star { font-size: var(--fs-md); font-weight: 600; }
+.location-hierarchy-zonehex { font-size: var(--fs-sm); }
 /* The System thumbnail itself — direct instruction: a FIXED size, 30%
    larger than a standard NPC thumbnail (.actor-thumb-photo's own 2.75rem
    elsewhere in this file), not a percentage of the row's own height (the
@@ -1081,14 +1110,14 @@ button.actor-group-toggle { background: none; border: none; padding: 0; cursor: 
    font/color that wrapper happens to have. */
 .section-toggle {
   background: none; border: none; padding: 0; margin: 0; cursor: pointer; text-align: left;
-  font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim);
+  font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim);
 }
 .section-toggle:hover { color: var(--accent); }
 textarea, select, input[type="text"], input[type="search"], .drawer-search {
   width: 100%; box-sizing: border-box;
   background: var(--bg-inset); color: var(--text);
   border: 1px solid var(--border-control); border-radius: var(--radius-sm);
-  padding: 0.5rem 0.6rem; font: inherit; font-size: 0.9rem; text-transform: none; letter-spacing: normal;
+  padding: 0.5rem 0.6rem; font: inherit; font-size: var(--fs-md); text-transform: none; letter-spacing: normal;
 }
 textarea { resize: vertical; }
 textarea:focus, select:focus, input:focus, .drawer-search:focus { outline: none; border-color: var(--accent); }
@@ -1106,7 +1135,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent-strong); }
   width: 100%; box-sizing: border-box; min-height: 4.5rem; max-height: 40vh; overflow-y: auto;
   background: var(--bg-inset); color: var(--text);
   border: 1px solid var(--border); border-radius: var(--radius-sm);
-  padding: 0.5rem 0.6rem; font: inherit; font-size: 0.9rem;
+  padding: 0.5rem 0.6rem; font: inherit; font-size: var(--fs-md);
   /* WHO/WHERE/WHAT/WHY/HOW wrap this in a <label class="field-label">,
      which sets text-transform: uppercase for its own small caption text —
      a real reported bug: without an explicit override here, that inherited
@@ -1130,7 +1159,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent-strong); }
 .mention-text.mention-editor, .mention-text { min-height: 0; border: none; background: none; padding: 0; resize: none; }
 .mention-editor ul, .mention-editor ol { margin: 0.2rem 0; padding-left: 1.4rem; }
 .mention-editor li { margin: 0.1rem 0; }
-.rt-lg { font-size: 1.3em; }
+.rt-lg { font-size: var(--fs-xl); }
 
 /* A toolbar-inserted table ("USER CHANGES" batch) — left-aligned cells,
    thin borders, by default, per explicit request; no per-row/column
@@ -1138,7 +1167,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent-strong); }
    from typing more "| cell |" syntax by hand. */
 .mention-editor table.rt-table { border-collapse: collapse; margin: 0.3rem 0; width: 100%; }
 .rt-table th, .rt-table td { border: 1px solid var(--border); padding: 0.25rem 0.5rem; text-align: left; font-weight: normal; }
-.rt-table th { color: var(--text-dim); font-size: 0.8em; }
+.rt-table th { color: var(--text-dim); font-size: var(--fs-xs); }
 
 /* Lightweight rich-text toolbar (ADR 0018) — one small row of buttons above
    a .mention-editor that insert plain markup characters (see shell.js's
@@ -1162,7 +1191,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent-strong); }
 .rich-field > .mention-editor { flex: 1 1 auto; min-width: 0; order: 2; }
 .rich-toolbar-corner-toggle {
   order: 3; align-self: flex-start; flex: 0 0 auto;
-  background: none; border: none; padding: 0; line-height: 1; font-size: 0.8rem;
+  background: none; border: none; padding: 0; line-height: 1; font-size: var(--fs-sm);
 }
 .rich-toolbar-corner-toggle:hover { color: var(--accent); }
 /* Visually hidden but still a real, clickable input (display:none blocks
@@ -1214,10 +1243,10 @@ input[type="range"] { width: 100%; accent-color: var(--accent-strong); }
 .lens-picker-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-1); }
 
 .last-scene { margin-top: var(--sp-4); border-top: 1px solid var(--border); padding-top: var(--sp-3); }
-.last-scene summary { cursor: pointer; font-size: 0.85rem; color: var(--accent); }
+.last-scene summary { cursor: pointer; font-size: var(--fs-md); color: var(--accent); }
 
 .entity-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
-.entity-chip { background: var(--tier2-bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.25rem 0.6rem; font-size: 0.8rem; }
+.entity-chip { background: var(--tier2-bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.25rem 0.6rem; font-size: var(--fs-sm); }
 .entity-chip .icon-btn { margin-left: 0.3rem; padding: 0 0.2rem; }
 /* A chip paired with its own icon-button action (e.g. a "faction operating
    here" chip's ✕), NOT nested inside the chip itself — docs/adr/0038. */
@@ -1241,18 +1270,18 @@ input[type="range"] { width: 100%; accent-color: var(--accent-strong); }
 .workspace-mini-section { margin-top: var(--sp-3); }
 
 /* Co-Pilot actions */
-.copilot-action { width: 100%; text-align: left; background: var(--bg-inset); color: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.5rem 0.6rem; font-size: 0.82rem; }
+.copilot-action { width: 100%; text-align: left; background: var(--bg-inset); color: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.5rem 0.6rem; font-size: var(--fs-sm); }
 .copilot-action:hover { border-color: var(--accent); }
 .copilot-quick { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
 
 /* Drawer contents */
-.mc-drawer-body { font-size: 0.88rem; }
+.mc-drawer-body { font-size: var(--fs-md); }
 .drawer-note { margin-bottom: var(--sp-3); }
 .drawer-note-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
 /* The Journal compose box's ➜📖 submit (an icon button, like a chat
    "send") and Clear, left-aligned under the text box. */
 .journal-submit-row { display: flex; justify-content: flex-start; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
-.journal-submit { min-width: 2.75rem; min-height: 2.25rem; padding: 0.3rem 0.7rem; font-size: 1.05rem; line-height: 1; letter-spacing: -0.05em; }
+.journal-submit { min-width: 2.75rem; min-height: 2.25rem; padding: 0.3rem 0.7rem; font-size: var(--fs-xl); line-height: 1; letter-spacing: -0.05em; }
 .doc-card {
   background: var(--tier2-bg);
   border: 1px solid var(--border);
@@ -1266,7 +1295,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent-strong); }
 .doc-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-2); margin-bottom: var(--sp-2); }
 .doc-card-actions { display: flex; gap: var(--sp-1); align-items: center; }
 .document-badges, .journal-entity-badges { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: var(--sp-2) 0 0; }
-.doc-badge, .attr-badge { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.55rem; border-radius: 0.75rem; background: var(--bg-inset); border: 1px solid var(--border); font-size: 0.78rem; }
+.doc-badge, .attr-badge { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.55rem; border-radius: 0.75rem; background: var(--bg-inset); border: 1px solid var(--border); font-size: var(--fs-sm); }
 .doc-badge { background: var(--accent-soft); border-color: var(--accent); }
 button.doc-badge { font: inherit; color: inherit; cursor: pointer; }
 button.doc-badge:hover { background: var(--accent-soft); }
@@ -1279,13 +1308,13 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .oracle-list { display: flex; flex-direction: column; gap: 2px; }
 .oracle-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: 0.3rem 0.4rem; border-radius: var(--radius-sm); }
 .oracle-row:hover { background: var(--bg-hover); }
-.oracle-label { font-size: 0.82rem; }
+.oracle-label { font-size: var(--fs-sm); }
 /* Tag/edit/roll icon cluster, right-aligned as one group (docs/adr/0016). */
 .oracle-row-actions { display: inline-flex; gap: 2px; align-items: center; margin-left: auto; }
 /* Oracle tags (docs/adr/0016) — hidden by default behind the row's 🏷
    toggle, same footprint-saving posture as the entries editor below. */
 .oracle-tag-editor { margin: 0 0 var(--sp-2) 0.4rem; padding: var(--sp-2); background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); }
-.oracle-tag-filter-badge { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); padding: 0.3rem 0.5rem; background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 0.8rem; color: var(--text-dim); }
+.oracle-tag-filter-badge { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); padding: 0.3rem 0.5rem; background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: var(--fs-sm); color: var(--text-dim); }
 /* Direct follow-up request: oracle rolls temporarily routed to the
    Navigator's Scene Summary instead of the Journal — accent-colored
    border so it reads as a distinct, temporary mode rather than the plain
@@ -1294,13 +1323,13 @@ button.doc-badge:hover { background: var(--accent-soft); }
 /* Oracle table entry editor (Phase 8) — collapsed behind the row's ✎ toggle */
 .oracle-editor { margin: 0 0 var(--sp-2) 0.4rem; padding: var(--sp-2); background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .oracle-entry-row, .oracle-entry-add { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: 2px; }
-.oracle-entry-input { flex: 1; font-size: 0.8rem; padding: 0.2rem 0.4rem; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); }
+.oracle-entry-input { flex: 1; font-size: var(--fs-sm); padding: 0.2rem 0.4rem; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); }
 .dim { color: var(--text-dim); }
-.small { font-size: 0.75rem; }
+.small { font-size: var(--fs-sm); }
 .journal-list { display: flex; flex-direction: column; gap: var(--sp-3); }
 .journal-entry { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--sp-3); background: var(--tier2-bg); }
-.journal-meta { display: flex; align-items: center; justify-content: space-between; font-size: 0.68rem; color: var(--text-dim); margin-bottom: var(--sp-2); }
-.journal-text { font-size: 0.85rem; white-space: pre-wrap; line-height: 1.45; }
+.journal-meta { display: flex; align-items: center; justify-content: space-between; font-size: var(--fs-xs); color: var(--text-dim); margin-bottom: var(--sp-2); }
+.journal-text { font-size: var(--fs-read); white-space: pre-wrap; line-height: var(--lh-read); max-width: 70ch; }
 
 /* Session Recap ("Previously on...", Phase 6) */
 .recap-toggle { width: 100%; text-align: left; margin-bottom: var(--sp-3); }
@@ -1308,18 +1337,18 @@ button.doc-badge:hover { background: var(--accent-soft); }
   border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--tier2-bg);
   padding: var(--sp-3); margin-bottom: var(--sp-3);
 }
-.recap-panel h4 { margin: var(--sp-3) 0 var(--sp-1); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+.recap-panel h4 { margin: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
 .recap-panel h4:first-child { margin-top: 0; }
-.recap-panel p { margin: 0; font-size: 0.85rem; }
-.recap-list { margin: 0; padding-left: 1.1rem; font-size: 0.85rem; }
+.recap-panel p { margin: 0; font-size: var(--fs-md); }
+.recap-list { margin: 0; padding-left: 1.1rem; font-size: var(--fs-md); }
 .recap-list li { margin-bottom: 2px; }
 .recap-panel .entity-chips { margin-top: 0; }
 .recap-panel [data-recap-save] { margin-top: var(--sp-3); }
 .settings-group { margin-bottom: var(--sp-6); }
-.settings-group h3 { font-size: 0.85rem; margin: 0 0 var(--sp-2); color: var(--accent); }
+.settings-group h3 { font-size: var(--fs-md); margin: 0 0 var(--sp-2); color: var(--accent); }
 /* Settings → General's per-sourcebook Guide TOC list. */
 .toc-source-list { list-style: none; margin: var(--sp-2) 0; padding: 0; }
-.toc-source-row { display: flex; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-1) 0; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+.toc-source-row { display: flex; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-1) 0; border-bottom: 1px solid var(--border); font-size: var(--fs-md); }
 .toc-source-row > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Settings topical tabs (UX batch) — a plain sticky button row above
    whichever tab's sections are currently rendered. */
@@ -1340,13 +1369,13 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .help-text { margin-top: var(--sp-1); }
 /* helpTip (src/ui/helpTip.js): help text as an ⓘ tooltip, shown on hover or
    tap/focus. Pure CSS; the text is the icon's data-tip. */
-.help-tip { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 1.1rem; height: 1.1rem; margin: 0 var(--sp-1); border-radius: 50%; color: var(--text-dim); font-size: 0.85rem; line-height: 1; cursor: help; vertical-align: middle; outline: none; }
+.help-tip { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 1.1rem; height: 1.1rem; margin: 0 var(--sp-1); border-radius: 50%; color: var(--text-dim); font-size: var(--fs-md); line-height: 1; cursor: help; vertical-align: middle; outline: none; }
 .help-tip:hover, .help-tip:focus-visible, .help-tip:focus { color: var(--accent); }
 .help-tip:hover::after, .help-tip:focus::after {
   content: attr(data-tip); position: absolute; top: calc(100% + 4px); left: 0; z-index: 60;
   width: max-content; max-width: min(320px, 80vw); white-space: normal; text-align: left;
   padding: var(--sp-2); background: var(--bg-raised); color: var(--text); border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm); box-shadow: var(--shadow); font-size: 0.8rem; line-height: 1.35; font-weight: normal; font-style: normal;
+  border-radius: var(--radius-sm); box-shadow: var(--shadow); font-size: var(--fs-sm); line-height: 1.35; font-weight: normal; font-style: normal;
 }
 .help-tip-end:hover::after, .help-tip-end:focus::after { left: auto; right: 0; }
 .btn-col { display: flex; flex-direction: column; gap: var(--sp-2); }
@@ -1379,11 +1408,11 @@ button.doc-badge:hover { background: var(--accent-soft); }
 
 /* Rules Constitution reference table (Settings) */
 .tablewrap-narrow { overflow-x: auto; margin: var(--sp-2) 0; }
-.rules-constitution-table { border-collapse: collapse; width: 100%; font-size: 0.8rem; }
+.rules-constitution-table { border-collapse: collapse; width: 100%; font-size: var(--fs-sm); }
 .rules-constitution-table th, .rules-constitution-table td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
-.rules-constitution-table th { color: var(--text-dim); font-weight: 600; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.rules-constitution-table th { color: var(--text-dim); font-weight: 600; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.04em; }
 .rules-provider-chip { display: inline-block; margin: 1px 2px 1px 0; cursor: default; }
-.rules-provider-legend { margin: var(--sp-3) 0 0; padding-left: 1.1rem; font-size: 0.78rem; color: var(--text-dim); }
+.rules-provider-legend { margin: var(--sp-3) 0 0; padding-left: 1.1rem; font-size: var(--fs-sm); color: var(--text-dim); }
 .rules-provider-legend li { margin-bottom: var(--sp-1); }
 /* Settings -> Campaigns -> Source Data: pack text left, its Import button right. */
 .source-data-list { list-style: none; padding-left: 0; }
@@ -1399,7 +1428,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .doc-list { display: flex; flex-direction: column; gap: var(--sp-3); }
 .doc-card { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--tier2-bg); padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); }
 .doc-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
-.doc-title-input { font-size: 0.92rem; font-weight: 600; }
+.doc-title-input { font-size: var(--fs-md); font-weight: 600; }
 .doc-card-actions { display: inline-flex; gap: 2px; align-items: center; }
 .doc-card-title-group { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .doc-content-input { min-height: 8rem; }
@@ -1438,7 +1467,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .battlemap-tabs { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; margin-bottom: var(--sp-2); }
 /* Hexcrawl's row of open maps (direct request, 2026-11-27): the active map's
    tab is shown selected (accent fill) and holds its own ✎ and ✕. */
-.hexcrawl-tab { display: inline-flex; align-items: center; gap: 2px; padding: 2px var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: transparent; color: var(--text); font: inherit; font-size: .85rem; cursor: pointer; }
+.hexcrawl-tab { display: inline-flex; align-items: center; gap: 2px; padding: 2px var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: transparent; color: var(--text); font: inherit; font-size: var(--fs-md); cursor: pointer; }
 .hexcrawl-tab:hover { border-color: var(--accent); }
 .hexcrawl-tab.is-active { background: var(--accent); border-color: var(--accent-strong); color: var(--bg); padding-right: 2px; cursor: default; }
 .hexcrawl-tab-name { background: none; border: 0; padding: 0 var(--sp-1); color: inherit; font: inherit; font-weight: 600; cursor: default; }
@@ -1571,17 +1600,17 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .hexcrawl-menu-btn {
   display: inline-flex; align-items: center; gap: 0.15rem;
   background: var(--tier2-bg); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
-  padding: 0.25rem 0.45rem; font-size: 1.05rem; line-height: 1;
+  padding: 0.25rem 0.45rem; font-size: var(--fs-xl); line-height: 1;
 }
 .hexcrawl-menu-btn.active { color: var(--accent); border-color: var(--accent); background: var(--bg-inset); }
-.hexcrawl-menu-caret { font-size: 0.65rem; color: var(--text-dim); }
+.hexcrawl-menu-caret { font-size: var(--fs-xs); color: var(--text-dim); }
 .hexcrawl-menu {
   position: absolute; top: 100%; left: 0; margin-top: 0.25rem; z-index: 30;
   display: flex; flex-direction: column; min-width: 12rem; max-height: 18rem; overflow-y: auto;
   background: var(--tier2-bg); border: 1px solid var(--border); border-radius: var(--radius-sm);
   box-shadow: var(--shadow); padding: var(--sp-1);
 }
-.hexcrawl-menu button { text-align: left; background: none; border: none; color: var(--text); padding: 0.35rem 0.5rem; border-radius: var(--radius-sm); font-size: 0.85rem; white-space: nowrap; }
+.hexcrawl-menu button { text-align: left; background: none; border: none; color: var(--text); padding: 0.35rem 0.5rem; border-radius: var(--radius-sm); font-size: var(--fs-md); white-space: nowrap; }
 .hexcrawl-menu button:hover { background: var(--bg-hover); }
 .hexcrawl-menu button.selected { color: var(--accent); }
 /* min-height 690px ~= 10 hex rows tall at HEX_SIZE=44 (domain/hexcrawls.js
@@ -1796,14 +1825,14 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .hexcrawl-palette .hexcrawl-menu { background: var(--bg-raised); }
 .hexcrawl-menu-img { width: 1.9rem; height: 1.9rem; object-fit: contain; vertical-align: middle; background: #000; border-radius: var(--radius-sm); }
 .hexcrawl-menu-btn .hexcrawl-menu-img { width: 1.2rem; height: 1.2rem; }
-.hexcrawl-menu-group { padding: var(--sp-2) 0.5rem 2px; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); }
+.hexcrawl-menu-group { padding: var(--sp-2) 0.5rem 2px; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); }
 /* A dungeon map with no entrance left (direct request, 2026-11-26). */
 /* A Location record groups its linked Locations: Zone, System, Planet... */
 .rel-group + .rel-group { margin-top: var(--sp-2); }
-.rel-group-head { margin: 0 0 2px; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.7rem; }
+.rel-group-head { margin: 0 0 2px; text-transform: uppercase; letter-spacing: 0.06em; font-size: var(--fs-xs); }
 /* Settings: an unlicensed fantasy game system playing Ironsworn. */
 .ruleset-fallback-note { margin: var(--sp-1) 0; padding: var(--sp-1) var(--sp-2); border-left: 3px solid var(--accent); background: var(--tier2-bg); }
-.dc-entrance-alert { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: var(--sp-2) 0; padding: var(--sp-2); border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--tier2-bg); font-size: 0.85rem; }
+.dc-entrance-alert { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: var(--sp-2) 0; padding: var(--sp-2); border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--tier2-bg); font-size: var(--fs-md); }
 .hex-detail-threat-row { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-1); }
 /* Direct follow-up request (river feature): a hex's 6 edge midpoints —
    invisible at rest, same "real full-size hit target, hover-revealed"
@@ -1876,7 +1905,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .dungeoncrawl-cell.filled { cursor: pointer; }
 .dungeoncrawl-cell.filled.sel { outline: 2px solid var(--accent); outline-offset: -2px; }
 .dungeoncrawl-cell.append {
-  color: var(--accent); font-size: 1.3rem; background: var(--tier2-bg);
+  color: var(--accent); font-size: var(--fs-2xl); background: var(--tier2-bg);
   border-style: dashed; border-color: var(--accent); cursor: pointer;
 }
 .dungeoncrawl-cell.pending { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -2028,7 +2057,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .wt-sector-unexplored { background: var(--bg-inset); filter: grayscale(1) brightness(0.7); }
 .wt-sector.active { outline: 2px solid var(--accent); outline-offset: -2px; }
 .wt-corner {
-  position: absolute; font-size: 0.55rem; line-height: 1; color: var(--text-dim);
+  position: absolute; font-size: var(--fs-xs); line-height: 1; color: var(--text-dim);
   padding: 1px 2px; pointer-events: none;
 }
 .wt-corner-top_left { top: 1px; left: 2px; }
@@ -2065,7 +2094,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
   position: fixed; bottom: 1.2rem; left: 50%; transform: translateX(-50%) translateY(1rem);
   background: var(--bg-raised); color: var(--text);
   border: 1px solid var(--accent); border-radius: var(--radius);
-  padding: 0.6rem 1rem; font-size: 0.82rem; box-shadow: var(--shadow);
+  padding: 0.6rem 1rem; font-size: var(--fs-sm); box-shadow: var(--shadow);
   opacity: 0; transition: opacity 0.2s, transform 0.2s; z-index: 40; max-width: 80vw;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -2081,7 +2110,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
 /* Threads (progress clocks) */
 .threads { margin-top: var(--sp-4); border-top: 1px solid var(--border); padding-top: var(--sp-3); }
 .threads-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-2); }
-.threads-head h3 { margin: 0; font-size: 0.85rem; color: var(--accent); }
+.threads-head h3 { margin: 0; font-size: var(--fs-md); color: var(--accent); }
 .threads-head-actions { display: inline-flex; gap: var(--sp-1); }
 .thread-row { display: grid; grid-template-columns: 1fr auto auto auto auto; align-items: center; gap: var(--sp-2); padding: 0.35rem 0; }
 /* Expedition trackers (docs/adr/0009): a compact 3-slider block below an
@@ -2089,18 +2118,18 @@ button.doc-badge:hover { background: var(--accent-soft); }
    grid-column, since .thread-row's 5 explicit columns have no room to fit
    it inline next to the clock. */
 .expedition-dials { grid-column: 1 / -1; display: flex; gap: var(--sp-3); flex-wrap: wrap; padding: 0.2rem 0 0.4rem; }
-.expedition-dials .field-label.sm { margin-top: 0; font-size: 0.62rem; min-width: 6rem; }
+.expedition-dials .field-label.sm { margin-top: 0; font-size: var(--fs-xs); min-width: 6rem; }
 .thread-row.done .thread-name { text-decoration: line-through; color: var(--text-dim); }
-.thread-name { font-size: 0.88rem; }
+.thread-name { font-size: var(--fs-md); }
 .thread-clock { display: inline-flex; gap: 3px; }
 .pip { width: 0.7rem; height: 0.7rem; border-radius: 50%; border: 1px solid var(--border-strong); background: transparent; }
 .pip.on { background: var(--accent-strong); border-color: var(--accent-strong); }
 .thread-actions { display: inline-flex; gap: 2px; }
-.thread-status-select, .thread-priority-select { font-size: 0.72rem; padding: 1px 4px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg-inset); color: var(--text-dim); }
+.thread-status-select, .thread-priority-select { font-size: var(--fs-xs); padding: 1px 4px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg-inset); color: var(--text-dim); }
 /* World State Flags reuse .thread-row's grid; the notes field is the one
    free-text cell in that row, so it gets its own narrow input style
    rather than a full field-label block. */
-.thread-name-input { font-size: 0.78rem; width: 8rem; padding: 2px 5px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg-inset); color: var(--text); }
+.thread-name-input { font-size: var(--fs-sm); width: 8rem; padding: 2px 5px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg-inset); color: var(--text); }
 /* A quiet/settled stage dims the row without the strikethrough .done reserves for a full clock. */
 .thread-row.thread-status-dormant .thread-name, .thread-row.thread-status-archived .thread-name { color: var(--text-dim); }
 .thread-row.thread-priority-high .thread-status-select { border-color: var(--accent-strong); }
@@ -2117,14 +2146,14 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .entity-list-row { cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .entity-list-row.link-armed { cursor: grab; touch-action: none; background: color-mix(in srgb, var(--accent) 22%, transparent); outline: 2px solid var(--accent-strong); }
 .entity-list-row.link-armed:active { cursor: grabbing; }
-.entity-link-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); font-size: 0.85rem; padding: var(--sp-1) var(--sp-2); margin-bottom: var(--sp-1); border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--tier1-bg); }
+.entity-link-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); font-size: var(--fs-md); padding: var(--sp-1) var(--sp-2); margin-bottom: var(--sp-1); border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--tier1-bg); }
 .entity-link-hint { margin: 0 0 var(--sp-1); }
 .entity-drag-handle {
   color: var(--accent-strong); flex-shrink: 0;
-  font-size: 1rem; line-height: 1; padding: 0.15rem 0.3rem; margin-left: -0.15rem;
+  font-size: var(--fs-lg); line-height: 1; padding: 0.15rem 0.3rem; margin-left: -0.15rem;
 }
-.entity-type-tag { font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); border: 1px solid var(--border); border-radius: 999px; padding: 0.05rem 0.4rem; }
-.entity-list-name { flex: 1; font-size: 0.85rem; }
+.entity-type-tag { font-size: var(--fs-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); border: 1px solid var(--border); border-radius: 999px; padding: 0.05rem 0.4rem; }
+.entity-list-name { flex: 1; font-size: var(--fs-md); }
 .entity-inspector { border-top: 1px solid var(--border); padding-top: var(--sp-3); }
 /* Entity Editor's own name/type header — direct follow-up request: "the
    tab bar still scrolls while the entity name field is sticky. It should
@@ -2142,7 +2171,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
   margin-bottom: var(--sp-3); padding-bottom: var(--sp-2);
   border-bottom: 1px solid var(--border);
 }
-.inspector-name { flex: 1; font-size: 1rem; font-weight: 600; }
+.inspector-name { flex: 1; font-size: var(--fs-lg); font-weight: 600; }
 
 /* Entity thumbnail (Phase 11, docs/adr/0021-gallery.md) — left-aligned
    beside Overview (direct follow-up request: "move overview to the same
@@ -2211,13 +2240,13 @@ button.doc-badge:hover { background: var(--accent-soft); }
   position: absolute; left: 75%; top: 93.3%; transform: translate(-50%, -50%);
   width: 1.3rem; height: 1.3rem; display: flex; align-items: center; justify-content: center; padding: 0;
   background: var(--bg-inset); color: var(--text); border: 1px solid var(--border-control); border-radius: 50%;
-  box-shadow: var(--shadow); font-size: 0.7rem; cursor: pointer;
+  box-shadow: var(--shadow); font-size: var(--fs-xs); cursor: pointer;
 }
 .photo-edit-btn:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .inspector-photo-empty {
   display: flex; align-items: center; justify-content: center; width: 100%;
   aspect-ratio: 1 / 1; border: 1px dashed var(--border); border-radius: var(--radius-sm);
-  color: var(--text-dim); font-size: 0.8rem; cursor: pointer; text-align: center; padding: var(--sp-2); box-sizing: border-box;
+  color: var(--text-dim); font-size: var(--fs-sm); cursor: pointer; text-align: center; padding: var(--sp-2); box-sizing: border-box;
   /* Bare-button reset (direct follow-up request's Starship "+ Select
      Starship" placeholder is a real <button>, not the upload <label> this
      class was originally written for) so neither picks up default button
@@ -2232,7 +2261,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .gallery-thumb-circle-empty { display: flex; align-items: center; justify-content: center; font-weight: 600; color: var(--text-dim); }
 .field-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
 .rel-block { margin-top: var(--sp-3); border-top: 1px solid var(--border); padding-top: var(--sp-3); }
-.rel-block h4 { margin: 0 0 var(--sp-2); font-size: 0.8rem; color: var(--accent); }
+.rel-block h4 { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); color: var(--accent); }
 .rel-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-2); }
 /* An entity's Relationships: one row each, thumbnail + name + ▸; the type
    and comment open underneath. */
@@ -2240,34 +2269,34 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .rel-item { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--tier2-bg); }
 .rel-item.rel-flagged { border-color: var(--warn); }
 .rel-item-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2); min-width: 0; }
-.rel-item-head .rel-chip-name { flex: 1 1 auto; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem; }
+.rel-item-head .rel-chip-name { flex: 1 1 auto; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); }
 .rel-item-head .rel-expand { margin-left: auto; }
 .rel-thumb { flex: 0 0 auto; width: 32px; height: 32px; padding: 0; border: 1px solid var(--border); border-radius: 50%; overflow: hidden; background: var(--bg-inset); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .rel-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.rel-thumb-initial { font-weight: 700; color: var(--text-dim); font-size: 0.9rem; }
+.rel-thumb-initial { font-weight: 700; color: var(--text-dim); font-size: var(--fs-md); }
 .rel-item-body { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-1) var(--sp-2); padding: var(--sp-1) var(--sp-2) var(--sp-2); border-top: 1px solid var(--border); }
 .rel-item-field { display: inline-flex; flex-direction: column; gap: 2px; }
 .rel-item-comment { flex: 1 1 12rem; min-width: 0; }
 .rel-item-comment .rel-label-input { width: 100%; box-sizing: border-box; }
 .rel-unlink { margin-left: auto; }
-.rel-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--tier2-bg); border: 1px solid var(--border); border-radius: 999px; padding: 0.2rem 0.5rem; font-size: 0.78rem; flex-wrap: wrap; }
+.rel-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--tier2-bg); border: 1px solid var(--border); border-radius: 999px; padding: 0.2rem 0.5rem; font-size: var(--fs-sm); flex-wrap: wrap; }
 .rel-chip-name { background: none; border: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
 .rel-chip-name:hover { color: var(--accent-strong); }
 .rel-chip.rel-flagged { border-color: var(--warn); }
 .rel-flag { color: var(--warn); }
-.rel-type-select { max-width: 6.5rem; padding: 0.15rem 0.3rem; font-size: 0.72rem; background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-dim); }
-.rel-strength-input { width: 2.6rem; padding: 0.15rem 0.25rem; font-size: 0.72rem; background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-dim); text-align: center; }
+.rel-type-select { max-width: 6.5rem; padding: 0.15rem 0.3rem; font-size: var(--fs-xs); background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-dim); }
+.rel-strength-input { width: 2.6rem; padding: 0.15rem 0.25rem; font-size: var(--fs-xs); background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-dim); text-align: center; }
 /* Read-only Bond progress (entities.js's ensureBondTrack) — replaces the
    generic strength input for exactly the bond that has a matching
    Character Sheet track, so there's one editable number, not two. */
-.rel-bond-value { font-size: 0.72rem; font-weight: 600; color: var(--accent); white-space: nowrap; }
+.rel-bond-value { font-size: var(--fs-xs); font-weight: 600; color: var(--accent); white-space: nowrap; }
 .rel-bond-value small { font-weight: 400; color: var(--text-dim); }
-.rel-add { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: var(--sp-2); align-items: center; }
+.rel-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-2); align-items: center; }
 /* Match the relationship type/target dropdowns to .rel-label-input's font
    size (direct request) — the generic textarea/select/input rule further
    up defaults every <select> to 0.9rem, noticeably larger than this row's
    own note field once it's the only one left unstyled. */
-.rel-add select { font-size: 0.72rem; }
+.rel-add select { width: 100%; max-width: none; font-size: var(--fs-sm); }
 /* "Find entity to link" sits on its own full-width row below the 4-column
    type/target/label/Link form above it, rather than awkwardly starting a
    5th implicit column. */
@@ -2297,7 +2326,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
 }
 .rel-picker .catalog-picker-list { flex: 1 1 auto; }
 .faction-card { margin-top: var(--sp-3); border-top: 1px solid var(--border); padding-top: var(--sp-3); }
-.faction-card h4 { margin: 0 0 var(--sp-2); font-size: 0.8rem; color: var(--accent); }
+.faction-card h4 { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); color: var(--accent); }
 .faction-pressure-head { display: flex; align-items: center; justify-content: space-between; margin-top: var(--sp-3); margin-bottom: var(--sp-1); }
 .faction-pressure-rolls { display: flex; align-items: center; gap: 2px; }
 
@@ -2321,7 +2350,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
 /* Enhancements (CWN-inspired strain/augmentation; renamed from
    "Cybernetics" 2026-07-06, docs/adr/next-request.md) */
 .enhancements-card { margin-top: var(--sp-3); border-top: 1px solid var(--border); padding-top: var(--sp-3); }
-.enhancements-card h4 { margin: 0 0 var(--sp-2); font-size: 0.8rem; color: var(--accent); display: flex; align-items: center; gap: var(--sp-1); }
+.enhancements-card h4 { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); color: var(--accent); display: flex; align-items: center; gap: var(--sp-1); }
 .enhancement-list { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin: var(--sp-1) 0; }
 .enhancement-chip { display: inline-flex; align-items: center; gap: 4px; }
 .enhancement-chip.over-strain, .over-strain { color: var(--danger); }
@@ -2345,15 +2374,15 @@ button.doc-badge:hover { background: var(--accent-soft); }
    and the free-text <input> read as one combined "add a tag" control,
    same visual grouping the Base/Trade-Code add-selects use elsewhere. */
 .tag-editor-add-row { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; justify-content: flex-end; }
-.tag-editor-select { width: 6.5rem; padding: 0.15rem 0.3rem; font-size: 0.65rem; }
-.field-label-static { font-size: 0.7rem; letter-spacing: 0.08em; color: var(--text-dim); text-transform: uppercase; }
+.tag-editor-select { width: 8.5rem; padding: 0.15rem 0.3rem; font-size: var(--fs-xs); }
+.field-label-static { font-size: var(--fs-xs); letter-spacing: 0.08em; color: var(--text-dim); text-transform: uppercase; }
 /* The "Tags" label is now also the expand/collapse toggle for the chosen-
    tags list below it (direct follow-up request) — reset to plain button
    chrome so it keeps reading as the same static-looking label as before. */
 .tag-editor-toggle { background: none; border: none; padding: 0; cursor: pointer; font: inherit; white-space: nowrap; }
 .tag-editor-toggle:hover { color: var(--accent); }
 .tag-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); margin-bottom: var(--sp-2); }
-.tag-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--tier2-bg); border: 1px solid var(--border); border-radius: 999px; padding: 0.15rem 0.45rem; font-size: 0.68rem; }
+.tag-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--tier2-bg); border: 1px solid var(--border); border-radius: 999px; padding: 0.15rem 0.45rem; font-size: var(--fs-xs); }
 /* The tag's own text is a button (jumps to Cast filtered by this tag) —
    reset to read as plain chip text, not a nested button. */
 .tag-chip-jump { background: none; border: none; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; }
@@ -2364,19 +2393,19 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .entity-chip:hover { border-color: var(--accent); color: var(--accent); }
 
 /* Relationship graph (Phase 3B) */
-.graph-legend { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin-bottom: var(--sp-2); font-size: 0.72rem; color: var(--text-dim); }
+.graph-legend { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin-bottom: var(--sp-2); font-size: var(--fs-xs); color: var(--text-dim); }
 .graph-legend-item { display: inline-flex; align-items: center; gap: 4px; }
 .graph-legend-item .dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; display: inline-block; }
 .graph-toolbar { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
 .graph-svg { width: 100%; height: auto; background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: grab; }
 .graph-svg:active { cursor: grabbing; }
 .graph-edge { stroke: var(--border-control); stroke-width: 1.2; }
-.graph-edge-label { fill: var(--text-dim); font-size: 9px; text-anchor: middle; pointer-events: none; }
+.graph-edge-label { fill: var(--text-dim); font-size: var(--fs-xs); text-anchor: middle; pointer-events: none; }
 .graph-node { cursor: pointer; }
 .graph-node circle { stroke: var(--bg-raised); stroke-width: 2; transition: stroke 0.15s; }
 .graph-node:hover circle { stroke: var(--text); }
 .graph-node.sel circle { stroke: var(--accent); stroke-width: 3; }
-.graph-node-label { fill: var(--text); font-size: 11px; text-anchor: middle; pointer-events: none; }
+.graph-node-label { fill: var(--text); font-size: var(--fs-xs); text-anchor: middle; pointer-events: none; }
 /* Graph filter ("USER CHANGES" QoL batch) — dims non-matches and outlines
    matches rather than removing nodes, since the force-directed layout
    (buildGraph/computeLayout) depends on the WHOLE node set to stay stable. */
@@ -2387,27 +2416,27 @@ button.doc-badge:hover { background: var(--accent-soft); }
 /* Statblocks (Phase 3C) */
 .statblock-block { margin-top: var(--sp-3); border-top: 1px solid var(--border); padding-top: var(--sp-3); }
 .statblock-head { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
-.statblock-head h4 { flex: 1; margin: 0; font-size: 0.8rem; color: var(--accent); }
+.statblock-head h4 { flex: 1; margin: 0; font-size: var(--fs-sm); color: var(--accent); }
 /* Direct follow-up request: "Add an up & down arrow to the left of the
    delete icon for each statblock so it can be reordered" — a tight pair
    (no gap between them, own smaller font) so they read as one up/down
    control, distinct from the looser-spaced icons around them. */
 .statblock-move-buttons { display: inline-flex; gap: 0; }
-.statblock-move-buttons .icon-btn { font-size: 0.7rem; padding: 0.15rem 0.25rem; }
+.statblock-move-buttons .icon-btn { font-size: var(--fs-xs); padding: 0.15rem 0.25rem; }
 /* Party drawer's collapsible section headers (direct follow-up request) —
    same size/color/weight as .statblock-head h4 above so a section reads
    identically whether or not it happens to be collapsible, just as a real
    button (background/border reset) instead of a plain heading. */
-.party-section-toggle { flex: 1; margin: 0; padding: 0; background: none; border: none; cursor: pointer; text-align: left; font: inherit; font-size: 0.8rem; color: var(--accent); }
+.party-section-toggle { flex: 1; margin: 0; padding: 0; background: none; border: none; cursor: pointer; text-align: left; font: inherit; font-size: var(--fs-sm); color: var(--accent); }
 .party-section-toggle:hover { color: var(--accent-strong); }
-.statblock-collapse-toggle { font-size: 0.7rem; color: var(--text-dim); }
+.statblock-collapse-toggle { font-size: var(--fs-xs); color: var(--text-dim); }
 .statblock-add-choices { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin-bottom: var(--sp-2); }
-.chip.sm { padding: 0.2rem 0.5rem; font-size: 0.7rem; }
+.chip.sm { padding: 0.2rem 0.5rem; font-size: var(--fs-xs); }
 .statblock-add-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
 /* Collapsed behind a gear icon so several rulesets/templates worth of "+ Add"
    chips don't dominate the inspector once a few groups already exist. */
 .statblock-add-toggle-row { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); padding-top: var(--sp-2); border-top: 1px solid var(--border); }
-.statblock-add-toggle-row .icon-btn { font-size: 1rem; }
+.statblock-add-toggle-row .icon-btn { font-size: var(--fs-lg); }
 /* Label + value only — a field's name/shape/kind is Settings' job (the
    Bestiary/character templates), not something edited per-instance here.
    width:60% (direct follow-up request: "the statblock fields for entity
@@ -2427,8 +2456,8 @@ button.doc-badge:hover { background: var(--accent-soft); }
    compact self-sized pill, not a full-width row, so it's correctly
    unaffected. */
 .statblock-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); margin-bottom: 4px; align-items: center; width: 60%; }
-.statblock-key { font-size: 0.8rem; color: var(--text-dim); }
-.statblock-val { font-size: 0.85rem; }
+.statblock-key { font-size: var(--fs-sm); color: var(--text-dim); }
+.statblock-val { font-size: var(--fs-md); }
 
 /* Attribute badges (Phase 3D preview) — read-only summary badges (entity
    inspector's top-of-statblock Stats row, Journal entity-mention badges,
@@ -2439,8 +2468,8 @@ button.doc-badge:hover { background: var(--accent-soft); }
    badges just kept the card growing wider instead of wrapping. */
 .attribute-badges, .journal-entity-badges { display: flex; gap: 4px; margin-bottom: var(--sp-2); flex-wrap: wrap; }
 .attr-badge { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 44px; min-height: 40px; border-radius: 8px; background: var(--accent-soft); border: 1px solid var(--accent); padding: 0.3rem 0.35rem; }
-.attr-key { font-size: 0.6rem; color: var(--text-dim); letter-spacing: 0.1em; text-transform: uppercase; }
-.attr-val { font-size: 0.82rem; font-weight: 700; color: var(--accent-strong); margin-top: 0.15rem; }
+.attr-key { font-size: var(--fs-xs); color: var(--text-dim); letter-spacing: 0.1em; text-transform: uppercase; }
+.attr-val { font-size: var(--fs-sm); font-weight: 700; color: var(--accent-strong); margin-top: 0.15rem; }
 
 /* Numeric click-to-set / double-click-to-roll tracks (Crew-Link-style) */
 .statblock-row.track-row { grid-template-columns: 1fr 2fr; }
@@ -2449,7 +2478,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .track-box {
   width: 22px; height: 22px; padding: 0; border-radius: 4px;
   border: 1px solid var(--border); background: transparent; color: var(--text-dim);
-  font-size: 0.7rem; line-height: 1; cursor: pointer; transition: background 0.1s, color 0.1s, border-color 0.1s;
+  font-size: var(--fs-xs); line-height: 1; cursor: pointer; transition: background 0.1s, color 0.1s, border-color 0.1s;
 }
 .track-box:hover { border-color: var(--accent-strong); }
 .track-box.on { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--on-accent); font-weight: 700; }
@@ -2459,7 +2488,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
    accent color as the "this is interactive" cue. */
 .track-value-badge {
   border: 1px solid var(--border); background: var(--bg-inset); color: var(--accent);
-  border-radius: var(--radius-sm); padding: 2px 6px; font-size: 0.8rem; font-weight: 700; cursor: pointer; user-select: none;
+  border-radius: var(--radius-sm); padding: 2px 6px; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; user-select: none;
 }
 .track-value-badge:hover { border-color: var(--accent-strong); }
 .track-value-badge small { font-weight: 400; color: var(--text-dim); margin-left: 1px; }
@@ -2480,7 +2509,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
      follow-up request; the box was previously sized as if it needed to fit
      a wider ratio like a track's old "X/Y" display. */
   width: 2.6rem; min-width: 0; text-align: center; border: 1px solid var(--accent-strong); background: var(--accent-soft); color: var(--accent);
-  border-radius: 4px; padding: 2px 4px; font-size: 0.85rem; font-weight: 700;
+  border-radius: 4px; padding: 2px 4px; font-size: var(--fs-md); font-weight: 700;
 }
 .attr-val-input:focus { outline: 2px solid var(--accent-strong); outline-offset: 1px; }
 /* Direct follow-up request ("update all statblock boxes to have narrow
@@ -2502,13 +2531,13 @@ button.doc-badge:hover { background: var(--accent-soft); }
   border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-inset);
 }
 .attr-row .statblock-key, .attr-row .statblock-key-roll {
-  font-size: 0.62rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim);
+  font-size: var(--fs-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim);
   text-decoration: none; white-space: nowrap;
 }
 .attr-row .attr-val-input {
   width: auto; min-width: 2rem; max-width: none;
   border: none; background: none; padding: 0;
-  text-align: center; font-size: 1rem; font-weight: 700; color: var(--accent);
+  text-align: center; font-size: var(--fs-lg); font-weight: 700; color: var(--accent);
 }
 .attr-row .attr-val-input:focus { outline: none; }
 
@@ -2549,10 +2578,10 @@ button.doc-badge:hover { background: var(--accent-soft); }
   width: fit-content; max-width: 100%; min-width: 0; margin-bottom: 0; padding: 0.25rem 0.3rem;
   border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-inset);
 }
-.track-row-compact .statblock-key { font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.68rem; white-space: nowrap; line-height: 1.2; }
+.track-row-compact .statblock-key { font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; font-size: var(--fs-xs); white-space: nowrap; line-height: 1.2; }
 .track-row-compact .track-widget { flex-wrap: nowrap; min-width: 0; }
 .track-row-compact .track-boxes { flex-wrap: nowrap; overflow-x: auto; }
-.track-row-compact .track-box { width: 18px; height: 18px; font-size: 0.62rem; flex: 0 0 auto; }
+.track-row-compact .track-box { width: 18px; height: 18px; font-size: var(--fs-xs); flex: 0 0 auto; }
 /* Direct follow-up request: "Change Will, XP and Luck to number fields
    instead of trackers" — same bordered-pill family as track-row-compact
    just above, swapping the click-to-set box row for a narrow number
@@ -2572,13 +2601,13 @@ button.doc-badge:hover { background: var(--accent-soft); }
   width: fit-content; max-width: 100%; min-width: 0; margin-bottom: 0; padding: 0.25rem 0.3rem;
   border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-inset);
 }
-.number-row-compact .statblock-key { font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.68rem; white-space: nowrap; line-height: 1.2; }
+.number-row-compact .statblock-key { font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; font-size: var(--fs-xs); white-space: nowrap; line-height: 1.2; }
 .number-row-input-wrap { display: flex; align-items: center; gap: 0.2em; }
 .number-row-compact .num-stepper { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1px; justify-items: stretch; }
 /* The "number textfield" (isNumberTextfield): ＋/− sit tight under the box,
    no vertical padding, each half the box's width. */
-.number-row .num-stepper-btn { padding: 0 0.1rem; line-height: 1; min-height: 0; font-size: 0.8rem; text-align: center; }
-.number-row-compact .attr-val-input { grid-column: 1 / -1; width: 2.6em; text-align: center; padding: 0.1rem 0.2rem; font-size: 0.85rem; }
+.number-row .num-stepper-btn { padding: 0 0.1rem; line-height: 1; min-height: 0; font-size: var(--fs-sm); text-align: center; }
+.number-row-compact .attr-val-input { grid-column: 1 / -1; width: 2.6em; text-align: center; padding: 0.1rem 0.2rem; font-size: var(--fs-md); }
 /* Plain text/value field's own compact pill (direct follow-up request —
    textRow had no compact variant before; every statblock field now gets
    one). Same family as track-row-compact/attr-row-compact: content-sized
@@ -2591,8 +2620,8 @@ button.doc-badge:hover { background: var(--accent-soft); }
   width: fit-content; min-width: 3rem; max-width: 100%; margin-bottom: 0; padding: 0.25rem 0.5rem;
   border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-inset);
 }
-.text-row-compact .statblock-key { display: block; width: 100%; text-align: center; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.68rem; white-space: nowrap; line-height: 1.2; color: var(--text-dim); }
-.text-row-compact .statblock-val { width: 0; min-width: 100%; box-sizing: border-box; text-align: center; padding: 2px 4px; font-size: 0.82rem; }
+.text-row-compact .statblock-key { display: block; width: 100%; text-align: center; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; font-size: var(--fs-xs); white-space: nowrap; line-height: 1.2; color: var(--text-dim); }
+.text-row-compact .statblock-val { width: 0; min-width: max(100%, 3.5rem); box-sizing: border-box; text-align: center; padding: 2px 4px; font-size: var(--fs-sm); }
 
 /* 5PFH character sheet weapon table + Gear (direct follow-up request) —
    real <table>, same recipe .trade-market-table already uses for editable
@@ -2600,11 +2629,11 @@ button.doc-badge:hover { background: var(--accent-soft); }
    (not .statblock-row's own 60% field-row cap — a table of several columns
    needs the room, unlike a single label+value field). */
 .statblock-weapons { margin-top: var(--sp-3); }
-.statblock-weapons h4 { margin: 0 0 var(--sp-2); font-size: 0.8rem; color: var(--accent); }
-.statblock-weapon-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: var(--sp-2); font-size: 0.85rem; }
-.statblock-weapon-table th { text-align: left; font-size: 0.68rem; letter-spacing: 0.06em; color: var(--text-dim); text-transform: uppercase; padding: 0.3rem 0.3rem; border-bottom: 1px solid var(--border); }
+.statblock-weapons h4 { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); color: var(--accent); }
+.statblock-weapon-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: var(--sp-2); font-size: var(--fs-md); }
+.statblock-weapon-table th { text-align: left; font-size: var(--fs-xs); letter-spacing: 0; color: var(--text-dim); text-transform: uppercase; padding: 0.3rem 0.3rem; border-bottom: 1px solid var(--border); }
 .statblock-weapon-table td { padding: 0.25rem 0.3rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
-.statblock-weapon-table input[type="text"] { width: 100%; padding: 0.3rem 0.4rem; font-size: 0.82rem; }
+.statblock-weapon-table input[type="text"] { width: 100%; padding: 0.3rem 0.4rem; font-size: var(--fs-sm); }
 /* Direct follow-up request: Weapon/Traits get the most room (25% each),
    Range/Shots/Damage are short values and stay narrow, the remove-icon
    column is just wide enough for the button itself. */
@@ -2617,7 +2646,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .statblock-weapon-pick-cell .icon-btn { padding: 0 0.15rem; color: var(--accent); }
 .weapon-pick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2); border: 1px dashed var(--accent); border-radius: 6px; background: var(--bg-inset); }
 .weapon-pick-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.weapon-pick-label { font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); }
+.weapon-pick-label { font-size: var(--fs-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); }
 .weapon-pick > .icon-btn { margin-left: auto; }
 .statblock-weapon-remove-cell { width: 1.8rem; padding-left: 0.1rem; padding-right: 0.1rem; text-align: center; }
 .statblock-weapon-remove-btn { padding-left: 0.15rem; padding-right: 0.15rem; }
@@ -2640,14 +2669,14 @@ button.doc-badge:hover { background: var(--accent-soft); }
    request's own space-free example), and 3.9rem comfortably fits that at
    this row's 0.82rem font plus its input's own horizontal padding. */
 .statblock-weapon-headrow, .statblock-weapon-row1 { display: grid; grid-template-columns: minmax(6.9rem, 2.3fr) 3.4rem 3rem 3.9rem; gap: var(--sp-2); }
-.statblock-weapon-headrow { font-size: 0.68rem; letter-spacing: 0.06em; color: var(--text-dim); text-transform: uppercase; padding: 0 0.1rem 0.2rem; }
+.statblock-weapon-headrow { font-size: var(--fs-xs); letter-spacing: 0.06em; color: var(--text-dim); text-transform: uppercase; padding: 0 0.1rem 0.2rem; }
 .statblock-weapon-headrow span:not(.statblock-weapon-name-head) { text-align: center; }
 .statblock-weapon-list { display: flex; flex-direction: column; gap: var(--sp-2); margin-bottom: var(--sp-2); }
 .statblock-weapon-card { border: 1px solid var(--border); border-radius: var(--radius-sm, 4px); padding: 0.35rem 0.4rem; }
-.statblock-weapon-row1 input { width: 100%; padding: 0.3rem 0.4rem; font-size: 0.82rem; text-align: center; }
+.statblock-weapon-row1 input { width: 100%; padding: 0.3rem 0.4rem; font-size: var(--fs-sm); text-align: center; }
 .statblock-weapon-row1 .statblock-weapon-name-input { text-align: left; font-weight: 600; }
 .statblock-weapon-row2 { display: grid; grid-template-columns: 1fr 5rem 1.8rem; gap: var(--sp-2); margin-top: 0.3rem; }
-.statblock-weapon-row2 input, .statblock-weapon-row2 select { width: 100%; padding: 0.25rem 0.35rem; font-size: 0.78rem; }
+.statblock-weapon-row2 input, .statblock-weapon-row2 select { width: 100%; padding: 0.25rem 0.35rem; font-size: var(--fs-sm); }
 .statblock-weapon-row2 .statblock-weapon-remove-btn { width: 100%; padding-left: 0.15rem; padding-right: 0.15rem; }
 .statblock-gear-field { margin-top: var(--sp-3); }
 .statblock-gear-field textarea { width: 100%; }
@@ -2661,10 +2690,10 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .five-leagues-type-origin-row, .five-leagues-background, .five-leagues-skills,
 .five-leagues-armor, .five-leagues-items, .five-leagues-spells { margin-top: var(--sp-3); }
 .five-leagues-background select, .five-leagues-armor select { width: 100%; }
-.five-leagues-origin-traits { margin: var(--sp-2) 0 0; padding-left: 1.1em; font-size: 0.82rem; color: var(--text-dim); }
+.five-leagues-origin-traits { margin: var(--sp-2) 0 0; padding-left: 1.1em; font-size: var(--fs-sm); color: var(--text-dim); }
 .five-leagues-origin-traits li { margin-bottom: var(--sp-1); }
 .five-leagues-chip-list { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
-.five-leagues-chip { display: inline-flex; align-items: center; gap: 0.3em; padding: 0.2rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.82rem; cursor: pointer; }
+.five-leagues-chip { display: inline-flex; align-items: center; gap: 0.3em; padding: 0.2rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: var(--fs-sm); cursor: pointer; }
 /* Direct follow-up request: "Narrow the '+ Add from Items catalog...'
    dropdown and move '+ Custom Item' button to the same row" — nowrap (was
    wrap) plus a capped select width (was a 10rem MINIMUM pushing the button
@@ -2683,12 +2712,12 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .five-leagues-item-notes-toggle.has-notes { color: var(--accent-strong); }
 .five-leagues-item-notes-row textarea { width: 100%; box-sizing: border-box; }
 .five-leagues-spell-list { display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-2); max-height: 16rem; overflow-y: auto; }
-.five-leagues-spell-row { display: flex; align-items: baseline; gap: var(--sp-2); font-size: 0.85rem; cursor: pointer; }
+.five-leagues-spell-row { display: flex; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-md); cursor: pointer; }
 .five-leagues-spell-name { font-weight: 600; min-width: 6rem; }
 /* Direct follow-up request: "Move the text '(+2 on a relevant Proficiency
    Test, p.52)' to a tooltip" — a plain hover tooltip (short text, unlike
    the expand/collapse panel below). */
-.five-leagues-hint { cursor: help; color: var(--text-dim); font-size: 0.85em; }
+.five-leagues-hint { cursor: help; color: var(--text-dim); font-size: var(--fs-sm); }
 /* "Skills ⓘ" — the hint sits on the header's own line, right after the word. */
 .five-leagues-skills-label { display: inline-flex; align-items: baseline; gap: 0.3em; margin: 0; white-space: nowrap; }
 /* Direct follow-up request: "move those two fields to the same row... The
@@ -2729,10 +2758,10 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .statblock-row.attr-row.attr-row-compact {
   display: flex; width: fit-content; max-width: 100%; padding: 0.25rem 0.3rem; margin-right: 0; gap: 2px;
 }
-.attr-row-compact .statblock-key { display: block; width: 100%; text-align: center; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.68rem; white-space: nowrap; line-height: 1.2; }
-.attr-row-compact .attr-val-input { width: 0; min-width: 100%; box-sizing: border-box; padding: 0; font-size: 0.85rem; }
+.attr-row-compact .statblock-key { display: block; width: 100%; text-align: center; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; font-size: var(--fs-xs); white-space: nowrap; line-height: 1.2; }
+.attr-row-compact .attr-val-input { width: 0; min-width: 100%; box-sizing: border-box; padding: 0; font-size: var(--fs-md); }
 /* The same pill's value when it's display-only (Navigator's Party Trackers). */
-.attr-val-static { font-size: 0.85rem; font-weight: 700; color: var(--accent); text-align: center; white-space: nowrap; }
+.attr-val-static { font-size: var(--fs-md); font-weight: 700; color: var(--accent); text-align: center; white-space: nowrap; }
 /* Direct follow-up request: "narrow the padding around the text and
    number of the statblocks for the 5LFB character sheet so that all six
    fields fit on one row" — tighter pill padding/gap scoped to just Five
@@ -2756,7 +2785,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
    of whatever's actually underneath it. */
 .touch-drag-ghost {
   position: fixed; z-index: 50; transform: translate(-50%, -150%);
-  padding: 0.35rem 0.6rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+  padding: 0.35rem 0.6rem; border-radius: 999px; font-size: var(--fs-sm); font-weight: 600;
   background: var(--accent-strong); color: var(--on-accent); box-shadow: var(--shadow);
   pointer-events: none; white-space: nowrap;
 }
@@ -2772,7 +2801,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .mention-suggest-item {
   display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
   width: 100%; text-align: left; padding: 0.4rem 0.6rem; background: none; border: none; color: var(--text);
-  font-size: 0.82rem; cursor: pointer;
+  font-size: var(--fs-sm); cursor: pointer;
 }
 .mention-suggest-item.active, .mention-suggest-item:hover { background: var(--bg-hover); }
 .mention-suggest-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2789,7 +2818,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
   box-shadow: var(--shadow);
 }
 .inline-prompt-fields { display: flex; flex-direction: column; gap: var(--sp-2); }
-.inline-prompt-label { display: block; font-size: 0.7rem; letter-spacing: 0.08em; color: var(--text-dim); text-transform: uppercase; }
+.inline-prompt-label { display: block; font-size: var(--fs-xs); letter-spacing: 0.08em; color: var(--text-dim); text-transform: uppercase; }
 .inline-prompt-label .inline-prompt-input { margin-top: 0.3rem; }
 .inline-prompt-row { display: flex; gap: 0.3rem; align-items: center; justify-content: flex-end; margin-top: var(--sp-2); }
 
@@ -2823,7 +2852,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .doc-viewer-tab {
   display: flex; align-items: center; gap: var(--sp-2); flex: 0 0 auto; max-width: 16rem;
   padding: var(--sp-2) var(--sp-3); background: none; border: none; border-right: 1px solid var(--tier1-border);
-  font-size: 0.85rem; color: var(--text-dim); cursor: pointer;
+  font-size: var(--fs-md); color: var(--text-dim); cursor: pointer;
 }
 .doc-viewer-tab.active { background: var(--bg); color: var(--accent); }
 .doc-viewer-tab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2831,7 +2860,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .doc-viewer-tab-close:hover { background: var(--bg-hover); color: var(--text); }
 .doc-viewer-empty {
   display: flex; align-items: center; justify-content: center; flex: 1;
-  padding: var(--sp-4); text-align: center; color: var(--text-dim); font-size: 0.9rem;
+  padding: var(--sp-4); text-align: center; color: var(--text-dim); font-size: var(--fs-md);
 }
 .doc-viewer-empty[hidden] { display: none; }
 /* An upload whose file is on another device (roadmap 6.2). */
@@ -2902,11 +2931,11 @@ button.doc-badge:hover { background: var(--accent-soft); }
    shell wholesale (same centered-modal shape, same typed-filter behavior);
    only the candidate row differs from a search result, so it's the only
    new rule needed here. */
-.entity-picker-row { display: block; width: 100%; text-align: left; background: none; border: none; color: var(--text); padding: 0.4rem 0.6rem; border-radius: var(--radius-sm); font-size: 0.85rem; }
+.entity-picker-row { display: block; width: 100%; text-align: left; background: none; border: none; color: var(--text); padding: 0.4rem 0.6rem; border-radius: var(--radius-sm); font-size: var(--fs-md); }
 .entity-picker-row:hover { background: var(--bg-hover); color: var(--accent); }
-.search-input { flex: 1; font-size: 1rem; padding: 0.5rem 0.7rem; background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); }
+.search-input { flex: 1; font-size: var(--fs-lg); padding: 0.5rem 0.7rem; background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); }
 .search-results { overflow-y: auto; padding: var(--sp-2) var(--sp-3) var(--sp-3); }
-.search-group-head { margin: var(--sp-3) 0 var(--sp-1); font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.search-group-head { margin: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
 .search-group-head:first-child { margin-top: 0; }
 .search-result-row {
   display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%;
@@ -2914,8 +2943,8 @@ button.doc-badge:hover { background: var(--accent-soft); }
   padding: 0.4rem 0.5rem; border-radius: var(--radius-sm);
 }
 .search-result-row:hover { background: var(--bg-hover); }
-.search-result-label { font-size: 0.9rem; }
-.search-result-sub { font-size: 0.75rem; }
+.search-result-label { font-size: var(--fs-md); }
+.search-result-sub { font-size: var(--fs-sm); }
 
 /* Direct follow-up request: "the combat tracker should dock to the bottom
    of the dice roller... when dice roller, combat tracker and the dice roll
@@ -3027,17 +3056,17 @@ button.doc-badge:hover { background: var(--accent-soft); }
   box-shadow: var(--shadow); padding: var(--sp-4);
 }
 .dice-roll-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-4); }
-.dice-roll-label { margin: 0; font-size: 1.05rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent); }
+.dice-roll-label { margin: 0; font-size: var(--fs-xl); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent); }
 .dice-roll-head-actions { display: flex; align-items: center; gap: var(--sp-1); }
 .dice-roll-body { display: flex; gap: var(--sp-3); align-items: stretch; }
 .dice-roll-rows { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-4); justify-content: center; }
 .dice-roll-row { display: flex; align-items: center; gap: var(--sp-3); }
 .dice-roll-icon { display: flex; align-items: center; justify-content: center; width: 2.4rem; flex-shrink: 0; color: var(--text-dim); }
 .dice-face-pair { display: flex; gap: 2px; }
-.dice-roll-formula { font-size: 1.25rem; font-weight: 700; }
+.dice-roll-formula { font-size: var(--fs-2xl); font-weight: 700; }
 .dice-roll-outcome {
   flex: 0 0 42%; display: flex; align-items: center; justify-content: center; text-align: center;
-  border-radius: var(--radius-sm); font-size: 1.15rem; font-weight: 800; letter-spacing: 0.03em;
+  border-radius: var(--radius-sm); font-size: var(--fs-xl); font-weight: 800; letter-spacing: 0.03em;
   padding: var(--sp-3); line-height: 1.25;
 }
 .dice-outcome-strong-hit, .dice-outcome-success { background: color-mix(in srgb, var(--ok) 10%, var(--bg-raised)); color: var(--ok); border: 1px solid var(--ok); }
@@ -3081,7 +3110,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
   box-shadow: var(--shadow); padding: var(--sp-3);
 }
 .dice-roller-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-2); }
-.dice-roller-head h3 { margin: 0; font-size: 0.9rem; }
+.dice-roller-head h3 { margin: 0; font-size: var(--fs-md); }
 .dice-roller-sides { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-bottom: var(--sp-3); }
 /* The pool list (direct follow-up request: click a die type to add one to
    a list, roll them all separately, unsummed) — each entry is a plain chip
@@ -3116,7 +3145,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
 }
 .combat-tracker-panel.drop-hover { outline: 2px dashed var(--accent-strong); outline-offset: -2px; }
 .combat-tracker-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-2); }
-.combat-tracker-head h3 { margin: 0; font-size: 0.9rem; }
+.combat-tracker-head h3 { margin: 0; font-size: var(--fs-md); }
 .combat-tracker-list { display: flex; flex-direction: column; gap: var(--sp-2); }
 .combat-tracker-row { display: flex; align-items: flex-start; gap: var(--sp-2); padding: 0.2rem; border-radius: var(--radius-sm); cursor: pointer; }
 .combat-tracker-row.drop-hover { outline: 2px dashed var(--accent-strong); outline-offset: 2px; border-radius: var(--radius-sm); }
@@ -3144,7 +3173,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .combat-tracker-options { margin-top: var(--sp-3); padding-top: var(--sp-2); border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: var(--sp-2); }
 .combat-tracker-options-head { margin: 0; }
 .combat-tracker-options select { width: 100%; max-width: 16rem; }
-.combat-tracker-option-check { display: flex; align-items: center; gap: 0.4em; font-size: 0.85rem; cursor: pointer; }
+.combat-tracker-option-check { display: flex; align-items: center; gap: 0.4em; font-size: var(--fs-md); cursor: pointer; }
 /* Left-aligned drag handle (direct request) — only THIS element carries
    draggable, not the whole row, so expanding/opening the card underneath
    still works as a plain click. */
@@ -3160,7 +3189,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
    partyMemberCard's own output inside the same card-wrap, so it reads as
    part of the statblock box rather than a separate control below it. */
 .combat-tracker-active-weapon { margin-top: var(--sp-1); }
-.combat-tracker-active-weapon select { width: 100%; max-width: 14rem; font-size: 0.78rem; }
+.combat-tracker-active-weapon select { width: 100%; max-width: 14rem; font-size: var(--fs-sm); }
 /* Direct follow-up request: "update the bestiary 5lfb statblock to...
    those fields must be narrow to fit on one row in this sequence:
    Speed, Combat, Damage, Tough, and Armor." The row itself reuses
@@ -3177,13 +3206,13 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .fiveleagues-enemy-num-ranged-row { display: flex; align-items: flex-end; gap: var(--sp-2); margin-top: var(--sp-2); }
 .fiveleagues-enemy-num-ranged-row .fiveleagues-enemy-wide-field { flex: 1 1 auto; min-width: 0; }
 .fiveleagues-enemy-wide-field { display: flex; flex-direction: column; gap: 2px; }
-.fiveleagues-enemy-wide-field .statblock-key { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); }
+.fiveleagues-enemy-wide-field .statblock-key { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); }
 .fiveleagues-enemy-wide-field input { width: 100%; }
 .fiveleagues-enemy-aberration-stats { margin-top: var(--sp-2); }
 /* "If the entity is an 'Aberration' put a small subtitle under the
    name stating 'Aberration'" — isFiveLeaguesAberrationEntity, drawers/
    index.js's entityDetail, right below .inspector-head. */
-.fiveleagues-enemy-subtitle { margin: -0.2rem 0 var(--sp-2); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-strong); }
+.fiveleagues-enemy-subtitle { margin: -0.2rem 0 var(--sp-2); font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-strong); }
 /* "include the Traits or Aberrant [Aberration] Traits as separate lines
    where the title is in bold just like in the rulebook... make it a
    tooltip link to show the definition of the trait" — a hover-title
@@ -3194,7 +3223,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
    broken link. */
 .fiveleagues-enemy-traits { margin-top: var(--sp-3); }
 .fiveleagues-enemy-traits-list { margin-top: var(--sp-2); display: flex; flex-direction: column; gap: 0.2rem; }
-.fiveleagues-enemy-trait-line { margin: 0; font-size: 0.82rem; }
+.fiveleagues-enemy-trait-line { margin: 0; font-size: var(--fs-sm); }
 .fiveleagues-enemy-trait-name { cursor: help; border-bottom: 1px dotted var(--text-dim); }
 
 /* Full-size image lightbox (direct follow-up request) — a centered,
@@ -3216,7 +3245,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .image-lightbox-close {
   position: absolute; top: var(--sp-4); right: var(--sp-4);
   background: var(--tier3-bg); border: 1px solid var(--border-strong); color: var(--text);
-  width: 2.25rem; height: 2.25rem; border-radius: 50%; font-size: 1.1rem;
+  width: 2.25rem; height: 2.25rem; border-radius: 50%; font-size: var(--fs-xl);
 }
 
 /* Oracle: grouped, collapsible, searchable tree */
@@ -3233,7 +3262,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .oracle-group.category > .oracle-group-head { font-weight: 600; color: var(--accent); }
 .oracle-group.category { margin-top: var(--sp-2); }
 .oracle-group.group { margin-left: var(--sp-3); }
-.oracle-group.group > .oracle-group-head { font-size: 0.88rem; }
+.oracle-group.group > .oracle-group-head { font-size: var(--fs-md); }
 .oracle-group[data-roll-group] { position: relative; }
 .oracle-group > [data-roll-group] { margin-left: calc(var(--sp-3) + 1.4em); margin-top: -0.3rem; }
 .oracle-group-children { margin-left: var(--sp-3); }
@@ -3271,13 +3300,14 @@ button.doc-badge:hover { background: var(--accent-soft); }
    of these need to fit inline on a name row rather than their own line.
    overflow-x is the same escape valve every other tight row in this app
    already falls back on if a GM configures several headline fields. */
-.party-headline-counters { display: flex; align-items: center; gap: var(--sp-2); flex: 0 0 auto; overflow-x: auto; max-width: 60%; }
+.party-member-name { min-width: 5.5rem; }
+.party-headline-counters { display: flex; min-width: 0; align-items: center; gap: var(--sp-2); flex: 0 1 auto; overflow-x: auto; max-width: 60%; }
 .party-headline-counter { display: flex; align-items: center; gap: 3px; flex: 0 0 auto; }
-.party-headline-counter-label { font-size: 0.58rem; letter-spacing: 0.04em; color: var(--text-dim); text-transform: uppercase; white-space: nowrap; }
+.party-headline-counter-label { font-size: var(--fs-xs); letter-spacing: 0.04em; color: var(--text-dim); text-transform: uppercase; white-space: nowrap; }
 /* Direct follow-up request: "the single value total that is at the end of
    the counter" — a plain number badge, replacing the earlier row-of-boxes
    attempt entirely. */
-.party-headline-value { font-size: 0.72rem; padding: 1px 6px; }
+.party-headline-value { font-size: var(--fs-xs); padding: 1px 6px; }
 /* Expanded Party Roster card's stat fields (direct follow-up correction —
    "simple stat (1st line) and value (2nd line) in a button-like box that
    is clickable to roll dice but not editable"): same bordered-pill
@@ -3299,7 +3329,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
    wraps across two lines (white-space:normal below) rather than pushing
    the box wider. */
 .party-stat-group { margin-bottom: var(--sp-2); }
-.party-stat-group-label { font-size: 0.6rem; letter-spacing: 0.08em; color: var(--text-dim); text-transform: uppercase; margin-bottom: 2px; }
+.party-stat-group-label { font-size: var(--fs-xs); letter-spacing: 0.08em; color: var(--text-dim); text-transform: uppercase; margin-bottom: 2px; }
 /* "narrow the button-only statblock fields... so that all five attribute
    fields fit on one line and then all five tracker counters fit on one
    line" was fixed by SPLITTING attributes and tracks into two separate
@@ -3312,7 +3342,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .party-stat-pills { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .party-stat-pill {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  width: 2.75rem; min-height: 2.75rem; padding: 0.15rem 0.2rem; box-sizing: border-box;
+  min-width: 2.75rem; max-width: 100%; min-height: 2.75rem; padding: 0.15rem 0.3rem; box-sizing: border-box;
   border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-inset); color: var(--text);
   font: inherit;
 }
@@ -3333,8 +3363,8 @@ button.party-stat-pill:hover { border-color: var(--accent); }
    .party-stat-pill's default narrow stacked square. */
 .party-stat-pill-track { flex-direction: row; width: auto; min-height: 0; padding: 0.3rem 0.55rem; gap: 0.4rem; }
 .party-stat-pill-track .party-stat-pill-label { white-space: nowrap; text-align: left; }
-.party-stat-pill-label { font-size: 0.56rem; letter-spacing: 0.03em; color: var(--text-dim); text-transform: uppercase; text-align: center; line-height: 1.1; white-space: normal; }
-.party-stat-pill-value { font-size: 0.85rem; font-weight: 700; color: var(--accent); }
+.party-stat-pill-label { font-size: var(--fs-xs); letter-spacing: 0; color: var(--text-dim); text-transform: uppercase; text-align: center; line-height: 1.1; white-space: normal; }
+.party-stat-pill-value { font-size: var(--fs-md); font-weight: 700; color: var(--accent); }
 /* Direct follow-up request: "reduce padding and space between statblocks
    so all six blocks are on the same row" — scoped to the Combat Tracker's
    own card wrapper only (the Party Roster's own expanded card keeps the
@@ -3345,9 +3375,9 @@ button.party-stat-pill:hover { border-color: var(--accent); }
    width there). */
 .combat-tracker-card-wrap .party-stat-group { margin-bottom: 0.25rem; }
 .combat-tracker-card-wrap .party-stat-pills { gap: 0.2rem; }
-.combat-tracker-card-wrap .party-stat-pill { width: 2.05rem; min-height: 2.05rem; padding: 0.05rem; }
-.combat-tracker-card-wrap .party-stat-pill-label { font-size: 0.48rem; }
-.combat-tracker-card-wrap .party-stat-pill-value { font-size: 0.7rem; }
+.combat-tracker-card-wrap .party-stat-pill { min-width: 2.05rem; min-height: 2.05rem; padding: 0.05rem 0.15rem; }
+.combat-tracker-card-wrap .party-stat-pill-label { font-size: var(--fs-xs); letter-spacing: -0.02em; }
+.combat-tracker-card-wrap .party-stat-pill-value { font-size: var(--fs-xs); }
 /* A toggled-open track pill's full box-row view (partyStatTrackExpansion,
    drawers/index.js) — "the tracker for that one tracker is displayed in
    the next row." One shared column below the tracks row so several open
@@ -3359,7 +3389,7 @@ button.party-stat-pill:hover { border-color: var(--accent); }
   border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-inset);
   min-width: 0; /* lets the child .track-boxes' own overflow-x actually engage inside a flex row */
 }
-.party-stat-track-expansion-label { font-size: 0.62rem; letter-spacing: 0.04em; color: var(--text-dim); text-transform: uppercase; white-space: nowrap; }
+.party-stat-track-expansion-label { font-size: var(--fs-xs); letter-spacing: 0.04em; color: var(--text-dim); text-transform: uppercase; white-space: nowrap; }
 /* Direct follow-up request: "trackers such as Momentum with 10 pills must
    keep all 10 pills on the same row" — .track-boxes itself never wraps
    (flex-wrap defaults to nowrap), but this expansion had been reusing
@@ -3405,7 +3435,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .num-stepper input[type="number"] { width: 3.2rem; text-align: center; }
 /* Type is fixed once a tracker exists (see domain/party.js) — a plain
    caption, not a control, replaces the old per-tracker kind <select>. */
-.party-tracker-kind-label { font-size: 0.7rem; color: var(--text-dim); white-space: nowrap; }
+.party-tracker-kind-label { font-size: var(--fs-xs); color: var(--text-dim); white-space: nowrap; }
 .party-tracker-boxes { flex-wrap: wrap; max-width: 14rem; }
 /* Momentum-style gauge (domain/party.js's gaugeWindow) — a single current
    POSITION, not a fill-from-zero count, so boxes are slightly wider than a
@@ -3420,7 +3450,7 @@ input[type="number"] { -moz-appearance: textfield; }
    difficulty), Create, cancel. */
 .party-tracker-add-form { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; margin: var(--sp-2) 0; padding: var(--sp-2); background: var(--tier2-bg); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .party-tracker-add-form .party-tracker-draft-name { flex: 1 1 10rem; min-width: 0; }
-.party-tracker-draft-size { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: 0.7rem; color: var(--text-dim); white-space: nowrap; }
+.party-tracker-draft-size { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--text-dim); white-space: nowrap; }
 .party-tracker-draft-max-input { width: 3.2rem; text-align: center; }
 
 /* Colony */
@@ -3468,7 +3498,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .actor-thumb-add {
   width: 2.75rem; height: 2.75rem; border-radius: 50%;
   border: 2px dashed var(--border); background: none; color: var(--text-dim);
-  font-size: 1.1rem; line-height: 1; cursor: pointer;
+  font-size: var(--fs-xl); line-height: 1; cursor: pointer;
 }
 .actor-thumb-add:hover { border-color: var(--accent); color: var(--accent); }
 /* Direct follow-up request: a fixed 10-row grid (numbered index, no more
@@ -3485,8 +3515,8 @@ input[type="number"] { -moz-appearance: textfield; }
    their own fixed width so they read as a stable table rather than
    shifting per row; padding-top on both aligns them with the taller
    thumbnail's own top edge instead of its vertically-centered name label. */
-.colony-encounter-range { flex: 0 0 auto; padding-top: 0.4rem; font-size: 0.75rem; color: var(--text-dim); min-width: 2.6rem; text-align: right; }
-.colony-encounter-index { flex: 0 0 auto; padding-top: 0.4rem; font-size: 0.75rem; color: var(--text-dim); min-width: 1.4rem; text-align: right; }
+.colony-encounter-range { flex: 0 0 auto; padding-top: 0.4rem; font-size: var(--fs-sm); color: var(--text-dim); min-width: 2.6rem; text-align: right; }
+.colony-encounter-index { flex: 0 0 auto; padding-top: 0.4rem; font-size: var(--fs-sm); color: var(--text-dim); min-width: 1.4rem; text-align: right; }
 .colony-encounter-row textarea { flex: 1 1 auto; min-width: 0; resize: vertical; overflow-y: auto; }
 .entity-chip-wrap { display: inline-flex; align-items: center; gap: 2px; }
 /* The Lifeform Encounters picker's own "Create New Lifeform" row (direct
@@ -3530,7 +3560,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .turn-step-text-row { display: flex; align-items: flex-start; gap: var(--sp-3); margin: 0 0 var(--sp-3); }
 .turn-step-text-body {
   flex: 1 1 auto; min-width: 0;
-  font-size: 0.8rem; padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-sm); padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--border); border-radius: var(--radius-sm);
 }
 .turn-step-text-row .btn { flex: 0 0 auto; }
@@ -3559,11 +3589,11 @@ input[type="number"] { -moz-appearance: textfield; }
 /* The Navigator's Story card (design/adr/story-structure.md). */
 .story-card { padding: var(--sp-3); background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .story-card .threads-head { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
-.story-card .threads-head select { max-width: 100%; font-size: 0.8rem; }
+.story-card .threads-head select { max-width: 100%; font-size: var(--fs-sm); }
 .story-act-head { display: flex; align-items: center; gap: var(--sp-2); }
 .story-act-num { font-weight: 600; color: var(--accent); white-space: nowrap; }
 .story-act-title { flex: 1; min-width: 0; font-weight: 600; }
-.story-act-purpose { width: 100%; margin-top: var(--sp-1); box-sizing: border-box; font: inherit; font-size: 0.85rem; }
+.story-act-purpose { width: 100%; margin-top: var(--sp-1); box-sizing: border-box; font: inherit; font-size: var(--fs-md); }
 .story-questions { margin: var(--sp-2) 0; padding-left: 1.2rem; }
 .story-next { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
 .story-guide-link { margin-top: var(--sp-2); }
@@ -3588,7 +3618,7 @@ input[type="number"] { -moz-appearance: textfield; }
    itself is a real bordered/background box spanning the full card width
    instead of a bare margin wrapper, so it reads as a distinct panel. */
 .oracle-links-block { margin: 0 0 var(--sp-2); padding: var(--sp-2) var(--sp-3); background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); }
-.oracle-links-head { font-size: 0.75rem; font-weight: 600; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.02em; margin-bottom: var(--sp-1); }
+.oracle-links-head { font-size: var(--fs-sm); font-weight: 600; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.02em; margin-bottom: var(--sp-1); }
 .oracle-links-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 
 /* Turn Step Settings tab — each group's reorderable step list. flex-wrap
@@ -3632,12 +3662,12 @@ input[type="number"] { -moz-appearance: textfield; }
    above .colony-fields entirely (see the .colony-turn-row comment above),
    so neither needs a grid-column span any more. */
 .crew-task-box { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--border); }
-.crew-task-box h4 { margin: 0 0 var(--sp-2); font-size: 0.85rem; color: var(--accent); }
+.crew-task-box h4 { margin: 0 0 var(--sp-2); font-size: var(--fs-md); color: var(--accent); }
 /* Crew Tasks table: one row per Party member (task picker, ▶ Start), the
    picked task's rules on a full-width row beneath it. */
 .crew-task-steps { margin: 0 0 var(--sp-2); padding-left: 1.2rem; }
-.crew-task-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-.crew-task-table th { text-align: left; font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); padding: 0 var(--sp-1) var(--sp-1); }
+.crew-task-table { width: 100%; border-collapse: collapse; font-size: var(--fs-md); }
+.crew-task-table th { text-align: left; font-size: var(--fs-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); padding: 0 var(--sp-1) var(--sp-1); }
 .crew-task-table td { padding: var(--sp-1); vertical-align: middle; border-top: 1px solid var(--border); }
 .crew-task-table .crew-task-rules-row td { border-top: none; padding-top: 0; }
 .crew-task-table .crew-task-rules-row .crew-task-description { margin-top: 0; }
@@ -3649,8 +3679,8 @@ input[type="number"] { -moz-appearance: textfield; }
 .crew-task-description { margin-top: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-inset); }
 
 /* Trade (Merchant Rules Lens, ADR 0003/0004) */
-.trade-market-table { width: 100%; border-collapse: collapse; margin: var(--sp-2) 0 var(--sp-3); font-size: 0.85rem; }
-.trade-market-table th { text-align: left; font-size: 0.7rem; letter-spacing: 0.06em; color: var(--text-dim); text-transform: uppercase; padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--border); }
+.trade-market-table { width: 100%; border-collapse: collapse; margin: var(--sp-2) 0 var(--sp-3); font-size: var(--fs-md); }
+.trade-market-table th { text-align: left; font-size: var(--fs-xs); letter-spacing: 0.06em; color: var(--text-dim); text-transform: uppercase; padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--border); }
 .trade-market-table td { padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
 .trade-dial-input { width: 3.6rem; text-align: center; }
 .trade-price { font-weight: 700; color: var(--accent-strong); }
@@ -3682,26 +3712,26 @@ input[type="number"] { -moz-appearance: textfield; }
    right-aligned of the field label"): the title input and the rich-text
    toolbar's collapse toggle now share this row, toggle right-aligned. */
 .guide-doc-head { margin-top: var(--sp-3); display: flex; align-items: center; gap: var(--sp-2); }
-.guide-title-input { flex: 1 1 auto; min-width: 0; box-sizing: border-box; font-size: 1rem; font-weight: 600; padding: 0.35rem 0.5rem; background: var(--bg-inset); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.guide-title-input { flex: 1 1 auto; min-width: 0; box-sizing: border-box; font-size: var(--fs-lg); font-weight: 600; padding: 0.35rem 0.5rem; background: var(--bg-inset); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 /* resize:vertical/overflow-y:auto now come from the base .mention-editor
    rule (every rich field gained a resize handle, direct follow-up
    request) — this just keeps Guide's own taller starting height. */
-.guide-editor { min-height: 16rem; font-family: var(--font); }
+.guide-editor { min-height: 16rem; font-family: var(--font); font-size: var(--fs-read); line-height: var(--lh-read); }
 .guide-tree-section { margin-top: var(--sp-4); border-top: 1px solid var(--border); padding-top: var(--sp-3); }
 .guide-tree-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-2); }
-.guide-tree-head h4 { margin: 0; font-size: 0.85rem; color: var(--accent); }
-.guide-tree-drop-root { padding: 0.4rem 0.6rem; margin-bottom: var(--sp-2); border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); font-size: 0.8rem; color: var(--text-dim); text-align: center; }
+.guide-tree-head h4 { margin: 0; font-size: var(--fs-md); color: var(--accent); }
+.guide-tree-drop-root { padding: 0.4rem 0.6rem; margin-bottom: var(--sp-2); border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); font-size: var(--fs-sm); color: var(--text-dim); text-align: center; }
 .guide-tree { display: flex; flex-direction: column; gap: 1px; }
 .guide-tree-row { display: flex; align-items: center; gap: var(--sp-1); padding: 0.3rem 0.4rem; border-radius: var(--radius-sm); cursor: grab; }
 .guide-tree-row:active { cursor: grabbing; }
 .guide-tree-row:hover { background: var(--bg-hover); }
 .guide-node-caret, .guide-node-caret-spacer { width: 1.1rem; flex: none; background: none; border: none; color: var(--text-dim); text-align: center; padding: 0; }
-.guide-node-title { flex: 1; text-align: left; background: none; border: none; color: var(--text); font-size: 0.88rem; padding: 0.1rem 0.2rem; cursor: pointer; }
+.guide-node-title { flex: 1; text-align: left; background: none; border: none; color: var(--text); font-size: var(--fs-md); padding: 0.1rem 0.2rem; cursor: pointer; }
 .guide-node-title.sel { color: var(--accent-strong); font-weight: 600; }
 .guide-node-actions { display: inline-flex; gap: 2px; align-items: center; margin-left: auto; }
 
 /* Documents: tags, search, link-style name, rename */
-.doc-card-title-link, .doc-card-title-static { font-size: 0.92rem; font-weight: 600; color: var(--text); }
+.doc-card-title-link, .doc-card-title-static { font-size: var(--fs-md); font-weight: 600; color: var(--text); }
 .doc-card-title-link { color: var(--accent); text-decoration: none; cursor: pointer; }
 .doc-card-title-link:hover { text-decoration: underline; }
 /* Small footprint by design: the tag row only renders at all when its 🏷
@@ -3710,8 +3740,8 @@ input[type="number"] { -moz-appearance: textfield; }
    .chip — tighter vertical padding/gap than the rest of the card so a
    record's tags read as a quiet footnote, not another UI row. */
 .doc-card-tags { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; margin-top: 0.25rem; }
-.doc-tag-chip { display: inline-flex; align-items: center; gap: 2px; background: var(--bg-inset); border: 1px solid var(--border); border-radius: 999px; padding: 0.03rem 0.4rem; font-size: 0.65rem; line-height: 1.4; color: var(--text-dim); }
-.doc-tag-input { width: 7rem; padding: 0.15rem 0.4rem; font-size: 0.65rem; }
+.doc-tag-chip { display: inline-flex; align-items: center; gap: 2px; background: var(--bg-inset); border: 1px solid var(--border); border-radius: 999px; padding: 0.03rem 0.4rem; font-size: var(--fs-xs); line-height: 1.4; color: var(--text-dim); }
+.doc-tag-input { width: 7rem; padding: 0.15rem 0.4rem; font-size: var(--fs-xs); }
 .doc-tag-filter-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-3); }
 .chip.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .entity-type-filter-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-2) 0; }
@@ -3731,7 +3761,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .ref-doc-card .doc-card-head { margin-bottom: 0; }
 
 /* Relationship note (editable label) */
-.rel-label-input { width: 8rem; padding: 0.15rem 0.4rem; font-size: 0.72rem; background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-dim); }
+.rel-label-input { width: 8rem; padding: 0.15rem 0.4rem; font-size: var(--fs-xs); background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-dim); }
 
 /* Non-rollable track badge (Bestiary progress-bar field) */
 .track-value-badge-static { opacity: 0.85; cursor: default; }
@@ -3739,11 +3769,11 @@ input[type="number"] { -moz-appearance: textfield; }
 /* Settings: Bestiary statblock template editor */
 .tpl-system-list { display: flex; flex-direction: column; gap: var(--sp-2); margin: var(--sp-2) 0; }
 .tpl-system { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--sp-2) var(--sp-3); }
-.tpl-system summary { cursor: pointer; font-size: 0.85rem; color: var(--accent); }
+.tpl-system summary { cursor: pointer; font-size: var(--fs-md); color: var(--accent); }
 .tpl-field-list { margin-top: var(--sp-2); display: flex; flex-direction: column; gap: 4px; }
 .tpl-field-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; padding: 0.3rem 0; border-top: 1px solid var(--border); }
 .tpl-field-key-input { width: 8rem; }
-.tpl-field-max { display: inline-flex; align-items: center; gap: 4px; font-size: 0.7rem; color: var(--text-dim); }
+.tpl-field-max { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); color: var(--text-dim); }
 .tpl-field-max input { width: 3.5rem; }
 .tpl-field-actions { margin-left: auto; display: inline-flex; gap: 2px; }
 
@@ -3766,13 +3796,13 @@ input[type="number"] { -moz-appearance: textfield; }
 .composer-wizard-offer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .composer-wizard-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-2); }
 .composer-wizard-steps { display: flex; gap: var(--sp-1); list-style: none; margin: 0; padding: 0; }
-.composer-wizard-steps li .link-btn { background: none; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-dim); padding: 0 var(--sp-2); cursor: pointer; font: inherit; font-size: 0.8em; }
+.composer-wizard-steps li .link-btn { background: none; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-dim); padding: 0 var(--sp-2); cursor: pointer; font: inherit; font-size: var(--fs-xs); }
 .composer-wizard-steps li.done .link-btn { color: inherit; }
 .composer-wizard-steps li.active .link-btn { border-color: var(--accent); color: var(--accent); }
 .composer-wizard-nav { display: flex; justify-content: space-between; gap: var(--sp-2); margin-top: var(--sp-3); }
 /* The Composer's default tab strip (same look as the wizard's steps). */
 .composer-tabs { margin-bottom: var(--sp-2); flex-wrap: wrap; }
-.composer-tabs li .link-btn { padding: 0.15rem var(--sp-2); font-size: 0.85em; }
+.composer-tabs li .link-btn { padding: 0.15rem var(--sp-2); font-size: var(--fs-sm); }
 .composer-tabs li.done:not(.active) .link-btn::after { content: ' ✓'; color: var(--accent); }
 .dashboard-section-title { font-weight: 600; }
 /* Guidance (the wizard's own voice) vs app text: amber, italic serif, a
@@ -3780,10 +3810,10 @@ input[type="number"] { -moz-appearance: textfield; }
    their results below stay in the app's normal style. */
 .composer-wizard-guide { border: 1px solid var(--guide-border); border-left: 3px solid var(--guide); border-radius: var(--radius-sm); background: var(--guide-bg); padding: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-2); }
 .composer-wizard-guide .composer-wizard-head { margin-bottom: var(--sp-1); }
-.composer-wizard-head strong { color: var(--guide); font-size: 0.78em; text-transform: uppercase; letter-spacing: 0.12em; }
+.composer-wizard-head strong { color: var(--guide); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.12em; }
 .composer-wizard-head .dim { color: var(--guide-dim); font-family: var(--font-guide); font-style: italic; }
-.composer-wizard-hint, .composer-wizard-guide .composer-wizard-hint.dim { margin: 0 0 var(--sp-2); color: var(--guide-dim); font-family: var(--font-guide); font-style: italic; font-size: 0.92em; }
-.composer-wizard-prompts { margin: 0 0 var(--sp-2); padding: 0; list-style: none; font-family: var(--font-guide); font-style: italic; font-size: 1.02em; line-height: 1.4; color: var(--text); }
+.composer-wizard-hint, .composer-wizard-guide .composer-wizard-hint.dim { margin: 0 0 var(--sp-2); color: var(--guide-dim); font-family: var(--font-guide); font-style: italic; font-size: var(--fs-sm); }
+.composer-wizard-prompts { margin: 0 0 var(--sp-2); padding: 0; list-style: none; font-family: var(--font-guide); font-style: italic; font-size: var(--fs-md); line-height: 1.4; color: var(--text); }
 .composer-wizard-prompts li { margin: 0.2rem 0; padding-left: 1.1em; position: relative; }
 .composer-wizard-prompts li::before { content: '›'; position: absolute; left: 0.2em; color: var(--guide); font-style: normal; font-weight: 700; }
 .composer-wizard-guide .oracle-links-block { border-top: 1px dashed var(--guide-border); padding-top: var(--sp-2); font-family: var(--font); font-style: normal; }
@@ -3792,7 +3822,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .composer-wizard-offer > :not(.btn) { color: var(--guide-dim); font-family: var(--font-guide); font-style: italic; }
 .composer-wizard-guide .oracle-links-head { display: flex; justify-content: space-between; align-items: baseline; }
 .composer-wizard-oracle { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); margin-top: var(--sp-1); }
-.composer-wizard-result { flex: 1 1 12rem; font-size: 0.9em; white-space: pre-line; }
+.composer-wizard-result { flex: 1 1 12rem; font-size: var(--fs-sm); white-space: pre-line; }
 .composer-wizard-result-actions { display: inline-flex; gap: var(--sp-1); align-items: center; }
 /* --- Party panel tabs (Party / Colony / Starship / Warband), 2026-11-08 ---- */
 .party-tab-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin-bottom: var(--sp-3); border-bottom: 1px solid var(--border); }
@@ -3827,7 +3857,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .campaign-timeline { list-style: none; margin: 0; padding: 0 0 0 var(--sp-2); position: relative; }
 .campaign-timeline::before { content: ''; position: absolute; left: calc(var(--sp-2) + 0.75rem); top: 0.5rem; bottom: 0.5rem; width: 2px; background: var(--border); }
 .campaign-timeline .timeline-node { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); padding: var(--sp-2) 0 var(--sp-2) 2.25rem; }
-.campaign-timeline .timeline-dot { position: absolute; left: 0; top: var(--sp-2); width: 1.5rem; height: 1.5rem; display: grid; place-items: center; border-radius: 50%; background: var(--bg-raised); border: 2px solid var(--accent); font-size: 0.75em; font-weight: 700; }
+.campaign-timeline .timeline-dot { position: absolute; left: 0; top: var(--sp-2); width: 1.5rem; height: 1.5rem; display: grid; place-items: center; border-radius: 50%; background: var(--bg-raised); border: 2px solid var(--accent); font-size: var(--fs-xs); font-weight: 700; }
 .campaign-timeline .timeline-encounter .timeline-dot { border-radius: var(--radius-sm); border-color: var(--border); color: var(--accent); }
 .campaign-timeline .timeline-label { font-weight: 600; }
 .campaign-timeline .timeline-branches { list-style: none; margin: 0; padding: 0; flex-basis: 100%; }
@@ -3849,46 +3879,46 @@ input[type="number"] { -moz-appearance: textfield; }
 /* --- Shadowdark: torch timer, importer (2026-11-08) ------------------------- */
 .torch-timer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-inset); }
 .torch-timer .torch-label { font-weight: 600; }
-.torch-timer .torch-remaining { font-variant-numeric: tabular-nums; font-size: 1.15em; font-weight: 700; margin-right: auto; }
+.torch-timer .torch-remaining { font-variant-numeric: tabular-nums; font-size: var(--fs-lg); font-weight: 700; margin-right: auto; }
 .torch-timer.lit .torch-flame { filter: drop-shadow(0 0 4px #f59e0b); }
 .torch-timer.out { opacity: 0.85; }
 .torch-timer.out .torch-remaining { color: var(--text-dim); }
 .shadowdark-import { margin-top: var(--sp-3); display: grid; gap: var(--sp-2); }
-.shadowdark-import .shadowdark-paste { width: 100%; font-family: ui-monospace, monospace; font-size: 0.85em; }
+.shadowdark-import .shadowdark-paste { width: 100%; font-family: var(--font-mono); font-size: var(--fs-sm); }
 .shadowdark-import-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 /* --- Campaign wiki (design/WIKI-ROADMAP.md W2) ------------------------------ */
 .wiki-page { container-type: inline-size; line-height: 1.6; }
 .wiki-page-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2, 8px); flex-wrap: wrap; margin-bottom: var(--sp-2, 8px); }
 .wiki-page-actions { display: inline-flex; gap: var(--sp-1, 4px); margin-left: auto; }
-.wiki-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: .85em; color: var(--text-dim); }
-.wiki-title h2 { margin: 0; font-size: 1.6em; line-height: 1.2; }
-.wiki-sub { color: var(--text-dim); font-size: .9em; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wiki-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: var(--fs-sm); color: var(--text-dim); }
+.wiki-title h2 { margin: 0; font-size: var(--fs-2xl); line-height: 1.2; }
+.wiki-sub { color: var(--text-dim); font-size: var(--fs-sm); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .wiki-aka { margin-top: 2px; font-style: italic; }
-.wiki-badge { font-size: .75em; padding: 1px 6px; border: 1px solid var(--border); border-radius: 999px; color: var(--text-dim); white-space: nowrap; }
+.wiki-badge { font-size: var(--fs-xs); padding: 1px 6px; border: 1px solid var(--border); border-radius: 999px; color: var(--text-dim); white-space: nowrap; }
 .wiki-badge-shared { border-color: var(--accent); color: var(--accent); }
 .wiki-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3, 12px); margin-top: var(--sp-3, 12px); }
 @container (min-width: 560px) {
   .wiki-layout { grid-template-columns: minmax(0, 1fr) 14rem; }
   .wiki-infobox { order: 2; }
 }
-.wiki-infobox { order: -1; align-self: start; border: 1px solid var(--border); border-radius: 6px; padding: var(--sp-2, 8px); background: var(--bg-inset); font-size: .9em; }
+.wiki-infobox { order: -1; align-self: start; border: 1px solid var(--border); border-radius: 6px; padding: var(--sp-2, 8px); background: var(--bg-inset); font-size: var(--fs-sm); }
 .wiki-infobox dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; }
 .wiki-infobox dt { color: var(--text-dim); }
 .wiki-infobox dd { margin: 0; overflow-wrap: anywhere; }
-.wiki-main { min-width: 0; max-width: 60rem; font-size: 1.02em; }
+.wiki-main { min-width: 0; max-width: 60rem; font-size: var(--fs-read); line-height: var(--lh-read); }
 .wiki-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 var(--sp-2, 8px); }
 .wiki-gm-block { position: relative; border-left: 3px solid var(--warn); background: color-mix(in srgb, var(--warn) 8%, transparent); padding: 18px var(--sp-2, 8px) 6px; border-radius: 4px; }
-.wiki-gm-tag { position: absolute; top: 2px; left: 8px; font-size: .7em; text-transform: uppercase; letter-spacing: .05em; color: var(--warn); }
+.wiki-gm-tag { position: absolute; top: 2px; left: 8px; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .05em; color: var(--warn); }
 .wiki-section { margin-top: var(--sp-3, 12px); }
-.wiki-section h3 { font-size: 1em; margin: 0 0 4px; border-bottom: 1px solid var(--border); padding-bottom: 2px; }
-.wiki-rel-group h4, .wiki-index-group h4 { font-size: .8em; text-transform: uppercase; letter-spacing: .04em; color: var(--text-dim); margin: 6px 0 2px; }
+.wiki-section h3 { font-size: inherit; margin: 0 0 4px; border-bottom: 1px solid var(--border); padding-bottom: 2px; }
+.wiki-rel-group h4, .wiki-index-group h4 { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--text-dim); margin: 6px 0 2px; }
 .wiki-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .wiki-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .wiki-link { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit; text-align: left; }
 .wiki-link:hover, .wiki-link:focus-visible { text-decoration: underline; }
 .wiki-redlink, .wiki-page .mention-link:not(.mention-link-active):not(.mention-link-missing) { color: var(--danger); cursor: pointer; text-decoration: underline dotted; }
 .wiki-sessions { margin: 0; padding-left: 1.2em; }
-.wiki-snippet { color: var(--text-dim); font-size: .88em; }
+.wiki-snippet { color: var(--text-dim); font-size: var(--fs-sm); }
 .wiki-redlink-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: var(--sp-2, 8px) 0; padding: 6px var(--sp-2, 8px); border: 1px dashed var(--danger); border-radius: 6px; }
 .wiki-settings { margin-top: var(--sp-3, 12px); border-top: 1px solid var(--border); padding-top: var(--sp-2, 8px); }
 .wiki-settings-body { display: grid; gap: var(--sp-2, 8px); margin-top: var(--sp-2, 8px); }
@@ -3904,17 +3934,17 @@ input[type="number"] { -moz-appearance: textfield; }
   .wiki-record { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .wiki-record-card { border: 1px solid var(--border); border-radius: 6px; background: var(--bg-inset); padding: var(--sp-2, 8px) var(--sp-3, 12px); scroll-margin-top: 5rem; min-width: 0; }
-.wiki-record-card h4 { margin: 0 0 6px; font-size: .78em; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
+.wiki-record-card h4 { margin: 0 0 6px; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
 .wiki-fields { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .wiki-field { display: grid; grid-template-columns: minmax(7rem, 38%) minmax(0, 1fr); gap: 2px 10px; padding: 4px 0; border-top: 1px solid var(--border); }
 .wiki-field:first-child { border-top: 0; }
 .wiki-field.wide { grid-template-columns: minmax(0, 1fr); }
-.wiki-field dt { color: var(--text-dim); font-size: .88em; }
+.wiki-field dt { color: var(--text-dim); font-size: var(--fs-sm); }
 .wiki-field dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .wiki-field dd .wiki-text { margin: 0; }
 .wiki-none { color: var(--text-dim); font-style: italic; opacity: .75; }
 .wiki-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
-.wiki-chip { font-size: .85em; padding: 0 8px; border: 1px solid var(--border); border-radius: 999px; }
+.wiki-chip { font-size: var(--fs-sm); padding: 0 8px; border: 1px solid var(--border); border-radius: 999px; }
 .wiki-items { margin: 0; padding-left: 1.1em; }
 /* The Composer as the Encounter builder: which Encounter, and its own fields. */
 .composer-encounter-head { display: flex; align-items: flex-end; gap: var(--sp-2); margin-bottom: var(--sp-1); }
@@ -3922,8 +3952,8 @@ input[type="number"] { -moz-appearance: textfield; }
 .composer-encounter-name input { width: 100%; }
 .composer-encounter-fields { margin-top: var(--sp-2); }
 .composer-encounter-field { margin-bottom: var(--sp-1); }
-.composer-wizard-target { max-width: 11rem; font-size: 0.85em; }
-.encounter-composer-fields .encounter-composer-head { margin: var(--sp-3) 0 var(--sp-1); font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); }
+.composer-wizard-target { max-width: 11rem; font-size: var(--fs-sm); }
+.encounter-composer-fields .encounter-composer-head { margin: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); }
 
 /* The copy icon (workspace/index.js COPY_ICON) sits on the text baseline like
    the emoji icons beside it. */
@@ -3957,8 +3987,8 @@ input[type="number"] { -moz-appearance: textfield; }
 .conflict-stage { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; padding: 0.2rem 0.1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-inset); color: var(--text-dim); cursor: pointer; font: inherit; }
 .conflict-stage.passed { background: var(--bg-raised); color: var(--text); }
 .conflict-stage.current { border-color: var(--accent-strong); outline: 1px solid var(--accent-strong); color: var(--text); font-weight: 700; }
-.conflict-stage-n { font-size: 0.85rem; }
-.conflict-stage-label { font-size: 0.62rem; line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
+.conflict-stage-n { font-size: var(--fs-md); }
+.conflict-stage-label { font-size: var(--fs-xs); line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
 .conflict-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: flex-end; }
 .conflict-pressure { flex: 1 1 7rem; }
 .conflict-side { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-1) 0; border-top: 1px solid var(--border); }
@@ -3974,7 +4004,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .fx-ov-head, .fx-dir-head, .fx-detail-head { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 .fx-ov-head { justify-content: space-between; }
 .fx-ov-actions { display: flex; gap: var(--sp-1); }
-.fx-ov-section h4 { margin: 0 0 var(--sp-1); font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); }
+.fx-ov-section h4 { margin: 0 0 var(--sp-1); font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); }
 .fx-row { display: flex; align-items: baseline; gap: var(--sp-2); flex-wrap: wrap; padding: var(--sp-1) 0; }
 .fx-sign { flex-basis: 100%; padding-left: var(--sp-4); }
 .fx-search { flex: 1 1 10rem; min-width: 0; }
@@ -3982,16 +4012,16 @@ input[type="number"] { -moz-appearance: textfield; }
 .fx-card { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-2) var(--sp-3); background: var(--bg-raised); display: flex; flex-direction: column; gap: var(--sp-1); }
 .fx-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); }
 .fx-card-name { background: none; border: none; padding: 0; color: var(--accent-strong); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
-.fx-stance { white-space: nowrap; font-size: 0.85em; padding: 0 var(--sp-1); border-radius: var(--radius); border: 1px solid var(--border); }
+.fx-stance { white-space: nowrap; font-size: var(--fs-sm); padding: 0 var(--sp-1); border-radius: var(--radius); border: 1px solid var(--border); }
 .fx-stance-neg { color: var(--danger); border-color: var(--danger); }
 .fx-stance-pos { color: var(--ok); border-color: var(--ok); }
 .fx-stance-zero { color: var(--text-dim); }
-.fx-chip .fx-stance-text { font-size: 0.85em; opacity: 0.9; }
+.fx-chip .fx-stance-text { font-size: var(--fs-sm); opacity: 0.9; }
 .fx-chip.fx-stance-neg .fx-stance-text { color: var(--danger); }
 .fx-chip.fx-stance-pos .fx-stance-text { color: var(--ok); }
-.actor-thumb-sublabel { display: block; font-size: 0.75em; color: var(--text-dim); text-align: center; white-space: nowrap; }
+.actor-thumb-sublabel { display: block; font-size: var(--fs-xs); color: var(--text-dim); text-align: center; white-space: nowrap; }
 .fx-web-matrix { overflow-x: auto; }
-.fx-web { border-collapse: collapse; font-size: 0.9em; }
+.fx-web { border-collapse: collapse; font-size: var(--fs-sm); }
 .fx-web th, .fx-web td { border: 1px solid var(--border); padding: var(--sp-1); text-align: center; }
 .fx-web th { font-weight: 500; }
 .fx-web-col { display: inline-block; max-width: 7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
@@ -4018,16 +4048,16 @@ input[type="number"] { -moz-appearance: textfield; }
 .fx-section { border: 1px solid var(--border); border-radius: var(--radius); }
 .fx-section-head { width: 100%; text-align: left; background: none; border: none; padding: var(--sp-2) var(--sp-3); font: inherit; font-weight: 600; color: var(--text); cursor: pointer; }
 .fx-section-body { padding: 0 var(--sp-3) var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); }
-.fx-field { display: flex; flex-direction: column; gap: 2px; font-size: 0.9em; }
-.fx-field > span { color: var(--text-dim); font-size: 0.85em; }
+.fx-field { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); }
+.fx-field > span { color: var(--text-dim); font-size: var(--fs-sm); }
 .fx-field-sm { display: inline-flex; max-width: 14rem; }
 .fx-bands { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-.fx-sub { font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); margin-top: var(--sp-1); }
+.fx-sub { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); margin-top: var(--sp-1); }
 .fx-axes { display: flex; flex-direction: column; gap: var(--sp-1); }
 .fx-axis { display: grid; grid-template-columns: 6.5rem 1fr 6.5rem 2rem; align-items: center; gap: var(--sp-2); }
 .fx-axis span:first-child { text-align: right; }
 .fx-methods { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }
-.fx-method { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: 0.9em; }
+.fx-method { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); }
 .fx-face { display: inline-flex; align-items: center; }
 .fx-rel-row { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; padding: var(--sp-1) 0; border-bottom: 1px solid var(--border); }
 .fx-rel-name { min-width: 8rem; }
@@ -4056,7 +4086,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .fx-event-undone, .fx-undone { opacity: 0.6; }
 .fx-event-undone b, .fx-undone .timeline-label { text-decoration: line-through; }
 .fx-event-conflicted { border-color: var(--warn); }
-.fx-turn { font-family: var(--font-ref, inherit); font-size: 0.8em; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 var(--sp-1); }
+.fx-turn { font-family: var(--font-ref, inherit); font-size: var(--fs-xs); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 var(--sp-1); }
 .fx-chain { list-style: none; margin: var(--sp-1) 0 0; padding-left: var(--sp-3); }
 .fx-conflict { margin-top: var(--sp-2); border-left: 3px solid var(--warn); padding-left: var(--sp-2); }
 .fx-quick, .fx-quick-confirm { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; }
@@ -4067,12 +4097,12 @@ input[type="number"] { -moz-appearance: textfield; }
 .fx-local-graph { flex: 0 1 20rem; width: 100%; max-width: 20rem; height: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .fx-lg-edge { stroke: var(--border-strong); stroke-width: 1.2; }
 .fx-lg-edge.dim { stroke-dasharray: 3 3; opacity: 0.7; }
-.fx-lg-glyph { font-size: 10px; fill: var(--text); text-anchor: middle; dominant-baseline: middle; }
+.fx-lg-glyph { font-size: var(--fs-xs); fill: var(--text); text-anchor: middle; dominant-baseline: middle; }
 .fx-lg-node { cursor: pointer; }
 .fx-lg-shape { fill: var(--bg-raised); stroke: var(--accent); stroke-width: 1.5; }
 .fx-lg-node.main .fx-lg-shape { fill: var(--accent); }
 .fx-lg-node:hover .fx-lg-shape, .fx-lg-node:focus .fx-lg-shape { stroke-width: 3; }
-.fx-lg-label { font-size: 9px; fill: var(--text); text-anchor: middle; }
+.fx-lg-label { font-size: var(--fs-xs); fill: var(--text); text-anchor: middle; }
 .timeline-filters { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; margin-bottom: var(--sp-2); }
 .timeline-filters select { max-width: 100%; }
 .timeline-campaign-turn, .timeline-turn-step { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); align-items: baseline; }
@@ -4083,7 +4113,7 @@ input[type="number"] { -moz-appearance: textfield; }
    the Navigator's Factions card and the directory filters
    (design/FACTION-ROADMAP.md F3, U5, U11, U14). Impact is a glyph and a
    word; the border is only a third cue. */
-.fx-impact { display: inline-block; font-size: 0.72em; font-weight: 600; letter-spacing: 0.04em; padding: 0 var(--sp-1); border: 1px solid var(--border); border-radius: var(--radius-sm); white-space: nowrap; }
+.fx-impact { display: inline-block; font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.04em; padding: 0 var(--sp-1); border: 1px solid var(--border); border-radius: var(--radius-sm); white-space: nowrap; }
 .fx-impact-moderate { border-color: var(--accent); }
 .fx-impact-high { border-color: var(--warn); border-width: 2px; }
 .fx-impact-critical { border-color: var(--danger, var(--warn)); border-width: 2px; border-style: double; }
@@ -4112,7 +4142,7 @@ input[type="number"] { -moz-appearance: textfield; }
 /* Factions F4: the attention badge (U4), the Review Queue (U8) and its
    decision card (U9). Each state is a glyph and a word; color is a third cue. */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.att-badge { display: inline-block; margin-left: var(--sp-1); font-size: 0.72em; font-weight: 600; padding: 0 var(--sp-1); border: 1px solid var(--border); border-radius: var(--radius-sm); white-space: nowrap; vertical-align: middle; }
+.att-badge { display: inline-block; margin-left: var(--sp-1); font-size: var(--fs-xs); font-weight: 600; padding: 0 var(--sp-1); border: 1px solid var(--border); border-radius: var(--radius-sm); white-space: nowrap; vertical-align: middle; }
 .att-watch { border-color: var(--accent); }
 .att-review { border-color: var(--warn); border-width: 2px; }
 .att-critical { border-color: var(--danger, var(--warn)); border-width: 2px; border-style: double; }
@@ -4212,18 +4242,18 @@ input[type="number"] { -moz-appearance: textfield; }
 .fx-know-form { flex-wrap: wrap; margin: var(--sp-2) 0; }
 .fx-know-form input[type="text"] { flex: 1 1 14em; min-width: 10em; }
 .fx-retell { margin-top: var(--sp-2); }
-.fx-retell-text { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 0.85em; background: var(--bg-inset); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.fx-retell-text { width: 100%; box-sizing: border-box; font-family: inherit; font-size: var(--fs-sm); background: var(--bg-inset); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .fx-stat-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-2); }
 .fx-stat { display: flex; flex-direction: column; align-items: flex-start; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-raised); min-width: 6em; }
-.fx-stat b { font-size: 1.3em; }
-.fx-stat span { font-size: 0.8em; color: var(--text-dim); }
+.fx-stat b { font-size: var(--fs-xl); }
+.fx-stat span { font-size: var(--fs-xs); color: var(--text-dim); }
 .fx-pace { display: flex; align-items: flex-end; gap: 4px; height: 110px; padding: var(--sp-1); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow-x: auto; }
 .fx-pace-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 22px; flex: 1 0 22px; }
 .fx-pace-bar { width: 100%; max-width: 26px; min-height: 2px; background: var(--accent); border-radius: 2px 2px 0 0; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
 .fx-pace-loud { display: block; width: 100%; background: var(--accent-strong); }
-.fx-pace-n, .fx-pace-t { font-size: 0.7em; color: var(--text-dim); line-height: 1.2; }
+.fx-pace-n, .fx-pace-t { font-size: var(--fs-xs); color: var(--text-dim); line-height: 1.2; }
 .fx-table-wrap { overflow-x: auto; }
-.fx-table { border-collapse: collapse; width: 100%; font-size: 0.85em; }
+.fx-table { border-collapse: collapse; width: 100%; font-size: var(--fs-sm); }
 .fx-table th, .fx-table td { text-align: left; padding: 2px var(--sp-1); border-bottom: 1px solid var(--border); vertical-align: top; }
 .hex-turf { fill-opacity: 0.28; stroke-width: 3; stroke-opacity: 0.85; pointer-events: none; }
 .hex-turf-location { fill-opacity: 0.12; stroke-dasharray: 5 3; }
@@ -4231,16 +4261,23 @@ input[type="number"] { -moz-appearance: textfield; }
 .hex-turf-badge-location { border: 1px dashed #fff; }
 
 /* Images from other devices (design/adr/image-transfer.md) */
-.images-awaiting { border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--tier1-bg); padding: var(--sp-2); margin-bottom: var(--sp-2); font-size: 0.9rem; }
+.images-awaiting { border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--tier1-bg); padding: var(--sp-2); margin-bottom: var(--sp-2); font-size: var(--fs-md); }
 .images-awaiting p { margin: 0 0 var(--sp-1); }
 .images-awaiting-list { list-style: none; margin: 0 0 var(--sp-1); padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .images-awaiting-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
 /* Google Drive (design/adr/google-drive.md): reconnect banner, status panel, setup values */
-.drive-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); border: 1px solid var(--warn); border-radius: var(--radius-sm); padding: var(--sp-2); margin-bottom: var(--sp-2); font-size: 0.9rem; }
-.drive-status p { margin: 0 0 var(--sp-1); font-size: 0.9rem; }
+.drive-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); border: 1px solid var(--warn); border-radius: var(--radius-sm); padding: var(--sp-2); margin-bottom: var(--sp-2); font-size: var(--fs-md); }
+.drive-status p { margin: 0 0 var(--sp-1); font-size: var(--fs-md); }
 .drive-error { color: var(--danger); }
 .drive-setup { margin-top: var(--sp-2); }
 .drive-setup summary { cursor: pointer; color: var(--text-dim); }
 .drive-setup .field-label { display: block; margin-top: var(--sp-1); }
-.drive-config-input { display: block; width: 100%; box-sizing: border-box; font-family: monospace; }
+.drive-config-input { display: block; width: 100%; box-sizing: border-box; font-family: var(--font-mono); }
 .photo-link-btn { margin-top: var(--sp-1); }
+
+/* Under 16px, an iPhone zooms the page in when a field is tapped. */
+@media (max-width: 480px) {
+  #app :is(input, select, textarea, [contenteditable="true"]) { font-size: var(--fs-read); }
+  #app :is(input, textarea)::placeholder { font-size: var(--fs-md); }
+  .party-headline-counters { flex-wrap: wrap; overflow-x: visible; }
+}

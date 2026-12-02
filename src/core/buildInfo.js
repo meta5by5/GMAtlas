@@ -12,9 +12,10 @@
 // display site now reads just `v${BUILD.version} — ${BUILD.label}`.
 
 export const BUILD = {
-  version: '0.141.0',
-  label: 'New colors for sci-fi and fantasy (G1)',
+  version: '0.142.0',
+  label: 'New fonts and seven text sizes (G2)',
   notes: [
+    "2026-12-02 Direct request (design/GRAPHIC-DESIGN-SPEC.md G2). New fonts, stored in the app: Inter and JetBrains Mono for sci-fi; Cinzel, Alegreya and Alegreya Sans for fantasy (replacing Metamorphous and Lancelot). Seven text sizes replace 56; fields are 16px on a phone. Fixed: spaced-out letters in an Overview, and the add-relationship menus that were too narrow to read.",
     "2026-12-02 Direct request (design/GRAPHIC-DESIGN-SPEC.md G1). Sci-fi is graphite with cyan and amber; fantasy is cleaner paper with dark ink, oxblood, forest and indigo. Both fill the same color roles, and a test measures that text reads on every surface. Fields have a clearer edge, hover and selection have their own color, and the sci-fi stars moved to the start screen. Fixed: navy hexes and a browser-blue link in fantasy.",
     "2026-12-01 Direct request (design/GRAPHIC-DESIGN-SPEC.md G0). Before-pictures of 12 screens in both genres at 3 widths (scripts/design-shots.mjs), and a test that every style variable is defined. Fixed: an open Five Leagues info button's text color; the Graph panel crashed when a link was saved on only one of its two entities.",
     "2026-12-01 Direct request (design/adr/hexcrawl-star-charts.md). Star charts are drawn on black with new 512px art on transparent backgrounds: 12 kinds of star, 11 planet classes (23 pictures) and 6 moons, placed from the new Stars & worlds menu; 16 pictures of space terrain; 8 point-of-interest icons; glowing jump routes. A Location with nothing placed on its hex gets a fitting star or world. Menus show the pictures. Fixed: ＋ New Map and the help icon were missing when Hexcrawl was maximized or docked on the Storyboard.",

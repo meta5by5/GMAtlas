@@ -83,6 +83,30 @@ test('styles: cockpit.css has no fixed colors outside maps, pictures and documen
   assert.deepEqual(fixed, []);
 });
 
+test('styles: the app uses only the seven text sizes (G2), outside marks on a map', () => {
+  const MAP = /\.hex-|\.dc-(?!entrance)|wt-sector|starchart|battlemap/;
+  const odd = [];
+  for (const f of ['cockpit.css', 'genre-scifi.css', 'genre-fantasy.css']) {
+    for (const m of css(f).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (MAP.test(m[1]) || /@font-face/.test(m[1])) continue;
+      for (const d of m[2].matchAll(/(?:^|[;\s])font(?:-size)?:\s*([^;]+)/g)) {
+        if (!/^(inherit|var\(--fs-(xs|sm|md|lg|xl|2xl|read)\))$/.test(d[1].trim())) odd.push(`${f} ${m[1].trim().slice(0, 60)}: ${d[1]}`);
+      }
+    }
+  }
+  assert.deepEqual(odd, []);
+});
+
+test('styles: every font file exists, is listed for offline use, has a license, under 400KB in all', () => {
+  const dir = readdirSync(new URL('assets/fonts/', ROOT));
+  const files = dir.filter((f) => f.endsWith('.woff2'));
+  const used = [...(css('tokens.css') + css('genre-fantasy.css')).matchAll(/assets\/fonts\/([\w-]+\.woff2)/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(used)].sort(), [...files].sort());
+  for (const f of files) assert.ok(read('sw.js').includes(`./assets/fonts/${f}`), f);
+  assert.ok(dir.filter((f) => f.startsWith('OFL-')).length >= 5);
+  assert.ok(files.reduce((n, f) => n + readFileSync(new URL(`assets/fonts/${f}`, ROOT)).length, 0) < 400000);
+});
+
 test('styles: a genre sheet fills the roles; both genres have them all', () => {
   for (const r of ['--bg-side', '--bg-hover', '--bg-active', '--border-control', '--text-muted', '--accent-soft', '--on-accent', '--info', '--focus', '--overlay']) {
     for (const [genre, p] of Object.entries(PALETTES)) assert.ok(p[r], `${genre} ${r}`);
