@@ -26,3 +26,66 @@ test('styles: every var(--x) is defined in a stylesheet, or set by the UI', () =
   check(uiJs, 'src/ui');
   assert.deepEqual([...new Set(missing)], []);
 });
+
+// --- color roles (GRAPHIC-DESIGN-SPEC G1) -----------------------------------
+const block = (text) => Object.fromEntries([...text.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+const base = block(/:root\s*\{([\s\S]*?)\n\}/.exec(css('tokens.css'))[1]);
+const PALETTES = {
+  'sci-fi': base,
+  fantasy: { ...base, ...block([...css('genre-fantasy.css').matchAll(/:root\[data-genre="fantasy"\] \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('\n')) },
+};
+const hex = (p, name) => {
+  let v = p[name];
+  for (let i = 0; i < 5 && /^var\(/.test(v); i++) v = p[/--[\w-]+/.exec(v)[0]];
+  assert.match(String(v), /^#[0-9a-f]{6}$/i, `${name} is a plain color (${v})`);
+  return v;
+};
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const lum = (c) => c.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+const SURFACES = ['--bg', '--bg-side', '--bg-raised', '--bg-inset', '--bg-hover', '--bg-active', '--accent-soft', '--tier1-bg', '--tier2-bg', '--tier3-bg', '--tool-panel-bg', '--startup-bg'];
+
+for (const [genre, p] of Object.entries(PALETTES)) {
+  test(`styles: ${genre} text reads on every surface (4.5), edges and focus show (3)`, () => {
+    const low = [];
+    for (const s of SURFACES) {
+      for (const t of ['--text', '--text-dim', '--text-muted', '--accent', '--accent-strong', '--danger', '--warn', '--ok', '--info']) {
+        const r = contrast(rgb(hex(p, t)), rgb(hex(p, s)));
+        if (r < 4.5) low.push(`${t} on ${s}: ${r.toFixed(2)}`);
+      }
+      for (const t of ['--border-control', '--focus']) {
+        const r = contrast(rgb(hex(p, t)), rgb(hex(p, s)));
+        if (r < 3) low.push(`${t} on ${s}: ${r.toFixed(2)}`);
+      }
+    }
+    for (const t of ['--accent', '--accent-strong', '--danger']) {
+      const r = contrast(rgb(hex(p, '--on-accent')), rgb(hex(p, t)));
+      if (r < 4.5) low.push(`--on-accent on ${t}: ${r.toFixed(2)}`);
+    }
+    // A dice result or combat row: its color on a 10% wash of itself.
+    for (const t of ['--ok', '--warn', '--danger']) {
+      const panel = rgb(hex(p, '--bg-raised')); const c = rgb(hex(p, t));
+      const r = contrast(c, c.map((v, i) => v * 0.1 + panel[i] * 0.9));
+      if (r < 4.5) low.push(`${t} on its own wash: ${r.toFixed(2)}`);
+    }
+    assert.deepEqual(low, []);
+  });
+}
+
+test('styles: cockpit.css has no fixed colors outside maps, pictures and documents', () => {
+  // Art keeps its own colors in every genre: maps, the dice picture (drawn
+  // on white), a PDF page, the torch's flame.
+  const ART = /hex|starchart|dungeon|\bdc-|\.dc-|battlemap|iframe|dice-roller-toggle|torch/;
+  const fixed = [];
+  for (const m of css('cockpit.css').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!ART.test(m[1]) && /#[0-9a-f]{3,8}\b|rgba?\(/i.test(m[2])) fixed.push(m[1].trim().slice(0, 80));
+  }
+  assert.deepEqual(fixed, []);
+});
+
+test('styles: a genre sheet fills the roles; both genres have them all', () => {
+  for (const r of ['--bg-side', '--bg-hover', '--bg-active', '--border-control', '--text-muted', '--accent-soft', '--on-accent', '--info', '--focus', '--overlay']) {
+    for (const [genre, p] of Object.entries(PALETTES)) assert.ok(p[r], `${genre} ${r}`);
+    assert.match(css('genre-fantasy.css'), new RegExp(`${r}:`), `fantasy sets its own ${r}`);
+  }
+});

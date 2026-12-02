@@ -1,7 +1,7 @@
 # GMAtlas Graphic Design Spec and Roadmap
 
-**Status:** G0 is built (2026-12-01), and so is the star chart art. G1 to G9
-are proposed.
+**Status:** G0 (2026-12-01), G1 (2026-12-02) and the star chart art are
+built. G2 to G9 are proposed.
 **Source:** `requirements/css-initial-concept.md` (the "concept"). It covers
 sci-fi only. The fantasy half is new, built on the same rules.
 **Scope:** how GMAtlas looks. It changes no features, saved data, navigation
@@ -31,7 +31,7 @@ Measured from the code on 2026-12-01.
 |---|---|---|
 | Font sizes in `cockpit.css` | 56 different values | Nothing lines up; levels look alike |
 | Stacking levels (z-index) | 18 different values | Popups can land under other things |
-| Fixed colors in `cockpit.css` | 84 (48 hex, 36 rgb) | They ignore the genre |
+| Fixed colors in `cockpit.css` | 84 (48 hex, 36 rgb) | They ignore the genre (fixed in G1) |
 | Keyboard focus styles | 5, while 6 rules remove the browser's outline | Keyboard users lose their place |
 | Emoji and symbols used as icons | 82 kinds, 611 places | They look different on every device |
 | Inline styles in the UI code | 43 (9 are fixed) | The fixed ones can't be themed |
@@ -339,14 +339,17 @@ one work session, M is two or three, L is four or more.
   2. Desktop and tablet: with many tabs open, they cover the top of the
      panel title (G5).
   3. Phone: the last header button sits under the dice button (G5).
-  4. Fantasy: unpainted hexes are navy blue on parchment (G1).
-  5. Fantasy: the Navigator's guide link is browser blue (G1).
+  4. Fantasy: unpainted hexes were navy blue on parchment (fixed in G1).
+  5. Fantasy: the Navigator's guide link was browser blue (fixed in G1).
 
 **G1 Colors**
 - Add the new roles. Set both palettes. Replace the 84 fixed colors, except
   maps and art.
 - Add a test that checks contrast for every text and background pair we use.
 - Done when: the contrast test passes in both genres.
+- **Built.** `tests/styles.test.js` measures every text color on every surface
+  in both genres, and fails on a fixed color in `cockpit.css` outside maps,
+  pictures and documents.
 
 **G2 Type**
 - Add Inter, JetBrains Mono, Cinzel, Alegreya and Alegreya Sans to

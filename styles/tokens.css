@@ -5,42 +5,51 @@
 :root {
   color-scheme: dark;
 
-  /* Palette */
-  --bg:            #0b1120;
-  --bg-raised:     #0f172a;
-  --bg-inset:      #111c33;
-  --border:        rgba(148, 163, 184, 0.28);
-  --border-strong: rgba(148, 163, 184, 0.45);
-  --text:          #e8eef8;
-  --text-dim:      #93a2bb;
-  --accent:        #7dd3fc;
-  --accent-strong: #38bdf8;
-  --danger:        #f87171;
-  --warn:          #fbbf24;
-  --ok:            #4ade80;
+  /* Color roles (design/GRAPHIC-DESIGN-SPEC.md). Sci-fi's graphite is the
+     base; genre-fantasy.css fills in the same roles. tests/styles.test.js
+     checks every text color on every surface, in both. */
+  --bg:             #14171b;
+  --bg-side:        #101317;  /* header and the right-hand strip */
+  --bg-raised:      #1b2026;  /* a panel */
+  --bg-inset:       #222931;  /* a field, or a well in a panel */
+  --bg-hover:       #29313a;
+  --bg-active:      #303a45;  /* the selected row */
+  --border:         #303840;
+  --border-strong:  #46515c;
+  --border-control: #7c8895;  /* the edge of a field or button */
+  --text:           #e5eaf0;
+  --text-dim:       #aeb8c3;
+  --text-muted:     #98a4b0;
+  --accent:         #65b9d5;
+  --accent-strong:  #82cbe1;
+  --accent-soft:    #1f3540;  /* soft fill behind a selected item */
+  --on-accent:      #14171b;  /* text on an accent or danger fill */
+  --danger:         #e48a8a;
+  --warn:           #d6a45b;
+  --ok:             #78b89a;
+  --info:           #79a9d4;
+  --focus:          #82cbe1;
+  --overlay:        rgba(5, 7, 10, 0.6);  /* dims the page behind a dialog */
 
-  /* Tier surfaces — Primary reads brightest, Tertiary recedes. */
-  --tier1-bg:     linear-gradient(180deg, #16233d, #0f1b30);
-  --tier1-border: var(--border-strong);
-  --tier2-bg:     rgba(15, 23, 42, 0.55);
+  /* Tier surfaces: the panel, a card in it, and a drawer. Solid, so text
+     reads the same wherever the panel sits. */
+  --tier1-bg:     var(--bg-raised);
+  --tier1-border: var(--border);
+  --tier2-bg:     #20262d;
   --tier2-border: var(--border);
-  --tier3-bg:     rgba(9, 14, 26, 0.92);
+  --tier3-bg:     #181c21;
   --tier3-border: var(--border);
+  --startup-bg:   var(--bg);
+  --hex-default-fill: #1b2026;  /* an unpainted hex */
 
-  /* Direct follow-up request: "the 70% gray background should be opaque
-     but meant to be a '70% gray' like a dark gray" — a print-style "70%
-     gray" (70% black ink coverage, i.e. 30% white) rather than 70% alpha:
-     fully opaque so it doesn't blend with whatever sits behind it, and
-     deliberately neutral (not the app's usual blue-tinted tier surfaces),
-     one shared token so all three floating tool panels read as one
-     visual family. */
-  --tool-panel-bg: rgb(77, 77, 77);
+  /* The floating tools (dice, combat tracker): solid, over anything. */
+  --tool-panel-bg: var(--bg-inset);
 
   /* Spacing / shape / type */
   --sp-1: 0.25rem; --sp-2: 0.5rem; --sp-3: 0.75rem; --sp-4: 1rem; --sp-6: 1.5rem;
   --radius: 0.7rem; --radius-sm: 0.45rem;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+  --shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
 
   /* Guidance voice (the Encounter wizard's questions and hints): a warm
      amber and an italic serif, so advice addressed to the GM never reads
