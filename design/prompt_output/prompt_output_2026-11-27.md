@@ -409,4 +409,46 @@ update the 'active' field to 'complete' when a subsequent turn step is added to 
 
 #### Response
 
-All pass. Writing a short ADR and updating the docs, then releasing:
+Both pieces are live on dev, committed on main and merged into server; nothing is pushed. The Encounter completion and reopening came first, as v0.145.0; sci-fi star charts and planetary surfaces followed in v0.146.0.
+
+## Encounters complete as play moves on, and can be reopened
+
+- **Auto-complete:** when you file something at a later turn step (log it, start a scene there, or make an Encounter there), Encounters still Active at earlier steps of that workflow become **Complete**. Encounters at the current step, and the other workflow's when Starship and Colony run together, are left alone.
+- **Reopening:** on the Timeline, a Complete or Inactive status is now a **↺** button. Clicking it opens the small entry box by the button: "Reopen ‘…’ and continue the story from it. What came after it (1 Encounter, 2 scenes…)?" You choose:
+  - **Set it aside:** later Encounters become Inactive, and later scenes, logged steps and Campaign Turns are kept but dimmed.
+  - **Delete it:** asks once more, since it can't be undone.
+  - Nothing after it: it simply reopens.
+- **What reopening does:** the Encounter becomes Active and opens in the Composer, and its scene becomes the scene being played. If it has no scene of its own, a new scene starts at its step. The workflow's step and Campaign Turn go back to where it was played.
+- **Turn records:** a set-aside Campaign Turn is never treated as the turn being played, and "now" moves to the turn you returned to.
+- **Status list:** Encounter status gains **Complete** and **Inactive**.
+- **Limitation:** returning to a step inside a branch of the turn-step list doesn't restore the branch's "return to" point, so ▸ continues within that branch's own steps.
+
+## Hexcrawl centre ＋
+
+While ⚔️ Encounter is on, the centre ＋ appears only on mouseover again, as you asked.
+
+## Sci-fi star charts and planetary surfaces
+
+- **Choosing the kind:** in a sci-fi campaign, ＋ New Map asks for a name, the kind of map (**Planetary surface** or **Star chart of a sector**) and, for a star chart, which sector. Sectors are Locations tagged #sector or #zone.
+  - Only sectors without a chart are offered, and the default makes a sector Location named after the map.
+  - A sector can have only one star chart, so naming a second chart after the same sector is refused.
+- **What each takes:**
+  - A **star chart** accepts only planets, systems and other stellar objects: Locations tagged #system, #star, #planet, #world, #moon, #gas-giant, #asteroid, #nebula and similar. A Location created from a star chart's picker is tagged #system.
+  - A **planetary surface** accepts only places on a world, meaning any Location without those tags.
+  - The Location picker lists only what fits, and the rule is also enforced when a Location is placed, so nothing else can slip in.
+- **Changing the kind:** a kind selector sits at the front of the palette row. It works until a Location is placed on the map; then it becomes a fixed label. Star chart tabs are marked ✦, and the sector shows as a 🌌 chip that opens it.
+- **Star chart palette (all new and original):**
+  - Space terrain: Deep space, Nebula, Asteroid field, Dust cloud, Ion storm, Gravity well, Rift.
+  - Points of interest: Pirates/Raiders, Patrol, Derelict, Station, Beacon, Hazard, Anomaly, Unknown.
+  - Overlays: a ✨ Jump route, which works like a road, replaces rivers, lakes and roads.
+- **Fantasy and older maps:** fantasy maps don't ask for a kind and work as before. Existing sci-fi maps have no kind and accept any Location until you pick one. A map that already has Locations on it can't be given a kind.
+
+**Tagging matters now.** A planet or system you haven't tagged counts as a place on a world, so it can't go on a star chart until you tag it. Hostile's canon stars are already tagged #system, so they qualify.
+
+I recorded the star chart rules in a new design note, [design/adr/hexcrawl-star-charts.md](design/adr/hexcrawl-star-charts.md), and updated the help site's Maps and Timeline pages.
+
+All tests pass on main and server, with new tests for the auto-complete, both ways of reopening, and the star chart rules. New simulated-browser checks pass:
+- **Completion and reopening:** moving on completes the earlier Encounter, ↺ opens the choice, and setting aside returns play to that step with later entries dimmed.
+- **Star charts:** the sci-fi New Map asks name, kind and sector, a star chart is created with its sector, it gets the space palette, and the Location picker lists only stellar Locations.
+
+None of this has been tried on a real screen yet.
