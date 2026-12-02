@@ -23,6 +23,8 @@ body {
   overflow: hidden;
 }
 button { font: inherit; color: inherit; cursor: pointer; }
+/* A plain link takes the genre's accent, not the browser's blue. */
+:where(#app) a { color: var(--accent); }
 
 .cockpit {
   display: grid;
@@ -41,7 +43,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   grid-area: header;
   display: flex; align-items: center; justify-content: space-between;
   padding: 0 var(--sp-4);
-  background: var(--tier1-bg);
+  background: var(--bg-side);
   border-bottom: 1px solid var(--tier1-border);
 }
 /* Direct follow-up request: "Move the campaign picker to the right of the
@@ -93,7 +95,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .campaign-switcher-menu {
   position: absolute; top: 100%; left: 0; margin-top: 0.3rem; z-index: 70;
   min-width: 14rem; max-width: min(20rem, calc(100vw - 2 * var(--sp-4))); background: var(--tier2-bg); border: 1px solid var(--border);
-  border-radius: var(--radius-sm); box-shadow: 0 4px 16px rgba(0,0,0,0.35); padding: var(--sp-2);
+  border-radius: var(--radius-sm); box-shadow: var(--shadow); padding: var(--sp-2);
 }
 .campaign-switcher-menu[hidden] { display: none; }
 .campaign-switcher-list { display: flex; flex-direction: column; gap: var(--sp-1); margin-bottom: var(--sp-2); }
@@ -109,7 +111,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background: none; border: none; padding: 0.15rem 0.3rem; margin: 0 -0.3rem;
   font: inherit; color: inherit; letter-spacing: inherit; cursor: pointer; border-radius: var(--radius-sm);
 }
-.brand-menu-toggle:hover, .brand-menu-toggle[aria-expanded="true"] { background: var(--tier2-bg); }
+.brand-menu-toggle:hover, .brand-menu-toggle[aria-expanded="true"] { background: var(--bg-hover); }
 .brand-menu-toggle:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 1px; }
 .brand-caret { font-size: 0.7rem; color: var(--text-dim); }
 .brand-menu-account { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.7rem 0.9rem 0.6rem; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
@@ -183,7 +185,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .settings-menu[hidden] { display: none; }
 .settings-menu button { text-align: left; background: none; border: none; color: var(--text); padding: 0.65rem 0.9rem; font-size: 1rem; }
-.settings-menu button:hover { background: var(--tier2-bg); }
+.settings-menu button:hover { background: var(--bg-hover); }
 
 /* Party/Colony/Journal's header tab group (right-aligned in .header-actions,
    just left of the ⚙ menu). Their label always shows now, the same as the
@@ -199,7 +201,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
    content (no search head/results). */
 .mc-about-overlay {
   position: fixed; inset: 0; z-index: 30;
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--overlay);
   display: flex; align-items: center; justify-content: center;
 }
 .mc-about-overlay[hidden] { display: none; }
@@ -219,7 +221,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
    reachable on launch, above even .settings-menu's own 70. */
 .startup-screen {
   position: fixed; inset: 0; z-index: 90;
-  background: #4D4D4D;
+  background: var(--startup-bg);
   display: flex; align-items: center; justify-content: center;
 }
 .startup-screen[hidden] { display: none; }
@@ -487,7 +489,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   width: var(--edge-w);
   display: flex; flex-direction: column; gap: var(--sp-2);
   padding: var(--sp-2) 0;
-  background: var(--tier3-bg);
+  background: var(--bg-side);
   border-left: 1px solid var(--tier3-border);
   /* Real reported bug: .mc-edge had no explicit z-index (auto), so
      .mc-drawer's z-index:20 — an entirely separate stacking context, since
@@ -595,7 +597,7 @@ input.drawer-title-name:focus { border-color: var(--accent); outline: none; }
 .drawer-tab.pending.active { background: var(--tier3-bg); color: var(--warn); }
 .drawer-tab-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drawer-tab-close { border-radius: 3px; padding: 0 3px; }
-.drawer-tab-close:hover { background: var(--bg-inset); color: var(--text); }
+.drawer-tab-close:hover { background: var(--bg-hover); color: var(--text); }
 /* Panel anchoring (direct follow-up request: "Navbar panels in the right
    section need to have expanding buttons that move the panel to anchor to
    the left of the navbar window") — same small-icon treatment as the
@@ -603,7 +605,7 @@ input.drawer-title-name:focus { border-color: var(--accent); outline: none; }
    accent color so it reads as a toggled-on state, same convention
    .drawer-tab.active itself already uses. */
 .drawer-tab-anchor { border-radius: 3px; padding: 0 3px; }
-.drawer-tab-anchor:hover { background: var(--bg-inset); color: var(--text); }
+.drawer-tab-anchor:hover { background: var(--bg-hover); color: var(--text); }
 /* The Storyboard card's own un-anchor control (shell.js's
    renderStoryboardGrid) — sits inline in the <h2> title text, so it needs
    to be small and vertically centered against the title's own line-height
@@ -622,7 +624,7 @@ input.drawer-title-name:focus { border-color: var(--accent); outline: none; }
   background: none; border: none; border-left: 1px solid var(--tier1-border);
   color: var(--text-dim); cursor: pointer; font-size: 0.85rem;
 }
-.drawer-tabs-close-all:hover { background: var(--bg-inset); color: var(--accent); }
+.drawer-tabs-close-all:hover { background: var(--bg-hover); color: var(--accent); }
 /* Collapse arrow — hides the whole drawer panel (keeping every tab open)
    so the workspace behind it is visible again; same strip-corner
    treatment as "close all" beside it, just a separate action. */
@@ -631,7 +633,7 @@ input.drawer-title-name:focus { border-color: var(--accent); outline: none; }
   background: none; border: none; border-left: 1px solid var(--tier1-border);
   color: var(--text-dim); cursor: pointer; font-size: 0.85rem;
 }
-.drawer-tabs-collapse:hover { background: var(--bg-inset); color: var(--accent); }
+.drawer-tabs-collapse:hover { background: var(--bg-hover); color: var(--accent); }
 /* The floating icon that replaces the drawer entirely while collapsed —
    fixed just left of the edge nav, near where the drawer itself would
    have opened, so restoring it feels like clicking "back where it was." */
@@ -641,7 +643,7 @@ input.drawer-title-name:focus { border-color: var(--accent); outline: none; }
   background: var(--tier3-bg); border: 1px solid var(--border-strong); box-shadow: var(--shadow);
   color: var(--accent); font-size: 1.1rem; cursor: pointer;
 }
-.drawer-collapsed-restore:hover { background: var(--tier2-bg); }
+.drawer-collapsed-restore:hover { background: var(--bg-hover); }
 .drawer-collapsed-restore[hidden] { display: none; }
 
 /* --- Responsive: three tiers (phone / tablet / desktop), per the founding
@@ -826,15 +828,15 @@ input.drawer-title-name:focus { border-color: var(--accent); outline: none; }
   border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
   padding: 0.45rem 0.8rem; font-size: 0.82rem; transition: background 0.15s, border-color 0.15s;
 }
-.btn:hover { border-color: var(--accent); }
-.btn.primary { background: linear-gradient(180deg, #0ea5e9, #0284c7); border-color: #38bdf8; color: #04121f; font-weight: 600; }
-.btn.primary:hover { background: linear-gradient(180deg, #38bdf8, #0ea5e9); }
+.btn:hover { border-color: var(--accent); background: var(--bg-hover); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.btn.primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
 .btn.ghost { background: transparent; }
 .btn.sm { padding: 0.3rem 0.6rem; font-size: 0.75rem; }
 .btn.danger { color: var(--danger); border-color: var(--danger); }
-.btn.danger:hover { background: var(--danger); color: #1a0505; }
+.btn.danger:hover { background: var(--danger); color: var(--on-accent); }
 .icon-btn { background: none; border: none; color: var(--text-dim); padding: 0.15rem 0.4rem; border-radius: var(--radius-sm); font-size: 0.9rem; }
-.icon-btn:hover { color: var(--accent); background: var(--tier2-bg); }
+.icon-btn:hover { color: var(--accent); background: var(--bg-hover); }
 
 .chip {
   background: var(--tier2-bg); color: var(--text); border: 1px solid var(--border);
@@ -1085,7 +1087,7 @@ button.actor-group-toggle { background: none; border: none; padding: 0; cursor: 
 textarea, select, input[type="text"], input[type="search"], .drawer-search {
   width: 100%; box-sizing: border-box;
   background: var(--bg-inset); color: var(--text);
-  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  border: 1px solid var(--border-control); border-radius: var(--radius-sm);
   padding: 0.5rem 0.6rem; font: inherit; font-size: 0.9rem; text-transform: none; letter-spacing: normal;
 }
 textarea { resize: vertical; }
@@ -1265,9 +1267,9 @@ input[type="range"] { width: 100%; accent-color: var(--accent-strong); }
 .doc-card-actions { display: flex; gap: var(--sp-1); align-items: center; }
 .document-badges, .journal-entity-badges { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: var(--sp-2) 0 0; }
 .doc-badge, .attr-badge { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.55rem; border-radius: 0.75rem; background: var(--bg-inset); border: 1px solid var(--border); font-size: 0.78rem; }
-.doc-badge { background: rgba(56, 189, 248, 0.08); border-color: rgba(56, 189, 248, 0.22); }
+.doc-badge { background: var(--accent-soft); border-color: var(--accent); }
 button.doc-badge { font: inherit; color: inherit; cursor: pointer; }
-button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
+button.doc-badge:hover { background: var(--accent-soft); }
 .drawer-search { margin-bottom: var(--sp-3); }
 /* Docs library: a short search box with the sort icon beside it (its menu
    reuses the Hexcrawl palette's .hexcrawl-menu look). */
@@ -1276,7 +1278,7 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
 .doc-sort-menu { left: auto; right: 0; }
 .oracle-list { display: flex; flex-direction: column; gap: 2px; }
 .oracle-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: 0.3rem 0.4rem; border-radius: var(--radius-sm); }
-.oracle-row:hover { background: var(--tier2-bg); }
+.oracle-row:hover { background: var(--bg-hover); }
 .oracle-label { font-size: 0.82rem; }
 /* Tag/edit/roll icon cluster, right-aligned as one group (docs/adr/0016). */
 .oracle-row-actions { display: inline-flex; gap: 2px; align-items: center; margin-left: auto; }
@@ -1577,10 +1579,10 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
   position: absolute; top: 100%; left: 0; margin-top: 0.25rem; z-index: 30;
   display: flex; flex-direction: column; min-width: 12rem; max-height: 18rem; overflow-y: auto;
   background: var(--tier2-bg); border: 1px solid var(--border); border-radius: var(--radius-sm);
-  box-shadow: 0 4px 16px rgba(0,0,0,0.35); padding: var(--sp-1);
+  box-shadow: var(--shadow); padding: var(--sp-1);
 }
 .hexcrawl-menu button { text-align: left; background: none; border: none; color: var(--text); padding: 0.35rem 0.5rem; border-radius: var(--radius-sm); font-size: 0.85rem; white-space: nowrap; }
-.hexcrawl-menu button:hover { background: var(--bg-inset); }
+.hexcrawl-menu button:hover { background: var(--bg-hover); }
 .hexcrawl-menu button.selected { color: var(--accent); }
 /* min-height 690px ~= 10 hex rows tall at HEX_SIZE=44 (domain/hexcrawls.js
    — row spacing 1.5*HEX_SIZE=66px, so 9 row-steps + one full hex height:
@@ -1658,11 +1660,7 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
 }
 .hexcrawl-world { position: absolute; inset: 0; transform-origin: 0 0; cursor: grab; }
 .hexcrawl-world:active { cursor: grabbing; }
-/* --hex-default-fill is the solid color an unpainted hex's own SVG
-   polygon uses (drawers/index.js reads it via fill="var(--hex-default-
-   fill)" when a hex has no Geography set) — same neutral cell tone the
-   old plain-div background used to be. */
-:root { --hex-default-fill: #1a2438; }
+/* --hex-default-fill (tokens.css, per genre) is an unpainted hex's color. */
 /* The hex SHAPE (solid Geography fill + border lines on every edge,
    direct follow-up request) is a real SVG <polygon> per hex, not a CSS
    clip-path'd div — a clip-path border is unreliable at shared edges
@@ -2024,7 +2022,7 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
 .wt-sector {
   position: relative; aspect-ratio: 1; min-width: 44px; min-height: 44px;
   border: 1px solid var(--border); border-radius: var(--radius-sm);
-  background: color-mix(in srgb, #4ade80 calc(var(--wt-resource, 0) * 10%), var(--bg-inset));
+  background: color-mix(in srgb, var(--ok) calc(var(--wt-resource, 0) * 10%), var(--bg-inset));
   display: flex; align-items: center; justify-content: center; padding: 0;
 }
 .wt-sector-unexplored { background: var(--bg-inset); filter: grayscale(1) brightness(0.7); }
@@ -2110,8 +2108,8 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
 /* Entity Inspector (Phase 3A) */
 .entity-list { display: flex; flex-direction: column; gap: 2px; max-height: 32vh; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--sp-2); }
 .entity-list-row { display: flex; align-items: center; gap: var(--sp-2); text-align: left; background: none; border: none; color: var(--text); padding: 0.35rem 0.4rem; border-radius: var(--radius-sm); }
-.entity-list-row:hover { background: var(--tier2-bg); }
-.entity-list-row.sel { background: var(--tier1-bg); outline: 1px solid var(--accent); }
+.entity-list-row:hover { background: var(--bg-hover); }
+.entity-list-row.sel { background: var(--bg-active); outline: 1px solid var(--accent); }
 /* Linking is deliberate (design/adr/entity-link-gesture.md): a row opens
    on click and lets a touch scroll the list; only the row armed by a
    double-click or long-press is draggable, highlighted, and grabs. No
@@ -2212,10 +2210,10 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
 .photo-edit-btn {
   position: absolute; left: 75%; top: 93.3%; transform: translate(-50%, -50%);
   width: 1.3rem; height: 1.3rem; display: flex; align-items: center; justify-content: center; padding: 0;
-  background: #fff; color: #000; border: 1px solid #000; border-radius: 50%;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.5); font-size: 0.7rem; cursor: pointer;
+  background: var(--bg-inset); color: var(--text); border: 1px solid var(--border-control); border-radius: 50%;
+  box-shadow: var(--shadow); font-size: 0.7rem; cursor: pointer;
 }
-.photo-edit-btn:hover { background: var(--accent); border-color: var(--accent); color: #04121f; }
+.photo-edit-btn:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .inspector-photo-empty {
   display: flex; align-items: center; justify-content: center; width: 100%;
   aspect-ratio: 1 / 1; border: 1px dashed var(--border); border-radius: var(--radius-sm);
@@ -2372,11 +2370,11 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
 .graph-toolbar { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
 .graph-svg { width: 100%; height: auto; background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: grab; }
 .graph-svg:active { cursor: grabbing; }
-.graph-edge { stroke: rgba(148,163,184,0.45); stroke-width: 1.2; }
+.graph-edge { stroke: var(--border-control); stroke-width: 1.2; }
 .graph-edge-label { fill: var(--text-dim); font-size: 9px; text-anchor: middle; pointer-events: none; }
 .graph-node { cursor: pointer; }
-.graph-node circle { stroke: #0b1120; stroke-width: 2; transition: stroke 0.15s; }
-.graph-node:hover circle { stroke: #fff; }
+.graph-node circle { stroke: var(--bg-raised); stroke-width: 2; transition: stroke 0.15s; }
+.graph-node:hover circle { stroke: var(--text); }
 .graph-node.sel circle { stroke: var(--accent); stroke-width: 3; }
 .graph-node-label { fill: var(--text); font-size: 11px; text-anchor: middle; pointer-events: none; }
 /* Graph filter ("USER CHANGES" QoL batch) — dims non-matches and outlines
@@ -2440,7 +2438,7 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
    a Party member card has no width cap of its own, so a run of 5+ full-size
    badges just kept the card growing wider instead of wrapping. */
 .attribute-badges, .journal-entity-badges { display: flex; gap: 4px; margin-bottom: var(--sp-2); flex-wrap: wrap; }
-.attr-badge { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 44px; min-height: 40px; border-radius: 8px; background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.22); padding: 0.3rem 0.35rem; }
+.attr-badge { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 44px; min-height: 40px; border-radius: 8px; background: var(--accent-soft); border: 1px solid var(--accent); padding: 0.3rem 0.35rem; }
 .attr-key { font-size: 0.6rem; color: var(--text-dim); letter-spacing: 0.1em; text-transform: uppercase; }
 .attr-val { font-size: 0.82rem; font-weight: 700; color: var(--accent-strong); margin-top: 0.15rem; }
 
@@ -2454,7 +2452,7 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
   font-size: 0.7rem; line-height: 1; cursor: pointer; transition: background 0.1s, color 0.1s, border-color 0.1s;
 }
 .track-box:hover { border-color: var(--accent-strong); }
-.track-box.on { background: var(--accent-strong); border-color: var(--accent-strong); color: #0b1120; font-weight: 700; }
+.track-box.on { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--on-accent); font-weight: 700; }
 /* Retinted to the same dark bg-inset/border recipe attr-row/party-stat-pill
    use (direct follow-up request — one consistent "statblock box" look
    everywhere), narrower padding included; only the value TEXT keeps the
@@ -2481,7 +2479,7 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
   /* Narrowed to fit a modifier-style value (2-3 chars, e.g. "+2") — direct
      follow-up request; the box was previously sized as if it needed to fit
      a wider ratio like a track's old "X/Y" display. */
-  width: 2.6rem; min-width: 0; text-align: center; border: 1px solid var(--accent-strong); background: rgba(56,189,248,0.08); color: var(--accent);
+  width: 2.6rem; min-width: 0; text-align: center; border: 1px solid var(--accent-strong); background: var(--accent-soft); color: var(--accent);
   border-radius: 4px; padding: 2px 4px; font-size: 0.85rem; font-weight: 700;
 }
 .attr-val-input:focus { outline: 2px solid var(--accent-strong); outline-offset: 1px; }
@@ -2749,7 +2747,7 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
 /* Drag-and-drop (entity ↔ entity, entity → text) */
 [data-drag-entity] { cursor: grab; }
 [data-drag-entity]:active { cursor: grabbing; }
-.drop-hover { outline: 2px dashed var(--accent-strong); outline-offset: 2px; background: rgba(56,189,248,0.08); }
+.drop-hover { outline: 2px dashed var(--accent-strong); outline-offset: 2px; background: var(--accent-soft); }
 /* Touch drag ghost — HTML5 DnD has a native drag image for free on desktop;
    touch has nothing equivalent, so this floating pill follows the finger
    instead. pointer-events: none is load-bearing, not decorative: without
@@ -2759,7 +2757,7 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
 .touch-drag-ghost {
   position: fixed; z-index: 50; transform: translate(-50%, -150%);
   padding: 0.35rem 0.6rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
-  background: var(--accent-strong); color: #06121f; box-shadow: var(--shadow);
+  background: var(--accent-strong); color: var(--on-accent); box-shadow: var(--shadow);
   pointer-events: none; white-space: nowrap;
 }
 
@@ -2776,7 +2774,7 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
   width: 100%; text-align: left; padding: 0.4rem 0.6rem; background: none; border: none; color: var(--text);
   font-size: 0.82rem; cursor: pointer;
 }
-.mention-suggest-item.active, .mention-suggest-item:hover { background: var(--tier2-bg); }
+.mention-suggest-item.active, .mention-suggest-item:hover { background: var(--bg-hover); }
 .mention-suggest-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Generic inline text-entry prompt (openInlinePrompt/shell.js) — every
@@ -2830,7 +2828,7 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
 .doc-viewer-tab.active { background: var(--bg); color: var(--accent); }
 .doc-viewer-tab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .doc-viewer-tab-close { border-radius: 3px; padding: 0 3px; }
-.doc-viewer-tab-close:hover { background: var(--bg-inset); color: var(--text); }
+.doc-viewer-tab-close:hover { background: var(--bg-hover); color: var(--text); }
 .doc-viewer-empty {
   display: flex; align-items: center; justify-content: center; flex: 1;
   padding: var(--sp-4); text-align: center; color: var(--text-dim); font-size: 0.9rem;
@@ -2855,7 +2853,7 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
    color cues, same tier-token palette as every other chip in this app. */
 .faction-event-colocated { margin: var(--sp-1) 0 var(--sp-2); display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .chip.stance-ally { border-color: var(--accent); }
-.chip.stance-rival { border-color: #b33; color: #b33; }
+.chip.stance-rival { border-color: var(--danger); color: var(--danger); }
 .chip.stance-neutral { opacity: 0.8; }
 .faction-event-news-tag { font-style: italic; color: var(--text-dim); }
 
@@ -2888,7 +2886,7 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
    everything including this. */
 .mc-search-overlay {
   position: fixed; inset: 0; z-index: 65;
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--overlay);
   display: flex; justify-content: center;
   padding-top: 8vh;
 }
@@ -2905,7 +2903,7 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
    only the candidate row differs from a search result, so it's the only
    new rule needed here. */
 .entity-picker-row { display: block; width: 100%; text-align: left; background: none; border: none; color: var(--text); padding: 0.4rem 0.6rem; border-radius: var(--radius-sm); font-size: 0.85rem; }
-.entity-picker-row:hover { background: var(--tier2-bg); color: var(--accent); }
+.entity-picker-row:hover { background: var(--bg-hover); color: var(--accent); }
 .search-input { flex: 1; font-size: 1rem; padding: 0.5rem 0.7rem; background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); }
 .search-results { overflow-y: auto; padding: var(--sp-2) var(--sp-3) var(--sp-3); }
 .search-group-head { margin: var(--sp-3) 0 var(--sp-1); font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
@@ -2915,7 +2913,7 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
   text-align: left; background: none; border: none; color: var(--text);
   padding: 0.4rem 0.5rem; border-radius: var(--radius-sm);
 }
-.search-result-row:hover { background: var(--tier2-bg); }
+.search-result-row:hover { background: var(--bg-hover); }
 .search-result-label { font-size: 0.9rem; }
 .search-result-sub { font-size: 0.75rem; }
 
@@ -3042,10 +3040,10 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
   border-radius: var(--radius-sm); font-size: 1.15rem; font-weight: 800; letter-spacing: 0.03em;
   padding: var(--sp-3); line-height: 1.25;
 }
-.dice-outcome-strong-hit, .dice-outcome-success { background: rgba(74, 222, 128, 0.16); color: var(--ok); border: 1px solid rgba(74, 222, 128, 0.4); }
-.dice-outcome-weak-hit { background: rgba(251, 191, 36, 0.16); color: var(--warn); border: 1px solid rgba(251, 191, 36, 0.4); }
-.dice-outcome-miss, .dice-outcome-fail { background: rgba(248, 113, 113, 0.16); color: var(--danger); border: 1px solid rgba(248, 113, 113, 0.4); }
-.dice-outcome-neutral { background: rgba(56, 189, 248, 0.12); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.35); }
+.dice-outcome-strong-hit, .dice-outcome-success { background: color-mix(in srgb, var(--ok) 10%, var(--bg-raised)); color: var(--ok); border: 1px solid var(--ok); }
+.dice-outcome-weak-hit { background: color-mix(in srgb, var(--warn) 10%, var(--bg-raised)); color: var(--warn); border: 1px solid var(--warn); }
+.dice-outcome-miss, .dice-outcome-fail { background: color-mix(in srgb, var(--danger) 10%, var(--bg-raised)); color: var(--danger); border: 1px solid var(--danger); }
+.dice-outcome-neutral { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); }
 
 /* Floating top-right dice roller (direct request, modeled on the Iron
    Fellowship/Crew-Link Ironsworn companion app's "Custom Dice Roll"
@@ -3131,8 +3129,8 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
    (5LFB ruleset only — every other ruleset keeps the plain .active
    highlight just above). Reuses --danger (red) and --accent-strong (the
    app's existing blue-tinted accent) rather than inventing new tokens. */
-.combat-tracker-row.combat-attacker { background: rgba(248, 113, 113, 0.14); outline: 2px solid var(--danger); }
-.combat-tracker-row.combat-defender { background: rgba(56, 189, 248, 0.14); outline: 2px solid var(--accent-strong); }
+.combat-tracker-row.combat-attacker { background: color-mix(in srgb, var(--danger) 10%, var(--bg-raised)); outline: 2px solid var(--danger); }
+.combat-tracker-row.combat-defender { background: var(--accent-soft); outline: 2px solid var(--accent-strong); }
 /* The Attacker's own weapon/spell picker (direct follow-up request: "when
    selecting the attacker, determine if they have more than one weapon or
    spell capability and prompt which is being used in the attack") — a
@@ -3209,7 +3207,7 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
    .mc-search-overlay's own comment already documents avoiding differently. */
 .image-lightbox-overlay {
   position: fixed; inset: 0; z-index: 40;
-  background: rgba(0, 0, 0, 0.75);
+  background: var(--overlay);
   display: flex; align-items: center; justify-content: center;
   padding: var(--sp-6);
 }
@@ -3230,7 +3228,7 @@ button.doc-badge:hover { background: rgba(56, 189, 248, 0.18); }
   display: flex; align-items: center; gap: var(--sp-2); width: 100%; text-align: left;
   background: none; border: none; color: var(--text); padding: 0.35rem 0.4rem; border-radius: var(--radius-sm);
 }
-.oracle-group-head:hover { background: var(--tier2-bg); }
+.oracle-group-head:hover { background: var(--bg-hover); }
 .oracle-toggle-caret { color: var(--text-dim); width: 1em; display: inline-block; }
 .oracle-group.category > .oracle-group-head { font-weight: 600; color: var(--accent); }
 .oracle-group.category { margin-top: var(--sp-2); }
@@ -3324,7 +3322,7 @@ button.party-stat-pill:hover { border-color: var(--accent); }
    "clicking... acts as a toggle") — same accent-border cue an active
    toggle uses elsewhere in this app, so it's visually obvious which
    pill's tracker is the one showing below. */
-.party-stat-pill-expanded { border-color: var(--accent-strong); background: rgba(56,189,248,0.1); }
+.party-stat-pill-expanded { border-color: var(--accent-strong); background: var(--accent-soft); }
 .party-stat-pill-static { opacity: 0.85; }
 /* Direct follow-up request: "revise the tracking meters to have the same
    width as before where the tracking numbers are on one row instead of a
@@ -3416,7 +3414,7 @@ input[type="number"] { -moz-appearance: textfield; }
    so it stays a visible landmark as the 10-box window slides. */
 .party-tracker-gauge .track-box { width: 26px; }
 .party-tracker-gauge .track-box.gauge-zero { border-color: var(--accent); border-width: 2px; }
-.party-tracker-gauge .track-box.gauge-zero.on { border-color: #0b1120; }
+.party-tracker-gauge .track-box.gauge-zero.on { border-color: var(--text); }
 /* Inline "+ Tracker" creation form (replaces a window.prompt() popup) — one
    row: name, type, a type-specific field (meter size / Starforged
    difficulty), Create, cancel. */
@@ -3696,7 +3694,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .guide-tree { display: flex; flex-direction: column; gap: 1px; }
 .guide-tree-row { display: flex; align-items: center; gap: var(--sp-1); padding: 0.3rem 0.4rem; border-radius: var(--radius-sm); cursor: grab; }
 .guide-tree-row:active { cursor: grabbing; }
-.guide-tree-row:hover { background: var(--tier2-bg); }
+.guide-tree-row:hover { background: var(--bg-hover); }
 .guide-node-caret, .guide-node-caret-spacer { width: 1.1rem; flex: none; background: none; border: none; color: var(--text-dim); text-align: center; padding: 0; }
 .guide-node-title { flex: 1; text-align: left; background: none; border: none; color: var(--text); font-size: 0.88rem; padding: 0.1rem 0.2rem; cursor: pointer; }
 .guide-node-title.sel { color: var(--accent-strong); font-weight: 600; }
@@ -3715,7 +3713,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .doc-tag-chip { display: inline-flex; align-items: center; gap: 2px; background: var(--bg-inset); border: 1px solid var(--border); border-radius: 999px; padding: 0.03rem 0.4rem; font-size: 0.65rem; line-height: 1.4; color: var(--text-dim); }
 .doc-tag-input { width: 7rem; padding: 0.15rem 0.4rem; font-size: 0.65rem; }
 .doc-tag-filter-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-3); }
-.chip.active { border-color: var(--accent); color: var(--accent); background: rgba(56,189,248,0.1); }
+.chip.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .entity-type-filter-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-2) 0; }
 
 /* Cast drawer tag sub-filter + gear catalog picker (ADR 0012) */
@@ -3842,7 +3840,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .guide-tree-row.drop-before { box-shadow: inset 0 3px 0 var(--accent); }
 .guide-tree-row.drop-nest { outline: 2px dashed var(--accent); outline-offset: -2px; background: var(--bg-inset); }
 /* --- New campaign wizard (2026-11-08) --------------------------------------- */
-.new-campaign-wizard { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: var(--sp-4); background: rgba(2, 6, 23, 0.6); }
+.new-campaign-wizard { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: var(--sp-4); background: var(--overlay); }
 .new-campaign-wizard[hidden] { display: none; }
 .new-campaign-card { width: min(26rem, 100%); background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-6); display: grid; gap: var(--sp-3); }
 .new-campaign-card h2 { margin: 0; }

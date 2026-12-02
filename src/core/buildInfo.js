@@ -12,9 +12,10 @@
 // display site now reads just `v${BUILD.version} — ${BUILD.label}`.
 
 export const BUILD = {
-  version: '0.140.0',
-  label: 'Design safety net (G0)',
+  version: '0.141.0',
+  label: 'New colors for sci-fi and fantasy (G1)',
   notes: [
+    "2026-12-02 Direct request (design/GRAPHIC-DESIGN-SPEC.md G1). Sci-fi is graphite with cyan and amber; fantasy is cleaner paper with dark ink, oxblood, forest and indigo. Both fill the same color roles, and a test measures that text reads on every surface. Fields have a clearer edge, hover and selection have their own color, and the sci-fi stars moved to the start screen. Fixed: navy hexes and a browser-blue link in fantasy.",
     "2026-12-01 Direct request (design/GRAPHIC-DESIGN-SPEC.md G0). Before-pictures of 12 screens in both genres at 3 widths (scripts/design-shots.mjs), and a test that every style variable is defined. Fixed: an open Five Leagues info button's text color; the Graph panel crashed when a link was saved on only one of its two entities.",
     "2026-12-01 Direct request (design/adr/hexcrawl-star-charts.md). Star charts are drawn on black with new 512px art on transparent backgrounds: 12 kinds of star, 11 planet classes (23 pictures) and 6 moons, placed from the new Stars & worlds menu; 16 pictures of space terrain; 8 point-of-interest icons; glowing jump routes. A Location with nothing placed on its hex gets a fitting star or world. Menus show the pictures. Fixed: ＋ New Map and the help icon were missing when Hexcrawl was maximized or docked on the Storyboard.",
     "2026-11-27 Direct request (design/adr/hexcrawl-star-charts.md). A sci-fi hex map is a planetary surface or a star chart of a sector. New Map asks which, and for a star chart which sector (one star chart a sector; a sector named after the map is made if needed). A star chart takes only planets, systems and other stellar objects and paints space, with its own points of interest and jump routes; a surface takes only places on a world. The kind can change until a Location is placed, then it is fixed. Fantasy maps are unchanged.",
