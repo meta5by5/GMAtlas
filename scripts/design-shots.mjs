@@ -146,6 +146,17 @@ for (const e of document.querySelectorAll('#app input, #app select')) {
   if (text && pen.measureText(text).width > room + 1) out.push(name(e) + ' "' + text.slice(0, 24) + '"');
 }
 return out;`;
+// The frame: nothing under the dice button, the tabs clear of the title, the
+// open tab in sight.
+const FRAME = `const out = []; const box = (e) => { const b = e && e.getBoundingClientRect(); return b && b.width ? b : null; };
+const one = (s) => box(document.querySelector(s));
+const dice = one('.dice-roller-toggle'); const edge = one('.mc-edge');
+for (const e of document.querySelectorAll('.mc-header .btn')) { const b = box(e); if (b && (b.right > dice.left || b.right > edge.left)) out.push(e.title + ' runs under the dice button'); }
+const tabs = one('.drawer-tabs'); const head = one('.drawer-head h2');
+if (tabs && head && document.querySelector('.mc-drawer').dataset.open === 'true' && tabs.bottom > head.top) out.push('the tabs cover the panel title');
+const strip = one('.drawer-tabs-scroll'); const tab = one('.drawer-tab.active');
+if (strip && tab && (tab.bottom > strip.bottom + 1 || tab.top < strip.top - 1)) out.push('the open tab is out of sight');
+return out;`;
 const cut = new Set();
 
 mkdirSync(OUT, { recursive: true });
@@ -168,6 +179,7 @@ for (const genre of genres) {
           await b.run(`${HELPERS} ${code}; await sleep(450);`);
           const wide = await b.run('return document.documentElement.scrollWidth - innerWidth;');
           if (wide > 1) problems.push(`${label}: ${wide}px too wide (scrolls sideways)`);
+          for (const f of await b.run(FRAME)) problems.push(`${label}: ${f}`);
           for (const c of await b.run(CUT)) cut.add(`${genre} ${w} ${screen}: ${c}`);
           const r = await b.send('Page.captureScreenshot', { format: 'webp', quality: 82 });
           if (hashes.has(r.result.data)) problems.push(`${label}: same picture as ${hashes.get(r.result.data)}`);
