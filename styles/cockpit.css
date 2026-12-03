@@ -3817,11 +3817,10 @@ input[type="number"] { -moz-appearance: textfield; }
 .timeline-group-purpose { margin: 2px 0 var(--sp-1); }
 .timeline-unlogged .timeline-label { font-style: italic; }
 /* Campaign Turns as a tree: turn > step > scene > Encounter. */
-.timeline-subtree { list-style: none; flex-basis: 100%; margin: var(--sp-1) 0 0; padding: 0 0 0 var(--sp-3); border-left: 2px solid var(--border); }
+.timeline-subtree { list-style: none; flex-basis: 100%; margin: var(--sp-1) 0 0; padding: 0 0 0 var(--sp-3); border-left: 1px solid var(--border-strong); }
 .timeline-subtree .timeline-node { padding-left: 1.75rem; }
 .timeline-turn-node > .timeline-label { color: var(--accent); }
 .timeline-turn-node + .timeline-turn-node { border-top: 1px solid var(--border); }
-.timeline-current > .timeline-dot { color: var(--accent-strong); }
 /* Set aside by a retelling (reopenEncounter): kept, dimmed. */
 .timeline-inactive { opacity: .5; }
 .timeline-reopen { cursor: pointer; }
@@ -3832,14 +3831,19 @@ input[type="number"] { -moz-appearance: textfield; }
 .timeline-drag { cursor: grab; }
 .timeline-step-meta { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); }
 .campaign-timeline { list-style: none; margin: 0; padding: 0 0 0 var(--sp-2); position: relative; }
-.campaign-timeline::before { content: ''; position: absolute; left: calc(var(--sp-2) + 0.75rem); top: 0.5rem; bottom: 0.5rem; width: 2px; background: var(--border); }
+.campaign-timeline::before { content: ''; position: absolute; left: calc(var(--sp-2) + 0.75rem); top: 0.5rem; bottom: 0.5rem; width: 1px; background: var(--border-strong); }
 .campaign-timeline .timeline-node { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); padding: var(--sp-2) 0 var(--sp-2) 2.25rem; }
-.campaign-timeline .timeline-dot { position: absolute; left: 0; top: var(--sp-2); width: 1.5rem; height: 1.5rem; display: grid; place-items: center; border-radius: 50%; background: var(--bg-raised); border: 2px solid var(--accent); font-size: var(--fs-xs); font-weight: 700; }
-.campaign-timeline .timeline-encounter .timeline-dot { border-radius: var(--radius-sm); border-color: var(--border); color: var(--accent); }
+.campaign-timeline .timeline-dot { position: absolute; left: 0; top: var(--sp-2); width: 1.5rem; height: 1.5rem; display: grid; place-items: center; border-radius: 50%; background: var(--bg-raised); border: 1px solid var(--border-control); color: var(--text-dim); font: 700 var(--fs-xs) var(--font-mono); }
+/* Where an entry stands: filled while active (an accent ring on the current
+   turn), a check once complete, hollow otherwise. */
+.campaign-timeline .timeline-active > .timeline-dot { background: var(--accent) content-box; padding: 5px; border: 1px solid var(--accent); }
+.campaign-timeline .timeline-done > .timeline-dot { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.campaign-timeline .timeline-current > .timeline-dot { border: 2px solid var(--accent); color: var(--accent); }
+.timeline-num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .campaign-timeline .timeline-label { font-weight: 600; }
 .campaign-timeline .timeline-branches { list-style: none; margin: 0; padding: 0; flex-basis: 100%; }
 .campaign-timeline .timeline-branch { padding-left: 2rem; }
-.campaign-timeline .timeline-branch::before { content: ''; position: absolute; left: -1.5rem; top: calc(var(--sp-2) + 0.75rem); width: 1.25rem; height: 2px; background: var(--border); }
+.campaign-timeline .timeline-branch::before { content: ''; position: absolute; left: -1.5rem; top: calc(var(--sp-2) + 0.75rem); width: 1.25rem; height: 1px; background: var(--border-strong); }
 .campaign-timeline .timeline-branch .timeline-dot { left: 0.25rem; width: 1.2rem; height: 1.2rem; }
 /* --- Guide move mode (2026-11-08) ------------------------------------------- */
 .guide-reorder-toggle.active { outline: 1px solid var(--accent); border-radius: var(--radius-sm); color: var(--accent); }

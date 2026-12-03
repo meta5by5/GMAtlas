@@ -98,6 +98,13 @@
   --icon-cap: round; --icon-join: round;
   --title-tick: none;
 }
+/* A chronicle: an ink line, and a wax seal on a finished Encounter. */
+:root[data-genre="fantasy"] .campaign-timeline::before { background: var(--text-dim); }
+:root[data-genre="fantasy"] .timeline-num, :root[data-genre="fantasy"] .campaign-timeline .timeline-dot { font-family: var(--font-ref); }
+:root[data-genre="fantasy"] .campaign-timeline .timeline-done > .timeline-dot {
+  background: var(--danger); border: 0; border-radius: 47% 53% 44% 56% / 55% 46% 54% 45%;
+  box-shadow: inset 0 0 0 2px var(--danger), inset 0 0 0 3px var(--on-accent);
+}
 /* Suggestions: notes in the margin, in italic until accepted. */
 :root[data-genre="fantasy"] .idea :is(p:not(.empty-state), .thread-name, .advisor-oracle-result-text),
 :root[data-genre="fantasy"] :is(.fx-row.idea, .composer-wizard-result.idea) { font-style: italic; }
