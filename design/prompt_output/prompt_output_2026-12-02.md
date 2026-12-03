@@ -187,4 +187,43 @@ start G5
 
 #### Response
 
-Both fixes work, even with a very long campaign name. Next I'll add these checks to the picture script, update the notes and run everything.
+G5 is done and live on dev (v0.153.0). Nothing is pushed.
+
+## What changed
+
+- **Open panel:** the header, right-hand strip and tabs now mark it with a fill and a line, not just a color.
+- **Panel titles:** sci-fi has a short accent line above. Fantasy has a double ink line below.
+- **Tabs:** they no longer cover the panel title, and the open tab always stays in sight.
+- **Close button:** it's hidden on panels that can't be closed, such as Encounter on a phone.
+- **Header:** no button runs under the dice button anymore. If space is tight, the buttons show only icons, and a long campaign name ends in "…".
+- **Dice button:** it's centered in its corner.
+- **Phone:** header buttons, tabs and the dice button are now 44px tall, so they're easier to tap.
+
+## Trade-offs on small phones
+
+- **Narrow buttons:** five header buttons have to fit, so they are 34 to 44px wide. The goal was 44px.
+- **Short name:** even "New Campaign" shows as "New Ca…" on a 360px phone. Tap it to open the campaign list.
+- **Less room:** two rows of tabs are about 25px taller than before.
+
+## Checks
+
+- **Tests:** all pass on main (1,019) and server (1,030 and 43).
+- **Widths:** I tested 9 widths from 320 to 1440px, in both genres. Six of them were also tested with a very long campaign name, in fantasy only. I found no overlaps and no sideways scrolling.
+- **Pictures:** in all 72 screens, only the campaign name on phones is shortened.
+- **Click-through checks:** all 13 pass on main. I reran 5 on server, and they pass.
+- **New check:** the picture script now reports if the tabs, title or header overlap.
+- **Not checked:** a real phone, a screen reader, or the 56 character sheet pictures. G5 didn't change the sheets themselves.
+
+## Next: G6, the daily panels
+
+G6 covers Navigator, Composer, Advisor, Timeline and Journal. I'll change one panel at a time, so each is easy to check.
+
+Say **"start G6"** when you're ready.
+
+### 6. Prompt (23:07)
+
+start G6
+
+#### Response
+
+The failures are the same before today's changes. Those checks still look for the old emoji, so they're out of date. Now I'll commit, merge and deploy.
