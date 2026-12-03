@@ -3773,10 +3773,17 @@ input[type="number"] { -moz-appearance: textfield; }
 .composer-wizard-steps li.done .link-btn { color: inherit; }
 .composer-wizard-nav { display: flex; justify-content: space-between; gap: var(--sp-2); margin-top: var(--sp-3); }
 /* The Composer's default tab strip (same look as the wizard's steps). */
-.composer-tabs { margin-bottom: var(--sp-2); flex-wrap: wrap; }
-.composer-tabs li .link-btn { padding: 0.15rem var(--sp-2); font-size: var(--fs-sm); }
+.composer-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; margin-bottom: var(--sp-3); border-bottom: 1px solid var(--border); }
+.composer-wizard-steps.composer-tabs li .link-btn { width: 100%; min-height: 2.25rem; padding: 0 2px; border: 0; border-radius: var(--radius-xs) var(--radius-xs) 0 0; font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0.02em; }
+.composer-wizard-steps.composer-tabs li .link-btn:hover { background: var(--bg-hover); color: var(--text); }
+.composer-wizard-steps.composer-tabs li.active .link-btn { color: var(--accent); }
+@media (max-width: 480px), (pointer: coarse) { .composer-wizard-steps.composer-tabs li .link-btn { min-height: 2.75rem; } }
 .composer-tabs li.done:not(.active) .link-btn::after { content: ' ✓'; color: var(--accent); }
-.dashboard-section-title { font-weight: 600; }
+.dashboard-section-title { font-weight: 600; font-size: var(--fs-lg); }
+/* The Composer's sections: a rule above each group, calm fields. */
+.composer-body .dashboard-section { border-top: 0; padding-top: 0; margin-top: 0; }
+.composer-body .dashboard-section-body > * + * { border-top: 1px solid var(--border); padding-top: var(--sp-3); margin-top: var(--sp-3); }
+.composer-body :is(textarea, .mention-editor, input:not([type="checkbox"], [type="range"])) { background: var(--bg-inset); }
 /* Guidance (the wizard's own voice) vs app text: amber, italic serif, a
    left rule like a margin note (tokens.css --guide*). The oracle rows and
    their results below stay in the app's normal style. */
