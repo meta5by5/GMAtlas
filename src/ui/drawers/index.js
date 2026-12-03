@@ -2769,7 +2769,7 @@ function journal(doc, ui = {}) {
     </div>
     <div class="journal-list">
       ${entries.length ? entries.map((e) => journalEntryRow(doc, e, ui)).join('')
-        : '<p class="ws-placeholder">No entries yet. Scenes and oracle rolls land here automatically.</p>'}
+        : '<p class="empty-state">No entries yet. Write one above; scenes and oracle rolls also land here.</p>'}
     </div>`;
 }
 
@@ -2806,7 +2806,7 @@ function journalEntryRow(doc, e, ui) {
   const editing = (ui.journalEditOpen || new Set()).has(e.id);
   const body = editing
     ? `<div class="rich-field">${richToolbarHTML(`journal:${e.id}`, toolbarCollapsed(doc, ui, `journal:${e.id}`), { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-journal-edit="${esc(e.id)}">${buildMentionEditorHTML(doc, e.text)}</div></div>`
-    : `<div class="journal-text mention-text">${e.isHtml ? e.text : buildMentionEditorHTML(doc, e.text)}</div>`;
+    : `<div class="journal-text mention-text${plainText(e.text).length > 140 ? ' is-long' : ''}">${e.isHtml ? e.text : buildMentionEditorHTML(doc, e.text)}</div>`;
   return `
         <div class="journal-entry">
           <div class="journal-meta">

@@ -105,6 +105,9 @@
   background: var(--danger); border: 0; border-radius: 47% 53% 44% 56% / 55% 46% 54% 45%;
   box-shadow: inset 0 0 0 2px var(--danger), inset 0 0 0 3px var(--on-accent);
 }
+/* The book itself: a drop capital opens a long Journal entry. */
+:root[data-genre="fantasy"] .journal-text.is-long { display: flow-root; }
+:root[data-genre="fantasy"] .journal-text.is-long::first-letter { float: left; font-family: var(--font-title); font-size: var(--fs-drop); line-height: 0.85; padding: 0.06em 0.08em 0 0; color: var(--accent); }
 /* Suggestions: notes in the margin, in italic until accepted. */
 :root[data-genre="fantasy"] .idea :is(p:not(.empty-state), .thread-name, .advisor-oracle-result-text),
 :root[data-genre="fantasy"] :is(.fx-row.idea, .composer-wizard-result.idea) { font-style: italic; }

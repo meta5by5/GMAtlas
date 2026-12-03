@@ -1303,10 +1303,13 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .oracle-entry-input { flex: 1; font-size: var(--fs-sm); padding: 0.2rem 0.4rem; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); }
 .dim { color: var(--text-dim); }
 .small { font-size: var(--fs-sm); }
-.journal-list { display: flex; flex-direction: column; gap: var(--sp-3); }
-.journal-entry { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--sp-3); background: var(--tier2-bg); }
+.journal-list { display: flex; flex-direction: column; max-width: 70ch; margin: var(--sp-4) auto 0; font-size: var(--fs-read); }
+/* A reading room: no boxes, wide margins, a thin rule between entries. */
+.journal-entry { padding: var(--sp-4) var(--sp-3); }
+.journal-entry + .journal-entry { border-top: 1px solid var(--border); }
+.journal-entry .journal-meta-actions .icon-btn { color: var(--text-muted); }
 .journal-meta { display: flex; align-items: center; justify-content: space-between; font-size: var(--fs-xs); color: var(--text-dim); margin-bottom: var(--sp-2); }
-.journal-text { font-size: var(--fs-read); white-space: pre-wrap; line-height: var(--lh-read); max-width: 70ch; }
+.journal-text { font-size: var(--fs-read); white-space: pre-wrap; line-height: var(--lh-read); overflow-wrap: anywhere; }
 
 /* Session Recap ("Previously on...", Phase 6) */
 .recap-toggle { width: 100%; text-align: left; margin-bottom: var(--sp-3); }
