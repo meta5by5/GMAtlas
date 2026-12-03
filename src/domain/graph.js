@@ -5,8 +5,25 @@
 
 import { makeRng } from './oracles.js';
 
-const TYPE_COLOR = { npc: '#7dd3fc', location: '#4ade80', faction: '#fbbf24', asset: '#a78bfa', lore: '#f472b6', conflict: '#f87171', lifeform: '#2dd4bf', 'faction-conflict': '#fb923c' };
-export function nodeColor(type) { return TYPE_COLOR[type] || '#94a3b8'; }
+/** Which nodes' names go above their node rather than below, so names don't
+ *  sit on each other. `textSize` is in layout units. Returns a Set of ids. */
+export function labelsAbove(nodes, pos, { height = 520, textSize = 18, clipAt = 24 } = {}) {
+  const placed = []; const above = new Set();
+  const box = (n, p, up) => {
+    const w = Math.min(clipAt, String(n.name || '').length) * textSize * 0.58;
+    const y = p.y + (up ? -1.7 : 0.7) * textSize;
+    return { x1: p.x - w / 2, x2: p.x + w / 2, y1: y, y2: y + textSize };
+  };
+  const hits = (b) => placed.filter((o) => b.x1 < o.x2 && b.x2 > o.x1 && b.y1 < o.y2 && b.y2 > o.y1).length;
+  for (const n of nodes) {
+    const p = pos.get(n.id); if (!p) continue;
+    const down = box(n, p, false); const up = box(n, p, true);
+    const flip = p.y > height - 2.2 * textSize || hits(up) < hits(down);
+    if (flip) above.add(n.id);
+    placed.push(flip ? up : down);
+  }
+  return above;
+}
 
 /** Build {nodes, edges} from a campaign. Edges are undirected + deduplicated
  *  (relationships are stored on both ends). */

@@ -31,6 +31,9 @@
   --focus:          #24507a;
   --overlay:        rgba(58, 40, 20, 0.5);
 
+  /* The Graph: one ink per kind of entity. */
+  --node-npc: #24507a; --node-location: #2f5c24; --node-faction: #75480a; --node-asset: #5b3a7a; --node-lore: #8a2f62; --node-item: #665137; --node-conflict: #9b1f17; --node-lifeform: #1f6460; --node-faction-conflict: #a3440f;
+
   --tier2-bg:     #f7f0df;
   --tier3-bg:     #f0e6cf;
   --startup-bg:   #dccba6;
@@ -105,9 +108,24 @@
   background: var(--danger); border: 0; border-radius: 47% 53% 44% 56% / 55% 46% 54% 45%;
   box-shadow: inset 0 0 0 2px var(--danger), inset 0 0 0 3px var(--on-accent);
 }
-/* The book itself: a drop capital opens a long Journal entry. */
-:root[data-genre="fantasy"] .journal-text.is-long { display: flow-root; }
-:root[data-genre="fantasy"] .journal-text.is-long::first-letter { float: left; font-family: var(--font-title); font-size: 2.6em; line-height: 0.85; padding: 0.06em 0.08em 0 0; color: var(--accent); }
+/* A book of heraldry: crests are shields, with a pale edge. */
+:root[data-genre="fantasy"] .fx-crest { border-radius: 0; clip-path: polygon(0 0, 100% 0, 100% 55%, 88% 78%, 50% 100%, 12% 78%, 0 55%); font-family: var(--font-title); }
+:root[data-genre="fantasy"] .fx-crest > span { padding-bottom: 12%; }
+:root[data-genre="fantasy"] .fx-turn { font-family: var(--font-ref); }
+/* A fortune table: the result on a small card, in plain numbers. */
+:root[data-genre="fantasy"] .oracle-result { background: var(--bg-inset); border: 1px solid var(--border-control); box-shadow: inset 0 0 0 3px var(--bg-inset), inset 0 0 0 4px var(--border); text-align: center; padding-left: 2.5rem; }
+:root[data-genre="fantasy"] .oracle-result-roll { font-family: var(--font-ref); }
+/* A family tree: ink lines. */
+:root[data-genre="fantasy"] .graph-edge { stroke: var(--text-dim); }
+/* The same seal on the Encounter's own record. */
+:root[data-genre="fantasy"] :is(.class-label, .drawer-title-kind) { font-family: var(--font-ref); font-size: var(--fs-sm); }
+:root[data-genre="fantasy"] .record-done > .record-mark {
+  width: 1.1rem; height: 1.1rem; background: var(--danger); color: var(--on-accent); border-radius: 47% 53% 44% 56% / 55% 46% 54% 45%;
+}
+/* The book itself: a drop capital opens a long Journal entry, wiki
+   page or Guide page (not while it is being written). */
+:root[data-genre="fantasy"] :is(.journal-text, .wiki-lead).is-long { display: flow-root; }
+:root[data-genre="fantasy"] :is(.journal-text.is-long, .wiki-lead.is-long > .wiki-text, .guide-editor.is-long:not(:focus))::first-letter { float: left; font-family: var(--font-title); font-size: 2.6em; line-height: 0.85; padding: 0.06em 0.08em 0 0; color: var(--accent); }
 /* Suggestions: notes in the margin, in italic until accepted. */
 :root[data-genre="fantasy"] .idea :is(p:not(.empty-state), .thread-name, .advisor-oracle-result-text),
 :root[data-genre="fantasy"] :is(.fx-row.idea, .composer-wizard-result.idea) { font-style: italic; }

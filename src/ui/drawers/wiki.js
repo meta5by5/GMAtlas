@@ -4,6 +4,7 @@
 // through shell.js's delegated handlers via data-wiki-* attributes.
 
 import { uiIcon } from '../uiIcon.js';
+import { recordLabel, recordStatus } from '../recordLabel.js';
 import { helpTip } from '../helpTip.js';
 import { ENTITY_TYPES, entityTypeLabel } from '../../domain/entities.js';
 import {
@@ -32,7 +33,12 @@ function textHtml(doc, text) {
   return runs.map((r) => `<div class="wiki-text${r.gm ? ' wiki-gm-block' : ''}">${r.gm ? '<span class="wiki-gm-tag">GM only</span>' : ''}${buildMentionEditorHTML(doc, wikiLinksToMentions(r.text))}</div>`).join('');
 }
 
-function plainSnippet(text, max = 160) {
+// A page's opening text. A long one starts with a drop capital in fantasy.
+function leadHtml(html, text) {
+  return html ? `<div class="wiki-lead${plainSnippet(text, 999).length > 140 ? ' is-long' : ''}">${html}</div>` : '';
+}
+
+export function plainSnippet(text, max = 160) {
   const s = String(text || '')
     .replace(/\[\[([^\[\]|\n]+)(?:\|([^\[\]\n]+))?\]\]/g, (m, a, b) => b || a)
     .replace(/@\[(?:([^\]|]*)\|)?([^\]]+?)(?:\s*(?:#|p\.?)\s*\d+)?\]/g, (m, label, name) => label || name)
@@ -248,7 +254,7 @@ function gmParts(doc, e, ui) {
     : '';
   const record = recordSections(doc, e.id) || [];
   const parts = [
-    part('overview', 'Overview', textHtml(doc, e.overview || '') || `<p>${NONE}</p>`),
+    part('overview', 'Overview', leadHtml(textHtml(doc, e.overview || ''), e.overview) || `<p>${NONE}</p>`),
     part('gm-notes', 'GM notes', (e.revealed || '').trim()
       ? `<div class="wiki-text wiki-gm-block"><span class="wiki-gm-tag">GM only</span>${buildMentionEditorHTML(doc, wikiLinksToMentions(e.revealed))}</div>`
       : `<p>${NONE}</p>`),
@@ -267,8 +273,9 @@ function gmParts(doc, e, ui) {
   const html = `<article class="wiki-page" data-wiki-page="${esc(e.id)}">
     ${pageBar(e, ui, breadcrumbHtml(page))}
     <header class="wiki-title">
+      <div class="class-label">${esc(recordLabel(doc, e))}</div>
       <h2>${esc(page.name)}</h2>
-      <div class="wiki-sub">${esc(page.typeLabel)}${page.placeKind ? ` · ${esc(PLACE_KIND_LABEL[page.placeKind])}` : ''} ${visibilityBadge(page.visibility)}</div>
+      <div class="wiki-sub">${recordStatus(e)} ${visibilityBadge(page.visibility)}</div>
       ${page.aliases.length ? `<div class="wiki-aka dim small">Also known as ${page.aliases.map(esc).join(', ')}</div>` : ''}
     </header>
     ${redLinkChooser(doc, ui.wikiRedLinkPick)}
@@ -294,7 +301,7 @@ function playerParts(doc, e, ui) {
   }
   const crumbs = safe.breadcrumb.length ? breadcrumbHtml({ ...safe }) : '';
   const parts = [
-    part('overview', 'Overview', safe.overview ? `<div class="wiki-text">${buildMentionEditorHTML(doc, wikiLinksToMentions(safe.overview))}</div>` : `<p>${NONE}</p>`),
+    part('overview', 'Overview', safe.overview ? leadHtml(`<div class="wiki-text">${buildMentionEditorHTML(doc, wikiLinksToMentions(safe.overview))}</div>`, safe.overview) : `<p>${NONE}</p>`),
     part('details', 'Details', safe.record.length ? recordHtml(doc, safe.record) : '', safe.record.map((s) => ({ id: s.id, title: s.title }))),
     part('contains', 'Contains', linkList(safe.children)),
     part('here', 'Here', linkList(safe.here)),
@@ -307,8 +314,9 @@ function playerParts(doc, e, ui) {
   const html = `<article class="wiki-page wiki-player" data-wiki-page="${esc(e.id)}">
     ${pageBar(e, ui, crumbs)}
     <header class="wiki-title">
+      <div class="class-label">${esc(safe.typeLabel)}${safe.placeKind ? ` / ${esc(PLACE_KIND_LABEL[safe.placeKind])}` : ''}</div>
       <h2>${esc(safe.name)}</h2>
-      <div class="wiki-sub">${esc(safe.typeLabel)}${safe.placeKind ? ` · ${esc(PLACE_KIND_LABEL[safe.placeKind])}` : ''} <span class="wiki-badge wiki-badge-shared">${uiIcon('eye')} Player View</span></div>
+      <div class="wiki-sub"><span class="wiki-badge wiki-badge-shared">${uiIcon('eye')} Player View</span></div>
     </header>
     <div class="wiki-layout">
       <div class="wiki-main">${parts.map((p) => p.html).join('')}</div>

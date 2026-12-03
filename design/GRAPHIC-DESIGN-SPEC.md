@@ -1,7 +1,7 @@
 # GMAtlas Graphic Design Spec and Roadmap
 
-**Status:** G0 (2026-12-01), G1 to G6 (2026-12-03) and the star chart art
-are built. G7 to G9 are proposed.
+**Status:** G0 (2026-12-01), G1 to G7 (2026-12-03) and the star chart art
+are built. G8 and G9 are proposed.
 **Source:** `requirements/css-initial-concept.md` (the "concept"). It covers
 sci-fi only. The fantasy half is new, built on the same rules.
 **Scope:** how GMAtlas looks. It changes no features, saved data, navigation
@@ -405,7 +405,15 @@ one work session, M is two or three, L is four or more.
   a suggestion (Advisor cards, wizard rolls, what a faction will likely do);
   use it for G7's suggestions too. The Navigator's trackers come last, under
   their own heading, so "What needs you" stays high up. The wax seal marks a
-  complete Encounter on the Timeline; its record page comes with G7.
+  complete Encounter on the Timeline and, since G7, on its record page.
+- **G7 built.** `src/ui/recordLabel.js` draws a record's class label, status
+  and picture for the Entities list, the title row and the wiki page. A
+  faction's crest uses its house color, the one its turf has on the map. The
+  Oracle shows the last roll under its row. The Guide and wiki text are 70
+  characters wide; in fantasy a long page opens with a drop capital. The
+  Graph's colors are tokens, one set per genre, and its names are about 12px
+  on screen at any panel width. Proposed faction moves and Review Queue items
+  carry the dashed edge and the idea mark.
 
 **G8 Maps and art**
 - Start with places and surface terrain, then emblems and placeholders.

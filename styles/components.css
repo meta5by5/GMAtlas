@@ -146,6 +146,17 @@ input[type="range"] { width: 100%; }
 /* Never taller than the screen. */
 .mc-about-card, .new-campaign-card, .inline-prompt, .dice-roll-card, .entity-peek-card { max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto; }
 
+/* --- A record's class label, status and picture ------------------------------- */
+.class-label, .drawer-title-kind { color: var(--text-dim); font-family: var(--font-mono); font-size: var(--fs-xs); font-weight: 500; line-height: 1.4; text-transform: uppercase; letter-spacing: .06em; }
+.record-status { display: inline-flex; align-items: center; gap: 0.35rem; font-family: var(--font-ref); font-size: var(--fs-xs); font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text-dim); }
+.record-mark { display: inline-flex; align-items: center; justify-content: center; width: 0.6rem; height: 0.6rem; border-radius: 50%; border: 1.5px solid currentColor; }
+.record-active { color: var(--accent); }
+.record-active > .record-mark { background: currentColor; }
+.record-done { color: var(--ok); }
+.record-done > .record-mark { width: 0.9rem; height: 0.9rem; border: 0; }
+.record-thumb { flex: none; width: 2.25rem; height: 2.25rem; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--bg-inset); color: var(--text-dim); font-size: var(--fs-lg); font-weight: 600; }
+.record-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
 /* --- Suggestion: a dashed edge and the idea mark until it is accepted -------- */
 .idea { border: 1px dashed var(--border-control); border-radius: var(--radius); }
 .copilot-card.idea { background: none; }
