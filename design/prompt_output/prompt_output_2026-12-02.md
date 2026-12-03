@@ -226,4 +226,29 @@ start G6
 
 #### Response
 
-The failures are the same before today's changes. Those checks still look for the old emoji, so they're out of date. Now I'll commit, merge and deploy.
+G6 is done: all five daily panels have their new look. It's live on dev (v0.154.0). Nothing is pushed.
+
+## What changed
+
+- **Navigator:** it now answers three questions, in order: what is happening, what needs you, and what's next. The Threat, Mystery and other trackers moved to the bottom.
+- **Advisor:** suggestions have a dashed edge and a light bulb. In fantasy, most of their text is also italic. A story option gets a solid edge once you check it.
+- **Composer:** WHO, WHERE, WHAT, WHY and HOW are now five equal tabs. Lines separate the parts inside each tab, and the dice-roll boxes are full width.
+- **Timeline:** you can tell status by shape. A filled dot means active, and a check means complete. In fantasy, the check is a red wax seal.
+- **Journal:** entries have no boxes, just wide margins and a thin line between them. In fantasy, long entries start with a large first letter.
+
+The same dashed edge and light bulb also mark wizard rolls and likely faction moves.
+
+## Checks
+
+- **Tests:** all pass on main (1,020) and server (1,031 and 43).
+- **Pictures:** I took all 72 usual screens, plus 54 close-ups of these panels. In the usual 72, only the campaign name on phones is shortened.
+- **Close-ups:** on a 360px phone, the Story menu and the "New session hook…" hint are cut short.
+- **Click-through checks:** the usual 13 pass on main. I reran 6 on the server version, and they pass.
+- **Older checks:** three fail (composer, builder and summary) because they still look for the old emoji. They failed the same way before G6. I haven't updated them.
+- **Not checked:** a real phone or a screen reader.
+
+## Next: G7, the world panels
+
+G7 covers Entities, Factions, Oracle, Guide and Graph, again one panel at a time.
+
+Say **"start G7"** when you're ready.
