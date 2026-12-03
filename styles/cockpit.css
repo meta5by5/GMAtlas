@@ -491,7 +491,7 @@ h1, h2, h3, .dashboard-section-title, .drawer-title-name, .mc-header .campaign-t
    editable draft + Apply button sits at the bottom of whichever card owns
    it (Suggested oracles / If nothing changes), consistent regardless of
    how many entries/chips are above it. */
-.advisor-oracle-result { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-sm); background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.2rem 0.4rem; }
+.advisor-oracle-result { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-sm); background: var(--bg-inset); padding: 0.2rem 0.4rem; }
 .advisor-oracle-result-text { max-width: 16rem; }
 .advisor-suggestion-editor { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); padding-top: var(--sp-2); border-top: 1px solid var(--border); }
 .advisor-suggestion-input { width: 100%; resize: vertical; }
@@ -3783,6 +3783,11 @@ input[type="number"] { -moz-appearance: textfield; }
 @media (max-width: 480px), (pointer: coarse) { .composer-wizard-steps.composer-tabs li .link-btn { min-height: 2.75rem; } }
 .composer-tabs li.done:not(.active) .link-btn::after { content: ' ✓'; color: var(--accent); }
 .dashboard-section-title { font-weight: 600; font-size: var(--fs-lg); }
+.composer-body > .field-label + .dashboard-section { margin-top: var(--sp-3); }
+/* A rolled field: label, dice and clear on one line, its box full width under. */
+.composer-body .oracle-field-row { grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--sp-1) var(--sp-2); }
+.composer-body .oracle-field-row + .oracle-field-row { margin-top: var(--sp-3); }
+.composer-body .oracle-field-row > textarea { order: 1; grid-column: 1 / -1; width: 100%; max-width: none; }
 /* The Composer's sections: a rule above each group, calm fields. */
 .composer-body .dashboard-section { border-top: 0; padding-top: 0; margin-top: 0; }
 .composer-body .dashboard-section-body > * + * { border-top: 1px solid var(--border); padding-top: var(--sp-3); margin-top: var(--sp-3); }
@@ -3836,7 +3841,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .campaign-timeline { list-style: none; margin: 0; padding: 0 0 0 var(--sp-2); position: relative; }
 .campaign-timeline::before { content: ''; position: absolute; left: calc(var(--sp-2) + 0.75rem); top: 0.5rem; bottom: 0.5rem; width: 1px; background: var(--border-strong); }
 .campaign-timeline .timeline-node { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); padding: var(--sp-2) 0 var(--sp-2) 2.25rem; }
-.campaign-timeline .timeline-dot { position: absolute; left: 0; top: var(--sp-2); width: 1.5rem; height: 1.5rem; display: grid; place-items: center; border-radius: 50%; background: var(--bg-raised); border: 1px solid var(--border-control); color: var(--text-dim); font: 700 var(--fs-xs) var(--font-mono); }
+.campaign-timeline .timeline-dot { position: absolute; left: 0; top: var(--sp-2); width: 1.5rem; height: 1.5rem; display: grid; place-items: center; border-radius: 50%; background: var(--bg-raised); border: 1px solid var(--border-control); color: var(--text-dim); font-family: var(--font-mono); font-size: var(--fs-xs); font-weight: 700; }
 /* Where an entry stands: filled while active (an accent ring on the current
    turn), a check once complete, hollow otherwise. */
 .campaign-timeline .timeline-active > .timeline-dot { background: var(--accent) content-box; padding: 5px; border: 1px solid var(--accent); }

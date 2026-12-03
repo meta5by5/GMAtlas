@@ -88,7 +88,8 @@ test('styles: the app uses only the seven text sizes (G2), outside marks on a ma
   const odd = [];
   for (const f of ['components.css', 'cockpit.css', 'genre-scifi.css', 'genre-fantasy.css']) {
     for (const m of css(f).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-      if (MAP.test(m[1]) || /@font-face/.test(m[1])) continue;
+      // A drop capital is sized to the text it opens.
+      if (MAP.test(m[1]) || /@font-face|::first-letter/.test(m[1])) continue;
       for (const d of m[2].matchAll(/(?:^|[;\s])font(?:-size)?:\s*([^;]+)/g)) {
         if (!/^(inherit|var\(--fs-(xs|sm|md|lg|xl|2xl|read)\))$/.test(d[1].trim())) odd.push(`${f} ${m[1].trim().slice(0, 60)}: ${d[1]}`);
       }
@@ -149,6 +150,14 @@ test('styles: nothing hides the focus ring, and layers, corners and motion use t
 
 test('styles: both pages of sheets list components.css, before cockpit.css', () => {
   for (const f of ['index.html', 'sw.js']) assert.ok(read(f).indexOf('styles/components.css') > 0 && read(f).indexOf('styles/components.css') < read(f).indexOf('styles/cockpit.css'), f);
+});
+
+test('styles: suggestions carry the idea mark and a dashed edge (G6)', () => {
+  const advisor = readFileSync(new URL('../src/ui/copilotPanel.js', import.meta.url), 'utf8');
+  const cards = [...advisor.matchAll(/<div class="copilot-card idea">\s*<h3>(.{14})/g)].map((m) => m[1]);
+  assert.ok(cards.length >= 9);
+  assert.deepEqual(cards.filter((c) => !c.startsWith('${ideaMark()} ')), []);
+  assert.match(css('components.css'), /\.idea \{[^}]*dashed/);
 });
 
 // --- icons (GRAPHIC-DESIGN-SPEC G4) -------------------------------------------

@@ -1048,15 +1048,16 @@ export function composerBodyHtml(doc, ui) {
 // what is happening, what needs you, what's next.
 export function navigatorBodyHtml(doc, ui) {
   const group = (id, title, html) => `<section class="nav-group" aria-labelledby="nav-group-${id}"><h3 class="nav-group-title" id="nav-group-${id}">${title}</h3>${html}</section>`;
+  const trackers = dashboardTrackersBlock(doc);
   return `
     ${group('now', 'What is happening', `${navigatorStoryCard(doc, ui)}
-    ${narrativeComposerBlock(doc, ui)}
-    ${dashboardTrackersBlock(doc)}`)}
+    ${narrativeComposerBlock(doc, ui)}`)}
     ${group('needs', 'What needs you', navigatorNeedsBlock(doc))}
     ${group('next', "What's next", `${navigatorWorkflowBlock(doc, ui)}
     ${navigatorFactionsCard(doc, ui)}
     ${generatorsSection(ui, doc)}
     ${contractsSection(doc, ui, { collapsible: true })}`)}
+    ${trackers.trim() ? group('trackers', 'Trackers', trackers) : ''}
   `;
 }
 

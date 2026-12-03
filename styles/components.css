@@ -151,6 +151,9 @@ input[type="range"] { width: 100%; }
 .copilot-card.idea { background: none; }
 .fx-row.idea { padding: var(--sp-1) var(--sp-2); margin-top: var(--sp-1); }
 .composer-wizard-result.idea { padding: var(--sp-1) var(--sp-2); }
+.idea .empty-state { border: 0; padding: 0; text-align: left; }
+.copilot-card > h3:has(+ .help-tip) { display: inline; }
+.copilot-card > .help-tip + * { margin-top: var(--sp-2); }
 .idea-mark { color: var(--accent); }
 /* A Story Option checked into the scene summary: a solid edge. */
 .story-option-row { padding: var(--sp-1) var(--sp-2); border: 1px dashed transparent; border-radius: var(--radius-sm); }
