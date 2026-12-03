@@ -6167,7 +6167,7 @@ function documents(doc, ui = {}) {
     <div class="doc-list">${rows}</div>` : ''}
     <div class="statblock-head" style="margin-top: var(--sp-4);"><h4>Reference Library</h4>${helpToggle('documents-reflib')}</div>
     ${missingVisible ? `<div class="drawer-note doc-missing-note">
-      <span>${uiIcon('cloud')}̸ ${missingVisible} document${missingVisible === 1 ? ' isn’t' : 's aren’t'} on this device yet.</span>
+      <span>${uiIcon('cloud-off')} ${missingVisible} document${missingVisible === 1 ? ' isn’t' : 's aren’t'} on this device yet.</span>
       ${ui.p2pOffer && ui.p2pOffer.busy ? `<span class="small">${esc(ui.p2pOffer.progress)}</span>` : ''}
       ${ui.p2pOffer && !ui.p2pOffer.busy ? `<button type="button" class="btn sm" data-p2p-get-all>Get ${ui.p2pOffer.count} from ${esc(ui.p2pOffer.name)}</button>` : ''}
       <label class="btn sm">Import files…<input type="file" multiple hidden data-doc-missing-import-all></label>
