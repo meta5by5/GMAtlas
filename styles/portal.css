@@ -15,6 +15,7 @@
   font-family: var(--font);
   font-size: 1rem;
   line-height: 1.55;
+  --radius: 0.7rem; --radius-sm: 0.45rem;  /* the public pages keep their own corners */
 }
 .portal[hidden] { display: none; }
 

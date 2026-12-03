@@ -14,6 +14,7 @@ const SHELL = [
   './index.html',
   './manifest.webmanifest',
   './styles/tokens.css',
+  './styles/components.css',
   './styles/cockpit.css',
   './styles/genre-scifi.css',
   './styles/genre-fantasy.css',

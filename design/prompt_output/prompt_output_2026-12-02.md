@@ -52,4 +52,50 @@ start G2
 
 #### Response
 
-Everything fits and reads well. Next: commit, merge to server, and deploy to dev.
+G2 is done: the app has its new fonts and text sizes. It's live on dev (v0.150.0). Nothing is pushed.
+
+## What changed
+
+| | New fonts |
+|---|---|
+| **Sci-fi** | Inter, plus JetBrains Mono for dice, timers and the Encounter guide text |
+| **Fantasy** | Cinzel for titles, Alegreya for text, Alegreya Sans for labels and stats |
+
+- **Offline:** the fonts are stored in the app. Together they take 389KB.
+- **Sizes:** seven text sizes replace 56. Symbols drawn on maps keep their own sizes.
+- **Reading:** Journal, Guide and Wiki text is bigger, with more space between lines.
+- **Phones:** text boxes are 16px, so iPhones shouldn't zoom in when you tap one.
+- **Fantasy numbers:** these use Alegreya Sans, because Alegreya's "1" looks like "I".
+- **Cursor:** the sci-fi guide's cursor no longer blinks.
+
+## Fixed along the way
+
+- Party stat boxes now grow to fit their names. **Long D&D character sheets take more rows.**
+- The "add relationship" menus were too narrow to read.
+- Overview text had extra space between letters.
+- The right-hand strip is slightly wider (60px, was 52), so "Battlemap" fits.
+
+## Checks
+
+- **Tests:** all pass on main and server. New ones fail if an eighth text size or a missing font appears.
+- **Pictures:** in all 72, nothing is cut off. I also took 56 of character sheets. One phone menu, "Add from Items catalog", is still cut short.
+- **Click-through checks:** 14 ran with no errors.
+- **Not checked:** a real phone, and the Combat Tracker's stat boxes.
+
+## One thing to watch
+
+Right after the deploy, dev failed to send a font 5 times in about 70 tries. About a minute later, 420 tries all worked. I didn't find the cause. If it happens again, you'd see a plain backup font until you reload.
+
+## Next: G3, building blocks
+
+G3 makes buttons, text boxes, menus and dialogs match, including the plain gray and white boxes.
+
+Say **"start G3"** when you're ready.
+
+### 3. Prompt (19:40)
+
+start G3
+
+#### Response
+
+All clean. Saving it and putting it on dev.
