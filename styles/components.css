@@ -146,6 +146,16 @@ input[type="range"] { width: 100%; }
 /* Never taller than the screen. */
 .mc-about-card, .new-campaign-card, .inline-prompt, .dice-roll-card, .entity-peek-card { max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto; }
 
+/* --- Suggestion: a dashed edge and the idea mark until it is accepted -------- */
+.idea { border: 1px dashed var(--border-control); border-radius: var(--radius); }
+.copilot-card.idea { background: none; }
+.fx-row.idea { padding: var(--sp-1) var(--sp-2); margin-top: var(--sp-1); }
+.composer-wizard-result.idea { padding: var(--sp-1) var(--sp-2); }
+.idea-mark { color: var(--accent); }
+/* A Story Option checked into the scene summary: a solid edge. */
+.story-option-row { padding: var(--sp-1) var(--sp-2); border: 1px dashed transparent; border-radius: var(--radius-sm); }
+.story-option-row.is-accepted { border: 1px solid var(--accent); background: var(--accent-soft); }
+
 /* --- Empty state, help ------------------------------------------------------ */
 .empty-state, .fx-empty { padding: var(--sp-4); border: 1px dashed var(--border-strong); border-radius: var(--radius); color: var(--text-dim); text-align: center; align-items: center; }
 .help-tip { color: var(--text-dim); border-radius: 50%; cursor: help; }

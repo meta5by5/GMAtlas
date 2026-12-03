@@ -98,6 +98,10 @@
   --icon-cap: round; --icon-join: round;
   --title-tick: none;
 }
+/* Suggestions: notes in the margin, in italic until accepted. */
+:root[data-genre="fantasy"] .idea :is(p:not(.empty-state), .thread-name, .advisor-oracle-result-text),
+:root[data-genre="fantasy"] :is(.fx-row.idea, .composer-wizard-result.idea) { font-style: italic; }
+:root[data-genre="fantasy"] .story-option-row.is-accepted .thread-name { font-style: normal; }
 /* A double ink line under panel titles. */
 :root[data-genre="fantasy"] :is(.workspace-card > h2, .mc-copilot > h2, .mc-drawer > .drawer-head) { border-bottom: 3px double var(--border-strong); margin-right: var(--sp-2); padding-bottom: 2px; }
 :root[data-genre="fantasy"] .mc-drawer > .drawer-head { margin-right: 0; }
