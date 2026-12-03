@@ -84,7 +84,7 @@ test('styles: the app sheets have no fixed colors outside maps, pictures and doc
 });
 
 test('styles: the app uses only the seven text sizes (G2), outside marks on a map', () => {
-  const MAP = /\.hex-|\.dc-(?!entrance)|wt-sector|starchart|battlemap/;
+  const MAP = /\.hex-|\.dc-(?!entrance)|wt-sector|starchart|battlemap|graph-(svg|edge-label)/;
   const odd = [];
   for (const f of ['components.css', 'cockpit.css', 'genre-scifi.css', 'genre-fantasy.css']) {
     for (const m of css(f).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
@@ -173,4 +173,24 @@ test('styles: no button has an emoji or symbol for its icon', () => {
   const odd = [];
   for (const m of uiJs.matchAll(/<button\b[^`\n]*?>\s*(\p{Extended_Pictographic}|[\u25a0-\u27bf\u{1F300}-\u{1FAFF}\uFF0B\u2b00-\u2bff])/gu)) if (!m[0].includes('site-')) odd.push(m[0].slice(-70));  // the public site keeps its own look
   assert.deepEqual(odd, []);
+});
+
+// --- world panels (GRAPHIC-DESIGN-SPEC G7) --------------------------------------
+test('styles: every kind of entity has a Graph color that shows, in both genres, and a letter shows on every house color', async () => {
+  const { ENTITY_TYPES } = await import('../src/domain/entities.js');
+  const { TURF_COLORS } = await import('../src/data/factionAdvanced.js');
+  for (const [genre, p] of Object.entries(PALETTES)) {
+    for (const t of ENTITY_TYPES) assert.ok(contrast(rgb(hex(p, `--node-${t}`)), rgb(hex(p, '--bg-inset'))) >= 3, `${genre} ${t}`);
+    for (const c of TURF_COLORS) assert.ok(contrast(rgb(hex(p, '--on-house').toLowerCase()), rgb(c)) >= 3, `${genre} ${c}`);
+  }
+});
+
+test('styles: a record says what it is and its status in words, with a mark', async () => {
+  const { recordLabel, recordStatus } = await import('../src/ui/recordLabel.js');
+  const doc = { settings: {} };
+  assert.equal(recordLabel(doc, { type: 'location', placeKind: 'dungeon' }), 'Location / Dungeon');
+  assert.equal(recordLabel(doc, { type: 'npc', tags: ['character'] }), 'PC');
+  assert.match(recordStatus({ type: 'conflict', status: 'complete' }), /record-done.*record-mark.*svg.*Complete/);
+  assert.match(recordStatus({ type: 'conflict', status: 'inactive' }), /Set aside/);
+  assert.equal(recordStatus({ type: 'npc', status: 'active' }), '');
 });

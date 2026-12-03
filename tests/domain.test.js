@@ -2063,7 +2063,7 @@ test('editContextText links mentions from the situation field', () => {
 });
 
 // --- relationship graph (Phase 3B) ----------------------------------------
-import { buildGraph, computeLayout, nodeColor } from '../src/domain/graph.js';
+import { buildGraph, computeLayout, labelsAbove } from '../src/domain/graph.js';
 
 test('buildGraph produces nodes and deduplicated undirected edges', () => {
   let camp = defaultCampaign();
@@ -2118,11 +2118,17 @@ test('computeLayout spreads a busy graph out with no two nodes stacked exactly o
   assert.ok(minDist > 1, `expected no near-exact overlaps, got minimum pairwise distance ${minDist}`);
 });
 
-test('empty graph yields empty layout; nodeColor covers all types', () => {
+test('labelsAbove lifts a name that would sit on a neighbor, or run off the foot', () => {
+  const nodes = [{ id: 'a', name: 'The bridge held' }, { id: 'b', name: 'Trouble at the docks' }, { id: 'c', name: 'Far away' }, { id: 'd', name: 'Low' }];
+  const pos = new Map([['a', { x: 200, y: 70 }], ['b', { x: 320, y: 72 }], ['c', { x: 300, y: 300 }], ['d', { x: 100, y: 515 }]]);
+  assert.deepEqual([...labelsAbove(nodes, pos)], ['b', 'd']);
+  assert.equal(labelsAbove([], new Map()).size, 0);
+});
+
+test('empty graph yields empty layout', () => {
   const g = buildGraph(defaultCampaign());
   assert.equal(g.nodes.length, 0);
   assert.equal(computeLayout(g).size, 0);
-  for (const t of ['npc', 'location', 'faction', 'asset', 'lore']) assert.match(nodeColor(t), /^#/);
 });
 
 // --- statblocks (Phase 3C, multi-group array since the Phase 5 revision) ---

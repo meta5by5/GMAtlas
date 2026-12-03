@@ -42,6 +42,9 @@
   --ok:             #78b89a;
   --info:           #79a9d4;
   --focus:          #82cbe1;
+  /* The Graph: one color per kind of entity. */
+  --node-npc: #7dd3fc; --node-location: #4ade80; --node-faction: #fbbf24; --node-asset: #a78bfa; --node-lore: #f472b6; --node-item: #94a3b8; --node-conflict: #f87171; --node-lifeform: #2dd4bf; --node-faction-conflict: #fb923c;
+  --on-house:       #ffffff;  /* a letter on a faction's house color */
   --overlay:        rgba(5, 7, 10, 0.6);  /* dims the page behind a dialog */
 
   /* Tier surfaces: the panel, a card in it, and a drawer. Solid, so text

@@ -3,6 +3,7 @@
 // interactions are handled by the shell's delegated event handlers.
 
 import { uiIcon, iconText } from '../uiIcon.js';
+import { recordLabel, recordStatus, recordThumb } from '../recordLabel.js';
 import { helpTip } from '../helpTip.js';
 import {
   SCENE_TABLES, buildGroupedOracleTree, filterOracleTree, tablesWithOverrides, excludeFactionOracleTables,
@@ -22,7 +23,7 @@ import { stanceLabel } from '../../domain/factionProfile.js';
 import { FACTION_MODES, FACTION_PRESSURES, RESOLUTION_STYLES, FACTION_TURN_TRIGGERS, APPROVAL_POLICIES } from '../../data/factionActions.js';
 import { IMPACT_LEVELS } from '../../data/factionEventKinds.js';
 import { CONFLICT_STAGES, CONFLICT_STATUSES, CONFLICT_STAKES, CONFLICT_RESOLUTION_PATHS, CONFLICT_SIDE_ROLES, CONFLICT_PRESSURES, CONFLICT_PRESSURE_MAX } from '../../data/conflictLadder.js';
-import { wikiPanel, wikiPage, wikiReadButton } from './wiki.js';
+import { plainSnippet, wikiPanel, wikiPage, wikiReadButton } from './wiki.js';
 import { lightState, lightRemaining, isLit, formatLight } from '../../domain/torchTimer.js';
 import {
   listEntities, filterEntities, getEntity, ENTITY_TYPES, TYPE_LABEL, entityTypeLabel, listTagVocabulary, listEntityTagVocabulary,
@@ -32,7 +33,7 @@ import {
 import { factionTurfColors, hexTurf } from '../../domain/territory.js';
 import { sortStatblockGroups, getStatblockTemplates, isNumberTextfield } from '../../domain/statblocks.js';
 import { listTemplates } from '../../domain/statblockTemplates.js';
-import { buildGraph, computeLayout, nodeColor } from '../../domain/graph.js';
+import { buildGraph, computeLayout, labelsAbove } from '../../domain/graph.js';
 import { imageSrc, hasLocalBlob } from '../imageSrc.js';
 import { BUILD } from '../../core/buildInfo.js';
 import { getDocument, listDocuments, listDocumentMentions, allDocumentTags, filterDocuments, listCampaignReferenceDocuments, missingDocuments } from '../../domain/documents.js';
@@ -231,15 +232,20 @@ export function entities(doc, ui) {
     <div class="entity-list">
       ${items.length ? items.map((e) => {
         const isArmed = armed && armed.id === e.id;
+        const line = plainSnippet(plainText(e.overview), 90);
         return `
         <button class="entity-list-row ${active && active.id === e.id ? 'sel' : ''}${isArmed ? ' link-armed' : ''}" data-entity-list-row="${esc(e.id)}"${isArmed ? ` draggable="true" data-drag-entity="${esc(e.id)}"` : ''} data-drop-entity="${esc(e.id)}" data-open-entity="${esc(e.id)}" title="${isArmed ? 'Drag onto another entity to link, or onto the Journal or a field to mention · double-click to cancel' : 'Click to open · double-click or long-press to link'}">
           ${isArmed ? '<span class="entity-drag-handle" aria-hidden="true">⠿</span>' : ''}
-          <span class="entity-type-tag">${entityTypeLabel(e.type, doc.settings.genrePack) || 'Entity'}</span>
-          <span class="entity-list-name">${esc(e.name) || '<em>Unnamed</em>'}</span>
-          ${e.relationships && e.relationships.length ? `<span class="dim">${uiIcon('link')}${e.relationships.length}</span>` : ''}
+          ${recordThumb(doc, e)}
+          <span class="entity-list-text">
+            <span class="entity-list-head"><span class="entity-list-name">${esc(e.name) || '<em>Unnamed</em>'}</span> <span class="class-label entity-type-tag">${esc(recordLabel(doc, e))}</span></span>
+            ${line ? `<span class="entity-list-line">${esc(line)}</span>` : ''}
+            ${recordStatus(e)}
+          </span>
+          ${e.relationships && e.relationships.length ? `<span class="entity-list-links" title="${e.relationships.length} link${e.relationships.length === 1 ? '' : 's'}">${uiIcon('link')}${e.relationships.length}</span>` : ''}
         </button>`;
       }).join('')
-        : (allItems.length ? '<p class="ws-placeholder">No entities match that search/filter.</p>' : '<p class="ws-placeholder">No entities yet. Add one above, or type @Name in a note or situation to create one automatically.</p>')}
+        : (allItems.length ? '<p class="empty-state">No entities match that search or filter.</p>' : '<p class="empty-state">No entities yet. Add one above, or type @Name in a note or situation to create one automatically.</p>')}
     </div>`;
 }
 
@@ -2861,7 +2867,7 @@ function oracle(doc, ui) {
   const editorOpen = ui.oracleEditorOpen || new Set();
   const tagEditorOpen = ui.oracleTagEditorOpen || new Set();
 
-  const rows = filtered.map((cat) => oracleGroupRow(doc, cat, forceOpen, expanded, editorOpen, tagEditorOpen, tables)).join('');
+  const rows = filtered.map((cat) => oracleGroupRow(doc, cat, forceOpen, expanded, editorOpen, tagEditorOpen, tables, ui.oracleResult)).join('');
   const tagBadge = (tagFilter && tagFilter.length)
     ? `<div class="oracle-tag-filter-badge">Filtered by: ${tagFilter.map((t) => esc(t)).join(', ')} <button class="icon-btn" data-oracle-tag-filter-clear title="Clear filter">${uiIcon('x')}</button></div>`
     : '';
@@ -2881,7 +2887,7 @@ function oracle(doc, ui) {
     ${tagBadge}
     ${routeBanner}
     <div class="oracle-tree">
-      ${rows || '<p class="ws-placeholder">No tables match that search.</p>'}
+      ${rows || '<p class="empty-state">No tables match that search.</p>'}
     </div>`;
 }
 
@@ -2935,7 +2941,19 @@ function oracleTagEditor(doc, node, key, tables) {
     </div>`;
 }
 
-function oracleGroupRow(doc, node, forceOpen, expanded, editorOpen, tagEditorOpen, tables) {
+// The last roll, under the row it came from: the result is the largest text
+// in the panel, the number rolled in mono beside it.
+function oracleResultHtml(res, key) {
+  if (!res || res.key !== key || !res.roll) return '';
+  const num = (r) => (Number.isInteger(r.index) ? `<span class="oracle-result-roll">${r.index + 1}<span class="dim">/${r.size}</span></span>` : '');
+  const { roll } = res;
+  const body = roll.lines
+    ? `<dl class="oracle-result-lines">${roll.lines.map((l) => `<dt>${esc(l.label)} ${num(l)}</dt><dd>${esc(l.result)}</dd>`).join('')}</dl>`
+    : `${num(roll)}<div class="oracle-result-value">${esc(roll.result)}</div>`;
+  return `<div class="oracle-result" role="status">${body}<button type="button" class="icon-btn oracle-result-clear" data-oracle-result-clear title="Clear this result" aria-label="Clear this result">${uiIcon('x')}</button></div>`;
+}
+
+function oracleGroupRow(doc, node, forceOpen, expanded, editorOpen, tagEditorOpen, tables, result) {
   const key = node.path ? node.path.join('>') : node.label;
   const open = forceOpen || expanded.has(key);
   if (node.kind === 'table') {
@@ -2951,24 +2969,25 @@ function oracleGroupRow(doc, node, forceOpen, expanded, editorOpen, tagEditorOpe
             <button class="icon-btn" data-roll="${esc(key)}" title="Roll" aria-label="Roll">${uiIcon('dices')}</button>
           </span>
         </div>
+        ${oracleResultHtml(result, key)}
         ${taggingOpen ? oracleTagEditor(doc, node, key, tables) : ''}
         ${editing ? oracleTableEditor(doc, node, key) : ''}
       </div>`;
   }
-  const childRows = node.children.map((c) => oracleGroupRow(doc, c, forceOpen, expanded, editorOpen, tagEditorOpen, tables)).join('');
+  const childRows = node.children.map((c) => oracleGroupRow(doc, c, forceOpen, expanded, editorOpen, tagEditorOpen, tables, result)).join('');
   const rollGroupBtn = node.kind === 'group'
-    ? `<button class="icon-btn" data-roll-group="${esc(key)}" title="Roll every table in this group" aria-label="Roll group">${uiIcon('dices')}${uiIcon('dices')}</button>` : '';
+    ? `<button class="icon-btn" data-roll-group="${esc(key)}" title="Roll every table in this group" aria-label="Roll group">${uiIcon('dices')}</button>` : '';
   // Source suffix is a display-only lookup keyed by the top-level SCENE_TABLES
   // key (node.path.length === 1) — never touches node.label/path themselves,
   // which rollGroup dispatch and filterOracleTree search still key off of.
   const source = node.kind === 'group' && node.path && node.path.length === 1 ? ORACLE_TABLE_SOURCES[node.path[0]] : null;
   return `
     <div class="oracle-group ${node.kind}">
-      <button class="oracle-group-head" data-oracle-toggle="${esc(key)}">
+      <div class="oracle-group-bar"><button class="oracle-group-head" data-oracle-toggle="${esc(key)}">
         <span class="oracle-toggle-caret">${open ? uiIcon('chevron-down') : uiIcon('chevron-right')}</span>
         <span class="oracle-group-label">${node.path ? esc(node.label) : iconText(esc(node.label))}${source ? ` <span class="dim">(${esc(source)})</span>` : ''}</span>
-      </button>
-      ${rollGroupBtn}
+      </button>${rollGroupBtn}</div>
+      ${oracleResultHtml(result, key)}
       ${open ? `<div class="oracle-group-children">${childRows}</div>` : ''}
     </div>`;
 }
@@ -5745,7 +5764,7 @@ function guide(doc, ui = {}) {
   return `
     ${helpBody('guide-intro', 'A table of contents for the campaign — <code>@Name</code> links an entity, <code>@[Doc Name]</code> references a document (<code>@[Doc Name#12]</code> or <code>@[Doc Name p.12]</code> jumps to a page). Click a mention to open it; arrow-key the cursor into it to edit its label. Saves automatically. To reorganize the tree, turn on Move documents beside Guide Documents, then drag a document onto another to put it above that one (hold for 2 seconds to put it inside).', ui)}
     <div class="guide-doc-head">${titleEl}${richToolbarToggleHTML(`guide:${active.id}`, toolbarCollapsed(doc, ui, `guide:${active.id}`))}</div>
-    <div class="rich-field">${richToolbarHTML(`guide:${active.id}`, toolbarCollapsed(doc, ui, `guide:${active.id}`), { includeToggle: false })}<div class="mention-editor guide-editor" contenteditable="true" data-guide-input data-guide-active="${esc(active.id)}" data-placeholder="Colony Builder — see @[5PFH Planetfall p.12] for the turn sheet.&#10;Meet @Captain Reyes in Docking Bay 3.">${buildMentionEditorHTML(doc, active.text)}</div></div>
+    <div class="rich-field">${richToolbarHTML(`guide:${active.id}`, toolbarCollapsed(doc, ui, `guide:${active.id}`), { includeToggle: false })}<div class="mention-editor guide-editor${plainText(active.text).length > 140 ? ' is-long' : ''}" contenteditable="true" data-guide-input data-guide-active="${esc(active.id)}" data-placeholder="Colony Builder — see @[5PFH Planetfall p.12] for the turn sheet.&#10;Meet @Captain Reyes in Docking Bay 3.">${buildMentionEditorHTML(doc, active.text)}</div></div>
     ${mechanicsIndexList(doc)}
     <div class="guide-tree-section">
       <div class="guide-tree-head">
@@ -5815,7 +5834,16 @@ function graphLensBar(doc, lens) {
   return `<div class="graph-lens" role="group" aria-label="Graph lens">${b('all', 'Everything')}${b('factions', `${uiIcon('flag')} Factions`)}</div>`;
 }
 
+/** A node's name, below it or above (graph.js's labelsAbove). Near an
+ *  edge it reads inward, so it is never cut off. */
+function graphLabel(p, r, text, up) {
+  const side = p.x < 110 ? ' at-start' : p.x > 490 ? ' at-end' : '';
+  const x = side === ' at-start' ? p.x - r : side ? p.x + r : p.x;
+  return `<text x="${x.toFixed(1)}" y="${(up ? p.y - r : p.y + r).toFixed(1)}" dy="${up ? '-0.35em' : '1.1em'}" class="graph-node-label${side}">${esc(text)}</text>`;
+}
+
 function factionLensSvgParts(doc, g, pos) {
+  const above = labelsAbove(g.nodes, pos);
   const edges = g.edges.map((e) => {
     const a = pos.get(e.a); const b = pos.get(e.b);
     if (!a || !b) return '';
@@ -5829,11 +5857,11 @@ function factionLensSvgParts(doc, g, pos) {
     const p = pos.get(n.id); if (!p) return '';
     const fallen = n.lifeStatus && n.lifeStatus !== 'active';
     const shape = n.role === 'faction'
-      ? `<rect x="${(p.x - 11).toFixed(1)}" y="${(p.y - 11).toFixed(1)}" width="22" height="22" fill="${nodeColor(n.type)}"/>`
-      : `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="8" fill="${nodeColor(n.type)}"/>`;
+      ? `<rect x="${(p.x - 11).toFixed(1)}" y="${(p.y - 11).toFixed(1)}" width="22" height="22" class="node-${esc(n.type)}"/>`
+      : `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="8" class="node-${esc(n.type)}"/>`;
     return `<g class="graph-node${fallen ? ' graph-node-dim' : ''}" data-graph-node="${esc(n.id)}" tabindex="0">
       <title>${esc(n.name)} · ${esc(n.role === 'faction' ? 'Faction' : n.role === 'face' ? 'a face' : 'turf')}${fallen ? ` · ${esc(n.lifeStatus)}` : ''}</title>
-      ${shape}<text x="${p.x.toFixed(1)}" y="${(p.y + 22).toFixed(1)}" class="graph-node-label">${fallen ? '✝ ' : ''}${esc(clip(n.name, 18))}</text></g>`;
+      ${shape}${graphLabel(p, 11, `${fallen ? '✝ ' : ''}${clip(n.name, 24)}`, above.has(n.id))}</g>`;
   }).join('');
   return { edges, nodes };
 }
@@ -5857,7 +5885,7 @@ function graph(doc, ui = {}) {
   const gRaw = lens === 'factions' ? factionLensGraph(doc) : buildGraph(doc);
   const g = lens === 'factions' ? gRaw : { nodes: gRaw.nodes.filter((n) => n.degree > 0), edges: gRaw.edges };
   if (!g.nodes.length) {
-    return `${graphLensBar(doc, lens)}<p class="ws-placeholder">No entities with a relationship yet. Link two entities (drag one onto another, or use "Find entity to link" in the Entity Editor) and they'll appear here as a graph.</p>`;
+    return `${graphLensBar(doc, lens)}<p class="empty-state">No entities with a relationship yet. Link two entities (drag one onto another, or use "Find entity to link" in the Entity Editor) and they'll appear here as a graph.</p>`;
   }
   if (lens === 'factions') {
     const W = 600, H = 520;
@@ -5873,10 +5901,10 @@ function graph(doc, ui = {}) {
         <button class="icon-btn" data-graph-zoom="out" title="Zoom out">${uiIcon('minus')}</button>
         <button class="icon-btn" data-graph-zoom="reset" title="Reset zoom/pan">${uiIcon('rotate-ccw')}</button>
       </div>
-      <svg class="graph-svg" viewBox="${viewBox}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Factions graph: factions, their faces and their turf">
+      <div class="graph-frame"><svg class="graph-svg" viewBox="${viewBox}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Factions graph: factions, their faces and their turf">
         <g class="graph-edges">${parts.edges}</g>
         <g class="graph-nodes">${parts.nodes}</g>
-      </svg>
+      </svg></div>
       ${factionHealthHtml(doc)}`;
   }
   const W = 600, H = 520;
@@ -5900,19 +5928,23 @@ function graph(doc, ui = {}) {
   // layout stable while still making a searched-for entity easy to spot in
   // a cluster.
   const filter = (ui.graphFilter || '').trim().toLowerCase();
+  const above = labelsAbove(g.nodes, pos);
   const nodes = g.nodes.map((n) => {
     const p = pos.get(n.id); if (!p) return '';
-    const r = 9 + Math.min(10, n.degree * 2);
+    const r = 7 + Math.min(6, n.degree);
     const matches = filter ? n.name.toLowerCase().includes(filter) : null;
     const stateClass = matches === null ? '' : matches ? ' graph-node-match' : ' graph-node-dim';
     return `<g class="graph-node ${active === n.id ? 'sel' : ''}${stateClass}" data-graph-node="${esc(n.id)}" tabindex="0">
       <title>${esc(n.name)} · ${entityTypeLabel(n.type, doc.settings.genrePack)} · ${n.degree} link${n.degree === 1 ? '' : 's'}</title>
-      <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${nodeColor(n.type)}"/>
-      <text x="${p.x.toFixed(1)}" y="${(p.y + r + 12).toFixed(1)}" class="graph-node-label">${esc(clip(n.name, 18))}</text>
+      ${n.type === 'faction'
+        ? `<rect x="${(p.x - r).toFixed(1)}" y="${(p.y - r).toFixed(1)}" width="${2 * r}" height="${2 * r}" class="node-faction"/>`
+        : `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" class="node-${esc(n.type)}"/>`}
+      ${graphLabel(p, r, clip(n.name, 24), above.has(n.id))}
     </g>`;
   }).join('');
 
-  const legend = ENTITY_TYPES.map((t) => `<span class="graph-legend-item"><span class="dot" style="background:${nodeColor(t)}"></span>${entityTypeLabel(t, doc.settings.genrePack)}</span>`).join('');
+  const present = new Set(g.nodes.map((n) => n.type));
+  const legend = ENTITY_TYPES.filter((t) => present.has(t)).map((t) => `<span class="graph-legend-item"><span class="dot node-${t}"></span>${entityTypeLabel(t, doc.settings.genrePack)}</span>`).join('');
 
   return `
     ${graphLensBar(doc, lens)}
@@ -5926,10 +5958,10 @@ function graph(doc, ui = {}) {
       ${helpToggle('graph-toolbar-tip')}
     </div>
     ${helpBody('graph-toolbar-tip', 'Scroll to zoom, drag to pan — useful once a campaign has a lot of links. Type a name above to highlight it in a busy cluster.', ui)}
-    <svg class="graph-svg" viewBox="${viewBox}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Relationship graph — scroll to zoom, drag to pan">
+    <div class="graph-frame"><svg class="graph-svg" viewBox="${viewBox}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Relationship graph — scroll to zoom, drag to pan">
       <g class="graph-edges">${edges}</g>
       <g class="graph-nodes">${nodes}</g>
-    </svg>`;
+    </svg></div>`;
 }
 
 function clip(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }

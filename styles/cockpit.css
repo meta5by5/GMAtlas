@@ -514,7 +514,7 @@ h1, h2, h3, .dashboard-section-title, .drawer-title-name, .mc-header .campaign-t
   width: auto; font-size: var(--fs-xs); padding: 0.1rem 0.35rem; border-radius: var(--radius-sm);
   background: var(--bg-inset); color: var(--text-dim); border: 1px solid var(--border);
 }
-.mc-drawer .entity-list { max-height: none; margin-top: var(--sp-2); }
+.mc-drawer .entity-list { max-height: none; margin-top: var(--sp-2); border: 0; padding: 0; }
 
 /* --- Edge tabs → tertiary drawers ----------------------------------- */
 .mc-edge {
@@ -577,19 +577,19 @@ h1, h2, h3, .dashboard-section-title, .drawer-title-name, .mc-header .campaign-t
 /* An entity's title row: its kind (NPC, PC, Location, ...) then its name,
    which is the name field itself — an input that reads as the title until
    focused (✎ at the row's right edge focuses it). */
-.mc-drawer h2.drawer-title-entity { display: flex; align-items: baseline; gap: var(--sp-2); flex: 1; min-width: 0; }
-.drawer-title-kind { flex: none; color: var(--text-dim); font-size: var(--fs-sm); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.mc-drawer h2.drawer-title-entity { display: flex; flex-direction: column; align-items: flex-start; flex: 1; min-width: 0; }
+.drawer-title-kind { display: flex; flex-wrap: wrap; gap: 0 var(--sp-2); margin-top: 2px; }
 .drawer-title-name { flex: 1; min-width: 0; font: inherit; font-weight: 600; color: inherit; background: transparent; border: 1px solid transparent; border-radius: var(--radius-xs); padding: 2px 4px; }
-.drawer-title-name.is-readonly { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drawer-title-name.is-readonly { padding-left: 0; overflow-wrap: anywhere; line-height: 1.2; }
 input.drawer-title-name { border-color: var(--border); background: var(--bg-inset); }
 /* Editing the name (direct request, 2026-11-27): the field is 80% of the
    panel's width so the whole name shows. The title takes the whole row
-   (the kind beside the field, or above it on a narrow panel), and the
+   (the kind above the field), and the
    row's 💾/✕ controls wrap to the right of the next line. */
 .mc-drawer .drawer-head:has(input.drawer-title-name) { flex-wrap: wrap; row-gap: var(--sp-1); }
 .mc-drawer .drawer-head:has(input.drawer-title-name) h2.drawer-title-entity { flex: 1 0 100%; flex-wrap: wrap; }
 .mc-drawer .drawer-head:has(input.drawer-title-name) .drawer-head-actions { margin-left: auto; }
-.mc-drawer h2.drawer-title-entity input.drawer-title-name { flex: 0 0 80%; width: 80%; }
+.mc-drawer h2.drawer-title-entity input.drawer-title-name { width: 80%; }
 .drawer-head-extra { display: flex; align-items: center; gap: 2px; }
 [data-close-drawer][hidden] { display: none; }
 .drawer-head-extra .icon-btn.active { color: var(--accent); }
@@ -2115,7 +2115,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
 
 /* Entity Inspector (Phase 3A) */
 .entity-list { display: flex; flex-direction: column; gap: 2px; max-height: 32vh; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--sp-2); }
-.entity-list-row { display: flex; align-items: center; gap: var(--sp-2); text-align: left; background: none; border: none; color: var(--text); padding: 0.35rem 0.4rem; border-radius: var(--radius-sm); }
+.entity-list-row { display: flex; align-items: center; gap: var(--sp-3); text-align: left; background: none; border: none; color: var(--text); padding: 0.35rem 0.4rem; border-radius: var(--radius-sm); }
 .entity-list-row:hover { background: var(--bg-hover); }
 .entity-list-row.sel { background: var(--bg-active); outline: 1px solid var(--accent); }
 /* Linking is deliberate (design/adr/entity-link-gesture.md): a row opens
@@ -2132,7 +2132,13 @@ button.doc-badge:hover { background: var(--accent-soft); }
   font-size: var(--fs-lg); line-height: 1; padding: 0.15rem 0.3rem; margin-left: -0.15rem;
 }
 .entity-type-tag { font-size: var(--fs-xs); letter-spacing: 0.08em; text-transform: uppercase; padding: 0.05rem 0.4rem; }
-.entity-list-name { flex: 1; font-size: var(--fs-md); }
+/* A row: picture, name, one line, status. */
+.entity-list-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.entity-list-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); }
+.entity-list-name { font-size: var(--fs-md); font-weight: 600; }
+.entity-list-row .entity-type-tag { border: 0; padding: 0; }
+.entity-list-line { font-size: var(--fs-sm); color: var(--text-dim); }
+.entity-list-links { flex: none; color: var(--text-dim); font-size: var(--fs-sm); }
 .entity-inspector { border-top: 1px solid var(--border); padding-top: var(--sp-3); }
 /* Entity Editor's own name/type header — direct follow-up request: "the
    tab bar still scrolls while the entity name field is sticky. It should
@@ -2374,20 +2380,41 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .graph-legend-item { display: inline-flex; align-items: center; gap: 4px; }
 .graph-legend-item .dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; display: inline-block; }
 .graph-toolbar { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+/* The drawing shrinks to fit its panel, so its text grows to make up for it:
+   about 12px on screen at any width. */
+.graph-frame { container-type: inline-size; --graph-text: 21px; }
+.graph-svg { font-size: var(--graph-text); }
+@container (min-width: 330px) { .graph-svg { --graph-text: 18px; } }
+@container (min-width: 480px) { .graph-svg { --graph-text: 15px; } }
+@container (min-width: 620px) { .graph-svg { --graph-text: 12px; } }
+.node-npc { --node: var(--node-npc); }
+.node-location { --node: var(--node-location); }
+.node-faction { --node: var(--node-faction); }
+.node-asset { --node: var(--node-asset); }
+.node-lore { --node: var(--node-lore); }
+.node-item { --node: var(--node-item); }
+.node-conflict { --node: var(--node-conflict); }
+.node-lifeform { --node: var(--node-lifeform); }
+.node-faction-conflict { --node: var(--node-faction-conflict); }
+.graph-node :is(circle, rect) { fill: var(--node); }
+.graph-legend-item .dot { background: var(--node); }
+.graph-legend-item .dot.node-faction { border-radius: 0; }
 .graph-svg { width: 100%; height: auto; background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: grab; }
 .graph-svg:active { cursor: grabbing; }
-.graph-edge { stroke: var(--border-control); stroke-width: 1.2; }
-.graph-edge-label { fill: var(--text-dim); font-size: var(--fs-xs); text-anchor: middle; pointer-events: none; }
+.graph-edge { stroke: var(--border-control); stroke-width: 1; }
+.graph-edge-label { fill: var(--text-muted); font-size: 0.8em; font-style: italic; text-anchor: middle; pointer-events: none; }
 .graph-node { cursor: pointer; }
-.graph-node circle { stroke: var(--bg-raised); stroke-width: 2; transition: stroke var(--t-fast); }
-.graph-node:hover circle { stroke: var(--text); }
-.graph-node.sel circle { stroke: var(--accent); stroke-width: 3; }
-.graph-node-label { fill: var(--text); font-size: var(--fs-xs); text-anchor: middle; pointer-events: none; }
+.graph-node :is(circle, rect) { stroke: var(--bg-raised); stroke-width: 2; transition: stroke var(--t-fast); }
+.graph-node:hover :is(circle, rect) { stroke: var(--text); }
+.graph-node.sel :is(circle, rect) { stroke: var(--accent); stroke-width: 3; }
+.graph-node-label { fill: var(--text); font-weight: 600; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: var(--bg-inset); stroke-width: 0.3em; stroke-linejoin: round; }
+.graph-node-label.at-start { text-anchor: start; }
+.graph-node-label.at-end { text-anchor: end; }
 /* Graph filter ("USER CHANGES" QoL batch) — dims non-matches and outlines
    matches rather than removing nodes, since the force-directed layout
    (buildGraph/computeLayout) depends on the WHOLE node set to stay stable. */
 .graph-node.graph-node-dim { opacity: 0.25; }
-.graph-node.graph-node-match circle { stroke: var(--accent); stroke-width: 3; }
+.graph-node.graph-node-match :is(circle, rect) { stroke: var(--accent); stroke-width: 3; }
 .graph-node.graph-node-match .graph-node-label { fill: var(--accent); font-weight: 600; }
 
 /* Statblocks (Phase 3C) */
@@ -3230,12 +3257,20 @@ button.doc-badge:hover { background: var(--accent-soft); }
 }
 .oracle-group-head:hover { background: var(--bg-hover); }
 .oracle-toggle-caret { color: var(--text-dim); width: 1em; display: inline-block; }
-.oracle-group.category > .oracle-group-head { font-weight: 600; color: var(--accent); }
+.oracle-group.category > .oracle-group-bar > .oracle-group-head { font-weight: 600; color: var(--accent); }
 .oracle-group.category { margin-top: var(--sp-2); }
 .oracle-group.group { margin-left: var(--sp-3); }
-.oracle-group.group > .oracle-group-head { font-size: var(--fs-md); }
-.oracle-group[data-roll-group] { position: relative; }
-.oracle-group > [data-roll-group] { margin-left: calc(var(--sp-3) + 1.4em); margin-top: -0.3rem; }
+.oracle-group.group > .oracle-group-bar > .oracle-group-head { font-size: var(--fs-md); }
+/* A console readout: the result first, its roll in mono. */
+.oracle-group-bar { display: flex; align-items: center; padding-right: 0.4rem; }
+.oracle-group-bar > .oracle-group-head { flex: 1; min-width: 0; }
+.oracle-result { position: relative; margin: var(--sp-1) 0 var(--sp-3); padding: var(--sp-3) 2.5rem var(--sp-3) var(--sp-3); background: var(--bg-inset); border: 1px solid var(--border-strong); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+.oracle-result-value { font-size: var(--fs-2xl); font-weight: 600; line-height: 1.25; }
+.oracle-result-roll { font-family: var(--font-mono); font-size: var(--fs-md); color: var(--accent); }
+.oracle-result-lines { margin: 0; }
+.oracle-result-lines dt { font-size: var(--fs-sm); color: var(--text-dim); }
+.oracle-result-lines dd { margin: 0 0 var(--sp-2); font-size: var(--fs-xl); font-weight: 600; line-height: 1.25; }
+.oracle-result-clear { position: absolute; top: var(--sp-1); right: var(--sp-1); }
 .oracle-group-children { margin-left: var(--sp-3); }
 
 /* Party — one full-width card per member (was a wrapping row of ~13rem-cap
@@ -3690,11 +3725,16 @@ input[type="number"] { -moz-appearance: textfield; }
    right-aligned of the field label"): the title input and the rich-text
    toolbar's collapse toggle now share this row, toggle right-aligned. */
 .guide-doc-head { margin-top: var(--sp-3); display: flex; align-items: center; gap: var(--sp-2); }
-.guide-title-input { flex: 1 1 auto; min-width: 0; box-sizing: border-box; font-size: var(--fs-lg); font-weight: 600; padding: 0.35rem 0.5rem; background: var(--bg-inset); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.guide-title-input { flex: 1 1 auto; min-width: 0; box-sizing: border-box; font-family: var(--font-title); font-size: var(--fs-2xl); font-weight: 600; padding: 0.35rem 0; background: none; color: var(--text); border-color: transparent; }
 /* resize:vertical/overflow-y:auto now come from the base .mention-editor
    rule (every rich field gained a resize handle, direct follow-up
    request) — this just keeps Guide's own taller starting height. */
-.guide-editor { min-height: 16rem; font-family: var(--font); font-size: var(--fs-read); line-height: var(--lh-read); }
+/* A page to read: no box, wide margins. The edge shows while writing. */
+.rich-field > .guide-editor { min-height: 16rem; max-height: 70vh; max-width: 70ch; margin: 0 auto; padding: var(--sp-3) var(--sp-4); background: none; border-color: transparent; font-family: var(--font); font-size: var(--fs-read); line-height: var(--lh-read); }
+.rich-field > .guide-editor:hover { border-color: var(--border); }
+.rich-field > .guide-editor:focus { border-color: var(--focus); }
+.guide-doc-head, .guide-title-input { max-width: 70ch; }
+.guide-doc-head { margin-inline: auto; padding-inline: var(--sp-4); border-bottom: 1px solid var(--border); }
 .guide-tree-section { margin-top: var(--sp-4); border-top: 1px solid var(--border); padding-top: var(--sp-3); }
 .guide-tree-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-2); }
 .guide-tree-head h4 { margin: 0; font-size: var(--fs-md); color: var(--accent); }
@@ -3880,7 +3920,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .wiki-page-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2, 8px); flex-wrap: wrap; margin-bottom: var(--sp-2, 8px); }
 .wiki-page-actions { display: inline-flex; gap: var(--sp-1, 4px); margin-left: auto; }
 .wiki-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: var(--fs-sm); color: var(--text-dim); }
-.wiki-title h2 { margin: 0; font-size: var(--fs-2xl); line-height: 1.2; }
+.wiki-title h2 { margin: 0 0 2px; font-size: var(--fs-2xl); line-height: 1.2; }
 .wiki-sub { color: var(--text-dim); font-size: var(--fs-sm); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .wiki-aka { margin-top: 2px; font-style: italic; }
 .wiki-badge { font-size: var(--fs-xs); padding: 1px 6px; white-space: nowrap; }
@@ -3894,7 +3934,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .wiki-infobox dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; }
 .wiki-infobox dt { color: var(--text-dim); }
 .wiki-infobox dd { margin: 0; overflow-wrap: anywhere; }
-.wiki-main { min-width: 0; max-width: 60rem; font-size: var(--fs-read); line-height: var(--lh-read); }
+.wiki-main { min-width: 0; max-width: 70ch; font-size: var(--fs-read); line-height: var(--lh-read); }
 .wiki-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 var(--sp-2, 8px); }
 .wiki-gm-block { position: relative; border-left: 3px solid var(--warn); background: color-mix(in srgb, var(--warn) 8%, transparent); padding: 18px var(--sp-2, 8px) 6px; border-radius: var(--radius-xs); }
 .wiki-gm-tag { position: absolute; top: 2px; left: 8px; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .05em; color: var(--warn); }
@@ -3998,7 +4038,27 @@ input[type="number"] { -moz-appearance: textfield; }
 .fx-search { flex: 1 1 10rem; min-width: 0; }
 .fx-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: var(--sp-2); }
 .fx-card { padding: var(--sp-2) var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-1); }
-.fx-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); }
+.fx-card-head { display: flex; align-items: center; gap: var(--sp-2); }
+/* The crest: a faction's picture or initial on its house color. */
+.fx-crest { flex: none; align-self: center; width: 2rem; height: 2.25rem; padding: 2px; border-radius: var(--radius-xs); background: var(--house, var(--border-control)); color: var(--on-house); font-weight: 600; font-size: var(--fs-xl); }
+.fx-crest > span { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; overflow: hidden; }
+.fx-crest img { width: 100%; height: 100%; object-fit: cover; }
+.fx-crest.big { width: 3.5rem; height: 4rem; font-size: var(--fs-2xl); align-self: flex-start; }
+/* Standing: a step per level, filled out from zero. */
+.fx-bar { display: inline-flex; gap: 2px; flex: none; }
+.fx-bar > i { width: 0.8rem; height: 0.5rem; border: 1px solid var(--border-control); }
+.fx-bar > .zero { width: 3px; background: var(--text-dim); border-color: var(--text-dim); }
+.fx-bar > .neg { background: var(--danger); border-color: var(--danger); }
+.fx-bar > .pos { background: var(--ok); border-color: var(--ok); }
+.fx-standing { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) 0; }
+.fx-standing > .fx-chip { flex: 1 1 auto; min-width: 0; text-align: left; overflow-wrap: anywhere; }
+.fx-standing + .fx-standing { border-top: 1px solid var(--border); }
+.fx-identity { display: flex; gap: var(--sp-3); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--tier2-bg); }
+.fx-identity-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fx-identity h3 { margin: 0; font-size: var(--fs-xl); overflow-wrap: anywhere; }
+.fx-gauge { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); margin-top: 2px; }
+.fx-gauge-name { width: 3.2rem; font-family: var(--font-ref); font-size: var(--fs-sm); color: var(--text-dim); }
+.fx-card-standing { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px; margin-left: auto; }
 .fx-card-name { background: none; border: none; padding: 0; color: var(--accent-strong); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
 .fx-stance { white-space: nowrap; font-size: var(--fs-sm); padding: 0 var(--sp-1); border-radius: var(--radius); border: 1px solid var(--border); }
 .fx-stance-neg { color: var(--danger); border-color: var(--danger); }
@@ -4068,13 +4128,14 @@ input[type="number"] { -moz-appearance: textfield; }
    graph (design/FACTION-ROADMAP.md F2, U2, U3, U7). */
 .fx-hist-head { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; margin-bottom: var(--sp-2); }
 .fx-events { display: flex; flex-direction: column; gap: var(--sp-2); margin-bottom: var(--sp-3); }
-.fx-event { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--sp-2) var(--sp-3); }
+/* Events: a list down a thin rail. */
+.fx-event { border-left: 2px solid var(--border-strong); padding: var(--sp-1) 0 var(--sp-2) var(--sp-3); }
 .fx-event-head { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: baseline; }
 .fx-event-head .btn { margin-left: auto; }
 .fx-event-undone, .fx-undone { opacity: 0.6; }
 .fx-event-undone b, .fx-undone .timeline-label { text-decoration: line-through; }
 .fx-event-conflicted { border-color: var(--warn); }
-.fx-turn { font-family: var(--font-ref, inherit); font-size: var(--fs-xs); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 var(--sp-1); }
+.fx-turn { font-family: var(--font-mono); font-size: var(--fs-xs); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0 var(--sp-1); }
 .fx-chain { list-style: none; margin: var(--sp-1) 0 0; padding-left: var(--sp-3); }
 .fx-conflict { margin-top: var(--sp-2); border-left: 3px solid var(--warn); padding-left: var(--sp-2); }
 .fx-quick, .fx-quick-confirm { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; }
@@ -4109,7 +4170,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .fx-due.due { font-weight: 600; }
 .fx-run { display: flex; flex-direction: column; gap: var(--sp-2); }
 .fx-run-top { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: baseline; }
-.fx-run-action { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--sp-2) var(--sp-3); }
+.fx-run-action { padding: var(--sp-2) var(--sp-3); }
 .fx-run-action.off { opacity: 0.55; }
 .fx-run-head { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: baseline; }
 .fx-run-keep input { margin: 0; }
@@ -4123,8 +4184,8 @@ input[type="number"] { -moz-appearance: textfield; }
 .navigator-factions { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--sp-2) var(--sp-3); margin-top: var(--sp-3); }
 .fx-nav-watch { display: flex; flex-direction: column; gap: var(--sp-1); margin: var(--sp-1) 0; }
 .fx-nav-step { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; margin: var(--sp-2) 0; }
-.fx-filters { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; margin: var(--sp-2) 0; }
-.fx-filters select { max-width: 100%; }
+.fx-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: var(--sp-1); align-items: center; margin: var(--sp-2) 0; }
+.fx-filters select { width: 100%; }
 .fx-settings .fx-field { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
 
 /* Factions F4: the attention badge (U4), the Review Queue (U8) and its
@@ -4138,7 +4199,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .fx-rv-card { padding: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-2); }
 .fx-rv-card:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fx-rv-card.fx-rv-high { border-color: var(--warn); }
-.fx-rv-card.critical { border-color: var(--danger, var(--warn)); border-width: 2px; border-style: double; }
+.fx-rv-card.critical { border-color: var(--danger, var(--warn)); border-width: 2px; }
 .fx-rv-head { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: baseline; }
 .fx-rv-actions { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; margin-top: var(--sp-2); }
 .fx-rv-defer { max-width: 12em; }

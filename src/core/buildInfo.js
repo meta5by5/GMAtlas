@@ -12,9 +12,10 @@
 // display site now reads just `v${BUILD.version} — ${BUILD.label}`.
 
 export const BUILD = {
-  version: '0.146.0',
-  label: 'New looks for the daily panels (G6)',
+  version: '0.147.0',
+  label: 'New looks for the world panels (G7)',
   notes: [
+    "2026-12-03 Direct request (design/GRAPHIC-DESIGN-SPEC.md G7). New look for the world panels: Entities rows have a picture, one line and a status; a record names its kind above its title; factions have crests in their house color and standing bars; the Oracle shows its result large, under the table you rolled; the Guide and wiki read like a page; the Graph has larger names and a set of colors for each genre.",
     "2026-12-03 Direct request (design/GRAPHIC-DESIGN-SPEC.md G6). The Navigator answers three questions: what is happening, what needs you, what is next. Suggestions have a dashed edge and a light bulb until you accept them. The Composer has even WHO to HOW tabs, the Timeline shows what is active or done by shape, and the Journal reads like a page.",
     "2026-12-02 Direct request (design/GRAPHIC-DESIGN-SPEC.md G5). The header, right-hand strip, panel titles and tabs match and show which panel is open. Tabs no longer cover the panel title, the open tab stays in sight, and on phones no header button runs under the dice button.",
     "2026-12-02 Direct request (design/GRAPHIC-DESIGN-SPEC.md G4). One set of line icons (Lucide, stored in the app) replaces the emoji on buttons, tabs and the right-hand strip, so they match and take each genre's colors. Emoji stay in drop-down lists, on maps and in your own text.",

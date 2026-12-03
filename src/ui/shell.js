@@ -4,6 +4,7 @@
 // pure domain function via store.update().
 
 import { uiIcon, iconText } from './uiIcon.js';
+import { recordLabel, recordStatus } from './recordLabel.js';
 import { helpTip } from './helpTip.js';
 import { store } from '../core/store.js';
 import { account } from '../core/account.js';
@@ -1100,6 +1101,7 @@ let entityPicker = null;
 let navigatorStepMapLink = { colony: null, starship: null, warband: null };
 let oracleEditorOpen = new Set(); // ephemeral — which oracle tables' entry editors are expanded
 let oracleTagEditorOpen = new Set(); // ephemeral — which oracle tables' TAG editors are expanded (docs/adr/0016), hidden by default
+let oracleResult = null; // ephemeral — {key, roll} of the last roll made in the Oracle panel, shown under its row
 let oracleTagFilter = null; // ephemeral — array of tags a field's 🔮 link jumped here with, or null for the ordinary text-filtered view (mutually exclusive with oracleFilter)
 // Direct follow-up request: "If an oracle link is selected on the
 // Navigator panel and the oracle panel is activated, route the output of
@@ -3447,8 +3449,10 @@ function onClick(ev) {
       store.update((d) => {
         const r = rollOracle(d, path, { ...forced, genrePack: store.get().settings.genrePack, toJournal: !routeToNavigator });
         text = r.text;
+        oracleResult = { key: path.join('>'), roll: r.roll };
         return r.campaign;
       });
+      renderDrawerBody();
       if (routeToNavigator) {
         appendToSceneSummary(text);
         toast('Added to Scene Summary');
@@ -4890,12 +4894,14 @@ function onClick(ev) {
     return renderDrawerBody();
   }
   if (hit('[data-oracle-collapse-all]')) { expandedOracleGroups = new Set(); return renderDrawerBody(); }
+  if (hit('[data-oracle-result-clear]')) { oracleResult = null; return renderDrawerBody(); }
   const rollGroupBtn = hit('[data-roll-group]');
   if (rollGroupBtn) {
     const path = rollGroupBtn.dataset.rollGroup.split('>');
     const routeToNavigator = oracleRoutingActive();
     let text = '';
-    store.update((d) => { const r = rollOracle(d, path, { group: true, genrePack: store.get().settings.genrePack, toJournal: !routeToNavigator }); text = r.text; return r.campaign; });
+    store.update((d) => { const r = rollOracle(d, path, { group: true, genrePack: store.get().settings.genrePack, toJournal: !routeToNavigator }); text = r.text; oracleResult = { key: path.join('>'), roll: r.roll }; return r.campaign; });
+    renderDrawerBody();
     if (routeToNavigator) {
       appendToSceneSummary(text);
       render();
@@ -13915,23 +13921,23 @@ function entityKindLabel(doc, e) {
   return entityTypeLabel(e.type, doc.settings && doc.settings.genrePack);
 }
 
-// The entity drawer's title row: its kind, then its name — read-only until
+// The entity drawer's title row: its kind above its name — read-only until
 // ✎ (at the row's right edge) switches it to an input, with 💾 in the ✎'s
 // place to save and leave edit mode (Enter saves, Escape cancels). A name
 // being typed is left alone by a re-render.
 function titleRowForEntity(titleEl, doc, e) {
-  const kind = entityKindLabel(doc, e);
+  const kind = `${escapeHtml(recordLabel(doc, e))}${recordStatus(e)}`;
   const editing = entityNameEditing === e.id;
   const input = titleEl.querySelector('input.drawer-title-name');
   if (editing && input && input === document.activeElement && input.dataset.entityId === e.id) {
     const k = titleEl.querySelector('.drawer-title-kind');
-    if (k) k.textContent = kind;
+    if (k) k.innerHTML = kind;
     return;
   }
   const name = editing
     ? `<input class="inspector-name drawer-title-name" data-entity-field="name" data-entity-id="${escapeHtml(e.id)}" value="${escapeHtml(e.name || '')}" placeholder="Name" aria-label="Name" autocomplete="off">`
     : `<span class="drawer-title-name is-readonly" data-entity-id="${escapeHtml(e.id)}">${escapeHtml(e.name || 'Unnamed')}</span>`;
-  titleEl.innerHTML = `<span class="drawer-title-kind">${escapeHtml(kind)}</span>${name}`;
+  titleEl.innerHTML = `<span class="drawer-title-kind">${kind}</span>${name}`;
 }
 
 // The entity title row's controls, left of the panel's ✕: ✎ (or 💾 while
@@ -14001,7 +14007,7 @@ function headExtraForDrawer(id) {
 function buildDrawerUi() {
   return {
     encounterFormHtml, timelineKinds, timelineEntityId, timelineCollapsed, timelineEditing,
-    oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleRouteToNavigator: oracleRoutingActive(), navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView,
+    oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleResult, oracleRouteToNavigator: oracleRoutingActive(), navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView,
     fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen,
     entitySearch, entityTypeFilter, entityTagFilters, entityTagListOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),
     enhancementDraft, expandedEnhancements, basesOfInfluenceToggled, expandedConflictDepth, expandedSceneFields, collapsedToolbars, expandedPartyMembers, expandedPartyStatField, collapsedOverview, expandedRelationships, collapsedEntityTags, expandedContracts, tradeLocationTagFilter, mechanicsScanning, tocScanning, tocOfferOpen, tocLibrary: store.getAppConfig().tocLibrary || {}, canScanToc: canScanToc(), lensPickerOpen, lensDraw, whyLensPickerOpen, whyLensDraw, suggestedOracleEntries, dismissedStoryOptionIds, selectedStoryOptionIds, expandedDashboardSections, expandedSceneNpcs, expandedLocationDetails, expandedFactionsNearby, collapsedActorGroups, inspirationDrafts, refDocBlobKeys, refDocBlobKeysLoaded, expandedWhatConflicts,
