@@ -98,4 +98,50 @@ start G3
 
 #### Response
 
-All clean. Saving it and putting it on dev.
+G3 is done: buttons, text boxes, menus and dialogs now match everywhere in the app. It's live on dev (v0.151.0). Nothing is pushed.
+
+## What changed
+
+- **Buttons and fields:** each kind has one look, and it changes when you point at it, reach it with the keyboard, press it, or can't use it.
+- **Text boxes:** the plain gray and white ones are gone.
+- **Keyboard:** a clear ring shows where you are.
+- **Labels:** small labels have squarer corners. The ones you can click have a stronger outline.
+- **Tabs:** the open tab has an underline and a soft fill.
+- **Phones:** buttons and menu rows are 44px tall, so they're easier to tap. **Some pages scroll more as a result.**
+- **Motion:** if your device has animations turned off, GMAtlas now turns off its button and panel animations too. 3D dice still roll.
+
+## Fixed along the way
+
+- Messages could hide behind a dialog.
+- The keyboard couldn't reach Import buttons.
+- Long checkbox labels broke badly on phones.
+
+## Checks
+
+- **Tests:** all pass on main and server. New ones fail if a block loses one of its looks.
+- **Pictures:** 72 screens, with no text cut off and no unthemed boxes. In 56 character sheet pictures, one known Five Leagues phone menu is still cut short.
+- **Keyboard ring:** it showed on every control tested. The small ＋/− buttons are skipped on purpose.
+- **Click-through checks:** all 13 ran without errors. I ran them before the last small style fixes.
+- **Not checked:** a real phone, and how dialogs look on a phone.
+
+## Left for later
+
+- **Small on phones:** labels are 36px, and controls inside rows are smaller. Header buttons wait for G5.
+- **Tabs covering panel titles:** G5.
+- **"Nothing here yet" messages:** restyled panel by panel in G6 and G7.
+
+To see every block in every state, open [design/blocks.html](design/blocks.html).
+
+## Next: G4, icons
+
+G4 replaces the emoji on buttons with one matching icon set. It also gives icon buttons proper names for screen readers.
+
+Say **"start G4"** when you're ready.
+
+### 4. Prompt (20:11)
+
+start G4
+
+#### Response
+
+Everything passes. Saving it and moving it to the server branch, which has some buttons of its own to check.

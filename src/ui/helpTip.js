@@ -8,9 +8,11 @@
 // where it carried campaign values); tags are dropped, since a tooltip is
 // plain text. Anything a GM must click (a button, a link) stays on the page.
 
+import { uiIcon } from './uiIcon.js';
+
 /** `align: 'end'` opens the tooltip leftward, for an icon near a right edge. */
 export function helpTip(text, { align = '' } = {}) {
   const plain = String(text == null ? '' : text).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().replace(/"/g, '&quot;');
   if (!plain) return '';
-  return `<span class="help-tip${align === 'end' ? ' help-tip-end' : ''}" tabindex="0" role="note" aria-label="${plain}" data-tip="${plain}">ⓘ</span>`;
+  return `<span class="help-tip${align === 'end' ? ' help-tip-end' : ''}" tabindex="0" role="note" aria-label="${plain}" data-tip="${plain}">${uiIcon('info')}</span>`;
 }

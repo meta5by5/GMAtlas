@@ -28,6 +28,7 @@
 // this panel. Only ever one faction's full card at a time, matching that
 // function's own single-entity-card design.
 
+import { uiIcon } from '../uiIcon.js';
 import { helpTip } from '../helpTip.js';
 import { listEntities, getEntity, computeFactionMaxHp } from '../../domain/entities.js';
 import { factionProviderFor } from '../../data/factionRulesProviders.js';
@@ -137,7 +138,7 @@ function eventEntryRow(entry, doc) {
   const faction = getEntity(doc, entry.factionId);
   const readAloud = entry.readAloud
     ? `<div class="rich-field"><div class="mention-editor" contenteditable="true" data-faction-event-readaloud="${esc(entry.id)}" data-placeholder="Read-aloud text">${buildMentionEditorHTML(doc, entry.readAloud)}</div></div>`
-    : `<button class="btn ghost sm" data-faction-event-expand-readaloud="${esc(entry.id)}"><span class="icon-mono">🎭</span> Expand to Read-Aloud</button>`;
+    : `<button class="btn ghost sm" data-faction-event-expand-readaloud="${esc(entry.id)}"><span class="icon-mono">${uiIcon('drama')}</span> Expand to Read-Aloud</button>`;
   return `<div class="thread-row">
     <span class="thread-name">Turn ${entry.turnNumber} — ${factionNameLink(entry.factionId, entry.factionName, entry.id)} <span class="dim small">— ${esc(ACTION_LABEL[entry.action] || entry.action)}${entry.outcome ? ` (${esc(entry.outcome)})` : ''}${loc ? ` @ ${esc(loc.name)}` : ''}</span></span>
     <span class="dim small">${new Date(entry.createdAt).toLocaleString()}</span>
@@ -195,14 +196,14 @@ function factionActivitySummaryHtml(doc, f, activeLocationId) {
       <span class="thread-name">Pursuing: ${esc(goal.name)} <span class="dim small">${esc(goal.description || '')}</span></span>
       ${goalTrack ? `<span class="thread-clock" title="${goalTrack.filled}/${goalTrack.segments}">${goalPips}</span>` : ''}
     </div>` : '<p class="dim small">No current goal.</p>'}
-    ${busy ? `<p class="dim small">🚀 In transit until turn ${f.busyUntilTurn}.</p>` : ''}
-    ${f.seizeProgress ? `<p class="dim small">⚔ Seizing ${esc(seizeLoc ? seizeLoc.name : 'a world')} — ${f.seizeProgress.remainingHp} HP resistance remains.</p>` : ''}
+    ${busy ? `<p class="dim small">${uiIcon('rocket')} In transit until turn ${f.busyUntilTurn}.</p>` : ''}
+    ${f.seizeProgress ? `<p class="dim small">${uiIcon('swords')} Seizing ${esc(seizeLoc ? seizeLoc.name : 'a world')} — ${f.seizeProgress.remainingHp} HP resistance remains.</p>` : ''}
     ${stanceChips ? `<div class="faction-assets"><span class="field-label-static">Relations here</span>${stanceChips}</div>` : ''}
     <div class="faction-assets">
       <span class="field-label-static">Recent activity</span>
       ${recentHtml}
     </div>
-    <button type="button" class="btn ghost sm" data-open-entity="${esc(f.id)}">✎ Open in Entity Editor →</button>
+    <button type="button" class="btn ghost sm" data-open-entity="${esc(f.id)}">${uiIcon('pencil')} Open in Entity Editor →</button>
   </div>`;
 }
 
@@ -220,7 +221,7 @@ function renderFactionRoster(doc, factionEventsFactionFilterId, activeFactions, 
   const selected = factionEventsFactionFilterId ? allFactions.find((f) => f.id === factionEventsFactionFilterId) : null;
   if (selected) {
     return `<div class="faction-roster">
-      <div class="faction-roster-head"><h3>Faction Roster</h3><button class="btn ghost sm" data-faction-events-roster-clear>← All factions</button></div>
+      <div class="faction-roster-head"><h3>Faction Roster</h3><button class="btn ghost sm" data-faction-events-roster-clear>${uiIcon('arrow-left')} All factions</button></div>
       ${factionActivitySummaryHtml(doc, selected, activeLocationId)}
     </div>`;
   }
@@ -261,7 +262,7 @@ function renderMissionsSection(doc) {
         : '';
     return `<div class="thread-row">
       <span class="thread-name">${esc(m.title || 'New job available')} <span class="dim small">— danger ${m.danger}/10, payout ${m.payout}, ${m.deadlineDays} day${m.deadlineDays === 1 ? '' : 's'}${faction ? `, from ${esc(faction.name)}` : ''} <span class="chip sm">${esc(MISSION_STATUS_LABEL[m.status] || m.status)}</span></span></span>
-      <span class="thread-actions">${actions}<button class="icon-btn" data-mission-remove="${esc(m.id)}" title="Remove">✕</button></span>
+      <span class="thread-actions">${actions}<button class="icon-btn" data-mission-remove="${esc(m.id)}" title="Remove">${uiIcon('x')}</button></span>
     </div>
     ${m.complication ? `<p class="dim small">Complication: ${esc(m.complication)}</p>` : ''}`;
   }).join('');
@@ -303,7 +304,7 @@ function renderConflictsSection(doc) {
  *  view, collapsed by default (a campaign can accumulate many rounds) —
  *  no retcon or editing here, just history. */
 function renderRoundHistoryToggle(open) {
-  return `<button class="btn ghost sm" data-faction-round-history-toggle>${open ? '▾' : '▸'} Round History</button>`;
+  return `<button class="btn ghost sm" data-faction-round-history-toggle>${open ? uiIcon('chevron-down') : uiIcon('chevron-right')} Round History</button>`;
 }
 
 function renderRoundHistory(doc, open) {
@@ -342,8 +343,8 @@ function conflictEscalationSuggestionsHtml(suggestions) {
   const rows = suggestions.map((s) => `<div class="thread-row">
       <span class="thread-name">${esc(s.factionName || 'A faction')}'s move may affect <b>${esc(s.conflictName)}</b> <span class="dim small">${esc(s.narrative || '')}</span></span>
       <span class="thread-actions">
-        <button class="btn ghost sm" data-conflict-escalation-apply="${esc(s.conflictId)}::${esc(s.eventId)}">⚡ Escalate</button>
-        <button class="icon-btn" data-conflict-escalation-dismiss="${esc(s.conflictId)}::${esc(s.eventId)}" title="Dismiss">✕</button>
+        <button class="btn ghost sm" data-conflict-escalation-apply="${esc(s.conflictId)}::${esc(s.eventId)}">${uiIcon('zap')} Escalate</button>
+        <button class="icon-btn" data-conflict-escalation-dismiss="${esc(s.conflictId)}::${esc(s.eventId)}" title="Dismiss">${uiIcon('x')}</button>
       </span>
     </div>`).join('');
   return `<div class="faction-events-review">
@@ -386,8 +387,8 @@ export function renderFactionEvents(doc, { factionEventsDrafts, factionEventsFac
         <h3>Reviewing ${factionEventsDrafts.length} draft${factionEventsDrafts.length === 1 ? '' : 's'}</h3>
         ${factionEventsDrafts.map((d) => draftRow(d, doc)).join('') || '<p class="dim small">Nothing proposed.</p>'}
         <div class="action-bar">
-          <button class="btn primary sm" data-faction-events-commit ${factionEventsDrafts.length ? '' : 'disabled'}>✓ Commit${factionEventsDrafts.length > 1 ? ' All' : ''}</button>
-          <button class="btn ghost sm" data-faction-events-discard>✕ Discard</button>
+          <button class="btn primary sm" data-faction-events-commit ${factionEventsDrafts.length ? '' : 'disabled'}>${uiIcon('check')} Commit${factionEventsDrafts.length > 1 ? ' All' : ''}</button>
+          <button class="btn ghost sm" data-faction-events-discard>${uiIcon('x')} Discard</button>
         </div>
       </div>`
     : '';
@@ -397,14 +398,14 @@ export function renderFactionEvents(doc, { factionEventsDrafts, factionEventsFac
   const controlsNotice = !allFactions.length
     ? '<p class="dim small">No Faction entities yet — tag an entity as a Faction in Entities first.</p>'
     : !activeLocation
-      ? '<p class="dim small">⚠ Select a Location on the WHERE tab first — Faction Events scopes to whoever\'s active there.</p>'
+      ? `<p class="dim small">${uiIcon('triangle-alert')} Select a Location on the WHERE tab first — Faction Events scopes to whoever\'s active there.</p>`
       : !activeFactions.length
         ? `<p class="dim small">No factions active at ${esc(activeLocation.name)} yet.</p>`
         : '';
 
   const dockRow = docked
-    ? `<div class="faction-events-dock-row"><h3>⚔ Faction Events</h3><button type="button" class="icon-btn" data-faction-events-undock title="Pop back to the Factions panel" aria-label="Pop back to the Factions panel">⬆</button></div>`
-    : `<div class="faction-events-dock-row"><button type="button" class="icon-btn" data-faction-events-dock title="Move to the WHERE workspace" aria-label="Move to the WHERE workspace">⬇</button></div>`;
+    ? `<div class="faction-events-dock-row"><h3>${uiIcon('swords')} Faction Events</h3><button type="button" class="icon-btn" data-faction-events-undock title="Pop back to the Factions panel" aria-label="Pop back to the Factions panel">${uiIcon('arrow-up')}</button></div>`
+    : `<div class="faction-events-dock-row"><button type="button" class="icon-btn" data-faction-events-dock title="Move to the WHERE workspace" aria-label="Move to the WHERE workspace">${uiIcon('arrow-down')}</button></div>`;
 
   // F7: ▶ Faction Turn with Resolution style "Campaign ruleset (SWN)" now
   // runs the SWN contest, so Step and Full Round are retired for campaigns
@@ -415,8 +416,8 @@ export function renderFactionEvents(doc, { factionEventsDrafts, factionEventsFac
   if (!classicInUse) {
     return `
     ${dockRow}
-    ${helpTip(`Faction turns run from ▶ Faction Turn in the Factions panel. For SWN-style rolls, set Settings › Factions › Resolution style to Campaign ruleset (SWN).`)}
-    <button type="button" class="btn primary sm" data-fx-turn-start>▶ Faction Turn</button>
+    ${helpTip(`Faction turns run from Faction Turn in the Factions panel. For SWN-style rolls, set Settings › Factions › Resolution style to Campaign ruleset (SWN).`)}
+    <button type="button" class="btn primary sm" data-fx-turn-start>${uiIcon('play')} Faction Turn</button>
     <hr class="field-divider">
     ${renderFactionRoster(doc, factionEventsFactionFilterId, activeFactions, activeLocation ? activeLocation.id : null)}
     <hr class="field-divider">
@@ -432,8 +433,8 @@ export function renderFactionEvents(doc, { factionEventsDrafts, factionEventsFac
           <option value="">— pick a faction to step —</option>
           ${activeFactions.map((f) => `<option value="${esc(f.id)}" ${stepSelected && stepSelected.id === f.id ? 'selected' : ''}>${esc(f.name || 'Unnamed faction')}</option>`).join('')}
         </select>
-        <button class="btn ghost sm" data-faction-events-step-go>▶ Step</button>
-        <button class="btn ghost sm" data-faction-events-full-round>▶▶ Full Round</button>
+        <button class="btn ghost sm" data-faction-events-step-go>${uiIcon('play')} Step</button>
+        <button class="btn ghost sm" data-faction-events-full-round>${uiIcon('play')}${uiIcon('play')} Full Round</button>
       </div>
       ${stepSelected ? `<p class="dim small">Selected: <strong>${esc(stepSelected.name || 'Unnamed faction')}</strong></p>` : ''}
       ${controlsNotice}
