@@ -7,6 +7,7 @@
 // render function.
 
 import { uiIcon } from '../uiIcon.js';
+import { ideaMark } from '../ideaMark.js';
 import { helpTip } from '../helpTip.js';
 import { contextSummary } from '../../domain/context.js';
 import { listThreads, THREAD_STATUSES, THREAD_STATUS_LABELS, THREAD_PRIORITIES } from '../../domain/threads.js';
@@ -982,7 +983,7 @@ function composerWizardOracleRow(stepKey, m, ui) {
   const menu = fields.length > 1 ? `<select class="composer-wizard-target" data-composer-wizard-target="${esc(key)}" aria-label="Where to put it">${fields.map(([t, l]) => `<option value="${esc(t)}" ${t === chosen ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>` : '';
   return `<div class="composer-wizard-oracle">
     <button type="button" class="chip sm" data-composer-wizard-roll="${esc(key)}" data-wizard-tag="${esc(m.tag)}" title="Roll ${esc(m.path.join(' → '))}">${uiIcon('dices')} ${esc(label)}</button>
-    ${result ? `<span class="composer-wizard-result">${esc(result.text)}</span>
+    ${result ? `<span class="composer-wizard-result idea">${ideaMark()} ${esc(result.text)}</span>
       <span class="composer-wizard-result-actions">
         ${menu}
         <button type="button" class="btn sm" data-composer-wizard-use="${esc(key)}" title="${useTitle}">${useLabel}</button>
@@ -1043,16 +1044,33 @@ export function composerBodyHtml(doc, ui) {
   </div>`;
 }
 
+// The Navigator answers three questions, in order (GRAPHIC-DESIGN-SPEC 5.4):
+// what is happening, what needs you, what's next.
 export function navigatorBodyHtml(doc, ui) {
+  const group = (id, title, html) => `<section class="nav-group" aria-labelledby="nav-group-${id}"><h3 class="nav-group-title" id="nav-group-${id}">${title}</h3>${html}</section>`;
   return `
-    ${navigatorStoryCard(doc, ui)}
+    ${group('now', 'What is happening', `${navigatorStoryCard(doc, ui)}
     ${narrativeComposerBlock(doc, ui)}
-    ${navigatorWorkflowBlock(doc, ui)}
+    ${dashboardTrackersBlock(doc)}`)}
+    ${group('needs', 'What needs you', navigatorNeedsBlock(doc))}
+    ${group('next', "What's next", `${navigatorWorkflowBlock(doc, ui)}
     ${navigatorFactionsCard(doc, ui)}
-    ${dashboardTrackersBlock(doc)}
     ${generatorsSection(ui, doc)}
-    ${contractsSection(doc, ui, { collapsible: true })}
+    ${contractsSection(doc, ui, { collapsible: true })}`)}
   `;
+}
+
+// Decisions waiting on the GM: the factions' Review Queue and a Faction Turn
+// that is due.
+function navigatorNeedsBlock(doc) {
+  const hasFactions = !!listEntities(doc, ['faction']).length;
+  const att = hasFactions ? factionAttention(doc) : { items: [], count: 0 };
+  const due = hasFactions ? factionTurnDue(doc) : {};
+  if (!att.items.length && !due.due) return '<p class="nav-calm dim small">Nothing is waiting for you.</p>';
+  return `<div class="nav-needs">
+    ${att.items.length ? `<div class="fx-nav-watch"><div class="dim small">Needs you ${attentionBadge(att)}</div>${att.items.map((i) => `<div class="fx-row small">${impactChip(i.impact)} ${esc(i.title)}</div>`).join('')}<button type="button" class="btn ghost sm" data-fx-open-review>Review (${att.count})</button></div>` : ''}
+    ${due.due ? `<div class="fx-due small due">◆ Faction Turn due · ${esc(due.reason)}</div>` : ''}
+  </div>`;
 }
 
 // Direct follow-up request: "Incorporate the campaign workflow
@@ -1354,14 +1372,13 @@ function navigatorFactionsCard(doc, ui) {
   const watch = run
     ? run.actions.filter((a) => a.impact === 'high' || a.impact === 'critical').slice(0, 3)
       .map((a) => `<div class="fx-row small">${impactChip(a.impact)} ${esc(a.title)}</div>`)
-    : likelyNext(doc, 3).map((a) => `<div class="fx-row small">${impactChip(a.impact)} <button type="button" class="entity-chip" data-entity-peek="${esc(a.factionId)}">${esc((getEntity(doc, a.factionId) || {}).name || 'A faction')}</button> ${esc(a.label)}<div class="dim small">because: ${esc(a.reasons.slice(0, 2).join(' · ') || 'it has a plan')}</div></div>`);
+    : likelyNext(doc, 3).map((a) => `<div class="fx-row small idea">${ideaMark()} ${impactChip(a.impact)} <button type="button" class="entity-chip" data-entity-peek="${esc(a.factionId)}">${esc((getEntity(doc, a.factionId) || {}).name || 'A faction')}</button> ${esc(a.label)}<div class="dim small">because: ${esc(a.reasons.slice(0, 2).join(' · ') || 'it has a plan')}</div></div>`);
   const helpKey = 'nav:factions';
   const att = factionAttention(doc);
   return `<div class="navigator-factions">
     <div class="threads-head"><h3>Factions</h3>${attentionBadge(att)}${helpToggle(helpKey)}</div>
     ${wsHelpBody(helpKey, 'What the factions are likely to do next, and the Faction Turn. Pressing Faction Turn only proposes; nothing changes until you commit the preview in the Factions panel. High-impact and critical moves then wait in Review for your decision.', ui)}
-    ${att.items.length ? `<div class="fx-nav-watch"><div class="dim small">Needs you</div>${att.items.map((i) => `<div class="fx-row small">${impactChip(i.impact)} ${esc(i.title)}</div>`).join('')}<button type="button" class="btn ghost sm" data-fx-open-review>Review (${att.count})</button></div>` : ''}
-    ${due.reason ? `<div class="fx-due small${due.due ? ' due' : ''}">${due.due ? '◆ Faction Turn due' : '○'} · ${esc(due.reason)}</div>` : ''}
+    ${due.reason && !due.due ? `<div class="fx-due small">○ · ${esc(due.reason)}</div>` : ''}
     ${watch.length ? `<div class="fx-nav-watch"><div class="dim small">${run ? 'Waiting in the preview' : 'Likely next'}</div>${watch.join('')}</div>` : ''}
     <div class="action-bar">${factionTurnButton(doc).replace('data-fx-tab="turn"', 'data-fx-open-turn')}</div>
   </div>`;

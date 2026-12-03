@@ -3555,6 +3555,13 @@ input[type="number"] { -moz-appearance: textfield; }
 .workflow-encounters, .workflow-upcoming { margin-top: var(--sp-2); }
 .workflow-upcoming ol { margin: 2px 0 0; padding-left: 1.2rem; }
 /* The Navigator's Story card (design/adr/story-structure.md). */
+/* The Navigator's three questions. */
+.nav-group + .nav-group { margin-top: var(--sp-6); }
+.nav-group-title { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-2); font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); }
+.nav-group-title::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
+.nav-group > :is(.threads, .navigator-workflow, .navigator-factions):first-of-type { margin-top: 0; }
+.nav-needs { border: 1px solid var(--warn); border-left-width: 3px; border-radius: var(--radius); padding: var(--sp-2) var(--sp-3); background: var(--tier2-bg); }
+.nav-calm { margin: 0; }
 .story-card { padding: var(--sp-3); }
 .story-card .threads-head { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 .story-card .threads-head select { max-width: 100%; font-size: var(--fs-sm); }
