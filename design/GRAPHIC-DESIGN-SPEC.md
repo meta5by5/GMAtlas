@@ -1,7 +1,7 @@
 # GMAtlas Graphic Design Spec and Roadmap
 
-**Status:** G0 (2026-12-01), G1 to G4 (2026-12-02) and the star chart art
-are built. G5 to G9 are proposed.
+**Status:** G0 (2026-12-01), G1 to G5 (2026-12-02) and the star chart art
+are built. G6 to G9 are proposed.
 **Source:** `requirements/css-initial-concept.md` (the "concept"). It covers
 sci-fi only. The fantasy half is new, built on the same rules.
 **Scope:** how GMAtlas looks. It changes no features, saved data, navigation
@@ -388,6 +388,14 @@ one work session, M is two or three, L is four or more.
 **G5 Frame**
 - Header, right strip, panel titles, drawer tabs, phone tabs.
 - Done when: no sideways scrolling at 360, 850 and 1440px.
+- **Built.** The panel on show is marked in the header, the right strip and
+  the tabs with a fill and a line, never color alone. Panel titles carry the
+  sci-fi tick or the fantasy double ink line. Tabs no longer cover the title,
+  and the open tab is always in sight. On phones, header buttons, tabs and
+  the dice button are 44px tall; header buttons are 34 to 44px wide, because
+  five of them, the menu and the campaign name share 300px. The class label
+  (5.3) belongs to records, so it comes with G7. `scripts/design-shots.mjs`
+  now checks the header, the tabs and the title at each width.
 
 **G6 and G7 Panels**
 - Follow sections 5.4 and 6.4. One panel per change, so each is easy to check.

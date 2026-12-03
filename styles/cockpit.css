@@ -74,6 +74,11 @@ h1, h2, h3, .dashboard-section-title, .drawer-title-name, .mc-header .campaign-t
   background: var(--bg-side);
   border-bottom: 1px solid var(--tier1-border);
 }
+/* The header carries on over the right strip, behind the dice button. */
+.cockpit::before {
+  content: ""; position: fixed; top: 0; right: 0; width: var(--edge-w); height: var(--header-h);
+  background: var(--bg-side); border-bottom: 1px solid var(--tier1-border);
+}
 /* Direct follow-up request: "Move the campaign picker to the right of the
    app title separated by a '|'" — the campaign switcher now lives INSIDE
    .brand (not off in .header-actions on its own), right after the "|",
@@ -84,11 +89,11 @@ h1, h2, h3, .dashboard-section-title, .drawer-title-name, .mc-header .campaign-t
    picker working there too, not just the bare name). .brand's own
    flex-wrap lets the picker drop to its own line on a genuinely narrow
    phone rather than clipping or overflowing. */
-.mc-header .brand { display: flex; align-items: baseline; gap: var(--sp-2); flex-wrap: nowrap; flex: 0 1 auto; min-width: 0; }
+.mc-header .brand { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: nowrap; flex: 0 1 auto; min-width: 0; }
 /* One-row top nav (shell.js's fitHeaderToOneRow): nothing wraps; when the
    full "GMAtlas | Campaign" doesn't fit beside the buttons, the title and
    separator drop out, then the campaign name truncates with an ellipsis. */
-.mc-header { gap: var(--sp-3); flex-wrap: nowrap; }
+.mc-header { gap: var(--sp-3); flex-wrap: nowrap; min-width: 0; }  /* 0: a long name must not widen the page */
 .mc-header .header-actions { flex: 0 0 auto; flex-wrap: nowrap; }
 .mc-header h1, .mc-header .brand-sep { flex: 0 0 auto; white-space: nowrap; }
 .mc-header-measuring .brand { flex-shrink: 0; }
@@ -221,7 +226,10 @@ h1, h2, h3, .dashboard-section-title, .drawer-title-name, .mc-header .campaign-t
    worse bug that hid the buttons entirely) is gone; .header-actions wraps
    instead of overflowing if that ever runs out of room on a narrow phone. */
 .header-drawer-tabs { display: flex; gap: var(--sp-2); }
-.header-drawer-tabs .btn-label { font-weight: bold; }
+.mc-header .btn-label { font-weight: bold; }
+/* The panel on show: filled and underlined, as its tab is. */
+.mc-header .btn[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.mc-header-tight .header-actions .btn-label { display: none; }
 
 /* About overlay — same centered-modal shape as .mc-search-overlay, simpler
    content (no search head/results). */
@@ -323,7 +331,7 @@ h1, h2, h3, .dashboard-section-title, .drawer-title-name, .mc-header .campaign-t
   flex-direction: column;
   min-height: 0;
 }
-.workspace-card h2 { margin: 0 var(--sp-6) 10px 0; font-size: var(--fs-xl); flex: 0 0 auto; }
+.workspace-card h2 { margin: 0 var(--sp-6) 5px 0; font-size: var(--fs-xl); flex: 0 0 auto; }
 .workspace-card .lead { color: var(--text-dim); margin: 0 var(--sp-6) var(--sp-4) 0; flex: 0 0 auto; }
 /* Direct bug report: "Hexcrawl fails to load... when you make it a
    selected position on the Storyboard" — reproduces on Chrome too (ruled
@@ -438,7 +446,7 @@ h1, h2, h3, .dashboard-section-title, .drawer-title-name, .mc-header .campaign-t
    renderActiveDrawerHtml) untouched by this rule. */
 .mc-copilot {
   grid-area: copilot;
-  padding: var(--sp-4);
+  padding: 5px var(--sp-4) var(--sp-4);
   /* Direct follow-up request: 3px of visible gap below the breadcrumb (the
      "line above") — a MARGIN, not padding, since .mc-copilot IS the
      rounded box itself (unlike Composer/Navigator, where .mc-workspace is
@@ -453,7 +461,7 @@ h1, h2, h3, .dashboard-section-title, .drawer-title-name, .mc-header .campaign-t
   
   overflow: auto;
 }
-.mc-copilot h2 { margin: 0 var(--sp-6) 10px 0; font-size: var(--fs-xl); }
+.mc-copilot h2 { margin: 0 var(--sp-6) 5px 0; font-size: var(--fs-xl); }
 .copilot-card {
   
   
@@ -532,12 +540,14 @@ h1, h2, h3, .dashboard-section-title, .drawer-title-name, .mc-header .campaign-t
   z-index: calc(var(--z-drawer) + 1);
 }
 .mc-edge button {
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px;
   padding: var(--sp-2) 0; background: none; border: none;
   color: var(--text-dim); font-size: var(--fs-xs);
   position: relative; transition: color var(--t-fast);
 }
-.mc-edge button:hover, .mc-edge button[aria-expanded="true"] { color: var(--accent); }
+.mc-edge button:hover { background: var(--bg-hover); color: var(--accent); }
+.mc-edge button:active { background: var(--bg-active); }
+.mc-edge button[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); box-shadow: inset 2px 0 0 var(--accent); }
 .mc-edge button > span:not(.glyph) { font-weight: 500; letter-spacing: -0.02em; }
 .mc-edge .glyph { font-size: var(--fs-xl); }
 
@@ -547,7 +557,8 @@ h1, h2, h3, .dashboard-section-title, .drawer-title-name, .mc-header .campaign-t
   background: var(--tier3-bg);
   border-left: 1px solid var(--border-strong);
   box-shadow: var(--shadow);
-  padding: var(--sp-4);
+  --drawer-pad: var(--sp-4);
+  padding: var(--drawer-pad);
   overflow: auto;
   transform: translateX(100%);
   transition: transform var(--t-open) ease;
@@ -580,6 +591,7 @@ input.drawer-title-name { border-color: var(--border); background: var(--bg-inse
 .mc-drawer .drawer-head:has(input.drawer-title-name) .drawer-head-actions { margin-left: auto; }
 .mc-drawer h2.drawer-title-entity input.drawer-title-name { flex: 0 0 80%; width: 80%; }
 .drawer-head-extra { display: flex; align-items: center; gap: 2px; }
+[data-close-drawer][hidden] { display: none; }
 .drawer-head-extra .icon-btn.active { color: var(--accent); }
 .inspector-head { justify-content: flex-end; }
 .mc-drawer h2.drawer-title-toggle:hover { color: var(--accent); }
@@ -590,28 +602,29 @@ input.drawer-title-name { border-color: var(--border); background: var(--bg-inse
    anchor icon (docs/adr/0032 removed the second, side-by-side panel a tab
    used to be pinned into) — a tab only ever switches or closes now. */
 .drawer-tabs {
-  display: flex; align-items: stretch; margin: calc(var(--sp-4) * -1) calc(var(--sp-4) * -1) var(--sp-3);
+  display: flex; align-items: stretch; margin: calc(var(--drawer-pad) * -1) calc(var(--drawer-pad) * -1) var(--sp-3);
   background: var(--tier1-bg); border-bottom: 1px solid var(--tier1-border);
   /* Direct follow-up request: "do not scroll the tab menu to keep it
      visible when the content is scrolling" — .mc-drawer itself is the
      scrolling element (overflow:auto on the whole aside, not just the
      body), so a plain sticky top:0 on this child keeps it pinned to the
      top of that scroll regardless of how far the content below scrolls. */
-  position: sticky; top: 0; z-index: var(--z-sticky);
+  /* Sticky counts from inside the panel's padding, so 0 left the strip on top
+     of the title. */
+  position: sticky; top: calc(var(--drawer-pad) * -1); z-index: var(--z-sticky);
 }
 .drawer-tabs[hidden] { display: none; }
 /* Two rows of tabs (direct request, 2026-11-08): the strip wraps instead of
-   scrolling sideways, up to two rows tall; past that it scrolls vertically.
-   A tab row is the tab's own padding plus one line of its 0.78rem text. */
+   scrolling sideways, up to two rows tall; past that it scrolls vertically. */
+
 .drawer-tabs-scroll {
-  --drawer-tab-row: calc(0.78rem * 1.4 + 2 * var(--sp-2));
   display: flex; flex-wrap: wrap; gap: 2px; flex: 1 1 auto; min-width: 0; padding: 0 var(--sp-2);
-  max-height: calc(2 * var(--drawer-tab-row) + 2px); overflow-x: hidden; overflow-y: auto;
+  max-height: calc(2 * var(--tab-h) + 2px); overflow-x: hidden; overflow-y: auto;
 }
 .drawer-tab {
   display: flex; align-items: center; gap: var(--sp-1); flex: 0 0 auto; max-width: 12rem;
-  padding: var(--sp-2) var(--sp-2); border-right: 1px solid var(--tier1-border);
-  font-size: var(--fs-sm); 
+  height: var(--tab-h); padding: 0 var(--sp-2); border-right: 1px solid var(--tier1-border);
+  font-size: var(--fs-sm);
 }
 /* The Advisor's pseudo-tab flagged with a decision waiting (design/UX-
    ROADMAP.md Step 3) — a warm highlight plus the ★ shell.js already adds to
@@ -749,7 +762,7 @@ input.drawer-title-name { border-color: var(--border); background: var(--bg-inse
    cascade-wins technique .field-row-2col's own 1023px override already
    established just above, not !important overrides. */
 @media (max-width: 480px) {
-  .mc-drawer { padding: var(--sp-3); }
+  .mc-drawer { --drawer-pad: var(--sp-3); }
   /* Direct request: the header's Party/Colony/World/Journal tab group
      (.header-drawer-tabs, HEADER_ORDER in shell.js) was too compressed at
      phone width once it always showed icon+label (a prior narrow-viewport
@@ -758,16 +771,15 @@ input.drawer-title-name { border-color: var(--border); background: var(--bg-inse
      since the actual complaint is specifically about phone crowding, not
      tablet/desktop where the row has room). Icon-only; the button's own
      title attribute still names it for a long-press/hover. */
-  .header-drawer-tabs .btn-label { display: none; }
   /* The header stays one row (shell.js's fitHeaderToOneRow drops the
      "GMAtlas |" title when needed, then the campaign name truncates); the
      campaign picker stays fully usable. Search, header tabs and ⚙ go
      icon-only here, each keeping its title="" tooltip. */
-  .mc-header [data-search-toggle] .btn-label { display: none; }
+  .mc-header .btn-label, .brand-caret { display: none; }
   /* Tighter top nav so everything fits one row on a phone. */
   .mc-header { padding: 0 var(--sp-2); gap: var(--sp-2); }
   .mc-header .header-actions, .mc-header .header-drawer-tabs { gap: var(--sp-1); }
-  .mc-header .btn.sm { padding: 0.3rem 0.4rem; }
+  .mc-header .header-actions .btn.sm { padding: 0; justify-content: center; width: clamp(2.125rem, 9.5vw, 2.75rem); }
   .mc-header [data-settings-menu-toggle] b { display: none; }
   .field-row2, .colony-fields, .rel-add, .party-tracker-row, .colony-crew-row,
   .thread-row, .trade-contract-row {
@@ -2809,8 +2821,8 @@ button.doc-badge:hover { background: var(--accent-soft); }
 }
 .doc-viewer-tab {
   display: flex; align-items: center; gap: var(--sp-2); flex: 0 0 auto; max-width: 16rem;
-  padding: var(--sp-2) var(--sp-3); border-right: 1px solid var(--tier1-border);
-  font-size: var(--fs-md); 
+  height: var(--tab-h); padding: 0 var(--sp-3); border-right: 1px solid var(--tier1-border);
+  font-size: var(--fs-md);
 }
 .doc-viewer-tab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .doc-viewer-tab-close { border-radius: var(--radius-xs); padding: 0 3px; }
@@ -2915,7 +2927,8 @@ button.doc-badge:hover { background: var(--accent-soft); }
    scrolls internally (rather than running off-screen) if every panel is
    open at once on a short phone viewport. */
 .floating-tools-stack {
-  position: fixed; top: var(--sp-3); right: var(--sp-3); z-index: calc(var(--z-drawer) + 5);
+  /* The dice button sits in the middle of the corner. */
+  position: fixed; top: calc((var(--header-h) - var(--dice-size)) / 2); right: calc((var(--edge-w) - var(--dice-size)) / 2); z-index: calc(var(--z-drawer) + 5);
   display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-2);
   /* Direct bug report: "make sure the dice results box is fully in view
      on mobile devices where the bottom can be overlapped with the URL
@@ -3041,10 +3054,10 @@ button.doc-badge:hover { background: var(--accent-soft); }
    own `position: fixed` anchor. */
 .dice-roller-toggle {
   flex: 0 0 auto;
-  width: 2rem; height: 2rem; border-radius: 50%; padding: 0; /* same badge size as .mc-edge's own glyphs (1.1rem) plus their usual padding, direct follow-up request */
+  width: var(--dice-size); height: var(--dice-size); border-radius: 50%; padding: 0; /* same badge size as .mc-edge's own glyphs (1.1rem) plus their usual padding, direct follow-up request */
   background: #fff; border: 1px solid var(--border-strong); /* white — the d20-thm.png icon's own background, not the app's dark tier2-bg, so it doesn't show a mismatched edge */
   display: flex; align-items: center; justify-content: center; overflow: hidden;
-  box-shadow: var(--shadow); cursor: pointer;
+  cursor: pointer;
 }
 .dice-roller-toggle:hover { border-color: var(--accent); }
 /* Combat Initiative Tracker's own drop target (direct follow-up request —

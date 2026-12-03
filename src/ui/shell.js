@@ -1512,16 +1512,19 @@ let refDocBlobKeysLoaded = false;
 // name at full width and nothing allowed to shrink (.mc-header-measuring);
 // if that overflows, the "GMAtlas |" title is dropped (.mc-header-compact)
 // and the campaign name then truncates with an ellipsis to whatever room
-// is left. Runs every render, so a resize/rotation (which re-renders)
+// is left. When even that leaves the name too little room, the buttons drop
+// to icons (.mc-header-tight). Runs every render, so a resize/rotation (which re-renders)
 // re-fits it too.
 function fitHeaderToOneRow(root) {
   const header = root.querySelector('.mc-header');
   if (!header) return;
-  header.classList.remove('mc-header-compact');
+  header.classList.remove('mc-header-compact', 'mc-header-tight');
   header.classList.add('mc-header-measuring');
   const overflows = header.scrollWidth > header.clientWidth + 1;
   header.classList.remove('mc-header-measuring');
   header.classList.toggle('mc-header-compact', overflows);
+  const actions = header.querySelector('.header-actions');
+  header.classList.toggle('mc-header-tight', overflows && header.clientWidth - actions.offsetWidth < 190);
 }
 
 // Pulls one sourcebook PDF from the web server into this browser's doc-blob
@@ -12275,7 +12278,7 @@ function render() {
       const d = drawerMeta('faction-events');
       // U4: the one attention badge, with the pending-decision count.
       const att = doc ? factionAttention(doc) : null;
-      return `<button data-toggle-faction-events aria-expanded="${openDrawers.includes('faction-events')}" title="${factionEventsDockedInWhere ? 'Factions — the event log is docked in the WHERE tab' : `Factions — overview, directory, web, plans and history${att && att.reason ? ` · ${escapeHtml(att.reason)}` : ''}`}"><span class="glyph">${iconText(d.glyph)}</span><b>${d.label}</b>${attentionBadge(att, { compact: true })}${factionEventsDockedInWhere ? ' <span class="dim small">(in WHERE)</span>' : ''}</button>`;
+      return `<button data-toggle-faction-events aria-expanded="${activeDrawer === 'faction-events'}" title="${factionEventsDockedInWhere ? 'Factions — the event log is docked in the WHERE tab' : `Factions — overview, directory, web, plans and history${att && att.reason ? ` · ${escapeHtml(att.reason)}` : ''}`}"><span class="glyph">${iconText(d.glyph)}</span><b>${d.label}</b>${attentionBadge(att, { compact: true })}${factionEventsDockedInWhere ? ' <span class="dim small">(in WHERE)</span>' : ''}</button>`;
     }
     const d = drawerMeta(id);
     if (!d) return '';
@@ -12400,6 +12403,9 @@ function render() {
   titleEl.classList.toggle('drawer-title-entity', !!titleEntity);
   if (titleEntity) titleRowForEntity(titleEl, doc, titleEntity);
   else titleEl.textContent = titleForDrawer(doc, activeDrawer, profile);
+  // A pinned tab can't be closed, so it shows no close button.
+  const closeBtn = drawer.querySelector('[data-close-drawer]');
+  if (closeBtn) closeBtn.hidden = !openDrawers.includes(activeDrawer);
   // Direct follow-up request: "make the Campaign and Party headers of
   // those respective panels toggle the section headers to open or close
   // on their respective panels" — revives the title-as-toggle affordance
@@ -12473,15 +12479,22 @@ function render() {
       // that control lives on the Storyboard card itself instead
       // (renderStoryboardGrid's own data-storyboard-unanchor).
       const anchorBtn = (pinned || compact) ? '' : `<span class="drawer-tab-anchor" data-drawer-tab-anchor="${id}" title="Anchor over the Storyboard (Encounter/Navigator)" aria-label="Anchor panel to the Storyboard">${uiIcon('expand')}</span>`;
-      return `<button class="drawer-tab ${id === activeDrawer ? 'active' : ''} ${pending ? 'pending' : ''}" data-drawer-tab="${id}" title="${m ? m.label : id}${pending ? ' — a decision is waiting' : ''}">
+      return `<button class="drawer-tab ${id === activeDrawer ? 'active' : ''} ${pending ? 'pending' : ''}" data-drawer-tab="${id}"${id === activeDrawer ? ' aria-current="true"' : ''} title="${m ? m.label : id}${pending ? ' — a decision is waiting' : ''}">
         <span class="glyph">${m ? iconText(m.glyph) : ''}</span><span class="drawer-tab-label">${m ? m.label : id}${pending ? ` ${uiIcon('star')}` : ''}</span>
         ${anchorBtn}
         ${close}
       </button>`;
     }).join('')}</div>
     ${compact ? '' : `<button class="drawer-tabs-collapse" data-drawer-collapse title="Hide the drawer (keeps its tabs open — click the floating icon to bring it back)" aria-label="Hide drawer">${uiIcon('chevron-down')}</button>`}
-    <button class="drawer-tabs-close-all" data-close-all-drawers title="Close all open tabs" aria-label="Close all open tabs">${uiIcon('x')}</button>`
+    ${openDrawers.length ? `<button class="drawer-tabs-close-all" data-close-all-drawers title="Close all open tabs" aria-label="Close all open tabs">${uiIcon('x')}</button>` : ''}`
   );
+  // Past two rows the strip scrolls: keep the open tab in sight.
+  const openTabEl = drawerTabsEl.querySelector('.drawer-tab.active');
+  if (openTabEl) {
+    const strip = openTabEl.parentElement;
+    const over = openTabEl.getBoundingClientRect().bottom - strip.getBoundingClientRect().bottom;
+    if (over > 0) strip.scrollTop += over;
+  }
   // No collapse-to-peek-behind at compact widths (above) — there's nothing
   // behind the drawer to peek at once .mc-workspace is hidden there (Steps
   // 4/5), so the restore icon has nothing to restore either.

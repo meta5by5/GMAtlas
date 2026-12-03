@@ -96,7 +96,11 @@
   --font-ref:   "Alegreya Sans", "Segoe UI", system-ui, sans-serif;
   --font-guide: var(--font);
   --icon-cap: round; --icon-join: round;
+  --title-tick: none;
 }
+/* A double ink line under panel titles. */
+:root[data-genre="fantasy"] :is(.workspace-card > h2, .mc-copilot > h2, .mc-drawer > .drawer-head) { border-bottom: 3px double var(--border-strong); margin-right: var(--sp-2); padding-bottom: 2px; }
+:root[data-genre="fantasy"] .mc-drawer > .drawer-head { margin-right: 0; }
 /* Digits come from Alegreya Sans, as tall as capitals: Alegreya's 1 looks like I. */
 :root[data-genre="fantasy"] body { font-variant-numeric: lining-nums; }
 

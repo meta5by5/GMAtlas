@@ -12,9 +12,10 @@
 // display site now reads just `v${BUILD.version} — ${BUILD.label}`.
 
 export const BUILD = {
-  version: '0.144.0',
-  label: 'One icon set replaces emoji buttons (G4)',
+  version: '0.145.0',
+  label: 'A tidier frame: header, strip, titles and tabs (G5)',
   notes: [
+    "2026-12-02 Direct request (design/GRAPHIC-DESIGN-SPEC.md G5). The header, right-hand strip, panel titles and tabs match and show which panel is open. Tabs no longer cover the panel title, the open tab stays in sight, and on phones no header button runs under the dice button.",
     "2026-12-02 Direct request (design/GRAPHIC-DESIGN-SPEC.md G4). One set of line icons (Lucide, stored in the app) replaces the emoji on buttons, tabs and the right-hand strip, so they match and take each genre's colors. Emoji stay in drop-down lists, on maps and in your own text.",
     "2026-12-02 Direct request (design/GRAPHIC-DESIGN-SPEC.md G3). One look for buttons, fields, chips, tabs, menus and dialogs, in styles/components.css, with five states each. Every control shows a keyboard focus ring. Fixed: plain gray or white text boxes; messages hidden behind dialogs; Import buttons the keyboard could not reach.",
     "2026-12-02 Direct request (design/GRAPHIC-DESIGN-SPEC.md G2). New fonts, stored in the app: Inter and JetBrains Mono for sci-fi; Cinzel, Alegreya and Alegreya Sans for fantasy (replacing Metamorphous and Lancelot). Seven text sizes replace 56; fields are 16px on a phone. Fixed: spaced-out letters in an Overview, and the add-relationship menus that were too narrow to read.",

@@ -64,7 +64,7 @@ non-trivial change; this file only covers day-to-day mechanics.
   (waiting on ACCOUNTS-SYNC S5).
 - **`design/GRAPHIC-DESIGN-SPEC.md`** — the look for the
   sci-fi and fantasy genres: color roles, type, building blocks, icons, art,
-  and phases G0–G9 (G0–G4 built).
+  and phases G0–G9 (G0–G5 built).
 - **`PROGRESS.md`** — the phase-by-phase status ledger. Check it when a
   phase number is ambiguous.
 - New architectural decisions (a new engine, a schema shape change, a
