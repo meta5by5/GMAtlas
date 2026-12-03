@@ -144,4 +144,47 @@ start G4
 
 #### Response
 
-Everything passes. Saving it and moving it to the server branch, which has some buttons of its own to check.
+G4 is done: one matching set of line icons replaces the emoji on buttons. It's live on dev (v0.152.0). Nothing is pushed.
+
+## What changed
+
+- **Icons:** about 115 drawings from Lucide, a free icon set, are stored in the app, so they work offline.
+- **Where:** buttons, tabs, the header, the right-hand strip, Oracle headings and the ⓘ help marks.
+- **Color:** icons match the text beside them in both genres.
+- **Style:** line ends are square in sci-fi and round in fantasy.
+- **Graph:** it has its own icon now. Before, it shared one with Link.
+- **Instructions:** tips that said "press 💾" now use words, such as "the Save button".
+
+## What still uses emoji or symbols
+
+- **Drop-down lists:** they can't show drawings.
+- **Maps and map menus:** these wait for G8.
+- **Text you type:** your emoji stay.
+- **Small status shapes:** faction standing still uses ones like ○.
+- **Public site:** its menu button keeps its own look.
+
+## Checks
+
+- **Tests:** all pass on main and server. New ones fail if an icon is missing, or if an emoji appears on a button.
+- **Emoji scan:** I scanned 12 screens, in both genres and 3 sizes. No emoji were left on buttons, apart from the exceptions above.
+- **Pictures:** nothing was cut off in 72 screens. In 56 character sheet pictures, the same Five Leagues phone menu is still cut short.
+- **Click-through checks:** all 13 ran. Five failed at first because they looked for the old symbols. I updated them, and they pass.
+- **Not checked:** a real phone, a screen reader, and every pop-up and hidden section.
+
+## One thing for later
+
+The arrows that open and close sections are now drawings, so some screen readers may not say "open" or "closed". I'll fix that in G9. Buttons on empty hex corners also have no spoken name yet.
+
+## Next: G5, the frame
+
+G5 tidies the header, right-hand strip, panel titles and tabs. It also fixes two known problems: tabs covering panel titles, and, on phones, the dice button covering the last header button.
+
+Say **"start G5"** when you're ready.
+
+### 5. Prompt (22:17)
+
+start G5
+
+#### Response
+
+Both fixes work, even with a very long campaign name. Next I'll add these checks to the picture script, update the notes and run everything.
