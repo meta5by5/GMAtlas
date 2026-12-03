@@ -150,3 +150,18 @@ test('styles: nothing hides the focus ring, and layers, corners and motion use t
 test('styles: both pages of sheets list components.css, before cockpit.css', () => {
   for (const f of ['index.html', 'sw.js']) assert.ok(read(f).indexOf('styles/components.css') > 0 && read(f).indexOf('styles/components.css') < read(f).indexOf('styles/cockpit.css'), f);
 });
+
+// --- icons (GRAPHIC-DESIGN-SPEC G4) -------------------------------------------
+const { ICONS, SYMBOL_ICONS } = await import('../src/data/icons.js');
+
+test('styles: every icon the app asks for is drawn', () => {
+  const asked = [...uiJs.matchAll(/uiIcon\('([\w-]+)'\)/g)].map((m) => m[1]).concat(Object.values(SYMBOL_ICONS), [...uiJs.matchAll(/pickIcon:[^,}]*?'([\w-]+)'(?: : '([\w-]+)')?/g)].flatMap((m) => [m[1], m[2]].filter((n) => n && n !== 'faction')));
+  assert.ok(asked.length > 500);
+  assert.deepEqual([...new Set(asked)].filter((n) => !ICONS[n]), []);
+});
+
+test('styles: no button has an emoji or symbol for its icon', () => {
+  const odd = [];
+  for (const m of uiJs.matchAll(/<button\b[^`\n]*?>\s*(\p{Extended_Pictographic}|[\u25a0-\u27bf\u{1F300}-\u{1FAFF}\uFF0B\u2b00-\u2bff])/gu)) if (!m[0].includes('site-')) odd.push(m[0].slice(-70));  // the public site keeps its own look
+  assert.deepEqual(odd, []);
+});

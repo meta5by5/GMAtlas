@@ -15,6 +15,14 @@
 /* --- Disabled -------------------------------------------------------------- */
 :where(#app) :where(button, input, select, textarea):where(:disabled) { opacity: 0.5; cursor: not-allowed; }
 
+/* --- Icon ------------------------------------------------------------------ */
+/* Takes the color and size of the text beside it. The button gets the click. */
+.icon { width: 1.2em; height: 1.2em; flex: none; vertical-align: -0.22em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: var(--icon-cap); stroke-linejoin: var(--icon-join); pointer-events: none; }
+/* A little air before the label. */
+.drawer-tab .glyph .icon { margin-right: 0.2em; }
+.inspector-photo-empty .icon, .chip > .icon:first-child, .btn > .icon:first-child:not(:last-child) { margin-right: 0.1em; }
+.icon-btn > .icon { width: 1.25em; height: 1.25em; }
+
 /* --- Button ---------------------------------------------------------------- */
 .btn {
   background: var(--tier2-bg); color: var(--text);

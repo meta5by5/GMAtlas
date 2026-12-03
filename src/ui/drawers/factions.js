@@ -11,6 +11,7 @@
 //
 // Pure render: every control is a data-* attribute handled by shell.js.
 
+import { uiIcon, iconText } from '../uiIcon.js';
 import { helpTip } from '../helpTip.js';
 import { listEntities, getEntity, entityTypeLabel } from '../../domain/entities.js';
 import {
@@ -62,7 +63,7 @@ const verb = (id) => (FACTION_VERBS.find((v) => v.id === id) || { label: id }).l
 export function factionsPanelTabs(doc) {
   const factions = listEntities(doc, ['faction']);
   const tabs = [{ id: 'overview', label: 'Overview' }];
-  if (previewRun(doc)) tabs.push({ id: 'turn', label: '▶ Turn preview' });
+  if (previewRun(doc)) tabs.push({ id: 'turn', label: 'Turn preview' });
   const waiting = reviewQueue(doc).length;
   if (waiting || deferredReviews(doc).length || reviewBriefs(doc).runId) tabs.push({ id: 'review', label: waiting ? `Review (${waiting})` : 'Review', attention: factionAttention(doc) });
   tabs.push({ id: 'factions', label: `Factions (${factions.length})` });
@@ -103,7 +104,7 @@ function politicsHtml(doc, f) {
       <label class="small">Strength <select data-fx-bloc="${esc(f.id)}::${esc(b.id)}::strength">${[1, 2, 3].map((n) => `<option value="${n}" ${b.strength === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <label class="small">Loyalty <select data-fx-bloc="${esc(f.id)}::${esc(b.id)}::loyalty">${LOYALTY_OPTS.map((n) => `<option value="${n}" ${b.loyalty === n ? 'selected' : ''}>${n > 0 ? '+' : ''}${n} ${esc(blocLoyaltyLabel(n))}</option>`).join('')}</select></label>
       <label class="small">Led by <select data-fx-bloc="${esc(f.id)}::${esc(b.id)}::leaderId">${personOptions(doc, b.leaderId)}</select></label>
-      <button type="button" class="icon-btn" data-fx-bloc-remove="${esc(f.id)}::${esc(b.id)}" title="Remove this bloc">✕</button>
+      <button type="button" class="icon-btn" data-fx-bloc-remove="${esc(f.id)}::${esc(b.id)}" title="Remove this bloc">${uiIcon('x')}</button>
     </div>`).join('');
   const riskLevel = (COUP_RISK_LEVELS.find((l) => l.id === risk.level) || {}).label || risk.level;
   return `<div class="fx-bands">
@@ -113,8 +114,8 @@ function politicsHtml(doc, f) {
     </div>
     <div class="fx-sub">Blocs</div>
     ${blocs || '<p class="dim small">No blocs. Add the groups inside this faction that want different things.</p>'}
-    <div class="action-bar"><button type="button" class="btn ghost sm" data-fx-bloc-add="${esc(f.id)}">＋ add a bloc</button>
-      <button type="button" class="btn ghost sm" data-fx-succession="${esc(f.id)}" title="The leader is gone: choose the next by the succession rule. Recorded, and undoable from History.">♛ Succession…</button></div>
+    <div class="action-bar"><button type="button" class="btn ghost sm" data-fx-bloc-add="${esc(f.id)}">${uiIcon('plus')} add a bloc</button>
+      <button type="button" class="btn ghost sm" data-fx-succession="${esc(f.id)}" title="The leader is gone: choose the next by the succession rule. Recorded, and undoable from History.">${uiIcon('crown')} Succession…</button></div>
     <div class="small fx-coup-risk fx-coup-${esc(risk.level)}"><b>Coup risk: ${esc(riskLevel)} (${risk.score})</b>${risk.reasons.length ? ` · ${esc(risk.reasons.join(' · '))}` : ''}
       <div class="dim">${advanced ? 'At Real or High, each Faction Turn may bring a coup attempt; you see it in the turn preview first.' : 'Coups are only rolled for factions at Advanced Mode (Turn controls › Its Mode).'}</div></div>`;
 }
@@ -126,16 +127,16 @@ function poolsHtml(doc, f) {
   const capOpts = (sel) => `<option value="">— none —</option>${CAPABILITIES.map((c) => `<option value="${c.key}" ${sel === c.key ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}`;
   const rows = pools.map((p) => `<div class="fx-pool">
       <input type="text" class="fx-pool-name" data-fx-pool="${esc(f.id)}::${esc(p.id)}::name" value="${esc(p.name)}" aria-label="Pool name">
-      <span class="fx-pool-value"><button type="button" class="icon-btn" data-fx-pool-step="${esc(f.id)}::${esc(p.id)}::-1" aria-label="One less">−</button>
+      <span class="fx-pool-value"><button type="button" class="icon-btn" data-fx-pool-step="${esc(f.id)}::${esc(p.id)}::-1" aria-label="One less">${uiIcon('minus')}</button>
         <input type="number" min="0" max="${p.max}" data-fx-pool="${esc(f.id)}::${esc(p.id)}::value" value="${p.value}" aria-label="${esc(p.name)} now">
-        <button type="button" class="icon-btn" data-fx-pool-step="${esc(f.id)}::${esc(p.id)}::1" aria-label="One more">＋</button> / ${p.max}</span>
+        <button type="button" class="icon-btn" data-fx-pool-step="${esc(f.id)}::${esc(p.id)}::1" aria-label="One more">${uiIcon('plus')}</button> / ${p.max}</span>
       <label class="small">Max <input type="number" min="1" max="99" data-fx-pool="${esc(f.id)}::${esc(p.id)}::max" value="${p.max}"></label>
       <label class="small">Per turn <input type="number" min="-5" max="5" data-fx-pool="${esc(f.id)}::${esc(p.id)}::income" value="${p.income}"></label>
       <label class="small">Feeds <select data-fx-pool="${esc(f.id)}::${esc(p.id)}::cap">${capOpts(p.cap)}</select></label>
-      <button type="button" class="icon-btn" data-fx-pool-remove="${esc(f.id)}::${esc(p.id)}" title="Remove this pool">✕</button>
+      <button type="button" class="icon-btn" data-fx-pool-remove="${esc(f.id)}::${esc(p.id)}" title="Remove this pool">${uiIcon('x')}</button>
     </div>`).join('');
   return `${rows || '<p class="dim small">No pools. Track what this faction spends: coin, people, favors, supplies.</p>'}
-    <div class="action-bar"><button type="button" class="btn ghost sm" data-fx-pool-add="${esc(f.id)}">＋ add a pool</button>
+    <div class="action-bar"><button type="button" class="btn ghost sm" data-fx-pool-add="${esc(f.id)}">${uiIcon('plus')} add a pool</button>
       ${pools.length ? '' : `<button type="button" class="btn ghost sm" data-fx-pool-presets="${esc(f.id)}">Suggested pools</button>`}</div>
     <p class="dim small">${auto ? 'Advanced: each Faction Turn adds the per-turn amount, a move draws 1 from the pool that feeds its capability, and an empty pool costs that move −1.' : 'Kept by hand. They move on their own only at Advanced Mode (Turn controls › Its Mode).'}</p>`;
 }
@@ -151,17 +152,17 @@ function knowledgeRow(doc, k) {
   const claim = (CLAIM_KINDS.find((c) => c.id === k.claim) || {}).label || k.claim;
   const knowers = (k.knownBy || []).map((id) => {
     const nm = id === 'party' ? 'The party' : ((getEntity(doc, id) || {}).name || '');
-    return nm ? `<span class="fx-knower">${esc(nm)}<button type="button" class="icon-btn" data-fx-knower-remove="${esc(k.id)}::${esc(id)}" title="Forget: ${esc(nm)} no longer knows this">✕</button></span>` : '';
+    return nm ? `<span class="fx-knower">${esc(nm)}<button type="button" class="icon-btn" data-fx-knower-remove="${esc(k.id)}::${esc(id)}" title="Forget: ${esc(nm)} no longer knows this">${uiIcon('x')}</button></span>` : '';
   }).join('');
   const about = (k.aboutIds || []).map((id) => getEntity(doc, id)).filter(Boolean).map((e) => chipFor(doc, e.id)).join(' ');
   return `<div class="fx-know${isPlayerKnown(doc, k) ? ' player' : ''}">
-    <div class="small"><span class="chip sm" title="${esc((CLAIM_KINDS.find((c) => c.id === k.claim) || {}).help || '')}">${esc(claim)}</span> ${esc(k.text)} ${isPlayerKnown(doc, k) ? '<span class="chip sm" title="Players can see this">👁 players</span>' : ''}</div>
+    <div class="small"><span class="chip sm" title="${esc((CLAIM_KINDS.find((c) => c.id === k.claim) || {}).help || '')}">${esc(claim)}</span> ${esc(k.text)} ${isPlayerKnown(doc, k) ? `<span class="chip sm" title="Players can see this">${uiIcon('eye')} players</span>` : ''}</div>
     <div class="small dim">${about ? `About ${about} · ` : ''}Known by: ${knowers || 'nobody yet'}</div>
     <div class="action-bar">
       <select data-fx-know="${esc(k.id)}::claim" aria-label="Kind of claim">${CLAIM_KINDS.map((c) => `<option value="${c.id}" ${k.claim === c.id ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select>
       <select data-fx-know="${esc(k.id)}::visibility" aria-label="Visibility">${VISIBILITY_STATES.map((v) => `<option value="${v.id}" ${k.visibility === v.id ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select>
       <select data-fx-knower-add="${esc(k.id)}" aria-label="Someone learns it"><option value="">＋ Who learns it…</option>${knowerOptions(doc, k.knownBy || [])}</select>
-      <button type="button" class="icon-btn" data-fx-know-remove="${esc(k.id)}" title="Delete this record">🗑</button>
+      <button type="button" class="icon-btn" data-fx-know-remove="${esc(k.id)}" title="Delete this record">${uiIcon('trash-2')}</button>
     </div>
   </div>`;
 }
@@ -173,7 +174,7 @@ function knowledgeForm(doc, { aboutId = '', knowerId = '' } = {}) {
     <select data-fx-know-new="claim" aria-label="Kind of claim">${CLAIM_KINDS.map((c) => `<option value="${c.id}">${esc(c.label)}</option>`).join('')}</select>
     <select data-fx-know-new="about" aria-label="About"><option value="">About…</option>${targets.map((e) => `<option value="${esc(e.id)}" ${e.id === aboutId ? 'selected' : ''}>${esc(e.name || 'Unnamed')}</option>`).join('')}</select>
     <select data-fx-know-new="knower" aria-label="Who knows it"><option value="">Known by…</option>${knowerOptions(doc).replace(`value="${esc(knowerId)}"`, `value="${esc(knowerId)}" selected`)}</select>
-    <button type="button" class="btn primary sm" data-fx-know-add>＋ Record</button>
+    <button type="button" class="btn primary sm" data-fx-know-add>${uiIcon('plus')} Record</button>
   </div>`;
 }
 
@@ -221,8 +222,8 @@ function pcStandingHtml(doc, f) {
   return rows.map((r) => `<div class="fx-rel-row">
       <span class="fx-rel-name"><button type="button" class="entity-chip" data-entity-peek="${esc(r.pc.id)}">${esc(r.pc.name || 'Unnamed')}</button></span>
       <span class="small">regards: ${stanceBadge(doc, f.id, r.pc.id)}</span>
-      <button type="button" class="icon-btn" data-fx-pc-standing="${esc(f.id)}::${esc(r.pc.id)}::-1" title="Worse: record that ${esc(f.name || 'it')} thinks less of ${esc(r.pc.name || 'them')}">−</button>
-      <button type="button" class="icon-btn" data-fx-pc-standing="${esc(f.id)}::${esc(r.pc.id)}::1" title="Better: record that ${esc(f.name || 'it')} thinks more of ${esc(r.pc.name || 'them')}">＋</button>
+      <button type="button" class="icon-btn" data-fx-pc-standing="${esc(f.id)}::${esc(r.pc.id)}::-1" title="Worse: record that ${esc(f.name || 'it')} thinks less of ${esc(r.pc.name || 'them')}">${uiIcon('minus')}</button>
+      <button type="button" class="icon-btn" data-fx-pc-standing="${esc(f.id)}::${esc(r.pc.id)}::1" title="Better: record that ${esc(f.name || 'it')} thinks more of ${esc(r.pc.name || 'them')}">${uiIcon('plus')}</button>
       <button type="button" class="btn ghost sm" data-fx-web-pair="${esc(f.id)}::${esc(r.pc.id)}">Why</button></div>`).join('');
 }
 
@@ -236,7 +237,7 @@ export function factionStanceChip(doc, f, { toId = 'party' } = {}) {
 function stanceBadge(doc, fromId, toId) {
   const st = standing(doc, fromId, toId);
   const s = stanceLabel(st.value);
-  return `<span class="fx-stance fx-stance-${s.n < 0 ? 'neg' : s.n > 0 ? 'pos' : 'zero'}" title="${esc(s.label)}${st.pinned ? ' (pinned)' : ''}">${esc(s.text)}${st.pinned ? ' 📌' : ''}</span>`;
+  return `<span class="fx-stance fx-stance-${s.n < 0 ? 'neg' : s.n > 0 ? 'pos' : 'zero'}" title="${esc(s.label)}${st.pinned ? ' (pinned)' : ''}">${iconText(esc(s.text))}${st.pinned ? ` ${uiIcon('pin')}` : ''}</span>`;
 }
 
 function progressText(thread) {
@@ -261,10 +262,10 @@ export function impactChip(impact) {
 /** ▶ Faction Turn, or "Open preview" when one is waiting. */
 export function factionTurnButton(doc) {
   if (!listEntities(doc, ['faction']).length) return '';
-  if (factionSettings(doc).frozen) return '<button type="button" class="btn ghost sm" disabled title="All factions are frozen (Settings › Factions)">❄ Frozen</button>';
+  if (factionSettings(doc).frozen) return `<button type="button" class="btn ghost sm" disabled title="All factions are frozen (Settings › Factions)">${uiIcon('snowflake')} Frozen</button>`;
   return previewRun(doc)
-    ? '<button type="button" class="btn primary sm" data-fx-tab="turn" title="A Faction Turn is waiting for you to review it">▶ Open turn preview</button>'
-    : '<button type="button" class="btn primary sm" data-fx-turn-start title="Propose what the factions do next. Nothing changes until you commit.">▶ Faction Turn</button>';
+    ? `<button type="button" class="btn primary sm" data-fx-tab="turn" title="A Faction Turn is waiting for you to review it">${uiIcon('play')} Open turn preview</button>`
+    : `<button type="button" class="btn primary sm" data-fx-turn-start title="Propose what the factions do next. Nothing changes until you commit.">${uiIcon('play')} Faction Turn</button>`;
 }
 
 function runActionCard(doc, run, a, ui) {
@@ -285,7 +286,7 @@ function runActionCard(doc, run, a, ui) {
       <span class="dim small">${esc(fam.label)} · ${esc(inv)}</span>
     </div>
     <div class="small fx-run-because">Because: ${esc(a.relevance.reasons.join(' · ') || 'it has a plan')}${a.why.length ? ` · chose ${esc(fam.label.toLowerCase())}: ${esc(a.why.join(', '))}` : ''}</div>
-    <div class="small fx-run-outcome">${band ? `<b>${esc(band.glyph)} ${esc(band.label)}</b>` : '<b>No band yet</b>'} ${bandPicker}
+    <div class="small fx-run-outcome">${band ? `<b>${iconText(esc(band.glyph))} ${esc(band.label)}</b>` : '<b>No band yet</b>'} ${bandPicker}
       ${band ? policyNote : ''}</div>
     <details class="fx-run-more"><summary class="small">Why (${esc(String(a.candidates.length))} options weighed) · Changes (${a.changes.length})${a.hooks.length ? ` · Hooks (${a.hooks.length})` : ''}</summary>
       <div class="small"><b>Intent:</b> ${esc(a.intent)} · <b>Method:</b> ${esc(a.method)} · <b>Uses:</b> ${esc(a.resources)} · <b>Risk:</b> ${esc(a.risk)} · <b>Opposition:</b> ${esc(a.opposition)} · <b>Could fail:</b> ${esc(a.failure)}</div>
@@ -340,7 +341,7 @@ function turnPreviewHtml(doc, ui) {
     ${idle.length ? `<details class="fx-run-idle"><summary class="small">Not acting (${idle.length})</summary>${idle.map((x) => `<div class="small">${esc((getEntity(doc, x.factionId) || {}).name || 'A faction')}: <span class="dim">${esc(x.skip)}</span></div>`).join('')}</details>` : ''}
     <div class="action-bar fx-run-bar">
       <button type="button" class="btn primary sm" data-fx-run-commit="${esc(run.id)}">Commit (${kept})${waits ? ` · ${waits} to review` : ''}</button>
-      <button type="button" class="btn ghost sm" data-fx-run-reroll="${esc(run.id)}" title="A new roll; this one is kept in the run history">🎲 Reroll</button>
+      <button type="button" class="btn ghost sm" data-fx-run-reroll="${esc(run.id)}" title="A new roll; this one is kept in the run history">${uiIcon('dices')} Reroll</button>
       <button type="button" class="btn ghost sm" data-fx-run-discard="${esc(run.id)}">Discard</button>
     </div>
   </div>`;
@@ -457,9 +458,9 @@ function overviewHtml(doc, ui = {}) {
     return `<div class="fx-empty">
       <p><b>No factions yet.</b> Factions are the powers that move while the party is busy elsewhere.</p>
       <div class="action-bar">
-        <button type="button" class="btn primary sm" data-fx-generate-trio>🎲 Generate a starting trio</button>
-        <button type="button" class="btn ghost sm" data-fx-generate-one>🎲 Generate one faction</button>
-        <button type="button" class="btn ghost sm" data-fx-new>＋ New faction</button>
+        <button type="button" class="btn primary sm" data-fx-generate-trio>${uiIcon('dices')} Generate a starting trio</button>
+        <button type="button" class="btn ghost sm" data-fx-generate-one>${uiIcon('dices')} Generate one faction</button>
+        <button type="button" class="btn ghost sm" data-fx-new>${uiIcon('plus')} New faction</button>
       </div>
       ${helpTip(`A trio is three factions whose goals collide, so the status quo is already under strain. Everything generated is editable.`)}
     </div>`;
@@ -484,17 +485,17 @@ function overviewHtml(doc, ui = {}) {
   const hooks = hookList(doc);
   return `
     <div class="fx-ov-head"><span class="dim small">Faction turn ${currentFactionTurn(doc)}</span>
-      <span class="fx-ov-actions">${factionTurnButton(doc)}<button type="button" class="btn ghost sm" data-fx-generate-one>🎲 Generate</button><button type="button" class="btn ghost sm" data-fx-new>＋ New</button></span></div>
+      <span class="fx-ov-actions">${factionTurnButton(doc)}<button type="button" class="btn ghost sm" data-fx-generate-one>${uiIcon('dices')} Generate</button><button type="button" class="btn ghost sm" data-fx-new>${uiIcon('plus')} New</button></span></div>
     ${digestHtml(doc, ui)}
     ${due.reason ? `<div class="fx-due small${due.due ? ' due' : ''}">${due.due ? '◆ Faction Turn due' : '○'} · ${esc(due.reason)}</div>` : ''}
-    ${hooks.length ? section(`New opportunities (${hooks.length})`, hooks.slice(0, 3).map((h) => `<div class="fx-row small">★ <span class="chip sm">${esc(hookTypeLabel(h.type))}</span> ${esc(h.summary)} ${promoteSelect(h.id)}</div>`).join('')
+    ${hooks.length ? section(`New opportunities (${hooks.length})`, hooks.slice(0, 3).map((h) => `<div class="fx-row small">${uiIcon('star')} <span class="chip sm">${esc(hookTypeLabel(h.type))}</span> ${esc(h.summary)} ${promoteSelect(h.id)}</div>`).join('')
       + (hooks.length > 3 ? `<button type="button" class="btn ghost sm" data-fx-tab="hooks">All Hooks (${hooks.length})</button>` : '')) : ''}
     ${needs.length ? section(`Needs you (${needs.length})`, needs.slice(0, 5).map((i) => `<div class="fx-row small fx-needs">${impactChip(i.impact)} ${esc(i.title)}${i.conflicted ? ' <span class="chip sm">changed since proposed</span>' : ''}
       <button type="button" class="btn ghost sm" data-fx-tab="review">${esc(verb('review'))}</button></div>`).join('')) : ''}
     ${likely.length ? section('Likely next', likely.map((a) => `<div class="fx-row small">${impactChip(a.impact)} <button type="button" class="entity-chip" data-entity-peek="${esc(a.factionId)}">${esc((getEntity(doc, a.factionId) || {}).name || 'A faction')}</button> ${esc(a.label)}
       <div class="dim small">because: ${esc(a.reasons.slice(0, 3).join(' · ') || 'it has a plan')}</div></div>`).join('')) : ''}
     ${brewing(doc, 3, 4).length ? section('Brewing', brewing(doc, 3, 4).map((t) => brewingRow(doc, t)).join('')) : ''}
-    ${conflicts.length ? section('Escalating', conflicts.slice(0, 4).map((c) => `<div class="fx-row">⚔ <button type="button" class="entity-chip" data-entity-peek="${esc(c.id)}">${esc(c.name || 'Unnamed conflict')}</button>
+    ${conflicts.length ? section('Escalating', conflicts.slice(0, 4).map((c) => `<div class="fx-row">${uiIcon('swords')} <button type="button" class="entity-chip" data-entity-peek="${esc(c.id)}">${esc(c.name || 'Unnamed conflict')}</button>
       <span class="dim small">${esc((CONFLICT_STAGES[(c.stage || 1) - 1] || {}).label || '')} (${c.stage || 1}/${CONFLICT_MAX_STAGE})</span></div>`).join('')) : ''}
     ${plans.length ? section('Plans in motion', plans.slice(0, 5).map((o) => `<div class="fx-row">
       <button type="button" class="entity-chip" data-entity-peek="${esc(o.factionId)}">${esc((getEntity(doc, o.factionId) || {}).name || 'Unnamed')}</button>
@@ -543,7 +544,7 @@ function directoryHtml(doc, ui) {
     </div>`;
   }).join('');
   return `<div class="fx-dir-head"><input type="search" class="fx-search" data-fx-search value="${esc(ui.factionsSearch || '')}" placeholder="Search factions…" aria-label="Search factions">
-    <button type="button" class="btn ghost sm" data-fx-new>＋ New</button><button type="button" class="btn ghost sm" data-fx-generate-one>🎲</button></div>
+    <button type="button" class="btn ghost sm" data-fx-new>${uiIcon('plus')} New</button><button type="button" class="btn ghost sm" data-fx-generate-one>${uiIcon('dices')}</button></div>
     ${directoryFilters(doc, ui)}
     <div class="fx-cards">${cards || '<p class="dim small">No match.</p>'}</div>`;
 }
@@ -585,7 +586,7 @@ function webHtml(doc, ui) {
     const st = standing(doc, a.id, b.id);
     const s = stanceLabel(st.value);
     const sel = pf === a.id && pt === b.id;
-    return `<td><button type="button" class="fx-web-cell fx-stance-${s.n < 0 ? 'neg' : s.n > 0 ? 'pos' : 'zero'}${sel ? ' selected' : ''}" data-fx-web-pair="${esc(a.id)}::${esc(b.id)}" title="${esc(a.name)} → ${esc(b.name)}: ${esc(s.label)}"><span>${esc(s.glyph)} ${s.n > 0 ? '+' : ''}${s.n}</span>${st.pinned ? '📌' : ''}</button></td>`;
+    return `<td><button type="button" class="fx-web-cell fx-stance-${s.n < 0 ? 'neg' : s.n > 0 ? 'pos' : 'zero'}${sel ? ' selected' : ''}" data-fx-web-pair="${esc(a.id)}::${esc(b.id)}" title="${esc(a.name)} → ${esc(b.name)}: ${esc(s.label)}"><span>${esc(s.glyph)} ${s.n > 0 ? '+' : ''}${s.n}</span>${st.pinned ? uiIcon('pin') : ''}</button></td>`;
   };
   const head = `<tr><th class="dim small">regards →</th>${factions.map((f) => `<th><span class="fx-web-col">${esc(f.name || '?')}</span></th>`).join('')}<th>Party</th></tr>`;
   const rows = factions.map((a) => `<tr><th><button type="button" class="entity-chip" data-entity-peek="${esc(a.id)}">${esc(a.name || '?')}</button></th>${factions.map((b) => cell(a, b)).join('')}${cell(a, { id: 'party', name: 'the party' })}</tr>`).join('');
@@ -627,7 +628,7 @@ function plansHtml(doc) {
 // Conflicts (F5): Brewing tension, the ladder, pressure, moves and asks.
 
 function lifeNote(doc, p) {
-  if (p.lifeStatus === 'fallen') return '<div class="small fx-life">✝ Fallen: takes no turns; its history is kept</div>';
+  if (p.lifeStatus === 'fallen') return `<div class="small fx-life">${uiIcon('skull')} Fallen: takes no turns; its history is kept</div>`;
   if (p.lifeStatus === 'merged') return `<div class="small fx-life">⇥ Merged into ${esc((getEntity(doc, p.mergedIntoId) || {}).name || 'another faction')}</div>`;
   if (p.splinterOfId) return `<div class="dim small">Splinter of ${esc((getEntity(doc, p.splinterOfId) || {}).name || 'another faction')}</div>`;
   return '';
@@ -643,7 +644,7 @@ function brewingRow(doc, t) {
   return `<div class="fx-row small fx-brew">
     <b>${esc(name(t.aId))} ⇄ ${esc(name(t.bId))}</b>
     <span class="fx-tension${hot ? ' hot' : ''}" title="Tension ${t.score} of ${TENSION_MAX}">${hot ? '◆' : '◇'} tension ${esc(String(t.score))}/${TENSION_MAX}</span>
-    ${t.pending ? '<span class="chip sm">proposed, in Review</span>' : `<button type="button" class="btn ghost sm" data-fx-conflict-open="${esc(t.aId)}::${esc(t.bId)}" title="Open a Conflict between them now">⚔ Open a Conflict</button>`}
+    ${t.pending ? '<span class="chip sm">proposed, in Review</span>' : `<button type="button" class="btn ghost sm" data-fx-conflict-open="${esc(t.aId)}::${esc(t.bId)}" title="Open a Conflict between them now">${uiIcon('swords')} Open a Conflict</button>`}
     <div class="dim small">${esc(t.reasons.map((r) => r.text).join(' · '))}</div>
   </div>`;
 }
@@ -653,8 +654,8 @@ function pressureClock(doc, c) {
   const filled = t ? t.filled : 0; const segs = t ? t.segments : 4;
   return `<div class="fx-pressure small"><span>Pressure</span>
     <span class="fx-pips" aria-label="Pressure ${filled} of ${segs}">${Array.from({ length: segs }, (_, i) => `<span class="${i < filled ? 'on' : ''}"></span>`).join('')}</span>
-    <button type="button" class="btn ghost sm" data-fx-pressure="${esc(c.id)}::-1" ${filled ? '' : 'disabled'} aria-label="Ease pressure">−</button>
-    <button type="button" class="btn ghost sm" data-fx-pressure="${esc(c.id)}::1" ${c.conflictStatus === 'active' ? '' : 'disabled'} aria-label="Raise pressure" title="When the clock fills, the next stage is proposed in Review">＋</button></div>`;
+    <button type="button" class="btn ghost sm" data-fx-pressure="${esc(c.id)}::-1" ${filled ? '' : 'disabled'} aria-label="Ease pressure">${uiIcon('minus')}</button>
+    <button type="button" class="btn ghost sm" data-fx-pressure="${esc(c.id)}::1" ${c.conflictStatus === 'active' ? '' : 'disabled'} aria-label="Raise pressure" title="When the clock fills, the next stage is proposed in Review">${uiIcon('plus')}</button></div>`;
 }
 
 function askRows(doc, c) {
@@ -719,7 +720,7 @@ function digestHtml(doc, ui = {}) {
   // F8: ✨ Retell this digest (off by default): only a prompt to copy.
   const retellOn = d.show && factionSettings(doc).retell;
   const prompt = retellOn && ui.factionsRetellOpen ? retellDigestPrompt(doc) : '';
-  const retell = retellOn ? `<button type="button" class="btn ghost sm" data-fx-retell title="Write this news as a prompt you can copy into an AI tool of your own. GMAtlas sends nothing anywhere.">✨ Retell</button>` : '';
+  const retell = retellOn ? `<button type="button" class="btn ghost sm" data-fx-retell title="Write this news as a prompt you can copy into an AI tool of your own. GMAtlas sends nothing anywhere.">${uiIcon('wand-sparkles')} Retell</button>` : '';
   const retellBox = prompt ? `<div class="fx-retell"><p class="dim small">Copy this into an AI tool of your own for an in-world retelling. GMAtlas sends nothing and changes nothing; the facts above stay as they are.</p>
       <textarea class="fx-retell-text" readonly rows="8" data-fx-retell-text aria-label="Retell prompt">${esc(prompt)}</textarea>
       <div class="action-bar"><button type="button" class="btn primary sm" data-fx-retell-copy>Copy</button><button type="button" class="btn ghost sm" data-fx-retell>Close</button></div></div>` : '';
@@ -727,13 +728,13 @@ function digestHtml(doc, ui = {}) {
   if (d.eventCount) lines.push(`${d.eventCount} faction event${d.eventCount === 1 ? '' : 's'}${d.since ? ' since you last looked' : ''}: ${d.events.slice(0, 3).map((e) => esc(e.title)).join(' · ')}${d.eventCount > 3 ? ' …' : ''}`);
   if (d.pending) lines.push(`${d.pending} decision${d.pending === 1 ? '' : 's'} waiting in Review${d.deferredDue ? ` (${d.deferredDue} back from Defer)` : ''} <button type="button" class="btn ghost sm" data-fx-tab="review">Review</button>`);
   if (d.hookCount) lines.push(`${d.hookCount} open Hook${d.hookCount === 1 ? '' : 's'} to bring into play <button type="button" class="btn ghost sm" data-fx-tab="hooks">Hooks</button>`);
-  for (const k of d.hot) lines.push(`⚔ ${chipFor(doc, k.id)} is close to escalating (pressure ${k.filled}/${k.segments})`);
+  for (const k of d.hot) lines.push(`${uiIcon('swords')} ${chipFor(doc, k.id)} is close to escalating (pressure ${k.filled}/${k.segments})`);
   for (const p of d.near) lines.push(`${chipFor(doc, p.factionId)} is one step from “${esc(p.title)}” (${p.filled}/${p.segments})`);
   return `<section class="fx-digest" aria-label="While you were away">
     <div class="fx-digest-head"><b>While you were away</b>${retell}${d.show ? '<button type="button" class="btn ghost sm" data-fx-digest-dismiss title="Hide until something new happens on a later day">Dismiss</button>' : ''}</div>
     ${d.show ? lines.map((l) => `<div class="fx-row small">• ${l}</div>`).join('') : ''}
     ${retellBox}
-    ${roll ? `<div class="fx-row small fx-roll-offer">🎲 Session-start roll: a d6 for each faction whose standing with the party isn’t 0; a 6 surfaces a Hook.
+    ${roll ? `<div class="fx-row small fx-roll-offer">${uiIcon('dices')} Session-start roll: a d6 for each faction whose standing with the party isn’t 0; a 6 surfaces a Hook.
       <button type="button" class="btn primary sm" data-fx-session-roll>Roll</button><button type="button" class="btn ghost sm" data-fx-session-skip>Not today</button></div>` : ''}
   </section>`;
 }
@@ -757,7 +758,7 @@ function hookCard(doc, h, ui) {
   })() : '';
   return `<div class="fx-hook fx-hook-${esc(h.urgency)}${open ? '' : ' fx-hook-closed'}">
     <div class="fx-hook-head"><span class="chip sm">${esc(hookTypeLabel(h.type))}</span> <b>${esc(h.summary)}</b>
-      <span class="dim small">${esc(h.urgency === 'urgent' ? '⚠ urgent' : h.urgency)}${open ? '' : ` · ${esc(h.status)}`}</span></div>
+      <span class="dim small">${esc(h.urgency === 'urgent' ? `${uiIcon('triangle-alert')} urgent` : h.urgency)}${open ? '' : ` · ${esc(h.status)}`}</span></div>
     <div class="dim small">${h.eventTitle ? `From: ${esc(h.eventTitle)}` : 'From the GM'}${where}</div>
     <details class="fx-run-more"><summary class="small">What it passes on</summary>
       ${ctx.patronId ? `<div class="small"><b>Patron:</b> ${chipFor(doc, ctx.patronId)}${ctx.patronNpcId ? ` (face: ${chipFor(doc, ctx.patronNpcId)})` : ''}</div>` : ''}
@@ -767,8 +768,8 @@ function hookCard(doc, h, ui) {
       <div class="small"><b>If it fails:</b> ${esc(ctx.failure)}</div>
       <div class="small"><b>Deadline:</b> ${ctx.deadlineDays} days</div>
     </details>
-    ${ctx.oracles.length ? `<ul class="fx-chain">${ctx.oracles.map((r) => `<li class="small">🔮 ${esc(r.question)} <b>${esc(r.result)}</b> <button type="button" class="icon-btn" data-fx-hook-oracle-forget="${esc(r.id)}" title="Forget this answer">✕</button></li>`).join('')}</ul>` : ''}
-    ${roll ? `<div class="fx-oracle-roll small">🔮 ${esc(roll.question)} <b>${esc(roll.result)}</b>
+    ${ctx.oracles.length ? `<ul class="fx-chain">${ctx.oracles.map((r) => `<li class="small">${uiIcon('sparkle')} ${esc(r.question)} <b>${esc(r.result)}</b> <button type="button" class="icon-btn" data-fx-hook-oracle-forget="${esc(r.id)}" title="Forget this answer">${uiIcon('x')}</button></li>`).join('')}</ul>` : ''}
+    ${roll ? `<div class="fx-oracle-roll small">${uiIcon('sparkle')} ${esc(roll.question)} <b>${esc(roll.result)}</b>
       <button type="button" class="btn primary sm" data-fx-hook-oracle-keep="${esc(h.id)}">Keep</button>
       <button type="button" class="btn ghost sm" data-fx-hook-oracle="${esc(h.id)}::${esc(roll.oracleId)}">Roll again</button>
       <button type="button" class="btn ghost sm" data-fx-hook-oracle-drop>Discard</button></div>` : ''}
@@ -821,11 +822,11 @@ function territoryHtml(doc) {
   const locations = listEntities(doc, ['location']).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
   const label = (id) => (TERRITORY_EDGE_TYPES.find((t) => t.id === id) || { label: id }).label;
   const placeCards = places.map((p) => `<div class="fx-place">
-      <div class="fx-card-head">📍 ${chipFor(doc, p.location.id)}${p.contested ? ' <span class="chip sm fx-contested">⚔ Contested</span>' : ''}</div>
+      <div class="fx-card-head">${uiIcon('map-pin')} ${chipFor(doc, p.location.id)}${p.contested ? ` <span class="chip sm fx-contested">${uiIcon('swords')} Contested</span>` : ''}</div>
       ${p.edges.map((e) => `<div class="fx-row small">${chipFor(doc, e.factionId)}
         ${edgeSelect(`data-fx-terr-type="${esc(e.factionId)}::${esc(e.locationId)}"`, e.type)}
         ${holdSelect(`data-fx-terr-hold="${esc(e.factionId)}::${esc(e.locationId)}::${esc(e.type)}"`, e.hold, true)}
-        <button type="button" class="icon-btn" data-fx-terr-remove="${esc(e.factionId)}::${esc(e.locationId)}" title="${esc(label(e.type))}: give it up (recorded, undoable)">✕</button></div>`).join('')}
+        <button type="button" class="icon-btn" data-fx-terr-remove="${esc(e.factionId)}::${esc(e.locationId)}" title="${esc(label(e.type))}: give it up (recorded, undoable)">${uiIcon('x')}</button></div>`).join('')}
       <details class="fx-run-more"${Object.values(p.state).some((v) => v != null) ? ' open' : ''}><summary class="small">State of the place</summary>${locationStateHtml(doc, p.location)}</details>
     </div>`).join('');
   const assets = factions.map((f) => ({ f, list: factionHoldings(doc, f.id) })).filter((x) => x.list.length)
@@ -838,7 +839,7 @@ function territoryHtml(doc) {
         ${edgeSelect('data-fx-terr-new="type"', 'controls')}
         <select data-fx-terr-new="locationId" aria-label="Place"><option value="">Place…</option>${locations.map((l) => `<option value="${esc(l.id)}">${esc(l.name || 'Unnamed')}</option>`).join('')}</select>
         ${holdSelect('data-fx-terr-new="hold"', 'permanent', false)}
-        <button type="button" class="btn primary sm" data-fx-terr-add>＋ Add</button>
+        <button type="button" class="btn primary sm" data-fx-terr-add>${uiIcon('plus')} Add</button>
       </div>
       ${helpTip(`Control and ownership are different: many factions can claim or contest one place. Each change is recorded and undoable from History.`)}
     </section>
@@ -895,15 +896,15 @@ function detailSectionBody(doc, f, key) {
   if (key === 'faces') {
     const faces = p.faceIds.map((nid) => getEntity(doc, nid)).filter(Boolean);
     return `${f.leadership ? `<p class="small">${esc(strip(f.leadership))}</p>` : ''}
-      <div class="entity-chips">${faces.map((n) => `<span class="fx-face"><button type="button" class="entity-chip" data-entity-peek="${esc(n.id)}">${esc(n.name || 'Unnamed')}</button><button type="button" class="icon-btn" data-fx-face-remove="${esc(id)}::${esc(n.id)}" title="Remove as a face">✕</button></span>`).join('')}</div>
-      <button type="button" class="btn ghost sm" data-entity-picker-open="fx-face:${esc(id)}">＋ add a face</button>`;
+      <div class="entity-chips">${faces.map((n) => `<span class="fx-face"><button type="button" class="entity-chip" data-entity-peek="${esc(n.id)}">${esc(n.name || 'Unnamed')}</button><button type="button" class="icon-btn" data-fx-face-remove="${esc(id)}::${esc(n.id)}" title="Remove as a face">${uiIcon('x')}</button></span>`).join('')}</div>
+      <button type="button" class="btn ghost sm" data-entity-picker-open="fx-face:${esc(id)}">${uiIcon('plus')} add a face</button>`;
   }
   if (key === 'objectives') {
     const objs = factionObjectives(doc, id);
     return objs.map((o) => `<div class="fx-plan"><b>${esc(o.title)}</b> <span class="dim small">${esc(o.status)} · ${esc(progressText(o.thread))}</span>
       ${o.thread && !o.thread.done ? `<button type="button" class="btn ghost sm" data-fx-advance-project="${esc(o.thread.id)}">${esc(verb('advance'))}</button>` : ''}
       ${currentSign(o.thread) ? `<div class="dim small">Sign: ${esc(currentSign(o.thread))}</div>` : ''}</div>`).join('')
-      || '<button type="button" class="btn ghost sm" data-fx-objective-add="' + esc(id) + '">＋ add an objective</button>';
+      || '<button type="button" class="btn ghost sm" data-fx-objective-add="' + esc(id) + `">${uiIcon('plus')} add an objective</button>`;
   }
   if (key === 'capabilities') {
     return `<div class="fx-bands">${CAPABILITIES.map((c) => bandSelect(id, `capabilities.${c.key}`, c.label, p.capabilities[c.key], CAPABILITY_BANDS)).join('')}</div>
@@ -947,8 +948,8 @@ function detailSectionBody(doc, f, key) {
   }
   if (key === 'memory') {
     return `${p.memories.map((m) => `<div class="fx-row"><span class="small">${esc((MEMORY_KINDS.find((k) => k.id === m.kind) || {}).label || m.kind)}</span> ${esc(m.text)} <span class="dim small">turn ${m.turn}</span>
-      <button type="button" class="icon-btn" data-fx-memory-remove="${esc(id)}::${esc(m.id)}" title="Forget">✕</button></div>`).join('')}
-      <button type="button" class="btn ghost sm" data-fx-memory-add="${esc(id)}">＋ add a memory</button>`;
+      <button type="button" class="icon-btn" data-fx-memory-remove="${esc(id)}::${esc(m.id)}" title="Forget">${uiIcon('x')}</button></div>`).join('')}
+      <button type="button" class="btn ghost sm" data-fx-memory-add="${esc(id)}">${uiIcon('plus')} add a memory</button>`;
   }
   if (key === 'history') {
     const changes = entityHistory(doc, id).slice(0, 12);
@@ -979,7 +980,7 @@ function fateControls(doc, f, p) {
   const help = (id) => esc((FACTION_FATES.find((x) => x.id === id) || {}).help || '');
   return `<div class="fx-fates"><div class="dim small">Fate (each waits in Review as a critical decision)</div>
     <div class="action-bar">
-      <button type="button" class="btn ghost sm" data-fx-fate="collapse::${esc(f.id)}" title="${help('collapse')}">✝ Collapse…</button>
+      <button type="button" class="btn ghost sm" data-fx-fate="collapse::${esc(f.id)}" title="${help('collapse')}">${uiIcon('skull')} Collapse…</button>
       <button type="button" class="btn ghost sm" data-fx-fate="split::${esc(f.id)}" title="${help('split')}">⑂ Split…</button>
       ${others.length ? `<select data-fx-fate-merge="${esc(f.id)}" aria-label="Merge into" title="${help('merge')}"><option value="">⇥ Merge into…</option>${others.map((o) => `<option value="${esc(o.id)}">${esc(o.name || 'Unnamed')}</option>`).join('')}</select>` : ''}
     </div></div>`;
@@ -994,12 +995,12 @@ function detailHtml(doc, f, ui) {
     let body = isOpen ? detailSectionBody(doc, f, key) : '';
     if (isOpen && key === 'relationships' && pf === f.id && pt) body += breakdownHtml(doc, pf, pt);
     return `<section class="fx-section${isOpen ? ' open' : ''}">
-      <button type="button" class="fx-section-head" data-fx-section-toggle="${key}" aria-expanded="${isOpen}">${isOpen ? '▾' : '▸'} ${esc(label)}</button>
+      <button type="button" class="fx-section-head" data-fx-section-toggle="${key}" aria-expanded="${isOpen}">${isOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')} ${esc(label)}</button>
       ${isOpen ? `<div class="fx-section-body">${body}</div>` : ''}
     </section>`;
   }).join('');
   return `<div class="fx-detail-head">
-      <button type="button" class="btn ghost sm" data-fx-detail="" title="Back to the list">← Factions</button>
+      <button type="button" class="btn ghost sm" data-fx-detail="" title="Back to the list">${uiIcon('arrow-left')} Factions</button>
       <h3>${esc(f.name || 'Unnamed faction')}</h3>${stanceBadge(doc, f.id, 'party')}
       <button type="button" class="btn ghost sm" data-open-entity="${esc(f.id)}" title="Open the full record in Entities">Open record</button>
     </div>
@@ -1010,7 +1011,7 @@ function detailHtml(doc, f, ui) {
 // Quick actions, the event history and Record an event (F2).
 
 function quickActionButtons(factionId) {
-  return QUICK_ACTIONS.map((q) => `<button type="button" class="chip sm" data-fx-quick="${esc(factionId)}::${q.id}" title="Record that the party ${esc(q.past)} this faction">${q.glyph} ${esc(q.label)}</button>`).join('');
+  return QUICK_ACTIONS.map((q) => `<button type="button" class="chip sm" data-fx-quick="${esc(factionId)}::${q.id}" title="Record that the party ${esc(q.past)} this faction">${iconText(q.glyph)} ${esc(q.label)}</button>`).join('');
 }
 
 function recordFormHtml(doc) {
@@ -1059,7 +1060,7 @@ function historyHtml(doc, ui) {
   return `<div class="fx-hist-head">
       ${sel('factionId', [['', 'All factions'], ...factions.map((f) => [f.id, f.name || 'Unnamed'])])}
       ${sel('kind', [['', 'Every kind'], ...TRIGGER_KINDS.map((k) => [k.id, k.label])])}
-      ${ui.factionsRecordOpen ? '' : '<button type="button" class="btn ghost sm" data-fx-record-open>＋ Record event</button>'}
+      ${ui.factionsRecordOpen ? '' : `<button type="button" class="btn ghost sm" data-fx-record-open>${uiIcon('plus')} Record event</button>`}
     </div>
     ${ui.factionsRecordOpen ? recordFormHtml(doc) : ''}
     <div class="fx-events">${events.map((e) => eventCardHtml(doc, e)).join('') || '<p class="dim small">No events yet. Record one, or use a quick action on a faction (Helped, Hurt, Struck a deal, Betrayed, Exposed).</p>'}</div>`;
@@ -1191,8 +1192,8 @@ export function entityPeekHtml(doc, id, { pinned = false, confirm = '', fromId =
   }
   return `<div class="entity-peek-card${pinned ? ' pinned' : ''}" role="dialog" aria-label="${esc(e.name || 'Entity')}">
     <div class="entity-peek-head"><span class="dim small">${esc(entityTypeLabel(e.type))}</span><b>${esc(e.name || 'Unnamed')}</b>
-      <button type="button" class="icon-btn" data-peek-pin title="${pinned ? 'Unpin' : 'Pin: keep this open'}" aria-pressed="${pinned}">📌</button>
-      <button type="button" class="icon-btn" data-peek-close title="Close" aria-label="Close">✕</button></div>
+      <button type="button" class="icon-btn" data-peek-pin title="${pinned ? 'Unpin' : 'Pin: keep this open'}" aria-pressed="${pinned}">${uiIcon('pin')}</button>
+      <button type="button" class="icon-btn" data-peek-close title="Close" aria-label="Close">${uiIcon('x')}</button></div>
     ${summary ? `<p class="entity-peek-summary small">${esc(summary.slice(0, 220))}</p>` : ''}
     ${lines.join('')}
     <div class="entity-peek-actions"><button type="button" class="btn primary sm" data-open-entity="${esc(e.id)}">Open</button>${actions.join('')}</div>

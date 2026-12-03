@@ -1,7 +1,7 @@
 # GMAtlas Graphic Design Spec and Roadmap
 
-**Status:** G0 (2026-12-01), G1 to G3 (2026-12-02) and the star chart art
-are built. G4 to G9 are proposed.
+**Status:** G0 (2026-12-01), G1 to G4 (2026-12-02) and the star chart art
+are built. G5 to G9 are proposed.
 **Source:** `requirements/css-initial-concept.md` (the "concept"). It covers
 sci-fi only. The fantasy half is new, built on the same rules.
 **Scope:** how GMAtlas looks. It changes no features, saved data, navigation
@@ -271,7 +271,7 @@ it is used for titles only, never for sentences.
 
 - One set, copied from **Lucide** into one data file. About 80 drawings.
 - 24px grid, 1.75px line, takes the color of the text beside it.
-- One helper, `icon('name')`, draws them all.
+- One helper, `uiIcon('name')`, draws them all.
 - Sci-fi uses square line ends and fantasy uses round ones. Same drawings.
 - Emoji stay in text people type, and in their own content.
 
@@ -380,6 +380,10 @@ one work session, M is two or three, L is four or more.
 - Add the icon file and helper. Replace icons panel by panel, starting with
   the 10 most used, which cover more than half of all uses.
 - Done when: no button uses an emoji as its icon.
+- **Built.** About 115 drawings from Lucide 0.469.0, with its license, in
+  `src/data/icons.js`. Emoji stay in drop-down lists (which cannot show a
+  drawing), on maps and in map menus (G8), and in text people type.
+  `tests/styles.test.js` fails on a missing icon or an emoji on a button.
 
 **G5 Frame**
 - Header, right strip, panel titles, drawer tabs, phone tabs.

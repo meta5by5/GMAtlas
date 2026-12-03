@@ -95,6 +95,7 @@
   --font-title: "Cinzel", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
   --font-ref:   "Alegreya Sans", "Segoe UI", system-ui, sans-serif;
   --font-guide: var(--font);
+  --icon-cap: round; --icon-join: round;
 }
 /* Digits come from Alegreya Sans, as tall as capitals: Alegreya's 1 looks like I. */
 :root[data-genre="fantasy"] body { font-variant-numeric: lining-nums; }

@@ -12,9 +12,10 @@
 // display site now reads just `v${BUILD.version} — ${BUILD.label}`.
 
 export const BUILD = {
-  version: '0.143.0',
-  label: 'Matching buttons, fields, menus and dialogs (G3)',
+  version: '0.144.0',
+  label: 'One icon set replaces emoji buttons (G4)',
   notes: [
+    "2026-12-02 Direct request (design/GRAPHIC-DESIGN-SPEC.md G4). One set of line icons (Lucide, stored in the app) replaces the emoji on buttons, tabs and the right-hand strip, so they match and take each genre's colors. Emoji stay in drop-down lists, on maps and in your own text.",
     "2026-12-02 Direct request (design/GRAPHIC-DESIGN-SPEC.md G3). One look for buttons, fields, chips, tabs, menus and dialogs, in styles/components.css, with five states each. Every control shows a keyboard focus ring. Fixed: plain gray or white text boxes; messages hidden behind dialogs; Import buttons the keyboard could not reach.",
     "2026-12-02 Direct request (design/GRAPHIC-DESIGN-SPEC.md G2). New fonts, stored in the app: Inter and JetBrains Mono for sci-fi; Cinzel, Alegreya and Alegreya Sans for fantasy (replacing Metamorphous and Lancelot). Seven text sizes replace 56; fields are 16px on a phone. Fixed: spaced-out letters in an Overview, and the add-relationship menus that were too narrow to read.",
     "2026-12-02 Direct request (design/GRAPHIC-DESIGN-SPEC.md G1). Sci-fi is graphite with cyan and amber; fantasy is cleaner paper with dark ink, oxblood, forest and indigo. Both fill the same color roles, and a test measures that text reads on every surface. Fields have a clearer edge, hover and selection have their own color, and the sci-fi stars moved to the start screen. Fixed: navy hexes and a browser-blue link in fantasy.",

@@ -9,6 +9,7 @@
 // keeps its exact original `data-*` attribute and shell.js handler — this
 // is a markup relocation, not new wiring.
 
+import { uiIcon } from './uiIcon.js';
 import { helpTip } from './helpTip.js';
 import { advise, buildStoryOptions } from '../domain/copilot.js';
 import { suggestRulesLens } from '../domain/activities.js';
@@ -66,9 +67,9 @@ function storyOptionsBlock(doc, ui, { limit = 8 } = {}) {
         <span class="dim small">— ${esc(o.detail)}</span>
       </span>
       <span class="thread-actions">
-        <button class="icon-btn icon-mono" data-story-option-roll="${esc(o.oracleGroup)}>${esc(o.oracleTable)}" data-story-option-id="${esc(o.id)}" title="Roll ${esc(o.oracleGroup)} → ${esc(o.oracleTable)} for inspiration">🔮</button>
-        <button class="icon-btn" data-story-option-journal="${esc(o.id)}" title="Add to Journal">＋</button>
-        <button class="icon-btn" data-story-option-dismiss="${esc(o.id)}" title="Dismiss">✕</button>
+        <button class="icon-btn icon-mono" data-story-option-roll="${esc(o.oracleGroup)}>${esc(o.oracleTable)}" data-story-option-id="${esc(o.id)}" title="Roll ${esc(o.oracleGroup)} → ${esc(o.oracleTable)} for inspiration">${uiIcon('sparkle')}</button>
+        <button class="icon-btn" data-story-option-journal="${esc(o.id)}" title="Add to Journal">${uiIcon('plus')}</button>
+        <button class="icon-btn" data-story-option-dismiss="${esc(o.id)}" title="Dismiss">${uiIcon('x')}</button>
       </span>
     </div>`).join('');
   return `
@@ -94,7 +95,7 @@ function suggestLensBlock(ui) {
     <div class="copilot-card">
       <h3>Suggest a Lens</h3>
       ${helpTip(`Weighted toward who/what is currently in scene.`)}
-      <button class="chip" data-why-lens-suggest title="Draw lens chips weighted toward who/what is currently in scene"><span class="icon-mono">🎭</span> Suggest a Lens</button>
+      <button class="chip" data-why-lens-suggest title="Draw lens chips weighted toward who/what is currently in scene"><span class="icon-mono">${uiIcon('drama')}</span> Suggest a Lens</button>
       ${lensPickerHtml(ui.whyLensPickerOpen, ui.whyLensDraw, { intro: 'Pick a lens to steer what happens next:' })}
     </div>`;
 }
@@ -112,9 +113,9 @@ function inspirationDraftCard(kind, draft) {
   return `<div class="inspiration-draft">
     <textarea data-inspiration-field="${kind}" rows="4">${esc(draft)}</textarea>
     <div class="copilot-quick">
-      <button class="chip sm" data-inspiration-copy="${kind}" title="Copy to clipboard">📋 Copy</button>
-      <button class="chip sm" data-inspiration-journal="${kind}" title="Add to Journal">＋ Send to Journal</button>
-      <button class="icon-btn" data-inspiration-dismiss="${kind}" title="Discard">✕</button>
+      <button class="chip sm" data-inspiration-copy="${kind}" title="Copy to clipboard">${uiIcon('clipboard')} Copy</button>
+      <button class="chip sm" data-inspiration-journal="${kind}" title="Add to Journal">${uiIcon('plus')} Send to Journal</button>
+      <button class="icon-btn" data-inspiration-dismiss="${kind}" title="Discard">${uiIcon('x')}</button>
     </div>
   </div>`;
 }
@@ -125,8 +126,8 @@ function inspirationBlock(ui) {
     <div class="copilot-card">
       <h3>Need inspiration?</h3>
       <div class="copilot-quick">
-        <button class="chip" data-generate-site-draft title="Roll a site concept: a feature, a danger, and a wonder">🎲 Site Concept</button>
-        <button class="chip" data-generate-seed-draft title="Roll an adventure seed: a hook, a twist, and a complication">🎲 Adventure Seed</button>
+        <button class="chip" data-generate-site-draft title="Roll a site concept: a feature, a danger, and a wonder">${uiIcon('dices')} Site Concept</button>
+        <button class="chip" data-generate-seed-draft title="Roll an adventure seed: a hook, a twist, and a complication">${uiIcon('dices')} Adventure Seed</button>
       </div>
       ${inspirationDraftCard('site', drafts.site)}
       ${inspirationDraftCard('seed', drafts.seed)}
@@ -144,7 +145,7 @@ function advisorDraftEditor(draftKey, ui, { placeholder, applyLabel }) {
   const value = (ui && ui.advisorDrafts && ui.advisorDrafts[draftKey]) || '';
   return `<div class="advisor-suggestion-editor">
     <textarea class="advisor-suggestion-input" data-advisor-draft-input="${esc(draftKey)}" rows="2" placeholder="${esc(placeholder)}">${esc(value)}</textarea>
-    <button class="chip sm" data-advisor-draft-apply="${esc(draftKey)}" ${value.trim() ? '' : 'disabled'} title="Apply the text above to ${esc(applyLabel)}">➜ Apply to ${esc(applyLabel)}</button>
+    <button class="chip sm" data-advisor-draft-apply="${esc(draftKey)}" ${value.trim() ? '' : 'disabled'} title="Apply the text above to ${esc(applyLabel)}">${uiIcon('arrow-right')} Apply to ${esc(applyLabel)}</button>
   </div>`;
 }
 
@@ -190,10 +191,10 @@ function suggestedOracleEntryChips(entry, ui) {
     if (result) {
       return `<span class="advisor-oracle-result" title="${esc(path.join(' > '))}">
         <span class="advisor-oracle-result-text">${esc(result)}</span>
-        <button type="button" class="icon-btn" data-advisor-result-accept="${esc(key)}" data-advisor-draft-target="${esc(target)}" title="Add to ${esc(targetLabel)}">✓</button>
+        <button type="button" class="icon-btn" data-advisor-result-accept="${esc(key)}" data-advisor-draft-target="${esc(target)}" title="Add to ${esc(targetLabel)}">${uiIcon('check')}</button>
       </span>`;
     }
-    return `<button class="chip sm" data-advisor-oracle-roll="${esc(key)}" data-advisor-result-key="${esc(key)}" title="Roll ${esc(path.join(' > '))}"><span class="icon-mono">🔮</span> ${esc(path.join(' > '))}</button>`;
+    return `<button class="chip sm" data-advisor-oracle-roll="${esc(key)}" data-advisor-result-key="${esc(key)}" title="Roll ${esc(path.join(' > '))}"><span class="icon-mono">${uiIcon('sparkle')}</span> ${esc(path.join(' > '))}</button>`;
   }).join('')}</div>`;
 }
 // One draft editor per Scene Details field actually targeted by a chip
@@ -219,7 +220,7 @@ function suggestedOraclesBlock(ui) {
     return `
     <div class="copilot-card">
       <h3>Suggested oracles</h3>
-      <p class="dim small">Nothing suggested yet — click "Suggest oracles" on WHAT, or 💡 next to a Location's Regional faction activity on WHERE.</p>
+      <p class="dim small">Nothing suggested yet — click "Suggest oracles" on WHAT, or the light bulb next to a Location's Regional faction activity on WHERE.</p>
     </div>`;
   }
   const open = entries.slice(0, 3);
@@ -259,10 +260,10 @@ function consequenceOraclesBlock(doc, ui, observedConsequence) {
     if (result) {
       return `<span class="advisor-oracle-result" title="${esc(path.join(' > '))}">
         <span class="advisor-oracle-result-text">${esc(result)}</span>
-        <button type="button" class="icon-btn" data-advisor-result-accept="${esc(key)}" data-advisor-draft-target="consequence" title="Append to the draft below">✓</button>
+        <button type="button" class="icon-btn" data-advisor-result-accept="${esc(key)}" data-advisor-draft-target="consequence" title="Append to the draft below">${uiIcon('check')}</button>
       </span>`;
     }
-    return `<button class="chip sm" data-advisor-oracle-roll="${esc(key)}" data-advisor-result-key="${esc(key)}" title="Roll ${esc(path.join(' > '))}"><span class="icon-mono">🔮</span> ${esc(path.join(' > '))}</button>`;
+    return `<button class="chip sm" data-advisor-oracle-roll="${esc(key)}" data-advisor-result-key="${esc(key)}" title="Roll ${esc(path.join(' > '))}"><span class="icon-mono">${uiIcon('sparkle')}</span> ${esc(path.join(' > '))}</button>`;
   }).join('');
   const editor = advisorDraftEditor('consequence', ui, {
     placeholder: "Check an oracle result below to stage it here, or type your own — then Apply to send it to Scene Details' Likely consequence.",
@@ -274,7 +275,7 @@ function consequenceOraclesBlock(doc, ui, observedConsequence) {
       <p>${esc(observedConsequence)}</p>
       ${draw
         ? (chips ? `<div class="copilot-quick">${chips}</div>` : '<p class="dim small">No linked oracle tables found — tag one #consequence-related, or set a Scene Details field first.</p>')
-        : `<button class="chip sm" data-advisor-consequence-draw title="Draw oracle tables relevant to Likely consequence">🎲 Suggest oracles</button>`}
+        : `<button class="chip sm" data-advisor-consequence-draw title="Draw oracle tables relevant to Likely consequence">${uiIcon('dices')} Suggest oracles</button>`}
       ${editor}
     </div>`;
 }
@@ -293,7 +294,7 @@ function rulesLensBlock(doc) {
     const applyBtn = p.rulesetId
       ? (p.rulesetId === current
         ? '<span class="dim small">(current)</span>'
-        : `<button class="chip sm" data-apply-ruleset="${esc(p.rulesetId)}" title="${esc(p.note || '')}">Use as default ▸</button>`)
+        : `<button class="chip sm" data-apply-ruleset="${esc(p.rulesetId)}" title="${esc(p.note || '')}">Use as default ${uiIcon('chevron-right')}</button>`)
       : `<span class="dim small" title="${esc(p.note || '')}">(${esc(p.status || 'reference only')})</span>`;
     return `<span class="rules-lens-row"><span class="chip sm rules-provider-chip">${esc(p.label || p.id)}</span> ${applyBtn}</span>`;
   }).join('');
@@ -347,7 +348,7 @@ export function renderCopilot(doc, ui) {
   const a = advise(doc);
   return `
     <div class="copilot-card"><h3>I noticed…</h3><p>${esc(a.observation)}</p>
-      ${a.hotFactionId ? `<button class="copilot-action" data-generate-faction-mission="${esc(a.hotFactionId)}">📋 Generate mission from ${esc(a.hotFactionName)}</button>` : ''}
+      ${a.hotFactionId ? `<button class="copilot-action" data-generate-faction-mission="${esc(a.hotFactionId)}">${uiIcon('clipboard')} Generate mission from ${esc(a.hotFactionName)}</button>` : ''}
     </div>
     ${storyOptionsBlock(doc, ui)}
     ${locationProximityBlock(doc, ui)}
@@ -358,23 +359,23 @@ export function renderCopilot(doc, ui) {
     ${inspirationBlock(ui)}
     <div class="copilot-card">
       <h3>Suggested oracle</h3>
-      <button class="copilot-action" data-roll="${esc(a.suggestedOraclePath.join('>'))}">🎲 ${esc(a.suggestedOracle)}</button>
+      <button class="copilot-action" data-roll="${esc(a.suggestedOraclePath.join('>'))}">${uiIcon('dices')} ${esc(a.suggestedOracle)}</button>
     </div>
     ${rulesLensBlock(doc)}
     <div class="copilot-card">
       <h3>Quick apply</h3>
       <div class="copilot-quick">
-        <button class="btn primary sm" data-continue-story>▶ Continue Story</button>
+        <button class="btn primary sm" data-continue-story>${uiIcon('play')} Continue Story</button>
         <button class="btn sm" data-what-next>What Happens Next?</button>
-        <button class="btn sm" data-restart-story title="Start the narrative over — WHO/WHERE/WHAT/WHY/HOW, scenes, Journal, Threads, Foreshadowing, and World State Flags. Entities and their progress are untouched; for a full wipe use New Campaign in Settings.">↺ Restart Story</button>
+        <button class="btn sm" data-restart-story title="Start the narrative over — WHO/WHERE/WHAT/WHY/HOW, scenes, Journal, Threads, Foreshadowing, and World State Flags. Entities and their progress are untouched; for a full wipe use New Campaign in Settings.">${uiIcon('rotate-ccw')} Restart Story</button>
       </div>
       ${lensPickerHtml(ui.lensPickerOpen, ui.lensDraw)}
       <div class="copilot-quick">
-        ${a.quickActions.map((q) => `<button class="chip" data-shift="${esc(q)}">⚡ ${esc(q)}</button>`).join('')}
-        <button class="chip" data-continue-story title="Generate the next scene">▶ Scene</button>
+        ${a.quickActions.map((q) => `<button class="chip" data-shift="${esc(q)}">${uiIcon('zap')} ${esc(q)}</button>`).join('')}
+        <button class="chip" data-continue-story title="Generate the next scene">${uiIcon('play')} Scene</button>
       </div>
       <div class="copilot-quick">
-        ${WHAT_ACTIONS.map((act) => `<button class="chip sm" data-shift="${esc(act)}">⚡ ${esc(act)}</button>`).join('')}
+        ${WHAT_ACTIONS.map((act) => `<button class="chip sm" data-shift="${esc(act)}">${uiIcon('zap')} ${esc(act)}</button>`).join('')}
       </div>
     </div>
     ${a.overlooked && a.overlooked.length ? `
@@ -387,6 +388,6 @@ export function renderCopilot(doc, ui) {
     <div class="copilot-card copilot-overlooked">
       <h3>Relationships to review</h3>
       <p class="dim small">A typed link whose target's type no longer matches — nothing was changed, just worth a look:</p>
-      <div class="entity-chips">${a.flaggedRelationships.map((r) => `<span class="chip sm">⚠ ${esc(r)}</span>`).join('')}</div>
+      <div class="entity-chips">${a.flaggedRelationships.map((r) => `<span class="chip sm">${uiIcon('triangle-alert')} ${esc(r)}</span>`).join('')}</div>
     </div>` : ''}`;
 }

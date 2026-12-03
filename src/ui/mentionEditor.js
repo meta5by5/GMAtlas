@@ -26,6 +26,7 @@
 // (mentionTitle, below) and to build/read the DOM — the gestures themselves
 // live in shell.js, next to the rest of this app's delegated click routing.
 
+import { uiIcon } from './uiIcon.js';
 import { findDocumentTabByTitle, parseTextBlocks, parseInlineNodes } from '../domain/documents.js';
 import { findByName } from '../domain/entities.js';
 import { findMapByName } from '../domain/mapMentions.js';
@@ -300,7 +301,7 @@ export function toolbarCollapsed(doc, ui, key) {
  *  the earlier pencil-glyph version of this same function is retired. */
 export function richToolbarToggleHTML(key, collapsed) {
   if (!key) return '';
-  return `<button type="button" class="icon-btn rich-toolbar-toggle" data-rich-toolbar-toggle="${escAttr(key)}" title="${collapsed ? 'Show formatting buttons' : 'Hide formatting buttons'}" aria-label="${collapsed ? 'Show formatting buttons' : 'Hide formatting buttons'}">${collapsed ? '◂' : '▾'}</button>`;
+  return `<button type="button" class="icon-btn rich-toolbar-toggle" data-rich-toolbar-toggle="${escAttr(key)}" title="${collapsed ? 'Show formatting buttons' : 'Hide formatting buttons'}" aria-label="${collapsed ? 'Show formatting buttons' : 'Hide formatting buttons'}">${collapsed ? uiIcon('chevron-left') : uiIcon('chevron-down')}</button>`;
 }
 // Rendered as a SIBLING of .rich-toolbar (not a child of it, .rich-toolbar-
 // corner-toggle) so CSS can lay it out independently of the icon row's own
@@ -318,7 +319,7 @@ export function richToolbarToggleHTML(key, collapsed) {
 // when expanded).
 function cornerToggleHTML(key, collapsed) {
   return key
-    ? `<button type="button" class="icon-btn rich-toolbar-corner-toggle" data-rich-toolbar-toggle="${escAttr(key)}" title="${collapsed ? 'Show formatting buttons' : 'Hide formatting buttons'}" aria-label="${collapsed ? 'Show formatting buttons' : 'Hide formatting buttons'}">${collapsed ? '◂' : '▾'}</button>`
+    ? `<button type="button" class="icon-btn rich-toolbar-corner-toggle" data-rich-toolbar-toggle="${escAttr(key)}" title="${collapsed ? 'Show formatting buttons' : 'Hide formatting buttons'}" aria-label="${collapsed ? 'Show formatting buttons' : 'Hide formatting buttons'}">${collapsed ? uiIcon('chevron-left') : uiIcon('chevron-down')}</button>`
     : '';
 }
 // Both `key`/`collapsed` are optional (default: a key-less, always-expanded
@@ -334,13 +335,13 @@ export function richToolbarHTML(key = '', collapsed = false, { includeToggle = t
     <button type="button" class="icon-btn" data-rich-cmd="bold" title="Bold (**text**)"><b>B</b></button>
     <button type="button" class="icon-btn" data-rich-cmd="italic" title="Italic (*text*)"><i>I</i></button>
     <button type="button" class="icon-btn" data-rich-cmd="underline" title="Underline (_text_)"><u>U</u></button>
-    <button type="button" class="icon-btn" data-rich-cmd="ul" title="Bullet list">☰•</button>
-    <button type="button" class="icon-btn" data-rich-cmd="ol" title="Numbered list">☰1.</button>
+    <button type="button" class="icon-btn" data-rich-cmd="ul" title="Bullet list">${uiIcon('list')}</button>
+    <button type="button" class="icon-btn" data-rich-cmd="ol" title="Numbered list">${uiIcon('list-ordered')}</button>
     <button type="button" class="icon-btn" data-rich-cmd="small" title="Small text (~text~)"><small>a</small></button>
     <button type="button" class="icon-btn" data-rich-cmd="large" title="Large text (^text^)"><b>A</b></button>
-    <button type="button" class="icon-btn" data-rich-cmd="table" title="Insert a table — add more rows/columns by typing more | cells |">▦</button>
-    <button type="button" class="icon-btn" data-rich-cmd="link" title="Insert an external link ([label](url)) — opens in a new tab; any ?query string is stripped">🔗</button>
-    <button type="button" class="icon-btn" data-rich-cmd="color" title="Text color ([label](color:#hex))">🎨</button>
+    <button type="button" class="icon-btn" data-rich-cmd="table" title="Insert a table — add more rows/columns by typing more | cells |">${uiIcon('table')}</button>
+    <button type="button" class="icon-btn" data-rich-cmd="link" title="Insert an external link ([label](url)) — opens in a new tab; any ?query string is stripped">${uiIcon('link')}</button>
+    <button type="button" class="icon-btn" data-rich-cmd="color" title="Text color ([label](color:#hex))">${uiIcon('palette')}</button>
     <input type="color" class="rich-color-swatch" data-rich-color-input tabindex="-1" aria-hidden="true">
   </div>`;
 }

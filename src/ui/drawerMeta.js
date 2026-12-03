@@ -45,7 +45,7 @@ export const DRAWERS = [
   { id: 'battlemap', glyph: '🗺', label: 'Battlemap' },
   { id: 'hexcrawl', glyph: '⬡', label: 'Hexcrawl' },
   { id: 'dungeoncrawl', glyph: '🧱', label: 'Dungeon Crawl' },
-  { id: 'graph', glyph: '🔗', label: 'Graph' },
+  { id: 'graph', glyph: '🕸', label: 'Graph' },
   { id: 'settings', glyph: '⚙', label: 'Settings' },
 ];
 // Tab-strip label/glyph lookup that also covers drawer ids with no edge

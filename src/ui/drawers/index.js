@@ -2,6 +2,7 @@
 // Graph, Documents, Settings). Each is a pure render(doc) -> html string;
 // interactions are handled by the shell's delegated event handlers.
 
+import { uiIcon, iconText } from '../uiIcon.js';
 import { helpTip } from '../helpTip.js';
 import {
   SCENE_TABLES, buildGroupedOracleTree, filterOracleTree, tablesWithOverrides, excludeFactionOracleTables,
@@ -154,8 +155,8 @@ const withArticle = (word) => (/^[aeiou]/i.test(word) ? `an ${word}` : `a ${word
 export function numStepper(inputHtml) {
   return `<span class="num-stepper">
     ${inputHtml}
-    <button type="button" class="icon-btn num-stepper-btn" data-num-step="1" tabindex="-1" title="+1">＋</button>
-    <button type="button" class="icon-btn num-stepper-btn" data-num-step="-1" tabindex="-1" title="-1">−</button>
+    <button type="button" class="icon-btn num-stepper-btn" data-num-step="1" tabindex="-1" title="+1">${uiIcon('plus')}</button>
+    <button type="button" class="icon-btn num-stepper-btn" data-num-step="-1" tabindex="-1" title="-1">${uiIcon('minus')}</button>
   </span>`;
 }
 
@@ -225,7 +226,7 @@ export function entities(doc, ui) {
     <div class="entity-type-filter-row">${typeChips}</div>
     ${entityTagFilterRow(doc, ui, typeFilter, search)}
     ${catalogPickerBlock(ui)}
-    ${armed ? `<div class="entity-link-banner" role="status">🔗 Linking <b>${esc(armed.name || 'Unnamed')}</b>: drag it onto another entity to link them, or onto the Journal or a field to mention it. <button type="button" class="btn ghost sm" data-entity-link-cancel>Cancel</button></div>`
+    ${armed ? `<div class="entity-link-banner" role="status">${uiIcon('link')} Linking <b>${esc(armed.name || 'Unnamed')}</b>: drag it onto another entity to link them, or onto the Journal or a field to mention it. <button type="button" class="btn ghost sm" data-entity-link-cancel>Cancel</button></div>`
       : helpTip('Double-click or long-press an entity to link it, then drag.')}
     <div class="entity-list">
       ${items.length ? items.map((e) => {
@@ -235,7 +236,7 @@ export function entities(doc, ui) {
           ${isArmed ? '<span class="entity-drag-handle" aria-hidden="true">⠿</span>' : ''}
           <span class="entity-type-tag">${entityTypeLabel(e.type, doc.settings.genrePack) || 'Entity'}</span>
           <span class="entity-list-name">${esc(e.name) || '<em>Unnamed</em>'}</span>
-          ${e.relationships && e.relationships.length ? `<span class="dim">🔗${e.relationships.length}</span>` : ''}
+          ${e.relationships && e.relationships.length ? `<span class="dim">${uiIcon('link')}${e.relationships.length}</span>` : ''}
         </button>`;
       }).join('')
         : (allItems.length ? '<p class="ws-placeholder">No entities match that search/filter.</p>' : '<p class="ws-placeholder">No entities yet. Add one above, or type @Name in a note or situation to create one automatically.</p>')}
@@ -255,7 +256,7 @@ function entityTagFilterRow(doc, ui, typeFilter, search) {
   const listOpen = !!ui.entityTagListOpen;
   const chips = vocab.map((t) => `<button class="chip sm ${activeTags.has(t) ? 'active' : ''}" data-entity-tag-filter="${esc(t)}">#${esc(t)}</button>`).join('');
   return `<div class="entity-tag-filter">
-    <button class="btn ghost sm" data-entity-tag-list-toggle>${listOpen ? '▾' : '▸'} Tags (${vocab.length})${activeTags.size ? ` · ${activeTags.size} active` : ''}</button>
+    <button class="btn ghost sm" data-entity-tag-list-toggle>${listOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')} Tags (${vocab.length})${activeTags.size ? ` · ${activeTags.size} active` : ''}</button>
     ${listOpen ? `<div class="entity-tag-filter-row">${chips}</div>` : ''}
   </div>`;
 }
@@ -279,7 +280,7 @@ function catalogPickerBlock(ui) {
   return `<div class="catalog-picker">
     <div class="catalog-picker-head">
       <input class="drawer-search" data-catalog-search value="${esc(ui.catalogSearch || '')}" placeholder="Search the gear/weapon/armor catalog…" autofocus>
-      <button class="icon-btn" data-catalog-picker-close title="Close" aria-label="Close">✕</button>
+      <button class="icon-btn" data-catalog-picker-close title="Close" aria-label="Close">${uiIcon('x')}</button>
     </div>
     <div class="catalog-picker-list">
       ${rows || '<p class="ws-placeholder">No catalog items match that search.</p>'}
@@ -316,7 +317,7 @@ function relPickerBlock(doc, e, ui) {
   return `<div class="rel-picker">
     <div class="catalog-picker-head">
       <input class="drawer-search" data-rel-picker-search value="${esc(q)}" placeholder="Find an entity to link…" autofocus>
-      <button class="icon-btn" data-rel-picker-close title="Close" aria-label="Close">✕</button>
+      <button class="icon-btn" data-rel-picker-close title="Close" aria-label="Close">${uiIcon('x')}</button>
     </div>
     <div class="catalog-picker-list">
       ${rows || '<p class="ws-placeholder">No entities match that search.</p>'}
@@ -367,7 +368,7 @@ function bondFieldFor(e, otherName) {
 function oracleLinkIcon(entityType, field) {
   const tags = oracleLinkTagsFor(entityType, field);
   if (!tags) return '';
-  return `<button class="icon-btn icon-mono" data-oracle-field-link="${entityType}.${field}" title="Jump to relevant Oracle table(s): ${tags.map((t) => esc(t)).join(', ')}" aria-label="Jump to relevant Oracle tables">🔮</button>`;
+  return `<button class="icon-btn icon-mono" data-oracle-field-link="${entityType}.${field}" title="Jump to relevant Oracle table(s): ${tags.map((t) => esc(t)).join(', ')}" aria-label="Jump to relevant Oracle tables">${uiIcon('sparkle')}</button>`;
 }
 
 // A field label + its optional 🔮 link, right-aligned on the same line —
@@ -437,7 +438,7 @@ function inspector(doc, e, ui) {
     const bond = showStrength && r.type === 'bond' ? bondFieldFor(e, other.name) : null;
     const strengthOrBond = !showStrength ? '' : (bond
       ? `<span class="rel-bond-value" title="Bond progress — tracked on the Character Sheet below, not editable here">${bond.field.value}<small>/${bond.field.max}</small></span>
-         <button type="button" class="icon-btn" data-view-bond-track="${bond.gi}" title="View in Character Sheet">↧</button>`
+         <button type="button" class="icon-btn" data-view-bond-track="${bond.gi}" title="View in Character Sheet">${uiIcon('arrow-down-to-line')}</button>`
       : numStepper(`<input type="number" class="rel-strength-input" data-entity-rel-strength="${esc(r.to)}" min="0" max="10" value="${Number(r.strength) || 0}" title="Strength/weight 0-10">`));
     // Each relationship is a row: the other entity's thumbnail, its name,
     // and ▸, which opens the relationship type and comment (with strength
@@ -452,20 +453,20 @@ function inspector(doc, e, ui) {
     // toward each other, not toward the party (direct request, 2026-11-26).
     const factionPair = e.type === 'faction' && other.type === 'faction';
     const peekFrom = factionPair ? ` data-entity-peek-from="${esc(e.id)}"` : '';
-    const flag = flagged ? `<span class="rel-flag" title="Flagged: ${RELATIONSHIP_TYPE_LABEL[r.type]} doesn't usually apply between ${withArticle(entityTypeLabel(e.type, doc.settings.genrePack))} entity and ${withArticle(entityTypeLabel(other.type, doc.settings.genrePack))} entity — nothing changed, just worth a review">⚠</span>` : '';
+    const flag = flagged ? `<span class="rel-flag" title="Flagged: ${RELATIONSHIP_TYPE_LABEL[r.type]} doesn't usually apply between ${withArticle(entityTypeLabel(e.type, doc.settings.genrePack))} entity and ${withArticle(entityTypeLabel(other.type, doc.settings.genrePack))} entity — nothing changed, just worth a review">${uiIcon('triangle-alert')}</span>` : '';
     return `<div class="rel-item ${flagged ? 'rel-flagged' : ''} ${relOpen ? 'open' : ''}">
       <div class="rel-item-head">
         <button type="button" class="rel-thumb" data-entity-peek="${esc(other.id)}"${peekFrom} title="Peek at ${otherName} (Open is inside)" aria-label="Peek at ${otherName}">${thumbSrc ? `<img src="${esc(thumbSrc)}" alt="">` : `<span class="rel-thumb-initial">${esc((other.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>`}</button>
         <button type="button" class="rel-chip-name" data-entity-peek="${esc(other.id)}"${peekFrom} title="Peek at ${otherName} (Open is inside)">${otherName}</button>
         ${flag}
-        <button type="button" class="icon-btn rel-expand" data-rel-expand="${esc(relOpenKey)}" aria-expanded="${relOpen}" title="${relOpen ? 'Hide' : 'Show'} the relationship type and comment">${relOpen ? '▾' : '▸'}</button>
+        <button type="button" class="icon-btn rel-expand" data-rel-expand="${esc(relOpenKey)}" aria-expanded="${relOpen}" title="${relOpen ? 'Hide' : 'Show'} the relationship type and comment">${relOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')}</button>
       </div>
       ${relOpen ? `<div class="rel-item-body">
         <label class="rel-item-field"><span class="dim small">Type</span><select class="rel-type-select" data-entity-rel-type="${esc(r.to)}" title="Relationship type">${relTypeOptions(r.type)}</select></label>
         <label class="rel-item-field rel-item-comment"><span class="dim small">Comment</span><input class="rel-label-input" data-entity-rel-label="${esc(r.to)}" value="${esc(r.label)}" placeholder="ally, rival, owes a favour…" title="Edit this relationship's comment"></label>
         ${strengthOrBond ? `<span class="rel-item-field"><span class="dim small">Strength</span>${strengthOrBond}</span>` : ''}
         ${factionPair ? `<span class="rel-item-field rel-item-comment"><span class="dim small">Standing</span>${factionPairStanceHtml(doc, e.id, other.id)}</span>` : ''}
-        <button class="btn ghost sm rel-unlink" data-entity-unlink="${esc(r.to)}" title="Remove link">✕ Remove</button>
+        <button class="btn ghost sm rel-unlink" data-entity-unlink="${esc(r.to)}" title="Remove link">${uiIcon('x')} Remove</button>
       </div>` : ''}
     </div>`;
   };
@@ -505,8 +506,8 @@ function inspector(doc, e, ui) {
         <select data-entity-link-type>${relTypeOptions('linked')}</select>
         <select data-entity-link-target>${others.map((o) => `<option value="${esc(o.id)}">${esc(o.name) || 'Unnamed'}</option>`).join('')}</select>
         <input data-entity-link-label placeholder="label (ally, rival…)">
-        <button class="btn sm" data-entity-link-add title="Link" aria-label="Link">🔗 Link</button>
-        <button class="btn ghost sm" data-rel-picker-open title="Search Entities for an entity to link"><span class="icon-mono">🔍</span> Find entity to link</button>
+        <button class="btn sm" data-entity-link-add title="Link" aria-label="Link">${uiIcon('link')} Link</button>
+        <button class="btn ghost sm" data-rel-picker-open title="Search Entities for an entity to link"><span class="icon-mono">${uiIcon('search')}</span> Find entity to link</button>
       </div>${relPickerBlock(doc, e, ui)}`
     : '<p class="dim small">Add another entity to create relationships.</p>';
   const relBodyHtml = `
@@ -522,20 +523,20 @@ function inspector(doc, e, ui) {
       // In the panel, the name, 📖 Read and 🗑 live in its title row (shell.js
       // entityHeadControlsHtml); only 🎲 Deepen stays here.
       const inTitle = !!ui.nameInDrawerTitle;
-      const deepen = e.type === 'npc' && !isPartyCharacter ? `<button class="icon-btn" data-deepen-npc="${esc(e.id)}" title="Roll a Stereotype/Want/Complication and add it to this NPC's Overview">🎲 Deepen</button>` : '';
+      const deepen = e.type === 'npc' && !isPartyCharacter ? `<button class="icon-btn" data-deepen-npc="${esc(e.id)}" title="Roll a Stereotype/Want/Complication and add it to this NPC's Overview">${uiIcon('dices')} Deepen</button>` : '';
       if (inTitle && !deepen) return '';
       return `<div class="inspector-head">
       ${inTitle ? '' : `<input class="inspector-name" data-entity-field="name" value="${esc(e.name)}" placeholder="Name">`}
       ${inTitle ? '' : wikiReadButton(e)}
       ${deepen}
-      ${inTitle ? '' : `<button class="icon-btn" data-entity-del="${esc(e.id)}" title="Delete entity">🗑</button>`}
+      ${inTitle ? '' : `<button class="icon-btn" data-entity-del="${esc(e.id)}" title="Delete entity">${uiIcon('trash-2')}</button>`}
     </div>`;
     })()}
     ${isFiveLeaguesAberrationEntity(e) ? '<p class="fiveleagues-enemy-subtitle">Aberration</p>' : ''}
     ${(() => {
       const overviewHtml = `<div class="field-label">
           <span class="field-label-row">
-            <button type="button" class="section-toggle" data-overview-toggle="${esc(e.id)}">${overviewOpen ? '▾' : '▸'} Overview</button>
+            <button type="button" class="section-toggle" data-overview-toggle="${esc(e.id)}">${overviewOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')} Overview</button>
             <span class="field-label-actions">${oracleLinkIcon(e.type, 'overview')}${overviewOpen ? richToolbarToggleHTML(ovKey, ovToolbarCollapsed) : ''}</span>
           </span>
           ${overviewOpen ? `<div class="rich-field">${richToolbarHTML(ovKey, ovToolbarCollapsed, { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-entity-field="overview" data-placeholder="What the party knows.">${buildMentionEditorHTML(doc, e.overview)}</div></div>` : ''}
@@ -549,7 +550,7 @@ function inspector(doc, e, ui) {
     ${inactiveStatblocksHtml(e, doc)}
     ${isPartyCharacter ? '' : `<div class="revealed-block">
       <span class="field-label-row">
-        <button class="section-toggle" data-reveal-toggle="${esc(e.id)}">${e.revealedOpen ? '▾' : '▸'} Revealed / hidden (GM)</button>
+        <button class="section-toggle" data-reveal-toggle="${esc(e.id)}">${e.revealedOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')} Revealed / hidden (GM)</button>
         ${oracleLinkIcon(e.type, 'revealed')}
         ${e.revealedOpen ? richToolbarToggleHTML(`entity:${e.id}:revealed`, toolbarCollapsed(doc, ui, `entity:${e.id}:revealed`)) : ''}
       </span>
@@ -699,11 +700,11 @@ function conflictSection(doc, e, ui) {
         <span class="thread-name">Escalation <span class="dim small">${track.filled}/${track.segments}</span></span>
         <span class="thread-clock">${pips}</span>
         <span class="thread-actions">
-          <button class="icon-btn" data-thread-adv="${esc(track.id)}" title="Escalate">＋</button>
+          <button class="icon-btn" data-thread-adv="${esc(track.id)}" title="Escalate">${uiIcon('plus')}</button>
           <button class="icon-btn" data-thread-back="${esc(track.id)}" title="De-escalate">－</button>
         </span>
       </div>`
-    : `<button class="btn ghost sm" data-conflict-start-clock="${esc(e.id)}">▶ Start Escalation Clock</button>`;
+    : `<button class="btn ghost sm" data-conflict-start-clock="${esc(e.id)}">${uiIcon('play')} Start Escalation Clock</button>`;
   const depthOpen = (ui.expandedConflictDepth || new Set()).has(e.id);
   const conflictKey = `entityConflict:${e.id}`;
   const conflictCollapsed = isPartySectionCollapsed(ui, conflictKey, true);
@@ -713,8 +714,8 @@ function conflictSection(doc, e, ui) {
   // Quick-start, and the depth the form has no place for.
   const conflictBodyHtml = `
       ${clockHtml}
-      <button class="btn ghost sm" data-conflict-quickstart="${esc(e.id)}">🎲 Quick-start</button>
-      <button class="section-toggle" data-conflict-depth-toggle="${esc(e.id)}">${depthOpen ? '▾' : '▸'} Add depth</button>
+      <button class="btn ghost sm" data-conflict-quickstart="${esc(e.id)}">${uiIcon('dices')} Quick-start</button>
+      <button class="section-toggle" data-conflict-depth-toggle="${esc(e.id)}">${depthOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')} Add depth</button>
       ${depthOpen ? conflictDepthHtml(doc, e, ui, involvedFactions) : ''}`;
   return `
     <div class="faction-card">
@@ -744,7 +745,7 @@ function factionConflictSection(doc, e) {
       <div class="thread-row">
         <span class="thread-name">${f ? `<button type="button" class="entity-chip" data-open-entity="${esc(f.id)}">${esc(f.name || 'Unnamed')}</button>` : '<span class="dim">Missing faction</span>'}</span>
         <select data-fconflict-side-field="${esc(e.id)}::${esc(sd.id)}::role" aria-label="Role">${opts(CONFLICT_SIDE_ROLES, sd.role)}</select>
-        <span class="thread-actions"><button type="button" class="icon-btn" data-fconflict-side-remove="${esc(e.id)}::${esc(sd.id)}" title="Remove this side" aria-label="Remove this side">✕</button></span>
+        <span class="thread-actions"><button type="button" class="icon-btn" data-fconflict-side-remove="${esc(e.id)}::${esc(sd.id)}" title="Remove this side" aria-label="Remove this side">${uiIcon('x')}</button></span>
       </div>
       ${text('desiredOutcome', 'What they want out of it')}
       ${text('redLines', 'Red lines: what they will not accept')}
@@ -771,7 +772,7 @@ function factionConflictSection(doc, e) {
       <label class="field-label">Origin <input data-entity-field="origin" value="${esc(e.origin || '')}" placeholder="How it started"></label>
       <div class="statblock-head">
         <span class="field-label-static">Sides</span>
-        <button type="button" class="icon-btn" data-entity-picker-open="faction-conflict-side:${esc(e.id)}" title="Add a faction as a side" aria-label="Add a faction as a side">＋</button>
+        <button type="button" class="icon-btn" data-entity-picker-open="faction-conflict-side:${esc(e.id)}" title="Add a faction as a side" aria-label="Add a faction as a side">${uiIcon('plus')}</button>
       </div>
       ${sides || '<p class="dim small">No sides yet. Add the factions in this struggle with ＋.</p>'}
       <span class="field-label-static">Pressure <span class="dim small">(0 none – 3 severe)</span></span>
@@ -786,7 +787,7 @@ function conflictDepthHtml(doc, e, ui, involvedFactions) {
     const p = (e.factionPostures || []).find((x) => x.factionId === f.id) || { cohesion: 5, notes: '' };
     return `<div class="thread-row">
       <span class="thread-name">${esc(f.name)} <span class="dim small">— cohesion</span> ${numStepper(`<input type="number" min="0" max="10" class="rel-strength-input" data-conflict-posture-field="${esc(e.id)}::${esc(f.id)}::cohesion" value="${Number(p.cohesion) || 0}">`)}</span>
-      <span class="thread-actions"><button class="icon-btn" data-conflict-posture-remove="${esc(e.id)}::${esc(f.id)}" title="Remove posture">✕</button></span>
+      <span class="thread-actions"><button class="icon-btn" data-conflict-posture-remove="${esc(e.id)}::${esc(f.id)}" title="Remove posture">${uiIcon('x')}</button></span>
     </div>
     <input data-conflict-posture-field="${esc(e.id)}::${esc(f.id)}::notes" value="${esc(p.notes)}" placeholder="Dependency, doctrine, public vs. private goal — in your own words">`;
   }).join('');
@@ -801,7 +802,7 @@ function conflictDepthHtml(doc, e, ui, involvedFactions) {
       <input data-conflict-asymmetry-field="${esc(e.id)}::whatTheyKnow" value="${esc(asym.whatTheyKnow)}" placeholder="What they know">
       <input data-conflict-asymmetry-field="${esc(e.id)}::impactIfRevealed" value="${esc(asym.impactIfRevealed)}" placeholder="What happens if the party reveals it">
       ${asym.revealed
-        ? '<p class="dim small">✓ Revealed.</p>'
+        ? `<p class="dim small">${uiIcon('check')} Revealed.</p>`
         : `<button class="btn ghost sm" data-conflict-asymmetry-reveal="${esc(e.id)}">Reveal</button>`}
       <button class="btn ghost sm" data-conflict-asymmetry-clear="${esc(e.id)}">Clear</button>`
     : `<button class="btn ghost sm" data-conflict-asymmetry-add="${esc(e.id)}">+ Add Information Asymmetry</button>`;
@@ -876,12 +877,12 @@ function basesOfInfluenceHtml(doc, e, ui, locations) {
   const open = toggled.has(e.id) ? !dataDefaultOpen : dataDefaultOpen;
   const chips = bases.map((b) => {
     const l = locations.find((x) => x.id === b.locationId);
-    const homeworldBtn = b.locationId !== e.homeworldId ? ` <button type="button" class="icon-btn" data-faction-base-homeworld="${esc(e.id)}::${esc(b.locationId)}" title="Make Homeworld">🏠</button>` : '';
-    return `<span class="chip sm">${esc(l ? l.name : 'unknown')} (${b.hp}/${b.maxHp} HP)${homeworldBtn} <button type="button" class="icon-btn" data-faction-base-remove="${esc(e.id)}::${esc(b.locationId)}" title="Remove Base of Influence">✕</button></span>`;
+    const homeworldBtn = b.locationId !== e.homeworldId ? ` <button type="button" class="icon-btn" data-faction-base-homeworld="${esc(e.id)}::${esc(b.locationId)}" title="Make Homeworld">${uiIcon('house')}</button>` : '';
+    return `<span class="chip sm">${esc(l ? l.name : 'unknown')} (${b.hp}/${b.maxHp} HP)${homeworldBtn} <button type="button" class="icon-btn" data-faction-base-remove="${esc(e.id)}::${esc(b.locationId)}" title="Remove Base of Influence">${uiIcon('x')}</button></span>`;
   }).join('');
   return `
     <div class="faction-assets">
-      <h4 class="section-head-row"><button type="button" class="btn ghost sm" data-bases-toggle="${esc(e.id)}">${open ? '▾' : '▸'} Bases of Influence${hasBases ? ` (${bases.length})` : ''}</button></h4>
+      <h4 class="section-head-row"><button type="button" class="btn ghost sm" data-bases-toggle="${esc(e.id)}">${open ? uiIcon('chevron-down') : uiIcon('chevron-right')} Bases of Influence${hasBases ? ` (${bases.length})` : ''}</button></h4>
       ${open ? `
       <span class="faction-asset-list">${chips || '<span class="dim small">None yet.</span>'}</span>
       <select data-faction-base-add="${esc(e.id)}">
@@ -900,7 +901,7 @@ export function factionTurnSectionHtml(doc, e, ui = {}) {
   const goalTrack = e.currentGoalId ? getFactionGoalTrack(doc, e.id) : null;
   const tagChips = (e.factionTags || []).map((id) => {
     const tag = provider.findTag(id);
-    return `<span class="chip sm" title="${esc(tag ? tag.effect : '')}">${esc(tag ? tag.name : id)} <button type="button" class="icon-btn" data-faction-tag-remove="${esc(e.id)}::${esc(id)}" title="Remove">✕</button></span>`;
+    return `<span class="chip sm" title="${esc(tag ? tag.effect : '')}">${esc(tag ? tag.name : id)} <button type="button" class="icon-btn" data-faction-tag-remove="${esc(e.id)}::${esc(id)}" title="Remove">${uiIcon('x')}</button></span>`;
   }).join('');
   const availableTags = provider.tags.filter((t) => !t.repeatable && !(e.factionTags || []).includes(t.id));
   const assetOptions = [];
@@ -916,10 +917,10 @@ export function factionTurnSectionHtml(doc, e, ui = {}) {
     return `<div class="thread-row">
       <span class="thread-name">${esc(catalog.name)} <span class="dim small">(${esc(fa.statType)} ${catalog.rating}, ${fa.hp}/${catalog.hp} HP${fa.status === 'assembling' ? ', assembling' : ''}${fa.stealthed ? ', stealthed' : ''}${fa.missedMaintenance ? ', ⚠ missed upkeep' : ''})</span> <span class="dim small">— ${esc(loc ? loc.name : 'unknown world')}</span></span>
       <span class="thread-actions">
-        <button class="icon-btn" data-faction-fa-stealth="${esc(e.id)}::${esc(fa.id)}" title="${fa.stealthed ? 'Unstealth' : 'Stealth'}">${fa.stealthed ? '🕶' : '👁'}</button>
-        <button class="icon-btn" data-faction-fa-repair="${esc(e.id)}::${esc(fa.id)}" title="Repair">✚</button>
-        ${catalog.hasAction ? `<button class="icon-btn" data-faction-fa-ability="${esc(e.id)}::${esc(fa.id)}" title="Use Asset Ability">⚙</button>` : ''}
-        <button class="icon-btn" data-faction-fa-sell="${esc(e.id)}::${esc(fa.id)}" title="Sell">✕</button>
+        <button class="icon-btn" data-faction-fa-stealth="${esc(e.id)}::${esc(fa.id)}" title="${fa.stealthed ? 'Unstealth' : 'Stealth'}">${fa.stealthed ? uiIcon('eye-off') : uiIcon('eye')}</button>
+        <button class="icon-btn" data-faction-fa-repair="${esc(e.id)}::${esc(fa.id)}" title="Repair">${uiIcon('wrench')}</button>
+        ${catalog.hasAction ? `<button class="icon-btn" data-faction-fa-ability="${esc(e.id)}::${esc(fa.id)}" title="Use Asset Ability">${uiIcon('settings')}</button>` : ''}
+        <button class="icon-btn" data-faction-fa-sell="${esc(e.id)}::${esc(fa.id)}" title="Sell">${uiIcon('x')}</button>
       </span>
       ${refitOptions.length ? `<select data-faction-fa-refit="${esc(e.id)}::${esc(fa.id)}">
         <option value="">— refit into —</option>
@@ -939,10 +940,10 @@ export function factionTurnSectionHtml(doc, e, ui = {}) {
         <label class="field-label">Resource points (RP) ${numStepper(`<input type="number" min="0" data-faction-field="${esc(e.id)}::facCreds" value="${Number(e.facCreds) || 0}">`)}</label>
         <label class="field-label">XP ${numStepper(`<input type="number" min="0" data-faction-field="${esc(e.id)}::xp" value="${Number(e.xp) || 0}">`)}</label>
       </div>
-      ${busy ? `<p class="dim small">🚀 In transit until turn ${e.busyUntilTurn}.</p>` : ''}
+      ${busy ? `<p class="dim small">${uiIcon('rocket')} In transit until turn ${e.busyUntilTurn}.</p>` : ''}
       ${e.seizeProgress ? `<div class="thread-row">
         <span class="thread-name">Seizing ${esc(seizeLoc ? seizeLoc.name : 'a world')} <span class="dim small">— ${e.seizeProgress.remainingHp} HP resistance remains</span></span>
-        <span class="thread-actions"><button class="btn ghost sm" data-faction-fa-siege="${esc(e.id)}">▶ Press the Siege</button></span>
+        <span class="thread-actions"><button class="btn ghost sm" data-faction-fa-siege="${esc(e.id)}">${uiIcon('play')} Press the Siege</button></span>
       </div>` : ''}
       <label class="field-label">${fieldLabelRow('Homeworld', 'faction', 'homeworldId')}
         <select data-faction-field="${esc(e.id)}::homeworldId">
@@ -973,7 +974,7 @@ export function factionTurnSectionHtml(doc, e, ui = {}) {
         <span class="thread-name">${esc(provider.findGoal(e.currentGoalId) ? provider.findGoal(e.currentGoalId).description : '')}</span>
         <span class="thread-clock" title="${goalTrack.filled}/${goalTrack.segments}">${goalPips}</span>
         <span class="thread-actions">
-          <button class="icon-btn" data-thread-adv="${esc(goalTrack.id)}" title="Advance">＋</button>
+          <button class="icon-btn" data-thread-adv="${esc(goalTrack.id)}" title="Advance">${uiIcon('plus')}</button>
           <button class="icon-btn" data-thread-back="${esc(goalTrack.id)}" title="Set back">－</button>
         </span>
       </div>` : ''}
@@ -1072,9 +1073,9 @@ const FANTASY_LOCATION_FIELD_LABELS = {
 function fantasyOracleFieldRow(label, value, locId, field) {
   return `<div class="oracle-field-row">
     <span class="field-label-static">${esc(label)}</span>
-    <button type="button" class="icon-btn" data-location-fantasy-roll="${esc(locId)}::${field}" title="Roll ${esc(label)}">🎲</button>
+    <button type="button" class="icon-btn" data-location-fantasy-roll="${esc(locId)}::${field}" title="Roll ${esc(label)}">${uiIcon('dices')}</button>
     <textarea class="thread-name-input oracle-field-textarea" rows="1" data-location-fantasy-field="${esc(locId)}::${field}" placeholder="—">${esc(value)}</textarea>
-    ${value ? `<button type="button" class="icon-btn" data-location-fantasy-clear="${esc(locId)}::${field}" title="Clear ${esc(label)}">✕</button>` : ''}
+    ${value ? `<button type="button" class="icon-btn" data-location-fantasy-clear="${esc(locId)}::${field}" title="Clear ${esc(label)}">${uiIcon('x')}</button>` : ''}
   </div>`;
 }
 function fantasyLocationFieldsSection(doc, e, ui = {}) {
@@ -1240,9 +1241,9 @@ function worldDemographicsSection(doc, e, ui = {}) {
   const baseLocations = listEntities(doc).filter((l) => l.type === 'location' && (l.tags || []).includes('base'));
   const devTypes = economyTypesForModel(doc.settings.tradeEconomyModel || 'hostile');
   const tradeCodeChips = (e.tradeCodes || []).map((c) => `
-    <span class="chip sm">${esc((findTradeCode(c) || {}).label || c)} <button type="button" class="icon-btn" data-entity-tradecode-remove="${esc(e.id)}::${esc(c)}" title="Remove">✕</button></span>`).join('');
+    <span class="chip sm">${esc((findTradeCode(c) || {}).label || c)} <button type="button" class="icon-btn" data-entity-tradecode-remove="${esc(e.id)}::${esc(c)}" title="Remove">${uiIcon('x')}</button></span>`).join('');
   const baseChips = (e.bases || []).map((b) => `
-    <span class="chip sm">${esc(b)} <button type="button" class="icon-btn" data-entity-base-remove="${esc(e.id)}::${esc(b)}" title="Remove">✕</button></span>`).join('');
+    <span class="chip sm">${esc(b)} <button type="button" class="icon-btn" data-entity-base-remove="${esc(e.id)}::${esc(b)}" title="Remove">${uiIcon('x')}</button></span>`).join('');
   return `
     <div class="faction-card">
       ${partySectionHeaderHtml(worldDemoKey, 'World Demographics', !open)}
@@ -1312,7 +1313,7 @@ function dungeonCrawlLinksSection(doc, e) {
     <div class="faction-card">
       <span class="field-label-static">Dungeon Maps</span>
       <span class="entity-chip-row">
-        ${maps.map((m) => `<button type="button" class="entity-chip" data-open-dungeoncrawl-map="${esc(m.id)}" title="Open ${esc(m.name)} in Dungeon Crawl">🗺 ${esc(m.name)}</button>`).join('')}
+        ${maps.map((m) => `<button type="button" class="entity-chip" data-open-dungeoncrawl-map="${esc(m.id)}" title="Open ${esc(m.name)} in Dungeon Crawl">${uiIcon('map')} ${esc(m.name)}</button>`).join('')}
       </span>
     </div>`;
 }
@@ -1345,13 +1346,13 @@ function factionStatsHtml(e) {
       ${numStepper(`<input type="number" min="0" max="10" data-faction-stat="${esc(e.id)}::${key}" value="${Number(e[key]) || 0}">`)}
     </label>`;
   const assets = (e.assets || []).map((a, i) => `
-    <span class="chip sm faction-asset-chip">${esc(a)} <button type="button" class="icon-btn" data-faction-asset-remove="${esc(e.id)}::${i}" title="Remove asset">✕</button></span>`).join('');
+    <span class="chip sm faction-asset-chip">${esc(a)} <button type="button" class="icon-btn" data-faction-asset-remove="${esc(e.id)}::${i}" title="Remove asset">${uiIcon('x')}</button></span>`).join('');
   return `
     <div class="faction-stats-row">${stat('force', 'Force')}${stat('cunning', 'Cunning')}${stat('wealth', 'Wealth')}</div>
     <div class="faction-assets">
       <span class="field-label-static">Assets</span>
       <span class="faction-asset-list">${assets || '<span class="dim small">None yet.</span>'}</span>
-      <button class="icon-btn" data-faction-asset-roll="${esc(e.id)}" title="Roll a Faction Asset and add it">🎲 ＋Asset</button>
+      <button class="icon-btn" data-faction-asset-roll="${esc(e.id)}" title="Roll a Faction Asset and add it">${uiIcon('dices')} ${uiIcon('plus')}Asset</button>
     </div>`;
 }
 
@@ -1366,11 +1367,11 @@ function factionPressureHtml(e, track, genrePack) {
   // against this faction's own Force/Cunning/Wealth — a single-faction turn,
   // distinct from the Journal drawer's bulk "Advance Faction Turns".
   const rollBtns = `
-    <button class="icon-btn" data-roll="${esc(factionPowersGroup(genrePack))}>Faction Activity" title="Roll Faction Activity">🎲</button>
-    <button class="icon-btn" data-roll="${esc(factionActionGroup(genrePack))}>Faction Action" title="Roll Faction Action">🎲²</button>
-    <button class="icon-btn" data-faction-turn-resolve="${esc(e.id)}" title="Resolve one stat-based turn for this faction (Force/Cunning/Wealth check)">▶ Turn</button>`;
+    <button class="icon-btn" data-roll="${esc(factionPowersGroup(genrePack))}>Faction Activity" title="Roll Faction Activity">${uiIcon('dices')}</button>
+    <button class="icon-btn" data-roll="${esc(factionActionGroup(genrePack))}>Faction Action" title="Roll Faction Action">${uiIcon('dices')}²</button>
+    <button class="icon-btn" data-faction-turn-resolve="${esc(e.id)}" title="Resolve one stat-based turn for this faction (Force/Cunning/Wealth check)">${uiIcon('play')} Turn</button>`;
   const head = `<div class="faction-pressure-head"><span class="field-label-static">Pressure Track</span><span class="faction-pressure-rolls">${rollBtns}</span></div>`;
-  if (!track) return `${head}<button class="chip" data-faction-pressure-add="${esc(e.id)}">＋ Pressure Track</button>`;
+  if (!track) return `${head}<button class="chip" data-faction-pressure-add="${esc(e.id)}">${uiIcon('plus')} Pressure Track</button>`;
   const pips = Array.from({ length: track.segments }, (_, i) => `<span class="pip ${i < track.filled ? 'on' : ''}"></span>`).join('');
   return `${head}
     <div class="thread-row thread-status-${esc(track.status)} thread-priority-${esc(track.priority)} ${track.done ? 'done' : ''}">
@@ -1379,7 +1380,7 @@ function factionPressureHtml(e, track, genrePack) {
         ${THREAD_STATUSES.map((s) => `<option value="${s}" ${s === track.status ? 'selected' : ''}>${esc(THREAD_STATUS_LABELS[s])}</option>`).join('')}
       </select>
       <span class="thread-actions">
-        <button class="icon-btn" data-thread-adv="${esc(track.id)}" title="Advance">＋</button>
+        <button class="icon-btn" data-thread-adv="${esc(track.id)}" title="Advance">${uiIcon('plus')}</button>
         <button class="icon-btn" data-thread-back="${esc(track.id)}" title="Set back">－</button>
       </span>
     </div>`;
@@ -1432,12 +1433,12 @@ function enhancementsSection(e, ui) {
   const open = (ui.expandedEnhancements || new Set()).has(e.id);
   const draftName = (ui.enhancementDraft && ui.enhancementDraft[e.id]) || '';
   const chips = items.map((c) => `
-    <span class="chip sm enhancement-chip ${isOverStrained(e) ? 'over-strain' : ''}" title="${esc(c.notes)}">${esc(c.name)} <small>(${esc(c.type || 'cybernetics')} · ${c.strain})</small> <button type="button" class="icon-btn" data-enhancement-remove="${esc(e.id)}::${esc(c.id)}" title="Remove">✕</button></span>`).join('');
+    <span class="chip sm enhancement-chip ${isOverStrained(e) ? 'over-strain' : ''}" title="${esc(c.notes)}">${esc(c.name)} <small>(${esc(c.type || 'cybernetics')} · ${c.strain})</small> <button type="button" class="icon-btn" data-enhancement-remove="${esc(e.id)}::${esc(c.id)}" title="Remove">${uiIcon('x')}</button></span>`).join('');
   return `
     <div class="enhancements-card">
       <h4>
-        <button class="section-toggle" data-enhancements-toggle="${esc(e.id)}">${open ? '▾' : '▸'} Enhancements (${items.length})</button>
-        <button class="icon-btn" data-roll-into-enhancement="${esc(e.id)}" title="Roll a Cyberware Concept into the name field below">🎲</button>
+        <button class="section-toggle" data-enhancements-toggle="${esc(e.id)}">${open ? uiIcon('chevron-down') : uiIcon('chevron-right')} Enhancements (${items.length})</button>
+        <button class="icon-btn" data-roll-into-enhancement="${esc(e.id)}" title="Roll a Cyberware Concept into the name field below">${uiIcon('dices')}</button>
       </h4>
       ${open ? `
       ${strainMeter(used, cap, isOverStrained(e))}
@@ -1446,7 +1447,7 @@ function enhancementsSection(e, ui) {
         <input data-enhancement-name-input="${esc(e.id)}" placeholder="Enhancement name" value="${esc(draftName)}">
         <select data-enhancement-type-input="${esc(e.id)}">${ENHANCEMENT_TYPES.map((t) => `<option value="${t.id}">${esc(t.label)}</option>`).join('')}</select>
         ${numStepper(`<input type="number" min="0" data-enhancement-strain-input="${esc(e.id)}" placeholder="Strain" value="1">`)}
-        <button class="btn sm" data-enhancement-install="${esc(e.id)}">＋ Install</button>
+        <button class="btn sm" data-enhancement-install="${esc(e.id)}">${uiIcon('plus')} Install</button>
       </div>` : ''}
     </div>`;
 }
@@ -1476,7 +1477,7 @@ function entityPhotoHtml(doc, e, ui = {}) {
         <button type="button" class="gallery-thumb-circle-btn" title="View full size">
           <img class="gallery-thumb-circle" data-open-image-lightbox src="${esc(imageSrc(img))}" alt="${esc(e.name || 'Entity')} thumbnail">
         </button>
-        <label class="icon-btn photo-edit-btn file-btn" title="Replace photo">✎<input type="file" accept="image/*" data-entity-photo-upload="${esc(e.id)}" hidden></label>
+        <label class="icon-btn photo-edit-btn file-btn" title="Replace photo">${uiIcon('pencil')}<input type="file" accept="image/*" data-entity-photo-upload="${esc(e.id)}" hidden></label>
       </div>
     </div>`;
   }
@@ -1485,9 +1486,9 @@ function entityPhotoHtml(doc, e, ui = {}) {
   // previously this was just a small floating button with no reserved
   // space, which made the layout jump once a photo was added.
   return `<div class="inspector-photo">
-    <label class="inspector-photo-empty file-btn">＋ Photo<input type="file" accept="image/*" data-entity-photo-upload="${esc(e.id)}" hidden></label>
-    <button type="button" class="btn ghost sm photo-link-btn" data-entity-photo-link="${esc(e.id)}" title="Add a photo from a link (https, or a Google Drive share link); your other devices fetch the same link">🔗 Link</button>
-    ${ui.drive && ui.drive.ready && ui.drive.originOk ? `<button type="button" class="btn ghost sm photo-link-btn" data-drive-pick="${esc(e.id)}" title="Choose a photo from your Google Drive; your other devices signed in to the same Google account fetch the same file">☁ Drive</button>` : ''}
+    <label class="inspector-photo-empty file-btn">${uiIcon('plus')} Photo<input type="file" accept="image/*" data-entity-photo-upload="${esc(e.id)}" hidden></label>
+    <button type="button" class="btn ghost sm photo-link-btn" data-entity-photo-link="${esc(e.id)}" title="Add a photo from a link (https, or a Google Drive share link); your other devices fetch the same link">${uiIcon('link')} Link</button>
+    ${ui.drive && ui.drive.ready && ui.drive.originOk ? `<button type="button" class="btn ghost sm photo-link-btn" data-drive-pick="${esc(e.id)}" title="Choose a photo from your Google Drive; your other devices signed in to the same Google account fetch the same file">${uiIcon('cloud')} Drive</button>` : ''}
   </div>`;
 }
 
@@ -1535,7 +1536,7 @@ function tagEditorHead(doc, e, ui) {
   const selectOptions = vocab.map((t) => `<option value="${esc(t)}">${isProtectedEntityTag(t) ? '🔒 ' : ''}${esc(t)}</option>`).join('');
   return `
     <div class="tag-editor-head">
-      <button type="button" class="field-label-static tag-editor-toggle" data-entity-tags-toggle="${esc(e.id)}" title="${expanded ? 'Hide' : 'Show'} tags">${expanded ? '▾' : '▸'} Tags</button>
+      <button type="button" class="field-label-static tag-editor-toggle" data-entity-tags-toggle="${esc(e.id)}" title="${expanded ? 'Hide' : 'Show'} tags">${expanded ? uiIcon('chevron-down') : uiIcon('chevron-right')} Tags</button>
       <span class="tag-editor-add-row">
         <select class="tag-editor-select" data-entity-tag-select="${esc(e.id)}" title="Pick a protected or suggested tag">
           <option value="" selected disabled>+ Add tag…</option>
@@ -1578,9 +1579,9 @@ function tagEditorList(doc, e, ui) {
     const protectedTag = isProtectedEntityTag(t);
     return `
     <span class="tag-chip ${protectedTag ? 'tag-chip-protected' : ''}">
-      ${protectedTag ? '<span class="tag-chip-lock" title="Protected — removing this asks first">🔒</span>' : ''}
+      ${protectedTag ? `<span class="tag-chip-lock" title="Protected — removing this asks first">${uiIcon('lock')}</span>` : ''}
       <button type="button" class="tag-chip-jump" data-entity-tag-jump="${esc(t)}" title="Filter Entities by #${esc(t)}">${esc(t)}</button>
-      <button class="icon-btn" data-entity-tag-remove="${esc(t)}" title="Remove tag">✕</button>
+      <button class="icon-btn" data-entity-tag-remove="${esc(t)}" title="Remove tag">${uiIcon('x')}</button>
     </span>`;
   }).join('');
   return `<div class="tag-chips">${chips || '<span class="dim small">None yet.</span>'}</div>`;
@@ -1628,7 +1629,7 @@ function inactiveStatblocksHtml(e, doc) {
       ? 'Kept from when this was a Party Character — re-add the character tag to use it again.'
       : 'Kept from before this NPC became a Character, because it has your edits. A Character doesn\'t use a ' + bestiaryTerm(doc.settings.genrePack) + ' statblock.';
     return '<div class="statblock-inactive-row"><span><b>' + statblockGroupLabel(group, doc) + '</b> <span class="chip sm">inactive</span><br><span class="dim small">' + esc(why) + '</span></span>'
-      + '<button class="icon-btn" data-statblock-remove-group="' + index + '" title="Remove this statblock">🗑</button></div>';
+      + '<button class="icon-btn" data-statblock-remove-group="' + index + `" title="Remove this statblock">${uiIcon('trash-2')}</button></div>`;
   }).join('');
   return '<div class="statblock-inactive"><h4 class="dim small">Inactive statblocks</h4>' + rows + '</div>';
 }
@@ -1652,14 +1653,14 @@ function statblockAddControlsHtml(e, doc, ui = {}) {
   const fieldAddRows = sorted.filter(({ group }) => !group.archived).map(({ group, index }) => `
     <div class="statblock-add-row">
       <span class="dim small">${statblockGroupLabel(group, doc)}</span>
-      <button class="chip" data-statblock-add-field="${index}">＋ Field</button>
-      <button class="chip" data-statblock-add-track-field="${index}">＋ Track</button>
+      <button class="chip" data-statblock-add-field="${index}">${uiIcon('plus')} Field</button>
+      <button class="chip" data-statblock-add-track-field="${index}">${uiIcon('plus')} Track</button>
     </div>`).join('');
   const enhancements = enhancementsSection(e, ui);
   const open = !!ui.statblockAddOpen;
   if (!(addChoices || fieldAddRows || enhancements)) return '';
   return `<div class="statblock-add-toggle-row">
-      <button class="icon-btn" data-statblock-add-toggle title="${open ? 'Hide statblock options' : 'Add a Statblock or Attribute'}">⚙</button>
+      <button class="icon-btn" data-statblock-add-toggle title="${open ? 'Hide statblock options' : 'Add a Statblock or Attribute'}">${uiIcon('settings')}</button>
       <span class="dim small">Add a Statblock or Attribute</span>
     </div>
     ${open ? `${fieldAddRows}${addChoices}${enhancements}` : ''}`;
@@ -1962,15 +1963,15 @@ function statblockAddChoices(e, groups, doc) {
   const hasVehicle = groups.some((g) => g.kind === 'vehicle');
 
   const charChips = isNpcLike ? RULESETS.filter((r) => !presentRulesets.has(r.id))
-    .map((r) => `<button class="chip" data-statblock-add="character" data-statblock-ruleset="${esc(r.id)}">＋ Character Sheet (${esc(r.label)})</button>`).join('') : '';
+    .map((r) => `<button class="chip" data-statblock-add="character" data-statblock-ruleset="${esc(r.id)}">${uiIcon('plus')} Character Sheet (${esc(r.label)})</button>`).join('') : '';
   const bestiaryChips = isNpcLike ? listTemplates(doc.settings).filter((t) => t.id !== 'vehicle' && !presentTemplates.has(t.id))
-    .map((t) => `<button class="chip" data-statblock-add="npc" data-statblock-template="${esc(t.id)}">＋ ${bestiaryTerm(doc.settings.genrePack)}: ${esc(t.label)}</button>`).join('') : '';
-  const vehicleChip = e.type === 'asset' && !hasVehicle ? `<button class="chip" data-statblock-add="vehicle">＋ Vehicle Stats</button>` : '';
+    .map((t) => `<button class="chip" data-statblock-add="npc" data-statblock-template="${esc(t.id)}">${uiIcon('plus')} ${bestiaryTerm(doc.settings.genrePack)}: ${esc(t.label)}</button>`).join('') : '';
+  const vehicleChip = e.type === 'asset' && !hasVehicle ? `<button class="chip" data-statblock-add="vehicle">${uiIcon('plus')} Vehicle Stats</button>` : '';
   // Gear groups (ADR 0012, Item entities) are discriminated by ruleset like
   // Character sheets — offer whichever systems aren't already present, so
   // an item can carry Starforged AND 5PFH AND Traveller stats at once.
   const gearChips = e.type === 'item' ? GEAR_TEMPLATE_SYSTEMS.filter((id) => !presentGearSystems.has(id))
-    .map((id) => `<button class="chip" data-statblock-add="gear" data-statblock-ruleset="${esc(id)}">＋ Gear Stats (${esc(findGearTemplate(id).label)})</button>`).join('') : '';
+    .map((id) => `<button class="chip" data-statblock-add="gear" data-statblock-ruleset="${esc(id)}">${uiIcon('plus')} Gear Stats (${esc(findGearTemplate(id).label)})</button>`).join('') : '';
 
   const any = charChips || bestiaryChips || vehicleChip || gearChips;
   if (!any) return '';
@@ -2081,11 +2082,11 @@ function isOnlyStatblock(e, group) {
 }
 
 function statblockCollapseToggleHtml(key, collapsed) {
-  return `<button class="icon-btn statblock-collapse-toggle" data-statblock-group-toggle="${key}" title="${collapsed ? 'Expand' : 'Collapse'}">${collapsed ? '▸' : '▾'}</button>`;
+  return `<button class="icon-btn statblock-collapse-toggle" data-statblock-group-toggle="${key}" title="${collapsed ? 'Expand' : 'Collapse'}">${collapsed ? uiIcon('chevron-right') : uiIcon('chevron-down')}</button>`;
 }
 
 function statblockRemoveButtonHtml(gi) {
-  return `<button class="icon-btn" data-statblock-remove-group="${gi}" title="Remove this statblock">🗑</button>`;
+  return `<button class="icon-btn" data-statblock-remove-group="${gi}" title="Remove this statblock">${uiIcon('trash-2')}</button>`;
 }
 
 // Direct follow-up request: "Add an up & down arrow to the left of the
@@ -2098,8 +2099,8 @@ function statblockRemoveButtonHtml(gi) {
 // state is needed here — clicking past an end simply does nothing.
 function statblockMoveButtonsHtml(gi) {
   return `<span class="statblock-move-buttons">
-    <button class="icon-btn" data-statblock-move-group="${gi}::up" title="Move up">▲</button>
-    <button class="icon-btn" data-statblock-move-group="${gi}::down" title="Move down">▼</button>
+    <button class="icon-btn" data-statblock-move-group="${gi}::up" title="Move up">${uiIcon('chevron-up')}</button>
+    <button class="icon-btn" data-statblock-move-group="${gi}::down" title="Move down">${uiIcon('chevron-down')}</button>
   </span>`;
 }
 
@@ -2115,7 +2116,7 @@ function characterSheetAttacksHtml(group, gi) {
       <td><input type="text" data-statblock-attack-field="${gi}::${ai}::hit" value="${esc(a.hit)}" placeholder="+5"></td>
       <td><input type="text" data-statblock-attack-field="${gi}::${ai}::damage" value="${esc(a.damage)}" placeholder="1d8+3 Slashing"></td>
       <td><input type="text" data-statblock-attack-field="${gi}::${ai}::notes" value="${esc(a.notes)}" placeholder="Notes"></td>
-      <td class="statblock-weapon-remove-cell"><button type="button" class="icon-btn statblock-weapon-remove-btn" data-statblock-attack-remove="${gi}::${ai}" title="Remove attack">🗑</button></td>
+      <td class="statblock-weapon-remove-cell"><button type="button" class="icon-btn statblock-weapon-remove-btn" data-statblock-attack-remove="${gi}::${ai}" title="Remove attack">${uiIcon('trash-2')}</button></td>
     </tr>`).join('');
   return `
     <div class="statblock-weapons">
@@ -2124,7 +2125,7 @@ function characterSheetAttacksHtml(group, gi) {
         <thead><tr><th class="statblock-weapon-col-name">Attack</th><th>Hit</th><th>Damage/Type</th><th class="statblock-weapon-col-traits">Notes</th><th></th></tr></thead>
         <tbody>${attackRows}</tbody>
       </table>
-      <button type="button" class="btn ghost sm" data-statblock-attack-add="${gi}">＋ Attack</button>
+      <button type="button" class="btn ghost sm" data-statblock-attack-add="${gi}">${uiIcon('plus')} Attack</button>
     </div>`;
 }
 
@@ -2161,7 +2162,7 @@ function weaponItemPickerRow(doc, gi, wi, cols) {
   return `<tr class="weapon-pick-row"><td colspan="${cols}">
     <div class="weapon-pick" role="group" aria-label="Pick a weapon">
       ${body || '<span class="dim small">No Items tagged #melee or #ranged yet. Tag an Item with one to pick it here.</span>'}
-      <button type="button" class="icon-btn" data-statblock-weapon-pick="${gi}::${wi}" title="Close" aria-label="Close">✕</button>
+      <button type="button" class="icon-btn" data-statblock-weapon-pick="${gi}::${wi}" title="Close" aria-label="Close">${uiIcon('x')}</button>
     </div>
   </td></tr>`;
 }
@@ -2187,7 +2188,7 @@ function characterSheetWeaponsAndGearHtml(group, gi, doc, ui = {}) {
         <div class="statblock-weapon-row2">
           <input type="text" data-statblock-weapon-field="${gi}::${wi}::traits" value="${esc(w.traits)}" placeholder="Traits" list="${traitsListId}">
           <select data-statblock-weapon-field="${gi}::${wi}::location" title="Carried in">${FIVE_LEAGUES_GEAR_LOCATIONS.map((l) => `<option value="${esc(l.key)}" ${(w.location || 'self') === l.key ? 'selected' : ''}>${esc(l.label)}</option>`).join('')}</select>
-          <button type="button" class="icon-btn statblock-weapon-remove-btn" data-statblock-weapon-remove="${gi}::${wi}" title="Remove weapon">🗑</button>
+          <button type="button" class="icon-btn statblock-weapon-remove-btn" data-statblock-weapon-remove="${gi}::${wi}" title="Remove weapon">${uiIcon('trash-2')}</button>
         </div>
       </div>`).join('');
     // Direct follow-up request: "remove the 'category' weapon picker and
@@ -2228,13 +2229,13 @@ function characterSheetWeaponsAndGearHtml(group, gi, doc, ui = {}) {
   const anyBlank = weapons.some(weaponRowBlank);
   const weaponRows = weapons.map((w, wi) => `
     <tr>
-      ${anyBlank ? `<td class="statblock-weapon-pick-cell">${weaponRowBlank(w) ? `<button type="button" class="icon-btn" data-statblock-weapon-pick="${gi}::${wi}" title="Fill from an Item tagged #melee or #ranged" aria-label="Pick a weapon" aria-expanded="${pickKey === `${gi}::${wi}`}">＋</button>` : ''}</td>` : ''}
+      ${anyBlank ? `<td class="statblock-weapon-pick-cell">${weaponRowBlank(w) ? `<button type="button" class="icon-btn" data-statblock-weapon-pick="${gi}::${wi}" title="Fill from an Item tagged #melee or #ranged" aria-label="Pick a weapon" aria-expanded="${pickKey === `${gi}::${wi}`}">${uiIcon('plus')}</button>` : ''}</td>` : ''}
       <td><input type="text" data-statblock-weapon-field="${gi}::${wi}::name" value="${esc(w.name)}" placeholder="Weapon"></td>
       <td><input type="text" data-statblock-weapon-field="${gi}::${wi}::range" value="${esc(w.range)}" placeholder="Range"></td>
       <td><input type="text" data-statblock-weapon-field="${gi}::${wi}::shots" value="${esc(w.shots)}" placeholder="Shots"></td>
       <td><input type="text" data-statblock-weapon-field="${gi}::${wi}::damage" value="${esc(w.damage)}" placeholder="Damage"></td>
       <td><input type="text" data-statblock-weapon-field="${gi}::${wi}::traits" value="${esc(w.traits)}" placeholder="Traits"></td>
-      <td class="statblock-weapon-remove-cell"><button type="button" class="icon-btn statblock-weapon-remove-btn" data-statblock-weapon-remove="${gi}::${wi}" title="Remove weapon">🗑</button></td>
+      <td class="statblock-weapon-remove-cell"><button type="button" class="icon-btn statblock-weapon-remove-btn" data-statblock-weapon-remove="${gi}::${wi}" title="Remove weapon">${uiIcon('trash-2')}</button></td>
     </tr>${pickKey === `${gi}::${wi}` && weaponRowBlank(w) ? weaponItemPickerRow(doc, gi, wi, anyBlank ? 7 : 6) : ''}`).join('');
   return `
     <div class="statblock-weapons">
@@ -2245,7 +2246,7 @@ function characterSheetWeaponsAndGearHtml(group, gi, doc, ui = {}) {
           <th></th></tr></thead>
         <tbody>${weaponRows}</tbody>
       </table>
-      <button type="button" class="btn ghost sm" data-statblock-weapon-add="${gi}">＋ Weapon</button>
+      <button type="button" class="btn ghost sm" data-statblock-weapon-add="${gi}">${uiIcon('plus')} Weapon</button>
     </div>
     ${gearFieldHtml}`;
 }
@@ -2387,7 +2388,7 @@ function fiveLeaguesSkillsSectionHtml(e) {
       ${available.map((s) => `<option value="${esc(s.key)}" title="${esc(s.uses)}">${esc(s.label)}</option>`).join('')}
     </select>` : '';
   const chips = FIVE_LEAGUES_SKILLS.filter((s) => known.includes(s.key)).map((s) => `
-    <span class="tag-chip" title="${esc(s.uses)}">${esc(s.label)}<button type="button" class="icon-btn" data-entity-five-leagues-skill-remove="${esc(e.id)}::${esc(s.key)}" title="Remove skill" aria-label="Remove ${esc(s.label)}">✕</button></span>`).join('');
+    <span class="tag-chip" title="${esc(s.uses)}">${esc(s.label)}<button type="button" class="icon-btn" data-entity-five-leagues-skill-remove="${esc(e.id)}::${esc(s.key)}" title="Remove skill" aria-label="Remove ${esc(s.label)}">${uiIcon('x')}</button></span>`).join('');
   // Direct follow-up request: "Move the text '(+2 on a relevant
   // Proficiency Test, p.52)' to a tooltip" — a plain hover tooltip is fine
   // here (unlike Character Type/Origin's own expand/collapse panel above),
@@ -2471,8 +2472,8 @@ function fiveLeaguesItemsSectionHtml(group, gi, e, ui) {
     <tr>
       <td><input type="text" data-statblock-item-field="${gi}::${ii}::name" value="${esc(it.name)}" placeholder="Item"></td>
       <td><select data-statblock-item-field="${gi}::${ii}::location">${FIVE_LEAGUES_GEAR_LOCATIONS.map((l) => `<option value="${esc(l.key)}" ${(it.location || 'self') === l.key ? 'selected' : ''}>${esc(l.label)}</option>`).join('')}</select></td>
-      <td class="five-leagues-item-notes-cell"><button type="button" class="icon-btn five-leagues-item-notes-toggle ${hasNotes ? 'has-notes' : ''}" data-fiveleagues-item-notes-toggle="${esc(notesKey)}" title="${hasNotes ? esc(it.notes) : 'Notes'}">📝</button></td>
-      <td class="statblock-weapon-remove-cell"><button type="button" class="icon-btn statblock-weapon-remove-btn" data-statblock-item-remove="${gi}::${ii}" title="Remove item">🗑</button></td>
+      <td class="five-leagues-item-notes-cell"><button type="button" class="icon-btn five-leagues-item-notes-toggle ${hasNotes ? 'has-notes' : ''}" data-fiveleagues-item-notes-toggle="${esc(notesKey)}" title="${hasNotes ? esc(it.notes) : 'Notes'}">${uiIcon('notebook-pen')}</button></td>
+      <td class="statblock-weapon-remove-cell"><button type="button" class="icon-btn statblock-weapon-remove-btn" data-statblock-item-remove="${gi}::${ii}" title="Remove item">${uiIcon('trash-2')}</button></td>
     </tr>${notesRow}`;
   }).join('');
   const catalogOptions = FIVE_LEAGUES_ITEM_CATALOG.map((it) => `<option value="${esc(it.key)}">${esc(it.label)}</option>`).join('');
@@ -2487,7 +2488,7 @@ function fiveLeaguesItemsSectionHtml(group, gi, e, ui) {
         <option value="">+ Add from Items catalog…</option>
         ${catalogOptions}
       </select>
-      <button type="button" class="btn ghost sm" data-statblock-item-add="${gi}">＋ Custom Item</button>
+      <button type="button" class="btn ghost sm" data-statblock-item-add="${gi}">${uiIcon('plus')} Custom Item</button>
     </div>
   </div>`;
 }
@@ -2756,13 +2757,13 @@ function journal(doc, ui = {}) {
   // (generatorsSection, below); the plain-text export is a Settings →
   // General → Selective Content Import/Export option.
   return `
-    <button class="btn ghost recap-toggle" data-recap-toggle>${recapOpen ? '▾' : '▸'} Previously on…</button>
+    <button class="btn ghost recap-toggle" data-recap-toggle>${recapOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')} Previously on…</button>
     ${recapOpen ? recapPanel(doc) : ''}
     <div class="drawer-note">
       <span class="field-label-row">${richToolbarToggleHTML('journal:new', toolbarCollapsed(doc, ui, 'journal:new'))}</span>
       <div class="rich-field">${richToolbarHTML('journal:new', toolbarCollapsed(doc, ui, 'journal:new'), { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-journal-input data-placeholder="Add a note, ruling, or clue… (drag an entity here, or type @, to mention it)">${buildMentionEditorHTML(doc, doc.journalDraft || '')}</div></div>
       <div class="journal-submit-row">
-        <button type="button" class="btn journal-submit" data-journal-add title="Add to Journal" aria-label="Add to Journal"><span aria-hidden="true">➜📖</span></button>
+        <button type="button" class="btn journal-submit" data-journal-add title="Add to Journal" aria-label="Add to Journal"><span aria-hidden="true">${uiIcon('arrow-right')}${uiIcon('book-open')}</span></button>
         <button type="button" class="btn ghost" data-journal-clear title="Clear the text box without adding it">Clear</button>
       </div>
     </div>
@@ -2788,11 +2789,11 @@ export function generatorsSection(ui, doc) {
   return `${header}
     ${helpTip(`Each result is added to the Journal.`)}
     <div class="drawer-note-actions">
-      <button class="btn ghost" data-generate-mission title="Roll a ${quest ? 'quest' : 'job'}: payout/deadline scaled by the current Threat, plus a complication">🎲 Generate ${quest ? 'Quest' : 'Mission'}</button>
-      ${ui.factionsActive === false ? '' : `<button class="btn ghost" data-advance-faction-turns title="Advance every tracked faction's pressure by one tick and roll a rumor for each">🎲 Advance Faction Turns</button>`}
-      <button class="btn ghost" data-generate-creature title="Roll a creature concept: origin, movement, trait, and threat">🎲 Creature Concept</button>
-      <button class="btn ghost" data-generate-site title="Roll a site concept: a feature, a danger, and a wonder">🎲 Site Concept</button>
-      <button class="btn ghost" data-generate-seed title="Roll an adventure seed: a hook, a twist, and a complication">🎲 Adventure Seed</button>
+      <button class="btn ghost" data-generate-mission title="Roll a ${quest ? 'quest' : 'job'}: payout/deadline scaled by the current Threat, plus a complication">${uiIcon('dices')} Generate ${quest ? 'Quest' : 'Mission'}</button>
+      ${ui.factionsActive === false ? '' : `<button class="btn ghost" data-advance-faction-turns title="Advance every tracked faction's pressure by one tick and roll a rumor for each">${uiIcon('dices')} Advance Faction Turns</button>`}
+      <button class="btn ghost" data-generate-creature title="Roll a creature concept: origin, movement, trait, and threat">${uiIcon('dices')} Creature Concept</button>
+      <button class="btn ghost" data-generate-site title="Roll a site concept: a feature, a danger, and a wonder">${uiIcon('dices')} Site Concept</button>
+      <button class="btn ghost" data-generate-seed title="Roll an adventure seed: a hook, a twist, and a complication">${uiIcon('dices')} Adventure Seed</button>
     </div>`;
 }
 
@@ -2812,8 +2813,8 @@ function journalEntryRow(doc, e, ui) {
                 <span>${new Date(e.createdAt).toLocaleString()} · ${esc(e.source || 'Journal')}</span>
                 <span class="journal-meta-actions">
                   ${editing ? richToolbarToggleHTML(`journal:${e.id}`, toolbarCollapsed(doc, ui, `journal:${e.id}`)) : ''}
-                  <button class="icon-btn" data-journal-edit-toggle="${esc(e.id)}" title="${editing ? 'Done editing' : 'Edit'}" aria-label="Edit">${editing ? '✓' : '✎'}</button>
-                  <button class="icon-btn" data-journal-del="${esc(e.id)}" title="Delete" aria-label="Delete">✕</button>
+                  <button class="icon-btn" data-journal-edit-toggle="${esc(e.id)}" title="${editing ? 'Done editing' : 'Edit'}" aria-label="Edit">${editing ? uiIcon('check') : uiIcon('pencil')}</button>
+                  <button class="icon-btn" data-journal-del="${esc(e.id)}" title="Delete" aria-label="Delete">${uiIcon('x')}</button>
                 </span>
               </div>
               ${body}
@@ -2862,7 +2863,7 @@ function oracle(doc, ui) {
 
   const rows = filtered.map((cat) => oracleGroupRow(doc, cat, forceOpen, expanded, editorOpen, tagEditorOpen, tables)).join('');
   const tagBadge = (tagFilter && tagFilter.length)
-    ? `<div class="oracle-tag-filter-badge">Filtered by: ${tagFilter.map((t) => esc(t)).join(', ')} <button class="icon-btn" data-oracle-tag-filter-clear title="Clear filter">✕</button></div>`
+    ? `<div class="oracle-tag-filter-badge">Filtered by: ${tagFilter.map((t) => esc(t)).join(', ')} <button class="icon-btn" data-oracle-tag-filter-clear title="Clear filter">${uiIcon('x')}</button></div>`
     : '';
   // ui.oracleRouteToNavigator (shell.js) is true once a Navigator-panel 🔮/
   // chip opened this drawer; a visible banner here so a GM rolling isn't
@@ -2870,7 +2871,7 @@ function oracle(doc, ui) {
   // Selecting a tab other than Oracle or the Navigator, or closing this one,
   // clears the flag — and this banner with it, same render pass.
   const routeBanner = ui.oracleRouteToNavigator
-    ? '<div class="oracle-tag-filter-badge oracle-route-banner">🧭 Rolls here append to the Navigator\'s Scene Summary instead of the Journal, until you select a tab or panel other than Oracle or the Navigator.</div>'
+    ? `<div class="oracle-tag-filter-badge oracle-route-banner">${uiIcon('compass')} Rolls here append to the Navigator\'s Scene Summary instead of the Journal, until you select a tab or panel other than Oracle or the Navigator.</div>`
     : '';
   return `
     <div class="oracle-toolbar">
@@ -2893,7 +2894,7 @@ function oracleTableEditor(doc, node, key) {
   const rows = entries.map((v, i) => `
     <div class="oracle-entry-row">
       <input class="oracle-entry-input" data-oracle-entry-value="${esc(key)}::${i}" value="${esc(v)}">
-      <button class="icon-btn" data-oracle-entry-remove="${esc(key)}::${i}" title="Remove entry">✕</button>
+      <button class="icon-btn" data-oracle-entry-remove="${esc(key)}::${i}" title="Remove entry">${uiIcon('x')}</button>
     </div>`).join('');
   const overridden = hasOracleOverride(doc, node.path);
   return `
@@ -2901,9 +2902,9 @@ function oracleTableEditor(doc, node, key) {
       ${rows}
       <div class="oracle-entry-add">
         <input class="oracle-entry-input" data-oracle-entry-new="${esc(key)}" placeholder="Add an entry…">
-        <button class="icon-btn" data-oracle-entry-add="${esc(key)}" title="Add entry">＋</button>
+        <button class="icon-btn" data-oracle-entry-add="${esc(key)}" title="Add entry">${uiIcon('plus')}</button>
       </div>
-      ${overridden ? `<button class="btn ghost sm" data-oracle-reset="${esc(key)}">↺ Reset to default</button>` : ''}
+      ${overridden ? `<button class="btn ghost sm" data-oracle-reset="${esc(key)}">${uiIcon('rotate-ccw')} Reset to default</button>` : ''}
     </div>`;
 }
 
@@ -2920,8 +2921,8 @@ function oracleTagEditor(doc, node, key, tables) {
   const chips = tags.map((t) => {
     const locked = isOracleTagLocked(t);
     return `<span class="tag-chip">${esc(t)} ${locked
-      ? `<span class="icon-btn" title="Locked — used by an entity field link">🔒</span>`
-      : `<button class="icon-btn" data-oracle-tag-remove="${esc(key)}::${esc(t)}" title="Remove tag">✕</button>`}</span>`;
+      ? `<span class="icon-btn" title="Locked — used by an entity field link">${uiIcon('lock')}</span>`
+      : `<button class="icon-btn" data-oracle-tag-remove="${esc(key)}::${esc(t)}" title="Remove tag">${uiIcon('x')}</button>`}</span>`;
   }).join('');
   return `
     <div class="tag-editor oracle-tag-editor">
@@ -2945,9 +2946,9 @@ function oracleGroupRow(doc, node, forceOpen, expanded, editorOpen, tagEditorOpe
         <div class="oracle-row">
           <span class="oracle-label">${esc(node.label)} <span class="dim">(${node.values.length})</span></span>
           <span class="oracle-row-actions">
-            <button class="icon-btn" data-oracle-tag-toggle-editor="${esc(key)}" title="${taggingOpen ? 'Hide tags' : 'Tags'}" aria-label="Tags">🏷</button>
-            <button class="icon-btn" data-oracle-edit-toggle="${esc(key)}" title="${editing ? 'Close editor' : 'Edit entries'}" aria-label="Edit entries">✎</button>
-            <button class="icon-btn" data-roll="${esc(key)}" title="Roll" aria-label="Roll">🎲</button>
+            <button class="icon-btn" data-oracle-tag-toggle-editor="${esc(key)}" title="${taggingOpen ? 'Hide tags' : 'Tags'}" aria-label="Tags">${uiIcon('tag')}</button>
+            <button class="icon-btn" data-oracle-edit-toggle="${esc(key)}" title="${editing ? 'Close editor' : 'Edit entries'}" aria-label="Edit entries">${uiIcon('pencil')}</button>
+            <button class="icon-btn" data-roll="${esc(key)}" title="Roll" aria-label="Roll">${uiIcon('dices')}</button>
           </span>
         </div>
         ${taggingOpen ? oracleTagEditor(doc, node, key, tables) : ''}
@@ -2956,7 +2957,7 @@ function oracleGroupRow(doc, node, forceOpen, expanded, editorOpen, tagEditorOpe
   }
   const childRows = node.children.map((c) => oracleGroupRow(doc, c, forceOpen, expanded, editorOpen, tagEditorOpen, tables)).join('');
   const rollGroupBtn = node.kind === 'group'
-    ? `<button class="icon-btn" data-roll-group="${esc(key)}" title="Roll every table in this group" aria-label="Roll group">🎲🎲</button>` : '';
+    ? `<button class="icon-btn" data-roll-group="${esc(key)}" title="Roll every table in this group" aria-label="Roll group">${uiIcon('dices')}${uiIcon('dices')}</button>` : '';
   // Source suffix is a display-only lookup keyed by the top-level SCENE_TABLES
   // key (node.path.length === 1) — never touches node.label/path themselves,
   // which rollGroup dispatch and filterOracleTree search still key off of.
@@ -2964,8 +2965,8 @@ function oracleGroupRow(doc, node, forceOpen, expanded, editorOpen, tagEditorOpe
   return `
     <div class="oracle-group ${node.kind}">
       <button class="oracle-group-head" data-oracle-toggle="${esc(key)}">
-        <span class="oracle-toggle-caret">${open ? '▾' : '▸'}</span>
-        <span class="oracle-group-label">${esc(node.label)}${source ? ` <span class="dim">(${esc(source)})</span>` : ''}</span>
+        <span class="oracle-toggle-caret">${open ? uiIcon('chevron-down') : uiIcon('chevron-right')}</span>
+        <span class="oracle-group-label">${node.path ? esc(node.label) : iconText(esc(node.label))}${source ? ` <span class="dim">(${esc(source)})</span>` : ''}</span>
       </button>
       ${rollGroupBtn}
       ${open ? `<div class="oracle-group-children">${childRows}</div>` : ''}
@@ -3031,14 +3032,14 @@ function settings(doc, ui = {}) {
           <button class="btn ghost" data-bind-file>Bind Save File / OneDrive</button>
         </div>
         <p class="dim small storage-usage">Campaign size: ${formatBytes(info.campaignBytes)}${info.hasBackup ? ` · backup: ${formatBytes(info.backupBytes)}` : ' · no backup saved yet'}</p>
-        ${info.hasBackup ? `<button class="btn ghost" data-restore-backup title="Replaces the current campaign with the last save that persisted before this one">↺ Restore last backup</button>` : ''}
+        ${info.hasBackup ? `<button class="btn ghost" data-restore-backup title="Replaces the current campaign with the last save that persisted before this one">${uiIcon('rotate-ccw')} Restore last backup</button>` : ''}
       </div>
       <div class="settings-group">
         <h4 style="margin-top: var(--sp-3);">Export/Import Docs separately</h4>
         ${helpTip(`Import/Export PDFs in the active Doc Library live in this browser's own storage, separate from the campaign file — bundle them as a zip to carry to another browser.`)}
         <div class="btn-col">
-          <button class="btn ghost" data-ref-library-export title="Download every imported Reference Library doc, plus your title/tag edits, as one zip">⬇ Export Library</button>
-          <label class="btn ghost file-btn">⬆ Import Library<input type="file" data-ref-library-import accept=".zip,.json,application/zip,application/json" hidden></label>
+          <button class="btn ghost" data-ref-library-export title="Download every imported Reference Library doc, plus your title/tag edits, as one zip">${uiIcon('download')} Export Library</button>
+          <label class="btn ghost file-btn">${uiIcon('upload')} Import Library<input type="file" data-ref-library-import accept=".zip,.json,application/zip,application/json" hidden></label>
         </div>
       </div>
       ${contentPackSection(ui)}
@@ -3046,13 +3047,13 @@ function settings(doc, ui = {}) {
       <div class="settings-group">
         ${sectionHeadRow('h3', 'Editor preferences', 'settings-editor')}
         <label class="chip sm"><input type="checkbox" data-settings-toolbar-default ${doc.settings.toolbarCollapsedByDefault ? 'checked' : ''}> Rich-text formatting toolbars start collapsed</label>
-        ${helpTip(`Every field's own toolbar (Journal, Overview, Guide, …) still has its own ▸/▾ icon to override this per-field for the rest of the session.`)}
+        ${helpTip(`Every field's own toolbar (Journal, Overview, Guide, …) still has its own arrow to override this per-field for the rest of the session.`)}
       </div>
       <div class="settings-group">
         ${sectionHeadRow('h3', 'Companion tools', 'settings-companion')}
         ${helpBody('settings-companion', "GMAtlas tracks character sheets in-app, ruleset-aware. For full character-building wizards this app doesn't replicate, the community Crew Link tool is one Ironsworn/Starforged option:", ui)}
         <div class="btn-col">
-          <a class="btn ghost" href="https://starforged-crew-link.scottbenton.dev" target="_blank" rel="noreferrer">Open Crew Link ↗</a>
+          <a class="btn ghost" href="https://starforged-crew-link.scottbenton.dev" target="_blank" rel="noreferrer">Open Crew Link ${uiIcon('external-link')}</a>
         </div>
         ${helpTip(`Opens in a new tab — never embedded, so it can't get stuck behind an in-app frame.`)}
       </div>
@@ -3178,8 +3179,8 @@ function campaignsSection(doc, ui) {
       <select data-campaign-switcher-select aria-label="Campaign">
         ${campaigns.map((c) => `<option value="${esc(c.id)}" ${configured && c.id === configured.id ? 'selected' : ''}>${esc(c.title)}${c.active ? ' (active)' : ''}</option>`).join('')}
       </select>
-      ${configured ? `<button type="button" class="icon-btn" data-campaign-rename="${esc(configured.id)}" title="Rename &quot;${esc(configured.title)}&quot;">✎</button>` : ''}
-      ${configured && !configured.active && campaigns.length > 1 ? `<button type="button" class="icon-btn danger" data-campaign-delete="${esc(configured.id)}" title="Downloads a backup, then deletes this campaign and all its data">✕</button>` : ''}
+      ${configured ? `<button type="button" class="icon-btn" data-campaign-rename="${esc(configured.id)}" title="Rename &quot;${esc(configured.title)}&quot;">${uiIcon('pencil')}</button>` : ''}
+      ${configured && !configured.active && campaigns.length > 1 ? `<button type="button" class="icon-btn danger" data-campaign-delete="${esc(configured.id)}" title="Downloads a backup, then deletes this campaign and all its data">${uiIcon('x')}</button>` : ''}
     </div>
     ${configured && !configured.active && activeCampaign ? `<p class="dim small">Configuring "${esc(configured.title)}" — "${esc(activeCampaign.title)}" stays the active campaign. Switch from the campaign name in the header.</p>` : ''}`;
 
@@ -3201,7 +3202,7 @@ function campaignsSection(doc, ui) {
   return `
     <div class="settings-group">
       ${sectionHeadRow('h3', 'Campaigns', 'settings-campaigns')}
-      ${helpBody('settings-campaigns', "Pick the campaign to configure — everything below applies to it, and changes to the active campaign take effect right away. Picking one here doesn't switch campaigns; use the campaign name in the header for that. Each campaign is fully independent (its own entities, Journal, scenes, ...) and is assigned one Rules Profile — change which one with the Profile dropdown at any time; reassigning never touches that campaign's own data, it only changes which module/visible-plugins/Storyboard-positions it reads. Rename with ✎; start a new one from the campaign name's menu in the header (+ Start New Campaign). Edit a profile's own contents in Modules.", ui)}
+      ${helpBody('settings-campaigns', "Pick the campaign to configure — everything below applies to it, and changes to the active campaign take effect right away. Picking one here doesn't switch campaigns; use the campaign name in the header for that. Each campaign is fully independent (its own entities, Journal, scenes, ...) and is assigned one Rules Profile — change which one with the Profile dropdown at any time; reassigning never touches that campaign's own data, it only changes which module/visible-plugins/Storyboard-positions it reads. Rename with the pencil; start a new one from the campaign name's menu in the header (+ Start New Campaign). Edit a profile's own contents in Modules.", ui)}
       ${campaigns.length ? switcherRow : '<p class="dim small">No campaigns yet.</p>'}
       ${profilePicker}
       ${cssTemplatePicker}
@@ -3293,8 +3294,8 @@ function rulesProfilePickerSection(doc, ui) {
   const profiles = ui.profiles || [];
   const editingProfile = profiles.find((p) => p.id === ui.editingProfileId) || profiles[0];
   const profilePickerHeaderExtra = `
-    <button type="button" class="icon-btn" data-profile-create title="New Profile — clones the one currently selected below">📄＋</button>
-    ${editingProfile ? `<button type="button" class="icon-btn" data-profile-rename="${esc(editingProfile.id)}" title="Rename &quot;${esc(editingProfile.name)}&quot;">✎</button>` : ''}`;
+    <button type="button" class="icon-btn" data-profile-create title="New Profile — clones the one currently selected below">${uiIcon('file-text')}${uiIcon('plus')}</button>
+    ${editingProfile ? `<button type="button" class="icon-btn" data-profile-rename="${esc(editingProfile.id)}" title="Rename &quot;${esc(editingProfile.name)}&quot;">${uiIcon('pencil')}</button>` : ''}`;
   const profilePicker = `
     <div class="settings-group">
       ${sectionHeadRow('h3', 'Rules Profiles', 'settings-profiles-list', profilePickerHeaderExtra)}
@@ -3556,16 +3557,16 @@ function turnStepsSettingsSection(doc, ui, systems = []) {
       return `
       <div class="turn-step-row">
         <div class="turn-step-order">
-          <button type="button" class="icon-btn" data-turn-step-move="${editingId}::${g.id}::${i}::-1" title="Move up" ${i === 0 ? 'disabled' : ''}>▴</button>
-          <button type="button" class="icon-btn" data-turn-step-move="${editingId}::${g.id}::${i}::1" title="Move down" ${i === g.steps.length - 1 ? 'disabled' : ''}>▾</button>
+          <button type="button" class="icon-btn" data-turn-step-move="${editingId}::${g.id}::${i}::-1" title="Move up" ${i === 0 ? 'disabled' : ''}>${uiIcon('chevron-up')}</button>
+          <button type="button" class="icon-btn" data-turn-step-move="${editingId}::${g.id}::${i}::1" title="Move down" ${i === g.steps.length - 1 ? 'disabled' : ''}>${uiIcon('chevron-down')}</button>
         </div>
         <textarea rows="2" data-turn-step-text="${editingId}::${g.id}::${esc(s.id)}">${esc(s.text)}</textarea>
         <label class="turn-step-crew-tasks-toggle dim small" title="Attach Colony's Crew Tasks box to this step (direct follow-up request — reusable for any step, not just Daily Life 2)">
           <input type="checkbox" data-turn-step-crew-tasks="${editingId}::${g.id}::${esc(s.id)}" ${s.showCrewTasks ? 'checked' : ''}> Crew Tasks
         </label>
         <span class="turn-step-row-actions">
-          <button type="button" class="icon-btn ${moveOpen ? 'active' : ''}" data-turn-step-move-toggle="${stepKey}" title="Move to a different category">📂</button>
-          <button type="button" class="icon-btn ${branchOpen || branchLabel ? 'active' : ''}" data-turn-step-branch-toggle="${stepKey}" title="${branchLabel ? `Branches to ${branchLabel}` : 'Branches to…'}">🔀</button>
+          <button type="button" class="icon-btn ${moveOpen ? 'active' : ''}" data-turn-step-move-toggle="${stepKey}" title="Move to a different category">${uiIcon('folder-open')}</button>
+          <button type="button" class="icon-btn ${branchOpen || branchLabel ? 'active' : ''}" data-turn-step-branch-toggle="${stepKey}" title="${branchLabel ? `Branches to ${branchLabel}` : 'Branches to…'}">${uiIcon('shuffle')}</button>
         </span>
         ${moveOpen ? `<label class="dim small turn-step-edit-row">Move to
           <select data-turn-step-move-category="${editingId}::${g.id}::${esc(s.id)}">
@@ -3584,10 +3585,10 @@ function turnStepsSettingsSection(doc, ui, systems = []) {
     return `
       <div class="settings-group">
         <h4 class="section-head-row">
-          <button type="button" class="btn ghost sm" data-turn-step-group-toggle="${esc(g.id)}">${isOpen ? '▾' : '▸'} ${esc(g.label)} (${g.steps.length})</button>
+          <button type="button" class="btn ghost sm" data-turn-step-group-toggle="${esc(g.id)}">${isOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')} ${esc(g.label)} (${g.steps.length})</button>
           <span class="entity-chip-row">
-            <button type="button" class="icon-btn" data-turnstepgroup-rename="${editingId}::${esc(g.id)}" title="Rename this category">✎</button>
-            <button type="button" class="icon-btn" data-turnstep-add="${editingId}::${esc(g.id)}" title="Add a step to this category">＋ Step</button>
+            <button type="button" class="icon-btn" data-turnstepgroup-rename="${editingId}::${esc(g.id)}" title="Rename this category">${uiIcon('pencil')}</button>
+            <button type="button" class="icon-btn" data-turnstep-add="${editingId}::${esc(g.id)}" title="Add a step to this category">${uiIcon('plus')} Step</button>
           </span>
         </h4>
         ${isOpen ? `<div class="turn-step-list">${stepRows}</div>` : ''}
@@ -3603,11 +3604,11 @@ function turnStepsSettingsSection(doc, ui, systems = []) {
   return `
     <div class="settings-group">
       <h3 class="section-head-row">
-        <button type="button" class="btn ghost sm" data-turnsteplists-section-toggle>${listsCollapsed ? '▸' : '▾'} Turn Step Lists</button>
+        <button type="button" class="btn ghost sm" data-turnsteplists-section-toggle>${listsCollapsed ? uiIcon('chevron-right') : uiIcon('chevron-down')} Turn Step Lists</button>
         <span class="entity-chip-row">
-          <button type="button" class="icon-btn" data-turnsteplist-create title="New Turn Step List">＋</button>
-          ${editingList ? `<button type="button" class="icon-btn" data-turnsteplist-rename="${esc(editingId)}" title="Rename this list">✎</button>
-          <button type="button" class="icon-btn" data-turnsteplist-delete="${esc(editingId)}" title="Delete this list">🗑</button>` : ''}
+          <button type="button" class="icon-btn" data-turnsteplist-create title="New Turn Step List">${uiIcon('plus')}</button>
+          ${editingList ? `<button type="button" class="icon-btn" data-turnsteplist-rename="${esc(editingId)}" title="Rename this list">${uiIcon('pencil')}</button>
+          <button type="button" class="icon-btn" data-turnsteplist-delete="${esc(editingId)}" title="Delete this list">${uiIcon('trash-2')}</button>` : ''}
           ${helpToggle('settings-turn-steps')}
         </span>
       </h3>
@@ -3617,7 +3618,7 @@ function turnStepsSettingsSection(doc, ui, systems = []) {
       ${editingList && editingList.name === '5PFH' ? `<button class="btn ghost" data-turnsteplist-load-default="${esc(editingId)}::5pfh">Reload Five Parsecs from Home Default Steps</button>` : ''}
       ${editingList && editingList.name === 'Planetfall' ? `<button class="btn ghost" data-turnsteplist-load-default="${esc(editingId)}::planetfall">Reload Planetfall Default Steps</button>` : ''}
       ${editingList && editingList.name === 'Five Leagues' ? `<button class="btn ghost" data-turnsteplist-load-default="${esc(editingId)}::fiveleagues">Reload Five Leagues Default Steps</button>` : ''}
-      ${editingList ? `<button class="btn ghost" data-turnstepgroup-add="${esc(editingId)}">＋ Category</button>` : ''}
+      ${editingList ? `<button class="btn ghost" data-turnstepgroup-add="${esc(editingId)}">${uiIcon('plus')} Category</button>` : ''}
       `}
     </div>
     ${listsCollapsed ? '' : (groups.length ? groupBlocks : (editingList ? '<div class="settings-group"><p class="dim small">No categories yet — add one above.</p></div>' : ''))}
@@ -3651,8 +3652,8 @@ function crewTasksSettingsSection(doc, ui) {
   const taskRows = tasks.map((t, i) => `
     <div class="turn-step-row">
       <div class="turn-step-order">
-        <button type="button" class="icon-btn" data-crew-task-move="${i}::-1" title="Move up" ${i === 0 ? 'disabled' : ''}>▴</button>
-        <button type="button" class="icon-btn" data-crew-task-move="${i}::1" title="Move down" ${i === tasks.length - 1 ? 'disabled' : ''}>▾</button>
+        <button type="button" class="icon-btn" data-crew-task-move="${i}::-1" title="Move up" ${i === 0 ? 'disabled' : ''}>${uiIcon('chevron-up')}</button>
+        <button type="button" class="icon-btn" data-crew-task-move="${i}::1" title="Move down" ${i === tasks.length - 1 ? 'disabled' : ''}>${uiIcon('chevron-down')}</button>
       </div>
       <div class="crew-task-settings-row-body">
         <p class="dim small">${esc(t.label)}</p>
@@ -3725,7 +3726,7 @@ function factionTurnSettingsGroup(doc, ui) {
       <h4>Advanced (optional)</h4>
       ${helpTip(`Internal politics, resource pools and who knows what are on each faction’s page and work at any Mode. They move on their own (coups, income and spending) only for factions running at Advanced.`)}
       ${check('perPcStanding', s.perPcStanding, 'Standing toward each character', 'Shows how a faction regards each party member (NPCs tagged #character) beside the party as a whole, under Relationships. Each change is recorded and undoable.')}
-      ${check('retell', s.retell, '✨ Retell this digest', 'Adds a button to the “While you were away” digest that writes the news as a prompt you can copy into an AI tool of your own. GMAtlas sends nothing anywhere, and the AI decides nothing: it only retells.')}
+      ${check('retell', s.retell, 'Retell this digest', 'Adds a button to the “While you were away” digest that writes the news as a prompt you can copy into an AI tool of your own. GMAtlas sends nothing anywhere, and the AI decides nothing: it only retells.')}
     </div>`;
 }
 
@@ -3776,20 +3777,20 @@ function licenseDocRow(file, owned, ui, source, alsoImport = false) {
   let action = '';
   if (loading) action = '<button type="button" class="btn ghost sm" disabled>Loading…</button>';
   else if (loaded) {
-    action = '<span class="dim small" title="Stored in this browser — shown in the Docs library of every campaign that uses this game">☁ Loaded</span>';
+    action = `<span class="dim small" title="Stored in this browser — shown in the Docs library of every campaign that uses this game">${uiIcon('cloud')} Loaded</span>`;
     if (canLoad) {
       action += fromServer
-        ? ' <button type="button" class="btn ghost sm" data-license-doc-reload="' + esc(file) + '" title="Replace the copy in this browser with a fresh one from the server (never a second copy)">↻ Overwrite</button>'
-        : ' ' + importMyCopyControl(file, '↻ Replace', 'Replace the copy in this browser with another file of yours (never a second copy)');
+        ? ' <button type="button" class="btn ghost sm" data-license-doc-reload="' + esc(file) + `" title="Replace the copy in this browser with a fresh one from the server (never a second copy)">${uiIcon('rotate-cw')} Overwrite</button>`
+        : ' ' + importMyCopyControl(file, `${uiIcon('rotate-cw')} Replace`, 'Replace the copy in this browser with another file of yours (never a second copy)');
     }
   } else if (canLoad) {
     action = fromServer
-      ? '<button type="button" class="btn ghost sm" data-license-doc-load="' + esc(file) + '">⬇ Load</button>'
-        + (alsoImport ? ' ' + importMyCopyControl(file, '⬆ Import', 'Or pick a copy you already have (the biggest free PDFs aren’t hosted here)') : '')
-      : importMyCopyControl(file, '⬆ Import my copy', 'Pick your own copy of ' + file.split('/').pop() + ' from this device');
+      ? '<button type="button" class="btn ghost sm" data-license-doc-load="' + esc(file) + `">${uiIcon('download')} Load</button>`
+        + (alsoImport ? ' ' + importMyCopyControl(file, `${uiIcon('upload')} Import`, 'Or pick a copy you already have (the biggest free PDFs aren’t hosted here)') : '')
+      : importMyCopyControl(file, `${uiIcon('upload')} Import my copy`, 'Pick your own copy of ' + file.split('/').pop() + ' from this device');
   }
   return `
-        <li class="license-doc-row"><span class="license-doc-title" title="${esc(status)}">📄 ${esc(title)}</span> ${action}</li>`;
+        <li class="license-doc-row"><span class="license-doc-title" title="${esc(status)}">${uiIcon('file-text')} ${esc(title)}</span> ${action}</li>`;
 }
 
 // A license's content/data packs (data/contentPacksManifest.js — the ones
@@ -3811,9 +3812,9 @@ function licensePacksHtml(doc, lic, owned, ui) {
     const btn = countSourcePackEntities(doc, pk.id)
       ? '<button type="button" class="btn ghost sm danger" data-source-pack-remove="' + esc(pk.id) + '" title="Delete the records this pack added to the current campaign">Remove</button>'
       : owned && ui.canLoadReference && isPackInUse(doc.settings, pk)
-      ? '<button type="button" class="btn ghost sm" ' + attr + '="' + esc(pk.id) + '" ' + (busy ? 'disabled' : '') + ' title="Import into the current campaign (skips anything already there by name)">' + (busy ? 'Importing…' : '⬇ Import') + '</button>'
+      ? '<button type="button" class="btn ghost sm" ' + attr + '="' + esc(pk.id) + '" ' + (busy ? 'disabled' : '') + ' title="Import into the current campaign (skips anything already there by name)">' + (busy ? 'Importing…' : `${uiIcon('download')} Import`) + '</button>'
       : '';
-    return '<li class="license-doc-row"><span class="license-doc-title" title="' + esc(pk.description || '') + '">' + (isData ? '🗺️ ' : pk.contents === 'equipment' ? '🗡️ ' : '🐾 ') + esc(pk.title) + '</span> ' + btn + '</li>';
+    return '<li class="license-doc-row"><span class="license-doc-title" title="' + esc(pk.description || '') + '">' + (isData ? `${uiIcon('map')} ` : pk.contents === 'equipment' ? `${uiIcon('sword')} ` : `${uiIcon('paw-print')} `) + esc(pk.title) + '</span> ' + btn + '</li>';
   }).join('');
   return '<p class="dim small license-packs-head">Content packs</p><ul class="license-doc-list">' + rows + '</ul>';
 }
@@ -3822,7 +3823,7 @@ function licenseRow(doc, lic, ui) {
   const entitlements = (ui && ui.entitlements) || {};
   if (!lic.open && !canAccessGameSystem({ entitlements }, lic.id)) {
     return `
-      <div class="license-row"><p class="dim small game-system-locked"><input type="checkbox" disabled> 🔒 <b>${esc(lic.label)}</b> — not available on this install.</p></div>`;
+      <div class="license-row"><p class="dim small game-system-locked"><input type="checkbox" disabled> ${uiIcon('lock')} <b>${esc(lic.label)}</b> — not available on this install.</p></div>`;
   }
   const owned = isLicensed(doc.settings, lic.id);
   const control = lic.open
@@ -3840,8 +3841,8 @@ function licenseRow(doc, lic, ui) {
   let loadAll = '';
   if (owned && ui.canLoadReference && notLoaded > 1) {
     loadAll = source === 'server'
-      ? '<button type="button" class="btn ghost sm license-load-all" data-license-load-all="' + esc(lic.id) + '">⬇ Load all (' + notLoaded + ')</button>'
-      : '<label class="btn ghost sm license-load-all" title="Pick several of your files at once; each is matched to its book by file name">⬆ Import my copies (' + notLoaded + ')'
+      ? '<button type="button" class="btn ghost sm license-load-all" data-license-load-all="' + esc(lic.id) + `">${uiIcon('download')} Load all (` + notLoaded + ')</button>'
+      : `<label class="btn ghost sm license-load-all" title="Pick several of your files at once; each is matched to its book by file name">${uiIcon('upload')} Import my copies (` + notLoaded + ')'
         + '<input type="file" accept="application/pdf,.pdf" multiple hidden data-license-docs-files="' + esc(lic.id) + '"></label>';
   }
   const importNote = owned && source === 'import' && lic.docs.length
@@ -3874,8 +3875,8 @@ function shadowdarkImportSection(ui) {
           <div class="shadowdark-import-actions">
             <button type="button" class="btn sm" data-shadowdark-import="monsters">Import pasted monsters</button>
             <button type="button" class="btn sm" data-shadowdark-import="gear">Import pasted gear</button>
-            <label class="btn ghost sm">⬆ Monsters file…<input type="file" accept=".txt,.json,.csv,.tsv,text/plain,application/json" hidden data-shadowdark-import-file="monsters"></label>
-            <label class="btn ghost sm">⬆ Gear file…<input type="file" accept=".txt,.json,.csv,.tsv,text/plain,application/json" hidden data-shadowdark-import-file="gear"></label>
+            <label class="btn ghost sm">${uiIcon('upload')} Monsters file…<input type="file" accept=".txt,.json,.csv,.tsv,text/plain,application/json" hidden data-shadowdark-import-file="monsters"></label>
+            <label class="btn ghost sm">${uiIcon('upload')} Gear file…<input type="file" accept=".txt,.json,.csv,.tsv,text/plain,application/json" hidden data-shadowdark-import-file="gear"></label>
           </div>
           ${last ? `<p class="small">${esc(last)}</p>` : ''}
         </div>`;
@@ -3891,12 +3892,12 @@ function torchTimerHtml(doc) {
   const lit = isLit(doc, now);
   const out = left <= 0;
   return `<div class="torch-timer ${lit ? 'lit' : ''} ${out ? 'out' : ''}" data-torch-timer>
-    <span class="torch-flame" aria-hidden="true">${out ? '🌑' : '🔥'}</span>
+    <span class="torch-flame" aria-hidden="true">${out ? uiIcon('moon') : uiIcon('flame')}</span>
     <span class="torch-label">${esc(l.label)}</span>
     <span class="torch-remaining" data-torch-remaining aria-live="polite">${out ? 'Out' : formatLight(left)}</span>
-    ${lit ? '<button type="button" class="btn ghost sm" data-torch-pause title="Pause the torch (the hour stops counting)">⏸ Pause</button>'
-      : `<button type="button" class="btn sm" data-torch-start title="Light it: an hour of real time">${out ? '🔥 Light a new torch' : '🔥 Light'}</button>`}
-    ${!out ? '<button type="button" class="icon-btn" data-torch-reset title="Replace with a fresh torch (a full hour, unlit)" aria-label="New torch">↺</button>' : ''}
+    ${lit ? `<button type="button" class="btn ghost sm" data-torch-pause title="Pause the torch (the hour stops counting)">${uiIcon('pause')} Pause</button>`
+      : `<button type="button" class="btn sm" data-torch-start title="Light it: an hour of real time">${out ? `${uiIcon('flame')} Light a new torch` : `${uiIcon('flame')} Light`}</button>`}
+    ${!out ? `<button type="button" class="icon-btn" data-torch-reset title="Replace with a fresh torch (a full hour, unlit)" aria-label="New torch">${uiIcon('rotate-ccw')}</button>` : ''}
   </div>`;
 }
 
@@ -3939,8 +3940,8 @@ function contentPackSection(ui) {
       ${sectionHeadRow('h3', 'Images Only', 'settings-image-pack')}
       ${helpBody('settings-image-pack', 'Sync carries each image’s record but never its file. To bring the files across by hand, export every image in this campaign here and import the file on the other device (or into another campaign): images that are already there get their missing file, new ones are added and linked to their entity by name. Images added from a link fetch themselves on your other devices; see Gallery.', ui)}
       <div class="btn-col">
-        <button class="btn" data-export-image-pack>⬇ Export Images</button>
-        <label class="btn ghost file-btn">⬆ Import Images<input type="file" accept=".json,application/json" data-import-image-pack hidden></label>
+        <button class="btn" data-export-image-pack>${uiIcon('download')} Export Images</button>
+        <label class="btn ghost file-btn">${uiIcon('upload')} Import Images<input type="file" accept=".json,application/json" data-import-image-pack hidden></label>
       </div>
       ${googleDriveSettingsHtml(ui)}
     </div>`;
@@ -3963,7 +3964,7 @@ function googleDriveSettingsHtml(ui) {
     connected: 'Connected.',
   }[v.status];
   const buttons = v.status === 'connected'
-    ? `<button class="btn ghost" data-drive-refresh>↻ Refresh</button><button class="btn ghost" data-drive-disconnect>Disconnect</button>`
+    ? `<button class="btn ghost" data-drive-refresh>${uiIcon('rotate-cw')} Refresh</button><button class="btn ghost" data-drive-disconnect>Disconnect</button>`
     : (v.status === 'disconnected' || v.status === 'reconnect')
       ? `<button class="btn" data-drive-connect ${busy ? 'disabled' : ''}>${busy ? 'Connecting…' : v.status === 'reconnect' ? 'Reconnect Google Drive' : 'Connect Google Drive'}</button>`
       : '';
@@ -3972,7 +3973,7 @@ function googleDriveSettingsHtml(ui) {
       <input type="text" class="drive-config-input" data-drive-config="${key}" value="${esc(d.saved[key])}" placeholder="${esc(d.shipped[key] ? 'built in; type to override' : placeholder)}" spellcheck="false" autocomplete="off"></label>`;
   return `
       ${sectionHeadRow('h3', 'Google Drive', 'settings-google-drive')}
-      ${helpBody('settings-google-drive', 'Connect this device to your Google Drive. Images you choose with <b>☁ From Google Drive</b> (Gallery, or an entity’s photo) remember their Drive file, and every other device signed in to the same Google account fetches that same file straight from Drive. Nothing passes through GMAtlas’s server. GMAtlas only ever sees files you choose or files it made itself (Google’s <i>drive.file</i> access). Sign-in lasts the session and is never stored. Backing up campaigns to Drive comes later. Setting up needs a free Google Cloud project once: the steps are in <i>docs/google-setup.md</i>.', ui)}
+      ${helpBody('settings-google-drive', `Connect this device to your Google Drive. Images you choose with <b>${uiIcon('cloud')} From Google Drive</b> (Gallery, or an entity’s photo) remember their Drive file, and every other device signed in to the same Google account fetches that same file straight from Drive. Nothing passes through GMAtlas’s server. GMAtlas only ever sees files you choose or files it made itself (Google’s <i>drive.file</i> access). Sign-in lasts the session and is never stored. Backing up campaigns to Drive comes later. Setting up needs a free Google Cloud project once: the steps are in <i>docs/google-setup.md</i>.`, ui)}
       ${driveBannerHtml(ui)}
       <div class="drive-status">
         <p><b>Status:</b> ${esc(statusText)}</p>
@@ -4081,7 +4082,7 @@ function tradeEconomyModelSection(doc, ui) {
   const sectionKey = 'settings:trade-economy';
   const sectionCollapsed = !collapsedSet.has(sectionKey);
   const headRow = `<div class="section-head-row">
-      <button type="button" class="field-label-static actor-group-toggle" data-actor-group-toggle="${esc(sectionKey)}">${sectionCollapsed ? '▸' : '▾'} Trade Economy Model</button>
+      <button type="button" class="field-label-static actor-group-toggle" data-actor-group-toggle="${esc(sectionKey)}">${sectionCollapsed ? uiIcon('chevron-right') : uiIcon('chevron-down')} Trade Economy Model</button>
       <span class="entity-chip-row">${helpToggle('settings-trade-economy')}</span>
     </div>`;
   const modelSelect = `
@@ -4114,7 +4115,7 @@ function tradeEconomyModelSection(doc, ui) {
   const biomesKey = 'settings:trade-economy-biomes';
   const biomesCollapsed = !collapsedSet.has(biomesKey);
   const biomesHeadRow = `<div class="section-head-row">
-      <button type="button" class="field-label-static actor-group-toggle" data-actor-group-toggle="${esc(biomesKey)}">${biomesCollapsed ? '▸' : '▾'} Biomes (${esc(biomesLabel)})</button>
+      <button type="button" class="field-label-static actor-group-toggle" data-actor-group-toggle="${esc(biomesKey)}">${biomesCollapsed ? uiIcon('chevron-right') : uiIcon('chevron-down')} Biomes (${esc(biomesLabel)})</button>
     </div>`;
   const biomesBodyHtml = biomesCollapsed ? '' : `
       ${helpTip(`Set a Location's Biome (on its Location card) to one of these to bias prices by resource type, independent of and compounding with Development Level. Dials are 0-10, 0 = locally abundant/cheap, 10 = scarce/expensive.`)}
@@ -4146,7 +4147,7 @@ function hostileWorldInformationSection(doc, ui) {
   const collapsedSet = (ui && ui.collapsedActorGroups) || new Set();
   const collapsed = !collapsedSet.has(key);
   const headRow = `<div class="section-head-row">
-      <button type="button" class="field-label-static actor-group-toggle" data-actor-group-toggle="${esc(key)}">${collapsed ? '▸' : '▾'} World Information</button>
+      <button type="button" class="field-label-static actor-group-toggle" data-actor-group-toggle="${esc(key)}">${collapsed ? uiIcon('chevron-right') : uiIcon('chevron-down')} World Information</button>
     </div>`;
   if (collapsed) return headRow;
   const starportRows = STARPORT_CLASSES.map((s) => `
@@ -4178,7 +4179,7 @@ function mechanicsIndexSection(doc, ui) {
     <div class="settings-group">
       ${sectionHeadRow('h3', 'Game Mechanics Index', 'settings-mechanics-index')}
       ${helpBody('settings-mechanics-index', "Scans the Reference Library's PDFs relevant to your active stat module (plus Hostile's own core material) for terms like Strain, Supply, Momentum, and links each to the page it turns up on, in the Guide drawer below.", ui)}
-      <button class="btn ghost" data-mechanics-scan ${scanning ? 'disabled' : ''}>${scanning ? 'Scanning…' : '🔄 Refresh Mechanics Index'}</button>
+      <button class="btn ghost" data-mechanics-scan ${scanning ? 'disabled' : ''}>${scanning ? 'Scanning…' : `${uiIcon('refresh-cw')} Refresh Mechanics Index`}</button>
       <p class="dim small">${entries.length ? `${entries.length} term(s) indexed.` : 'Not scanned yet.'}</p>
       <p class="dim small">Needs the app served over http(s) (<code>npm run serve</code>) — reading local PDFs is blocked when running straight off <code>file://</code>.</p>
     </div>`;
@@ -4197,7 +4198,7 @@ function sourcebookTocSection(doc, ui) {
   const rows = sources.map((s) => {
     const remembered = library[s.sourceKey];
     let status;
-    if (findReferenceToc(doc, s)) status = '<span class="dim small">✓ In Guide</span>';
+    if (findReferenceToc(doc, s)) status = `<span class="dim small">${uiIcon('check')} In Guide</span>`;
     else if (remembered && !remembered.entries.length) status = '<span class="dim small">No bookmarks</span>';
     else if (!ui.canScanToc) status = '';
     else status = `<a href="#" data-toc-create="${esc(s.sourceKey)}" ${scanning ? 'aria-disabled="true"' : ''}>Create TOC</a>${isTocDeclined(doc, s.sourceKey) ? ' <span class="dim small">(declined earlier)</span>' : ''}`;
@@ -4212,7 +4213,7 @@ function sourcebookTocSection(doc, ui) {
     <div class="settings-group">
       ${sectionHeadRow('h3', 'Sourcebook Tables of Contents', 'settings-toc')}
       ${helpBody('settings-toc', 'Reads a PDF’s bookmarks and writes a linked table of contents into the Guide, under "Table of Contents". A TOC made once is remembered in this browser and added to every campaign that shows the same PDF. Existing TOCs are never overwritten or duplicated.', ui)}
-      <a href="#" data-toc-offer-toggle>${ui.tocOfferOpen ? '▾' : '▸'} Create Guide TOCs for sourcebooks${missing ? ` (${missing} without one)` : ''}</a>
+      <a href="#" data-toc-offer-toggle>${ui.tocOfferOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')} Create Guide TOCs for sourcebooks${missing ? ` (${missing} without one)` : ''}</a>
       ${body}
     </div>`;
 }
@@ -4238,7 +4239,7 @@ function statblockTemplateEditor(doc) {
       <div class="tpl-field-list">
         ${t.fields.map((f, i) => templateFieldRow(t.id, f, i, t.fields.length)).join('') || '<p class="dim small">No fields yet.</p>'}
       </div>
-      <button class="chip sm" data-tpl-field-add="${esc(t.id)}">＋ Field</button>
+      <button class="chip sm" data-tpl-field-add="${esc(t.id)}">${uiIcon('plus')} Field</button>
     </details>`).join('');
 
   const term = bestiaryTerm(doc.settings.genrePack);
@@ -4246,7 +4247,7 @@ function statblockTemplateEditor(doc) {
     <div class="settings-group">
       <h3 title="Per-system NPC/creature field manifests — game system, field kind (attribute badge vs track/progress-bar), roll method, and sort order. An NPC picks one template from its statblock's &quot;${esc(term)} template&quot; selector.">Statblock Templates (${esc(term)})</h3>
       <div class="tpl-system-list">${systems}</div>
-      <button class="btn ghost sm" data-tpl-system-add>＋ Game system</button>
+      <button class="btn ghost sm" data-tpl-system-add>${uiIcon('plus')} Game system</button>
     </div>`;
 }
 
@@ -4271,9 +4272,9 @@ function templateFieldRow(systemId, f, i, count) {
         ${(rollMethod === 'flat' || rollMethod === 'traveller') ? `<label class="tpl-field-max">Target ${numStepper(`<input type="number" min="1" data-tpl-field-target="${key}" value="${f.target || (rollMethod === 'traveller' ? 8 : 6)}">`)}</label>` : ''}
       ` : ''}
       <span class="tpl-field-actions">
-        <button class="icon-btn" data-tpl-field-up="${key}" title="Move up" ${i === 0 ? 'disabled' : ''}>↑</button>
-        <button class="icon-btn" data-tpl-field-down="${key}" title="Move down" ${i === count - 1 ? 'disabled' : ''}>↓</button>
-        <button class="icon-btn" data-tpl-field-remove="${key}" title="Remove field">✕</button>
+        <button class="icon-btn" data-tpl-field-up="${key}" title="Move up" ${i === 0 ? 'disabled' : ''}>${uiIcon('arrow-up')}</button>
+        <button class="icon-btn" data-tpl-field-down="${key}" title="Move down" ${i === count - 1 ? 'disabled' : ''}>${uiIcon('arrow-down')}</button>
+        <button class="icon-btn" data-tpl-field-remove="${key}" title="Remove field">${uiIcon('x')}</button>
       </span>
     </div>`;
 }
@@ -4507,8 +4508,8 @@ function partyTrackerRow(t, editOpen) {
     : `
     <span class="party-tracker-counter">
       <input class="party-tracker-value-input" type="number" data-party-tracker-value="${esc(t.id)}" value="${t.value}">
-      <button class="icon-btn" data-party-tracker-step="${esc(t.id)}" data-delta="1" title="+1">＋</button>
-      <button class="icon-btn" data-party-tracker-step="${esc(t.id)}" data-delta="-1" title="-1">−</button>
+      <button class="icon-btn" data-party-tracker-step="${esc(t.id)}" data-delta="1" title="+1">${uiIcon('plus')}</button>
+      <button class="icon-btn" data-party-tracker-step="${esc(t.id)}" data-delta="-1" title="-1">${uiIcon('minus')}</button>
     </span>`;
   // Direct follow-up request: the name reads as a plain, fully-sized label
   // by default (no truncation, no input-box chrome) and the ✕ remove
@@ -4524,7 +4525,7 @@ function partyTrackerRow(t, editOpen) {
       ${nameEl}
       ${rank ? `<span class="party-tracker-kind-label" title="Starforged progress track difficulty — fixed once created">${esc(rank.label)}</span>` : ''}
       ${body}
-      ${editOpen ? `<button class="icon-btn" data-party-tracker-remove="${esc(t.id)}" title="Remove">✕</button>` : ''}
+      ${editOpen ? `<button class="icon-btn" data-party-tracker-remove="${esc(t.id)}" title="Remove">${uiIcon('x')}</button>` : ''}
     </div>`;
 }
 
@@ -4568,7 +4569,7 @@ function partyTrackerAddForm(ui, isStarforged) {
           ${STARFORGED_PROGRESS_DIFFICULTIES.map((d) => `<option value="${d.id}">${d.label}</option>`).join('')}
         </select>` : ''}
       <button class="btn sm" data-party-tracker-create>Create</button>
-      <button class="icon-btn" data-party-tracker-add-cancel title="Cancel">✕</button>
+      <button class="icon-btn" data-party-tracker-add-cancel title="Cancel">${uiIcon('x')}</button>
     </div>`;
 }
 
@@ -4610,7 +4611,7 @@ function sharedAssetVehicleThumb(doc, entityId) {
   return `<div class="actor-thumb-wrap">
     <div class="actor-thumb-circle">
       <button type="button" class="actor-thumb" data-open-entity="${esc(entityId)}" title="${esc(a.name || 'Unnamed')}">${photo}</button>
-      <button type="button" class="actor-thumb-badge actor-thumb-badge-remove" data-party-shared-asset-entity-remove="${esc(entityId)}" title="Remove from Shared Assets">✕</button>
+      <button type="button" class="actor-thumb-badge actor-thumb-badge-remove" data-party-shared-asset-entity-remove="${esc(entityId)}" title="Remove from Shared Assets">${uiIcon('x')}</button>
     </div>
     <span class="actor-thumb-name">${esc(a.name || 'Unnamed')}</span>
   </div>`;
@@ -4647,8 +4648,8 @@ function partyStarshipSectionHtml(doc, ui) {
   const entity = entityId ? getEntity(doc, entityId) : null;
   const collapsed = isPartySectionCollapsed(ui, 'starship', false);
   const headerExtra = entity
-    ? '<button type="button" class="icon-btn" data-party-starship-remove title="Remove starship">🗑</button>'
-    : '<button class="chip" data-entity-picker-open="party-starship">＋ Select Starship</button>';
+    ? `<button type="button" class="icon-btn" data-party-starship-remove title="Remove starship">${uiIcon('trash-2')}</button>`
+    : `<button class="chip" data-entity-picker-open="party-starship">${uiIcon('plus')} Select Starship</button>`;
   return `
     ${partySectionHeaderHtml('starship', 'Starship', collapsed, headerExtra)}
     ${collapsed ? '' : (entity ? partyMemberCard(entity, doc, ui) : '<p class="ws-placeholder">No starship yet — select a #vehicle Asset entity.</p>')}`;
@@ -4673,7 +4674,7 @@ function partyRelationshipsSectionHtml(doc, ui) {
       <button type="button" class="rel-chip-name" data-entity-peek="${esc(other.id)}" title="Peek at ${esc(other.name) || 'Unnamed'} (Open is inside)">${esc(other.name) || 'Unnamed'}</button>
       <input class="rel-label-input" data-party-rel-label="${esc(r.to)}" value="${esc(r.label)}" placeholder="note (ally, rival…)" title="Edit this relationship's note">
       ${numStepper(`<input type="number" class="rel-strength-input" data-party-rel-strength="${esc(r.to)}" min="0" max="10" value="${Number(r.strength) || 0}" title="Strength/weight 0-10">`)}
-      <button class="icon-btn" data-party-unlink="${esc(r.to)}" title="Remove link" aria-label="Remove link">✕</button></span>`;
+      <button class="icon-btn" data-party-unlink="${esc(r.to)}" title="Remove link" aria-label="Remove link">${uiIcon('x')}</button></span>`;
   }).join('');
   const collapsed = isPartySectionCollapsed(ui, 'relationships', true);
   return `
@@ -4685,7 +4686,7 @@ function partyRelationshipsSectionHtml(doc, ui) {
       <select data-party-link-type>${relTypeOptions('linked')}</select>
       <select data-party-link-target>${others.map((o) => `<option value="${esc(o.id)}">${esc(o.name) || 'Unnamed'}</option>`).join('')}</select>
       <input data-party-link-label placeholder="label (ally, rival…)">
-      <button class="btn sm" data-party-link-add title="Link" aria-label="Link">🔗 Link</button>
+      <button class="btn sm" data-party-link-add title="Link" aria-label="Link">${uiIcon('link')} Link</button>
     </div>` : '<p class="dim small">Add one in Entities first.</p>'}`}`;
 }
 
@@ -4706,9 +4707,9 @@ export function partyMemberCard(e, doc, ui, opts = {}) {
     <div class="party-member-card">
       <div class="party-member-row">
         ${partyMemberThumb(doc, e)}
-        <button type="button" class="party-member-name" data-party-member-toggle="${esc(e.id)}">${open ? '▾' : '▸'} ${esc(e.name) || '<em>Unnamed</em>'}</button>
+        <button type="button" class="party-member-name" data-party-member-toggle="${esc(e.id)}">${open ? uiIcon('chevron-down') : uiIcon('chevron-right')} ${esc(e.name) || '<em>Unnamed</em>'}</button>
         ${partyMemberHeadlineCounters(doc, e)}
-        <button class="icon-btn" data-party-member-remove="${esc(e.id)}" title="Remove from Party" aria-label="Remove from Party">✕</button>
+        <button class="icon-btn" data-party-member-remove="${esc(e.id)}" title="Remove from Party" aria-label="Remove from Party">${uiIcon('x')}</button>
       </div>
       ${open ? partyMemberStatblocks(e, doc, ui, opts) : ''}
     </div>`;
@@ -4759,7 +4760,7 @@ function isPartySectionCollapsed(ui, key, defaultCollapsed) {
 }
 function partySectionHeaderHtml(key, title, collapsed, headerExtra = '') {
   return `<div class="statblock-head" style="margin-top: var(--sp-4);">
-    <button type="button" class="party-section-toggle" data-party-section-toggle="${esc(key)}">${collapsed ? '▸' : '▾'} ${esc(title)}</button>
+    <button type="button" class="party-section-toggle" data-party-section-toggle="${esc(key)}">${collapsed ? uiIcon('chevron-right') : uiIcon('chevron-down')} ${esc(title)}</button>
     ${headerExtra}
   </div>`;
 }
@@ -4783,7 +4784,7 @@ function party(doc, ui = {}) {
   const party_ = doc.party || {};
   const sharedGearKey = 'party:sharedGear';
   const sharedAssetChips = (party_.sharedAssets || []).map((a, i) => `
-    <span class="chip sm">${esc(a)} <button type="button" class="icon-btn" data-party-shared-asset-remove="${i}" title="Remove">✕</button></span>`).join('');
+    <span class="chip sm">${esc(a)} <button type="button" class="icon-btn" data-party-shared-asset-remove="${i}" title="Remove">${uiIcon('x')}</button></span>`).join('');
   // Real Asset entities (vehicles, from the "+Vehicle" picker) — distinct
   // from the free-text chips below, these render as real photo thumbnails
   // (direct follow-up request: "needs to be a thumbnail like other NPC
@@ -4818,7 +4819,7 @@ function party(doc, ui = {}) {
   const activeTab = tabs.some((t) => t.id === ui.partyPanelTab) ? ui.partyPanelTab : 'party';
   const tabRow = `<div class="party-tab-row" role="tablist">${tabs.map((t) => `
     <button type="button" class="party-tab ${t.id === activeTab ? 'active' : ''}" role="tab" data-party-panel-tab="${t.id}" aria-selected="${t.id === activeTab}">${esc(t.label)}</button>`).join('')}
-    ${activeTab === 'party' ? '<button class="icon-btn party-add-member" data-entity-picker-open="party-add-character" title="Add a Character — pick an existing NPC to tag #character, or create a new one already tagged Character. Tagging an NPC #character in Entities, or dragging one in here, does the same.">＋</button>' : ''}
+    ${activeTab === 'party' ? `<button class="icon-btn party-add-member" data-entity-picker-open="party-add-character" title="Add a Character — pick an existing NPC to tag #character, or create a new one already tagged Character. Tagging an NPC #character in Entities, or dragging one in here, does the same.">${uiIcon('plus')}</button>` : ''}
   </div>`;
   if (activeTab !== 'party') return `${tabRow}${(COLONY_PANEL_TAB_RENDERERS[activeTab] || colonyTabHtml)(doc, ui)}`;
   const membersHead = tabRow + (isGameSystemActivated(doc, 'shadowdark') ? torchTimerHtml(doc) : '');
@@ -4828,7 +4829,7 @@ function party(doc, ui = {}) {
     <div class="party-member-list" data-drop-party>
       ${memberCards || '<p class="ws-placeholder">No party members yet. Add one with ＋, tag an existing NPC #character in Entities, or drag one in here.</p>'}
     </div>
-    ${partySectionHeaderHtml('trackers', 'Party Trackers', trackersCollapsed, `${ui.partyTrackerAddOpen ? '' : '<button class="icon-btn" data-party-tracker-add-toggle title="Add tracker">＋</button>'}<button class="icon-btn" data-party-trackers-edit-toggle title="${trackersEditOpen ? 'Done editing' : 'Edit trackers (rename, remove)'}">${trackersEditOpen ? '💾' : '✎'}</button>`)}
+    ${partySectionHeaderHtml('trackers', 'Party Trackers', trackersCollapsed, `${ui.partyTrackerAddOpen ? '' : `<button class="icon-btn" data-party-tracker-add-toggle title="Add tracker">${uiIcon('plus')}</button>`}<button class="icon-btn" data-party-trackers-edit-toggle title="${trackersEditOpen ? 'Done editing' : 'Edit trackers (rename, remove)'}">${trackersEditOpen ? uiIcon('save') : uiIcon('pencil')}</button>`)}
     ${trackersCollapsed ? '' : `
     ${ui.partyTrackerAddOpen ? partyTrackerAddForm(ui, isStarforged) : ''}
     <div class="party-tracker-list">
@@ -4836,7 +4837,7 @@ function party(doc, ui = {}) {
     </div>`}
     ${partySectionHeaderHtml('sharedGear', 'Shared Gear', sharedGearCollapsed, richToolbarToggleHTML(sharedGearKey, toolbarCollapsed(doc, ui, sharedGearKey)))}
     ${sharedGearCollapsed ? '' : `<div class="rich-field">${richToolbarHTML(sharedGearKey, toolbarCollapsed(doc, ui, sharedGearKey), { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-party-field="sharedGear" data-placeholder="A shared toolkit, the ship's medkit, anything not tied to one character…">${buildMentionEditorHTML(doc, party_.sharedGear)}</div></div>`}
-    ${partySectionHeaderHtml('sharedAssets', 'Shared Assets', sharedAssetsCollapsed, `<button class="icon-btn" data-entity-picker-open="party-shared-asset" title="Add a shared asset" aria-label="Add a shared asset">＋</button>`)}
+    ${partySectionHeaderHtml('sharedAssets', 'Shared Assets', sharedAssetsCollapsed, `<button class="icon-btn" data-entity-picker-open="party-shared-asset" title="Add a shared asset" aria-label="Add a shared asset">${uiIcon('plus')}</button>`)}
     ${sharedAssetsCollapsed ? '' : `
     ${sharedAssetVehicleThumbs ? `<div class="actor-thumb-row">${sharedAssetVehicleThumbs}</div>` : ''}
     <div class="entity-chips">${sharedAssetChips || (sharedAssetVehicleThumbs ? '' : '<span class="dim small">None yet.</span>')}</div>
@@ -4898,9 +4899,9 @@ function colonyTurnStepWidgetHtml(currentStep, slot = 'colony') {
   return `
     <label class="field-label">Turn Step
       <span class="turn-step-nav">
-        <button type="button" class="icon-btn" ${prevAttr} title="Previous Step" ${currentStep && currentStep.hasPrev ? '' : 'disabled'}>◂</button>
+        <button type="button" class="icon-btn" ${prevAttr} title="Previous Step" ${currentStep && currentStep.hasPrev ? '' : 'disabled'}>${uiIcon('chevron-left')}</button>
         <b class="turn-step-current">${currentStep ? `${esc(currentStep.group.label)} ${currentStep.index + 1}/${currentStep.total}` : '—'}</b>
-        <button type="button" class="icon-btn" ${nextAttr} title="${currentStep && !currentStep.hasNext ? 'Start the next Campaign Turn' : 'Next Step'}" ${currentStep ? '' : 'disabled'}>▸</button>
+        <button type="button" class="icon-btn" ${nextAttr} title="${currentStep && !currentStep.hasNext ? 'Start the next Campaign Turn' : 'Next Step'}" ${currentStep ? '' : 'disabled'}>${uiIcon('chevron-right')}</button>
       </span>
     </label>`;
 }
@@ -4925,8 +4926,8 @@ function crewTaskBoxHtml(doc, ui) {
   const body = rows.map(({ member, taskId, task, done }) => {
     const options = '<option value="">Pick a task…</option>' + tasks.map((t) => '<option value="' + esc(t.id) + '" ' + (t.id === taskId ? 'selected' : '') + '>' + esc(t.label) + '</option>').join('');
     const action = done
-      ? '<span class="chip sm crew-task-done" title="Already performed this Campaign Turn">✓ Done</span>'
-      : '<button type="button" class="btn ghost sm" data-crew-task-start="' + esc(member.id) + '" ' + (task ? '' : 'disabled') + ' title="' + (task ? 'Resolve ' + esc(task.label) + ' — logs it to the Journal' : 'Pick a task first') + '">▶ Start</button>';
+      ? `<span class="chip sm crew-task-done" title="Already performed this Campaign Turn">${uiIcon('check')} Done</span>`
+      : '<button type="button" class="btn ghost sm" data-crew-task-start="' + esc(member.id) + '" ' + (task ? '' : 'disabled') + ' title="' + (task ? 'Resolve ' + esc(task.label) + ' — logs it to the Journal' : 'Pick a task first') + `">${uiIcon('play')} Start</button>`;
     const rules = task ? '<tr class="crew-task-rules-row"><td colspan="3"><div class="crew-task-description">' + buildMentionEditorHTML(doc, task.text) + '</div></td></tr>' : '';
     return '<tr class="' + (done ? 'crew-task-row-done' : '') + '"><td class="crew-task-member">' + esc(member.name || 'Unnamed') + '</td>'
       + '<td><select data-crew-task-assign="' + esc(member.id) + '" ' + (done ? 'disabled' : '') + ' aria-label="Task for ' + esc(member.name || 'Unnamed') + '">' + options + '</select></td>'
@@ -4937,7 +4938,7 @@ function crewTaskBoxHtml(doc, ui) {
       <h4>Crew Tasks</h4>
       <ol class="crew-task-steps dim small">
         <li>Pick a task for each crew member.</li>
-        <li>▶ Start resolves it — its rules and result go to the Journal.</li>
+        <li>${uiIcon('play')} Start resolves it — its rules and result go to the Journal.</li>
         <li>Each crew member performs one task per Campaign Turn (✓ Done until the next turn).</li>
       </ol>
       <table class="crew-task-table">
@@ -4967,7 +4968,7 @@ function crewTaskBoxHtml(doc, ui) {
 function crewCharacterThumb(doc, rowId, characterId) {
   const entity = characterId ? getEntity(doc, characterId) : null;
   if (!entity) {
-    return `<button type="button" class="actor-thumb actor-thumb-add" data-entity-picker-open="colony-crew-assign::${esc(rowId)}" title="Select a character">＋</button>`;
+    return `<button type="button" class="actor-thumb actor-thumb-add" data-entity-picker-open="colony-crew-assign::${esc(rowId)}" title="Select a character">${uiIcon('plus')}</button>`;
   }
   const img = entity.thumbnailId ? getGalleryImage(doc, entity.thumbnailId) : null;
   const photo = img
@@ -4976,7 +4977,7 @@ function crewCharacterThumb(doc, rowId, characterId) {
   return `<div class="actor-thumb-wrap">
     <div class="actor-thumb-circle">
       <button type="button" class="actor-thumb" draggable="true" data-drag-entity="${esc(entity.id)}" data-open-entity="${esc(entity.id)}" title="${esc(entity.name || 'Unnamed')}">${photo}</button>
-      <button type="button" class="actor-thumb-badge actor-thumb-badge-remove" data-colony-crew-unassign="${esc(rowId)}" title="Unassign">✕</button>
+      <button type="button" class="actor-thumb-badge actor-thumb-badge-remove" data-colony-crew-unassign="${esc(rowId)}" title="Unassign">${uiIcon('x')}</button>
     </div>
     <span class="actor-thumb-name">${esc(entity.name || 'Unnamed')}</span>
   </div>`;
@@ -4998,7 +4999,7 @@ function crewCharacterThumb(doc, rowId, characterId) {
 function lifeformEncounterThumb(doc, rowId, entityId) {
   const entity = entityId ? getEntity(doc, entityId) : null;
   if (!entity) {
-    return `<button type="button" class="actor-thumb actor-thumb-add" data-entity-picker-open="colony-encounter::${esc(rowId)}" title="Select or generate a Lifeform">＋</button>`;
+    return `<button type="button" class="actor-thumb actor-thumb-add" data-entity-picker-open="colony-encounter::${esc(rowId)}" title="Select or generate a Lifeform">${uiIcon('plus')}</button>`;
   }
   const img = entity.thumbnailId ? getGalleryImage(doc, entity.thumbnailId) : null;
   const photo = img
@@ -5007,7 +5008,7 @@ function lifeformEncounterThumb(doc, rowId, entityId) {
   return `<div class="actor-thumb-wrap">
     <div class="actor-thumb-circle">
       <button type="button" class="actor-thumb" draggable="true" data-drag-entity="${esc(entity.id)}" data-open-entity="${esc(entity.id)}" title="${esc(entity.name || 'Unnamed')}">${photo}</button>
-      <button type="button" class="actor-thumb-badge actor-thumb-badge-remove" data-colony-encounter-detach="${esc(rowId)}" title="Detach entity">✕</button>
+      <button type="button" class="actor-thumb-badge actor-thumb-badge-remove" data-colony-encounter-detach="${esc(rowId)}" title="Detach entity">${uiIcon('x')}</button>
     </div>
     <span class="actor-thumb-name">${esc(entity.name || 'Unnamed')}</span>
   </div>`;
@@ -5043,7 +5044,7 @@ function colonyTabHtml(doc, ui = {}) {
   const stepTextHtml = currentStep ? `
     <div class="turn-step-text-row">
       <div class="turn-step-text-body" data-turn-step-text-body>${buildMentionEditorHTML(doc, currentStep.step.text)}</div>
-      <button type="button" class="btn ghost sm" data-turn-step-start title="Log this step to the Journal">▶ Start</button>
+      <button type="button" class="btn ghost sm" data-turn-step-start title="Log this step to the Journal">${uiIcon('play')} Start</button>
     </div>` : '';
   // Crew Tasks box (design/adr/rules-profiles-multi-campaign.md, direct
   // follow-up request: "make the Crew Tasks a reusable functionality for
@@ -5086,7 +5087,7 @@ function colonyTabHtml(doc, ui = {}) {
         <option value="">— Role —</option>
         ${CREW_ROLES.map((r) => `<option value="${esc(r.id)}" ${r.id === row.role ? 'selected' : ''}>${esc(r.label)}</option>`).join('')}
       </select>
-      <button class="icon-btn" data-colony-crew-remove="${esc(row.id)}" title="Remove">✕</button>
+      <button class="icon-btn" data-colony-crew-remove="${esc(row.id)}" title="Remove">${uiIcon('x')}</button>
     </div>`).join('');
 
   const lifeformRows = lifeforms.map((e) => `
@@ -5132,9 +5133,9 @@ function colonyTabHtml(doc, ui = {}) {
     ${partySectionHeaderHtml('colonyTurnSheet', 'Colony Turn Sheet', turnSheetCollapsed, helpToggle('colony-turn-sheet'))}
     ${helpBody('colony-turn-sheet', 'Five Parsecs from Home Planetfall campaign-turn tracker.', ui)}
     ${turnSheetCollapsed ? '' : `<div class="colony-fields">${fieldRows}</div>`}
-    ${partySectionHeaderHtml('crewRoster', 'Crew Roster', crewRosterCollapsed, '<button class="icon-btn" data-entity-picker-open="colony-crew" title="Add a crew member" aria-label="Add a crew member">＋</button>')}
+    ${partySectionHeaderHtml('crewRoster', 'Crew Roster', crewRosterCollapsed, `<button class="icon-btn" data-entity-picker-open="colony-crew" title="Add a crew member" aria-label="Add a crew member">${uiIcon('plus')}</button>`)}
     ${crewRosterCollapsed ? '' : `<div class="colony-crew-list">${crewRows || '<p class="ws-placeholder">No crew rows yet.</p>'}</div>`}
-    ${partySectionHeaderHtml('lifeformEncounters', 'Lifeform Encounters', lifeformEncountersCollapsed, '<button type="button" class="icon-btn" data-lifeform-encounter-roll title="Roll D100 on the Campaign Lifeform Encounters table (Planetfall p.146)">🎲</button>')}
+    ${partySectionHeaderHtml('lifeformEncounters', 'Lifeform Encounters', lifeformEncountersCollapsed, `<button type="button" class="icon-btn" data-lifeform-encounter-roll title="Roll D100 on the Campaign Lifeform Encounters table (Planetfall p.146)">${uiIcon('dices')}</button>`)}
     ${lifeformEncountersCollapsed ? '' : `
     <div class="colony-encounter-list">
       ${encounterRows}
@@ -5165,7 +5166,7 @@ function starshipThumbnailRowHtml(doc) {
           : `<span class="gallery-thumb-circle gallery-thumb-circle-empty" aria-hidden="true">${esc((entity.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>`;
         return `<div class="inspector-photo"><button type="button" class="gallery-thumb-circle-btn" data-open-entity="${esc(entity.id)}" title="Open ${esc(entity.name || 'Unnamed')}">${inner}</button></div>`;
       })()
-    : `<div class="inspector-photo"><button type="button" class="inspector-photo-empty" data-entity-picker-open="party-starship" title="Select a starship">＋ Select Starship</button></div>`;
+    : `<div class="inspector-photo"><button type="button" class="inspector-photo-empty" data-entity-picker-open="party-starship" title="Select a starship">${uiIcon('plus')} Select Starship</button></div>`;
   return `
     <div class="inspector-photo-row">
       ${photoHtml}
@@ -5189,7 +5190,7 @@ function starshipTabHtml(doc, ui = {}) {
   const stepTextHtml = currentStep ? `
     <div class="turn-step-text-row">
       <div class="turn-step-text-body" data-turn-step-text-body>${buildMentionEditorHTML(doc, currentStep.step.text)}</div>
-      <button type="button" class="btn ghost sm" data-starship-turn-step-start title="Log this step to the Journal">▶ Start</button>
+      <button type="button" class="btn ghost sm" data-starship-turn-step-start title="Log this step to the Journal">${uiIcon('play')} Start</button>
     </div>` : '';
   // Direct follow-up request: "Put the Campaign Turn row and Turn Step
   // description row under a 'Campaign Header' section header on the
@@ -5227,7 +5228,7 @@ function warbandTabHtml(doc, ui = {}) {
   const stepTextHtml = currentStep ? `
     <div class="turn-step-text-row">
       <div class="turn-step-text-body" data-turn-step-text-body>${buildMentionEditorHTML(doc, currentStep.step.text)}</div>
-      <button type="button" class="btn ghost sm" data-warband-turn-step-start title="Log this step to the Journal">▶ Start</button>
+      <button type="button" class="btn ghost sm" data-warband-turn-step-start title="Log this step to the Journal">${uiIcon('play')} Start</button>
     </div>` : '';
   const campaignGuideCollapsed = isPartySectionCollapsed(ui, 'warbandCampaignGuide', false);
   return `
@@ -5295,20 +5296,20 @@ function colony(doc, ui = {}) {
       <button type="button" class="chip sm${kinds.length ? '' : ' active'}" data-tl-kind="" aria-pressed="${!kinds.length}">All</button>
       ${TIMELINE_KINDS.map((k) => `<button type="button" class="chip sm${kinds.includes(k.id) ? ' active' : ''}" data-tl-kind="${k.id}" aria-pressed="${kinds.includes(k.id)}">${esc(k.label)}</button>`).join('')}
       <select data-tl-entity aria-label="Only items involving"><option value="">Anyone, anywhere</option>${filterOpts.map((e) => `<option value="${esc(e.id)}" ${e.id === entityId ? 'selected' : ''}>${esc(entityTypeLabel(e.type, doc.settings.genrePack))}: ${esc(e.name || 'Unnamed')}</option>`).join('')}</select>
-      <button type="button" class="chip sm${ui.timelineEditing ? ' active' : ''}" data-tl-edit aria-pressed="${!!ui.timelineEditing}" title="${ui.timelineEditing ? 'Leave edit mode' : 'Rename, move or delete anything on the Timeline'}">${ui.timelineEditing ? '✓ Done' : '✎ Edit'}</button>${tips}
+      <button type="button" class="chip sm${ui.timelineEditing ? ' active' : ''}" data-tl-edit aria-pressed="${!!ui.timelineEditing}" title="${ui.timelineEditing ? 'Leave edit mode' : 'Rename, move or delete anything on the Timeline'}">${ui.timelineEditing ? `${uiIcon('check')} Done` : `${uiIcon('pencil')} Edit`}</button>${tips}
     </div>`;
   const filters = filterRow();
   // Turns draw their records; acts draw their acts even before anything is
   // played in them, so they can be edited.
   if (!items.length && (kinds.length || entityId || (storyMode(doc) !== 'turns' && !listActs(doc).length))) {
-    return `${filters}<p class="ws-placeholder">${kinds.length || entityId ? 'Nothing matches these filters.' : 'No encounters, campaign steps or turn steps yet. Start a scene from the Navigator, save an Encounter (💾, or the ✨ wizard), or ▶ Start a turn step, and it appears here. Everything else goes to the Journal.'}</p>`;
+    return `${filters}<p class="ws-placeholder">${kinds.length || entityId ? 'Nothing matches these filters.' : 'No encounters, campaign steps or turn steps yet. Start a scene from the Navigator, save an Encounter (the Save button, or the wizard), or Start a turn step, and it appears here. Everything else goes to the Journal.'}</p>`;
   }
   const day = (iso) => (iso ? String(iso).slice(0, 10) : '');
   // Every node with children collapses (direct request, 2026-11-26): an
   // existing icon-btn ▾/▸ before its label, ui.timelineCollapsed holding the
   // closed ones' keys. No new styles.
   const closed = ui.timelineCollapsed instanceof Set ? ui.timelineCollapsed : new Set();
-  const toggle = (key) => `<button type="button" class="icon-btn" data-tl-toggle="${esc(key)}" aria-expanded="${!closed.has(key)}" title="${closed.has(key) ? 'Show' : 'Hide'} what's under this">${closed.has(key) ? '▸' : '▾'}</button>`;
+  const toggle = (key) => `<button type="button" class="icon-btn" data-tl-toggle="${esc(key)}" aria-expanded="${!closed.has(key)}" title="${closed.has(key) ? 'Show' : 'Hide'} what's under this">${closed.has(key) ? uiIcon('chevron-right') : uiIcon('chevron-down')}</button>`;
   const kids = (key, html) => (html && !closed.has(key) ? html : '');
   // Edit mode (direct request, 2026-11-27): every entry renames in place,
   // moves (⠿ drag onto a turn, step, act or scene, or Move to…) and
@@ -5346,7 +5347,7 @@ function colony(doc, ui = {}) {
     const opts = targets.filter((t) => kind === 'encounter' || t.kind !== 'scene');
     return opts.length ? `<select data-tl-move="${ref2(kind, id)}" aria-label="Move this to"><option value="">Move to…</option>${opts.map((t) => `<option value="${esc(t.value)}">${esc(t.label)}</option>`).join('')}</select>` : '';
   };
-  const del = (kind, id, what) => `<button type="button" class="icon-btn" data-tl-delete="${ref2(kind, id)}" title="Delete this ${what}" aria-label="Delete this ${what}">✕</button>`;
+  const del = (kind, id, what) => `<button type="button" class="icon-btn" data-tl-delete="${ref2(kind, id)}" title="Delete this ${what}" aria-label="Delete this ${what}">${uiIcon('x')}</button>`;
   const drop = (value) => (editing && value ? ` data-drop-tl="${esc(value)}"` : '');
   const journalText = (id) => {
     const j = (doc.journal || []).find((x) => x.id === id);
@@ -5356,13 +5357,13 @@ function colony(doc, ui = {}) {
   // to retell the story from there (direct request, 2026-11-27:
   // reopenEncounter, timelineEdit.js); Active is just shown.
   const statusChip = (e) => (e.status === 'complete' || e.status === 'inactive'
-    ? `<button type="button" class="chip sm timeline-reopen" data-tl-reopen="${esc(e.id)}" title="Reopen this Encounter and continue the story from it">${esc(e.status)} ↺</button>`
+    ? `<button type="button" class="chip sm timeline-reopen" data-tl-reopen="${esc(e.id)}" title="Reopen this Encounter and continue the story from it">${esc(e.status)} ${uiIcon('rotate-ccw')}</button>`
     : `<span class="chip sm">${esc(e.status)}</span>`);
   const dim = (on) => (on ? ' timeline-inactive' : '');
   const encounterNode = (e, branch) => `
     <li class="timeline-node timeline-encounter ${branch ? 'timeline-branch' : ''}${dim(e.status === 'inactive')}">
       <span class="timeline-dot" aria-hidden="true">◆</span>
-      ${editing ? `${handle('encounter', e.id)}${nameInput('encounter', e.id, e.label, 'Encounter')}<a href="#" class="icon-btn" data-open-entity="${esc(e.id)}" title="Open this encounter">↗</a>${moveSelect('encounter', e.id)}${del('encounter', e.id, 'Encounter')}`
+      ${editing ? `${handle('encounter', e.id)}${nameInput('encounter', e.id, e.label, 'Encounter')}<a href="#" class="icon-btn" data-open-entity="${esc(e.id)}" title="Open this encounter">${uiIcon('external-link')}</a>${moveSelect('encounter', e.id)}${del('encounter', e.id, 'Encounter')}`
     : `<a href="#" class="timeline-label" data-open-entity="${esc(e.id)}" title="Open this encounter">${esc(e.label)}</a>`}
       ${branch ? (e.status ? statusChip(e) : '')
     // An Encounter played straight in an act: its name on top, its status
@@ -5391,7 +5392,7 @@ function colony(doc, ui = {}) {
     }
     if (it.kind === 'turn-step') {
       return `<li class="timeline-node timeline-turn-step">
-      <span class="timeline-dot" aria-hidden="true">▸</span>
+      <span class="timeline-dot" aria-hidden="true">${uiIcon('chevron-right')}</span>
       ${editing ? `${handle('turn-step', it.id)}${nameInput('turn-step', it.id, journalText(it.id), 'turn step')}${moveSelect('turn-step', it.id)}${del('turn-step', it.id, 'turn step')}` : `<span class="timeline-label small">${esc(it.label)}</span>`}
       <span class="dim small">${esc(String(it.source).replace(/^Turn Step — /, ''))} · ${esc(day(it.at))}</span>
     </li>`;
@@ -5436,8 +5437,8 @@ function colony(doc, ui = {}) {
     </li>`;
         }
         return `<li class="timeline-node timeline-turn-step timeline-step-encounter${dim(e.status === 'inactive')}"${drop(target)}>
-      <span class="timeline-dot" aria-hidden="true">▸</span>
-      ${editing ? `${handle('encounter', e.id)}${nameInput('encounter', e.id, e.label, 'Encounter')}<a href="#" class="icon-btn" data-open-entity="${esc(e.id)}" title="Open this encounter">↗</a>${moveSelect('encounter', e.id)}${del('encounter', e.id, 'Encounter')}`
+      <span class="timeline-dot" aria-hidden="true">${uiIcon('chevron-right')}</span>
+      ${editing ? `${handle('encounter', e.id)}${nameInput('encounter', e.id, e.label, 'Encounter')}<a href="#" class="icon-btn" data-open-entity="${esc(e.id)}" title="Open this encounter">${uiIcon('external-link')}</a>${moveSelect('encounter', e.id)}${del('encounter', e.id, 'Encounter')}`
     : `<a href="#" class="timeline-label" data-open-entity="${esc(e.id)}" title="Open this encounter">${esc(String(e.label || '').replace(/^Turn \d+:\s*/, ''))}</a>`}
       <div class="timeline-step-meta">
         ${e.status ? statusChip(e) : ''}
@@ -5447,7 +5448,7 @@ function colony(doc, ui = {}) {
       }).join('');
     }
     return `<li class="timeline-node timeline-turn-step${s.item.unlogged ? ' timeline-unlogged' : ''}${dim(!s.item.unlogged && ((doc.journal || []).find((j) => j.id === s.item.id) || {}).inactive)}"${drop(target)}>
-      <span class="timeline-dot" aria-hidden="true">▸</span>
+      <span class="timeline-dot" aria-hidden="true">${uiIcon('chevron-right')}</span>
       ${s.encounters.length ? toggle(key) : ''}
       ${editing && logged ? `${handle('turn-step', s.item.id)}<span class="timeline-label small"><b>${esc(src)}</b></span>${nameInput('turn-step', s.item.id, journalText(s.item.id), 'turn step')}${moveSelect('turn-step', s.item.id)}${del('turn-step', s.item.id, 'turn step')}`
     : `<span class="timeline-label small"><b>${esc(src)}</b>${s.item.label ? ` ${esc(s.item.label)}` : ''}</span>`}
@@ -5460,11 +5461,11 @@ function colony(doc, ui = {}) {
     const leadKey = `step:${g.id}:lead`;
     const turnTarget = g.record ? `turn::${g.id}` : '';
     const lead = g.lead.length ? `<li class="timeline-node timeline-turn-step timeline-unlogged"${drop(turnTarget)}>
-      <span class="timeline-dot" aria-hidden="true">▸</span>${toggle(leadKey)}<span class="timeline-label small"><b>Before the first step</b></span>${kids(leadKey, playedHtml(g.lead))}</li>` : '';
+      <span class="timeline-dot" aria-hidden="true">${uiIcon('chevron-right')}</span>${toggle(leadKey)}<span class="timeline-label small"><b>Before the first step</b></span>${kids(leadKey, playedHtml(g.lead))}</li>` : '';
     const steps = lead + g.steps.map((s) => stepNode(s, g)).join('');
     const legacyJournal = !g.record && /^legacy:(?!turn:)/.test(String(g.id)) ? String(g.id).slice('legacy:'.length) : '';
     const title = editing && g.record
-      ? `<span class="timeline-label"><b>${esc(flowLabel(g.slot))}Campaign Turn</b></span><input type="number" min="1" class="rel-strength-input timeline-edit-num" data-tl-turn-number="${esc(g.id)}" value="${esc(String(g.turn))}" aria-label="Campaign Turn number">${g.entityId ? `<a href="#" class="icon-btn" data-open-entity="${esc(g.entityId)}" title="Open this Campaign Turn's record">↗</a>` : ''}${del('turn', g.id, 'Campaign Turn')}`
+      ? `<span class="timeline-label"><b>${esc(flowLabel(g.slot))}Campaign Turn</b></span><input type="number" min="1" class="rel-strength-input timeline-edit-num" data-tl-turn-number="${esc(g.id)}" value="${esc(String(g.turn))}" aria-label="Campaign Turn number">${g.entityId ? `<a href="#" class="icon-btn" data-open-entity="${esc(g.entityId)}" title="Open this Campaign Turn's record">${uiIcon('external-link')}</a>` : ''}${del('turn', g.id, 'Campaign Turn')}`
       // A Campaign Turn is its own record (an Encounter-type entity); its
       // name opens it (direct request, 2026-11-27).
       : `${g.entityId ? `<a href="#" class="timeline-label" data-open-entity="${esc(g.entityId)}" title="Open this Campaign Turn's record"><b>${esc(flowLabel(g.slot))}${esc(g.title)}</b></a>` : `<span class="timeline-label"><b>${esc(flowLabel(g.slot))}${esc(g.title)}</b></span>`}${editing && legacyJournal ? del('campaign-turn', legacyJournal, 'Campaign Turn change') : ''}`;
@@ -5485,11 +5486,11 @@ function colony(doc, ui = {}) {
     // 2026-11-27: the Timeline changes apply to Acts and Scenes as well).
     const recId = g.act ? g.act.entityId : doc.story && doc.story.openingEntityId;
     const rec = recId && getEntity(doc, recId) ? recId : '';
-    const open = rec ? `<a href="#" class="icon-btn" data-open-entity="${esc(rec)}" title="Open this ${g.act ? 'act' : 'Opening'}'s record">↗</a>` : '';
+    const open = rec ? `<a href="#" class="icon-btn" data-open-entity="${esc(rec)}" title="Open this ${g.act ? 'act' : 'Opening'}'s record">${uiIcon('external-link')}</a>` : '';
     const headLabel = esc(g.kind === 'opening' ? `${STORY_OPENING.title} (in media res)` : g.title);
     const head = editing && g.act
-      ? `${toggle(key)} ❖ Act ${esc(String(g.act.number))}: ${nameInput('act', g.act.id, g.act.title, 'act')}${open}${del('act', g.act.id, 'act')}`
-      : `${toggle(key)} ${g.kind === 'opening' ? '✦' : '❖'} ${rec ? `<a href="#" class="timeline-label" data-open-entity="${esc(rec)}" title="Open this ${g.act ? 'act' : 'Opening'}'s record">${headLabel}</a>` : headLabel}`;
+      ? `${toggle(key)} ${uiIcon('bookmark')} Act ${esc(String(g.act.number))}: ${nameInput('act', g.act.id, g.act.title, 'act')}${open}${del('act', g.act.id, 'act')}`
+      : `${toggle(key)} ${g.kind === 'opening' ? uiIcon('star') : uiIcon('bookmark')} ${rec ? `<a href="#" class="timeline-label" data-open-entity="${esc(rec)}" title="Open this ${g.act ? 'act' : 'Opening'}'s record">${headLabel}</a>` : headLabel}`;
     return `<li class="timeline-group"${drop(g.act ? `act::${g.act.id}` : 'opening')}><div class="timeline-group-head">${head}</div>
       ${kids(key, `${guide.purpose ? `<p class="dim small timeline-group-purpose">${esc(guide.purpose)}</p>` : ''}
       <ol class="campaign-timeline">${g.items.length ? g.items.map(node).join('') : '<li class="dim small">Nothing played in this act yet.</li>'}</ol>`)}</li>`;
@@ -5560,7 +5561,7 @@ function contractAddForm(locations, npcs) {
     </select>
     ${numStepper(`<input type="number" min="0" class="trade-contract-draft-payout" data-trade-contract-draft-payout placeholder="Payout" value="50">`)}
     <button class="btn sm" data-trade-contract-create>Create</button>
-    <button class="icon-btn" data-trade-contract-add-cancel title="Cancel">✕</button>
+    <button class="icon-btn" data-trade-contract-add-cancel title="Cancel">${uiIcon('x')}</button>
   </div>`;
 }
 
@@ -5578,14 +5579,14 @@ function contractRow(doc, c, ui) {
   const destination = c.destinationId && getEntity(doc, c.destinationId);
   return `<div class="trade-contract-row thread-status-${esc(c.status)} thread-priority-${esc(c.priority)} ${c.done ? 'done' : ''}">
     <div class="trade-contract-head">
-      <button type="button" class="trade-contract-name" data-contract-toggle="${esc(c.id)}">${open ? '▾' : '▸'} ${esc(c.name)}</button>
+      <button type="button" class="trade-contract-name" data-contract-toggle="${esc(c.id)}">${open ? uiIcon('chevron-down') : uiIcon('chevron-right')} ${esc(c.name)}</button>
       ${c.type ? `<span class="chip sm">${esc(c.type)}</span>` : ''}
-      <span class="trade-contract-payout">💰 ${c.payout}${c.payoutUnit ? ` ${esc(c.payoutUnit)}` : ''}</span>
+      <span class="trade-contract-payout">${uiIcon('coins')} ${c.payout}${c.payoutUnit ? ` ${esc(c.payoutUnit)}` : ''}</span>
     </div>
     ${open ? `
     <div class="trade-contract-route">
-      ${patron ? `<button class="entity-chip" data-open-entity="${esc(patron.id)}" title="Patron">${patron.type === 'faction' ? '⚑ ' : ''}${esc(patron.name) || 'Unnamed'}</button>` : '<span class="dim small">No patron set</span>'}
-      <button type="button" class="icon-btn" data-entity-picker-open="contract-patron::${esc(c.id)}" title="${patron ? 'Change patron' : 'Choose a patron'} (NPC or Faction)" aria-label="${patron ? 'Change patron' : 'Choose a patron'}">＋</button>
+      ${patron ? `<button class="entity-chip" data-open-entity="${esc(patron.id)}" title="Patron">${patron.type === 'faction' ? `${uiIcon('flag')} ` : ''}${esc(patron.name) || 'Unnamed'}</button>` : '<span class="dim small">No patron set</span>'}
+      <button type="button" class="icon-btn" data-entity-picker-open="contract-patron::${esc(c.id)}" title="${patron ? 'Change patron' : 'Choose a patron'} (NPC or Faction)" aria-label="${patron ? 'Change patron' : 'Choose a patron'}">${uiIcon('plus')}</button>
       ${origin || destination ? `<span class="dim small">${origin ? esc(origin.name) || 'Unnamed' : '?'} → ${destination ? esc(destination.name) || 'Unnamed' : '?'}</span>` : ''}
     </div>
     <label class="field-label sm">Description
@@ -5606,9 +5607,9 @@ function contractRow(doc, c, ui) {
         ${THREAD_PRIORITIES.map((p) => `<option value="${p}" ${p === c.priority ? 'selected' : ''}>${p[0].toUpperCase()}${p.slice(1)}</option>`).join('')}
       </select>
       <span class="thread-actions">
-        <button class="icon-btn" data-thread-adv="${esc(c.id)}" title="Advance">＋</button>
+        <button class="icon-btn" data-thread-adv="${esc(c.id)}" title="Advance">${uiIcon('plus')}</button>
         <button class="icon-btn" data-thread-back="${esc(c.id)}" title="Set back">－</button>
-        <button class="icon-btn" data-thread-del="${esc(c.id)}" title="Remove">✕</button>
+        <button class="icon-btn" data-thread-del="${esc(c.id)}" title="Remove">${uiIcon('x')}</button>
       </span>
     </div>
     ` : ''}
@@ -5671,8 +5672,8 @@ export function contractsSection(doc, ui, { collapsible = false } = {}) {
   const collapsed = collapsible && isPartySectionCollapsed(ui, 'contracts', true);
   const label = collapsible ? contractsLabel(doc.settings.genrePack) : 'Contracts';
   const headerActions = `<div class="trade-contract-head-actions">
-        <button class="chip" data-trade-generate-contract title="Generate a new one, with its description, conflict and opportunity seeded from the current scene">🎲 Generate</button>
-        ${ui.tradeContractAddOpen ? '' : `<button class="chip" data-trade-contract-add-toggle>＋ ${esc(label.replace(/s$/, ''))}</button>`}
+        <button class="chip" data-trade-generate-contract title="Generate a new one, with its description, conflict and opportunity seeded from the current scene">${uiIcon('dices')} Generate</button>
+        ${ui.tradeContractAddOpen ? '' : `<button class="chip" data-trade-contract-add-toggle>${uiIcon('plus')} ${esc(label.replace(/s$/, ''))}</button>`}
       </div>`;
   const header = collapsible
     ? partySectionHeaderHtml('contracts', label, collapsed, headerActions)
@@ -5735,19 +5736,19 @@ function guide(doc, ui = {}) {
     ? `<input class="doc-rename-input" data-guide-rename-input="${esc(active.id)}" value="${esc(active.title)}" autofocus>`
     : `<input class="guide-title-input" data-guide-title-input value="${esc(active.title)}" placeholder="Untitled">`;
   return `
-    ${helpBody('guide-intro', 'A table of contents for the campaign — <code>@Name</code> links an entity, <code>@[Doc Name]</code> references a document (<code>@[Doc Name#12]</code> or <code>@[Doc Name p.12]</code> jumps to a page). Click a mention to open it; arrow-key the cursor into it to edit its label. Saves automatically. To reorganize the tree, turn on ↕ beside Guide Documents, then drag a document onto another to put it above that one (hold for 2 seconds to put it inside).', ui)}
+    ${helpBody('guide-intro', 'A table of contents for the campaign — <code>@Name</code> links an entity, <code>@[Doc Name]</code> references a document (<code>@[Doc Name#12]</code> or <code>@[Doc Name p.12]</code> jumps to a page). Click a mention to open it; arrow-key the cursor into it to edit its label. Saves automatically. To reorganize the tree, turn on Move documents beside Guide Documents, then drag a document onto another to put it above that one (hold for 2 seconds to put it inside).', ui)}
     <div class="guide-doc-head">${titleEl}${richToolbarToggleHTML(`guide:${active.id}`, toolbarCollapsed(doc, ui, `guide:${active.id}`))}</div>
     <div class="rich-field">${richToolbarHTML(`guide:${active.id}`, toolbarCollapsed(doc, ui, `guide:${active.id}`), { includeToggle: false })}<div class="mention-editor guide-editor" contenteditable="true" data-guide-input data-guide-active="${esc(active.id)}" data-placeholder="Colony Builder — see @[5PFH Planetfall p.12] for the turn sheet.&#10;Meet @Captain Reyes in Docking Bay 3.">${buildMentionEditorHTML(doc, active.text)}</div></div>
     ${mechanicsIndexList(doc)}
     <div class="guide-tree-section">
       <div class="guide-tree-head">
         <h4>Guide Documents</h4>
-        <button class="chip" data-guide-add-root title="Add a new top-level Guide document">＋ Root doc</button>
-        <button type="button" class="icon-btn guide-reorder-toggle ${ui.guideReorderMode ? 'active' : ''}" data-guide-reorder-toggle aria-pressed="${!!ui.guideReorderMode}" title="${ui.guideReorderMode ? 'Done moving documents' : 'Move documents: drop one onto another to put it above that one; hold over it for 2 seconds to put it inside'}" aria-label="Move documents">↕</button>
+        <button class="chip" data-guide-add-root title="Add a new top-level Guide document">${uiIcon('plus')} Root doc</button>
+        <button type="button" class="icon-btn guide-reorder-toggle ${ui.guideReorderMode ? 'active' : ''}" data-guide-reorder-toggle aria-pressed="${!!ui.guideReorderMode}" title="${ui.guideReorderMode ? 'Done moving documents' : 'Move documents: drop one onto another to put it above that one; hold over it for 2 seconds to put it inside'}" aria-label="Move documents">${uiIcon('move-vertical')}</button>
       </div>
       ${ui.guideReorderMode ? `
       ${helpTip(`Drag a document onto another to put it just above it. Hold it there for 2 seconds to put it inside instead.`)}
-      <div class="guide-tree-drop-root" data-drop-guide-node="__root__" title="Drag a document here to make it top-level">📄 Top level</div>` : ''}
+      <div class="guide-tree-drop-root" data-drop-guide-node="__root__" title="Drag a document here to make it top-level">${uiIcon('file-text')} Top level</div>` : ''}
       <div class="guide-tree ${ui.guideReorderMode ? 'reordering' : ''}">${tree.map((node) => guideTreeRow(node, ui, active.id, 0)).join('')}</div>
     </div>`;
 }
@@ -5764,12 +5765,12 @@ function guideTreeRow(node, ui, activeId, depth) {
   const row = `
     <div class="guide-tree-row" style="padding-left: ${depth * 1.1}rem" ${ui.guideReorderMode ? `draggable="true" data-drag-guide-node="${esc(node.id)}" data-drop-guide-node="${esc(node.id)}"` : ''}>
       ${ui.guideReorderMode ? '<span class="entity-drag-handle" aria-hidden="true">⠿</span>' : ''}
-      ${hasChildren ? `<button type="button" class="guide-node-caret" data-guide-node-toggle="${esc(node.id)}">${expanded ? '▾' : '▸'}</button>` : '<span class="guide-node-caret-spacer"></span>'}
+      ${hasChildren ? `<button type="button" class="guide-node-caret" data-guide-node-toggle="${esc(node.id)}">${expanded ? uiIcon('chevron-down') : uiIcon('chevron-right')}</button>` : '<span class="guide-node-caret-spacer"></span>'}
       ${titleEl}
       <span class="guide-node-actions">
-        <button class="icon-btn" data-guide-node-rename="${esc(node.id)}" title="${renaming ? 'Save' : 'Rename'}" aria-label="Rename">${renaming ? '💾' : '✎'}</button>
-        <button class="icon-btn" data-guide-node-add-child="${esc(node.id)}" title="Add a child document" aria-label="Add child">＋</button>
-        <button class="icon-btn" data-guide-node-delete="${esc(node.id)}" title="Delete" aria-label="Delete">🗑</button>
+        <button class="icon-btn" data-guide-node-rename="${esc(node.id)}" title="${renaming ? 'Save' : 'Rename'}" aria-label="Rename">${renaming ? uiIcon('save') : uiIcon('pencil')}</button>
+        <button class="icon-btn" data-guide-node-add-child="${esc(node.id)}" title="Add a child document" aria-label="Add child">${uiIcon('plus')}</button>
+        <button class="icon-btn" data-guide-node-delete="${esc(node.id)}" title="Delete" aria-label="Delete">${uiIcon('trash-2')}</button>
       </span>
     </div>`;
   const childRows = (hasChildren && expanded) ? node.children.map((c) => guideTreeRow(c, ui, activeId, depth + 1)).join('') : '';
@@ -5804,7 +5805,7 @@ function mechanicsIndexList(doc) {
 function graphLensBar(doc, lens) {
   if (!listEntities(doc, ['faction']).length) return '';
   const b = (id, label) => `<button type="button" class="chip sm${lens === id ? ' active' : ''}" data-graph-lens="${id}" aria-pressed="${lens === id}">${label}</button>`;
-  return `<div class="graph-lens" role="group" aria-label="Graph lens">${b('all', 'Everything')}${b('factions', '⚑ Factions')}</div>`;
+  return `<div class="graph-lens" role="group" aria-label="Graph lens">${b('all', 'Everything')}${b('factions', `${uiIcon('flag')} Factions`)}</div>`;
 }
 
 function factionLensSvgParts(doc, g, pos) {
@@ -5832,9 +5833,9 @@ function factionLensSvgParts(doc, g, pos) {
 
 function factionHealthHtml(doc) {
   const issues = factionHealthCheck(doc);
-  if (!issues.length) return '<div class="graph-health"><b>Health check</b> <span class="dim small">✓ Every faction has a tie, a face, a place and a plan.</span></div>';
+  if (!issues.length) return `<div class="graph-health"><b>Health check</b> <span class="dim small">${uiIcon('check')} Every faction has a tie, a face, a place and a plan.</span></div>`;
   return `<div class="graph-health"><b>Health check</b> <span class="dim small">(${issues.length})</span>
-    ${issues.map((i) => `<div class="fx-row small">⚠ ${esc(i.text)} <button type="button" class="btn ghost sm" data-graph-fix="${esc(i.fix.action)}::${esc(i.fix.id)}">${esc(i.fix.label)}</button></div>`).join('')}</div>`;
+    ${issues.map((i) => `<div class="fx-row small">${uiIcon('triangle-alert')} ${esc(i.text)} <button type="button" class="btn ghost sm" data-graph-fix="${esc(i.fix.action)}::${esc(i.fix.id)}">${esc(i.fix.label)}</button></div>`).join('')}</div>`;
 }
 
 function graph(doc, ui = {}) {
@@ -5861,9 +5862,9 @@ function graph(doc, ui = {}) {
       ${graphLensBar(doc, lens)}
       ${helpTip(`Factions are squares, faces and places circles. A line between factions shows the colder of their two stances (glyph and number); a thicker line is more strongly felt. Click a node to open it.`)}
       <div class="graph-toolbar">
-        <button class="icon-btn" data-graph-zoom="in" title="Zoom in">＋</button>
-        <button class="icon-btn" data-graph-zoom="out" title="Zoom out">－</button>
-        <button class="icon-btn" data-graph-zoom="reset" title="Reset zoom/pan">⟲</button>
+        <button class="icon-btn" data-graph-zoom="in" title="Zoom in">${uiIcon('plus')}</button>
+        <button class="icon-btn" data-graph-zoom="out" title="Zoom out">${uiIcon('minus')}</button>
+        <button class="icon-btn" data-graph-zoom="reset" title="Reset zoom/pan">${uiIcon('rotate-ccw')}</button>
       </div>
       <svg class="graph-svg" viewBox="${viewBox}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Factions graph: factions, their faces and their turf">
         <g class="graph-edges">${parts.edges}</g>
@@ -5911,9 +5912,9 @@ function graph(doc, ui = {}) {
     ${helpTip(`Click a node to open it.`)}
     <div class="graph-legend">${legend}</div>
     <div class="graph-toolbar">
-      <button class="icon-btn" data-graph-zoom="in" title="Zoom in">＋</button>
-      <button class="icon-btn" data-graph-zoom="out" title="Zoom out">－</button>
-      <button class="icon-btn" data-graph-zoom="reset" title="Reset zoom/pan">⟲</button>
+      <button class="icon-btn" data-graph-zoom="in" title="Zoom in">${uiIcon('plus')}</button>
+      <button class="icon-btn" data-graph-zoom="out" title="Zoom out">${uiIcon('minus')}</button>
+      <button class="icon-btn" data-graph-zoom="reset" title="Reset zoom/pan">${uiIcon('rotate-ccw')}</button>
       <input class="drawer-search" data-graph-filter value="${esc(ui.graphFilter || '')}" placeholder="Find in graph…">
       ${helpToggle('graph-toolbar-tip')}
     </div>
@@ -5942,7 +5943,7 @@ export function formatBytes(n) {
 // way; this brings docs in line with it).
 function docTagEditor(d) {
   const chips = (d.tags || []).map((t) => `
-    <span class="doc-tag-chip">#${esc(t)} <button class="icon-btn" data-doc-tag-remove="${esc(d.id)}::${esc(t)}" title="Remove tag">✕</button></span>`).join('');
+    <span class="doc-tag-chip">#${esc(t)} <button class="icon-btn" data-doc-tag-remove="${esc(d.id)}::${esc(t)}" title="Remove tag">${uiIcon('x')}</button></span>`).join('');
   return `
     <div class="doc-card-tags">
       ${chips}
@@ -5956,7 +5957,7 @@ function docTagEditor(d) {
 // equivalent of addDocumentTag/removeDocumentTag.
 function refTagEditor(r) {
   const chips = (r.tags || []).map((t) => `
-    <span class="doc-tag-chip">#${esc(t)} <button class="icon-btn" data-ref-tag-remove="${esc(r.key)}::${esc(t)}" title="Remove tag">✕</button></span>`).join('');
+    <span class="doc-tag-chip">#${esc(t)} <button class="icon-btn" data-ref-tag-remove="${esc(r.key)}::${esc(t)}" title="Remove tag">${uiIcon('x')}</button></span>`).join('');
   return `
     <div class="doc-card-tags">
       ${chips}
@@ -5999,15 +6000,15 @@ function sortDocEntries(list, sortKey) {
 const DOC_SORT_OPTIONS = [
   { value: 'title-asc', label: 'Title (A → Z)', icon: 'A↓' },
   { value: 'title-desc', label: 'Title (Z → A)', icon: 'Z↓' },
-  { value: 'date-newest', label: 'Date Added (newest)', icon: '🕒↓' },
-  { value: 'date-oldest', label: 'Date Added (oldest)', icon: '🕒↑' },
+  { value: 'date-newest', label: 'Date Added (newest)', icon: `${uiIcon('clock')}${uiIcon('arrow-down')}` },
+  { value: 'date-oldest', label: 'Date Added (oldest)', icon: `${uiIcon('clock')}${uiIcon('arrow-up')}` },
 ];
 function docSortMenuHtml(sortKey, open) {
   const current = DOC_SORT_OPTIONS.find((o) => o.value === sortKey) || DOC_SORT_OPTIONS[0];
   const menu = open
     ? '<div class="hexcrawl-menu doc-sort-menu" role="menu">' + DOC_SORT_OPTIONS.map((o) => '<button type="button" role="menuitem" data-doc-sort-pick="' + o.value + '" class="' + (o.value === sortKey ? 'selected' : '') + '">' + o.icon + ' ' + esc(o.label) + '</button>').join('') + '</div>'
     : '';
-  return '<div class="hexcrawl-menu-wrap doc-sort-wrap"><button type="button" class="hexcrawl-menu-btn" data-doc-sort-menu-toggle aria-haspopup="menu" aria-expanded="' + open + '" aria-label="Sort" title="Sort: ' + esc(current.label) + '">⇅<span class="hexcrawl-menu-caret">' + current.icon + '</span></button>' + menu + '</div>';
+  return '<div class="hexcrawl-menu-wrap doc-sort-wrap"><button type="button" class="hexcrawl-menu-btn" data-doc-sort-menu-toggle aria-haspopup="menu" aria-expanded="' + open + '" aria-label="Sort" title="Sort: ' + esc(current.label) + `">${uiIcon('arrow-up-down')}<span class="hexcrawl-menu-caret">` + current.icon + '</span></button>' + menu + '</div>';
 }
 
 function documents(doc, ui = {}) {
@@ -6057,9 +6058,9 @@ function documents(doc, ui = {}) {
         <span class="doc-card-title-group">${titleEl}</span>
         <div class="doc-card-actions">
           ${richToolbarToggleHTML(`doc:${d.id}`, toolbarCollapsed(doc, ui, `doc:${d.id}`))}
-          <button class="icon-btn" data-doc-tag-toggle="${esc(d.id)}" title="Tags">🏷</button>
-          <button class="icon-btn" data-doc-rename="${esc(d.id)}" title="${renameOpen.has(d.id) ? 'Save' : 'Rename entry'}">${renameOpen.has(d.id) ? '💾' : '✎'}</button>
-          <button class="icon-btn" data-doc-delete="${esc(d.id)}" title="Delete document">✕</button>
+          <button class="icon-btn" data-doc-tag-toggle="${esc(d.id)}" title="Tags">${uiIcon('tag')}</button>
+          <button class="icon-btn" data-doc-rename="${esc(d.id)}" title="${renameOpen.has(d.id) ? 'Save' : 'Rename entry'}">${renameOpen.has(d.id) ? uiIcon('save') : uiIcon('pencil')}</button>
+          <button class="icon-btn" data-doc-delete="${esc(d.id)}" title="Delete document">${uiIcon('x')}</button>
         </div>
       </div>
       <div class="rich-field">${richToolbarHTML(`doc:${d.id}`, toolbarCollapsed(doc, ui, `doc:${d.id}`), { includeToggle: false })}<div class="mention-editor doc-content-input" contenteditable="true" data-doc-content="${esc(d.id)}" data-placeholder="Store notes, references, or handout text here…">${buildMentionEditorHTML(doc, d.content)}</div></div>
@@ -6081,10 +6082,10 @@ function documents(doc, ui = {}) {
           ? `<input class="doc-rename-input" data-doc-rename-input="${esc(d.id)}" value="${esc(d.title)}" placeholder="Untitled document" autofocus>`
           : `<a href="#" class="doc-card-title-link" data-doc-open="lib:${esc(d.id)}" data-drag-document="lib:${esc(d.id)}" draggable="true" title="Open in viewer">${esc(d.title || d.fileName)}</a>`}
         <div class="doc-card-actions">
-          ${missingIds.has(d.id) ? '<span class="doc-missing-badge" title="Not on this device: its file was added on another device. Open it to import the file here.">☁̸</span>' : ''}
-          <button class="icon-btn" data-doc-tag-toggle="${esc(d.id)}" title="Tags">🏷</button>
-          <button class="icon-btn" data-doc-rename="${esc(d.id)}" title="${renameOpen.has(d.id) ? 'Save' : 'Rename entry'}">${renameOpen.has(d.id) ? '💾' : '✎'}</button>
-          <button class="icon-btn" data-doc-delete="${esc(d.id)}" title="Delete document">✕</button>
+          ${missingIds.has(d.id) ? '<span class="doc-missing-badge" title="Not on this device: its file was added on another device. Open it to import the file here.">'+uiIcon('cloud-off')+'</span>' : ''}
+          <button class="icon-btn" data-doc-tag-toggle="${esc(d.id)}" title="Tags">${uiIcon('tag')}</button>
+          <button class="icon-btn" data-doc-rename="${esc(d.id)}" title="${renameOpen.has(d.id) ? 'Save' : 'Rename entry'}">${renameOpen.has(d.id) ? uiIcon('save') : uiIcon('pencil')}</button>
+          <button class="icon-btn" data-doc-delete="${esc(d.id)}" title="Delete document">${uiIcon('x')}</button>
         </div>
       </div>
       ${tagEditorOpen.has(d.id) ? docTagEditor(d) : ''}
@@ -6106,10 +6107,10 @@ function documents(doc, ui = {}) {
           ? `<input class="doc-rename-input" data-ref-rename-input="${esc(r.key)}" value="${esc(r.title)}" placeholder="Untitled document" autofocus>`
           : `<a href="#" class="doc-card-title-link" data-doc-open="ref:${esc(r.key)}" data-drag-document="ref:${esc(r.key)}" draggable="true" title="${esc(r.ext.toUpperCase())} · ${formatBytes(r.sizeBytes)} — open in viewer, or drag into a note or context field to insert a @ pointer">${esc(r.title)}</a>`}
         <div class="doc-card-actions">
-          ${blobKeys.has(r.key) ? '<span class="ref-doc-blob-badge" title="Imported into this browser — portable via Export Library, works even if the file isn\'t on disk here">☁</span>' : ''}
-          <button class="icon-btn" data-doc-tag-toggle="${esc(r.key)}" title="Tags">🏷</button>
-          <button class="icon-btn" data-ref-rename="${esc(r.key)}" title="${renameOpen.has(r.key) ? 'Save' : 'Rename entry'}">${renameOpen.has(r.key) ? '💾' : '✎'}</button>
-          <button class="icon-btn" data-ref-delete="${esc(r.key)}" title="Remove from Reference Library">✕</button>
+          ${blobKeys.has(r.key) ? '<span class="ref-doc-blob-badge" title="Imported into this browser — portable via Export Library, works even if the file isn\'t on disk here">' + uiIcon('cloud') + '</span>' : ''}
+          <button class="icon-btn" data-doc-tag-toggle="${esc(r.key)}" title="Tags">${uiIcon('tag')}</button>
+          <button class="icon-btn" data-ref-rename="${esc(r.key)}" title="${renameOpen.has(r.key) ? 'Save' : 'Rename entry'}">${renameOpen.has(r.key) ? uiIcon('save') : uiIcon('pencil')}</button>
+          <button class="icon-btn" data-ref-delete="${esc(r.key)}" title="Remove from Reference Library">${uiIcon('x')}</button>
         </div>
       </div>
       ${tagEditorOpen.has(r.key) ? refTagEditor(r) : ''}
@@ -6141,7 +6142,7 @@ function documents(doc, ui = {}) {
       ${docSortMenuHtml(sortKey, !!ui.docSortMenuOpen)}
     </div>
     ${allTags.length ? `
-    <button class="btn ghost sm" data-doc-tag-list-toggle>${tagListOpen ? '▾' : '▸'} Tags (${allTags.length})</button>
+    <button class="btn ghost sm" data-doc-tag-list-toggle>${tagListOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')} Tags (${allTags.length})</button>
     ${tagListOpen ? `<div class="doc-tag-filter-chips">
       ${allTags.map((t) => `<button class="chip sm ${activeTags.has(t) ? 'active' : ''}" data-doc-tag-filter="${esc(t)}">#${esc(t)}</button>`).join('')}
     </div>` : ''}` : ''}
@@ -6151,13 +6152,13 @@ function documents(doc, ui = {}) {
     <div class="doc-list">${rows}</div>` : ''}
     <div class="statblock-head" style="margin-top: var(--sp-4);"><h4>Reference Library</h4>${helpToggle('documents-reflib')}</div>
     ${missingVisible ? `<div class="drawer-note doc-missing-note">
-      <span>☁̸ ${missingVisible} document${missingVisible === 1 ? ' isn’t' : 's aren’t'} on this device yet.</span>
+      <span>${uiIcon('cloud')}̸ ${missingVisible} document${missingVisible === 1 ? ' isn’t' : 's aren’t'} on this device yet.</span>
       <label class="btn sm">Import files…<input type="file" multiple hidden data-doc-missing-import-all></label>
       <span class="dim small">Pick the same files; each fills in by its contents, whatever its name.</span>
     </div>` : ''}
     ${helpBody('documents-reflib', 'This campaign\'s sourcebooks: only those whose license you own (Settings → Licenses) and whose game system this campaign\'s profile designates (Module for Profile or Rules Constitution), plus anything you import yourself. "Import File(s)" reads real files off your device into this browser\'s own storage: a filename matching one of this campaign\'s sourcebooks joins the Reference Library so it opens even when assets/docs/ is empty on this machine; anything else, including a sourcebook this campaign doesn\'t list, becomes a new personal document (no size limit). Bulk "Export Library"/"Import Library" (a zip of every such doc, to carry to another browser) live in Settings → General → Data.', ui)}
     <div class="drawer-note ref-doc-transfer-row">
-      <label class="btn ghost sm file-btn">📥 Import File(s)<input type="file" data-ref-doc-import multiple hidden></label>
+      <label class="btn ghost sm file-btn">${uiIcon('import')} Import File(s)<input type="file" data-ref-doc-import multiple hidden></label>
     </div>
     <div class="doc-list">${refSectionRows || '<p class="dim small">No sourcebooks loaded for this campaign\'s game systems yet.</p>'}</div>`;
 }
@@ -6251,9 +6252,9 @@ function gallery(doc, ui = {}) {
       </div>
     </div>` : `
     <div class="gallery-toolbar">
-      <label class="chip">🖼 Upload image<input type="file" accept="image/*" hidden data-gallery-upload-select></label>
-      <button type="button" class="chip" data-gallery-link-add title="Add an image from a link (https, or a Google Drive share link); your other devices fetch the same link">🔗 From link</button>
-      ${ui.drive && ui.drive.originOk ? `<button type="button" class="chip" data-drive-pick="" ${ui.drive.busy ? 'disabled' : ''} title="Choose images from your Google Drive; your other devices signed in to the same Google account fetch the same files">${ui.drive.busy === 'picking' ? '☁ Choosing…' : '☁ From Google Drive'}</button>` : ''}
+      <label class="chip">${uiIcon('image')} Upload image<input type="file" accept="image/*" hidden data-gallery-upload-select></label>
+      <button type="button" class="chip" data-gallery-link-add title="Add an image from a link (https, or a Google Drive share link); your other devices fetch the same link">${uiIcon('link')} From link</button>
+      ${ui.drive && ui.drive.originOk ? `<button type="button" class="chip" data-drive-pick="" ${ui.drive.busy ? 'disabled' : ''} title="Choose images from your Google Drive; your other devices signed in to the same Google account fetch the same files">${ui.drive.busy === 'picking' ? `${uiIcon('cloud')} Choosing…` : `${uiIcon('cloud')} From Google Drive`}</button>` : ''}
     </div>`;
   const awaitingHtml = imagesAwaitingHtml(doc, ui);
 
@@ -6261,7 +6262,7 @@ function gallery(doc, ui = {}) {
     const owner = img.entityId ? getEntity(doc, img.entityId) : null;
     const tagChips = (img.tags || []).map((t) => {
       const locked = img.lockedTag && t.toLowerCase() === img.lockedTag.toLowerCase();
-      return `<span class="tag-chip ${locked ? 'tag-chip-locked' : ''}">${locked ? '🔒 ' : ''}${esc(t)}${locked ? '' : `<button class="icon-btn" data-gallery-tag-remove="${esc(img.id)}::${esc(t)}" title="Remove tag" aria-label="Remove tag">✕</button>`}</span>`;
+      return `<span class="tag-chip ${locked ? 'tag-chip-locked' : ''}">${locked ? `${uiIcon('lock')} ` : ''}${esc(t)}${locked ? '' : `<button class="icon-btn" data-gallery-tag-remove="${esc(img.id)}::${esc(t)}" title="Remove tag" aria-label="Remove tag">${uiIcon('x')}</button>`}</span>`;
     }).join('');
     return `
     <div class="gallery-card">
@@ -6272,7 +6273,7 @@ function gallery(doc, ui = {}) {
         <span class="dim small">${isGalleryVideo(img) ? 'Video' : img.kind === 'thumbnail' ? 'Thumbnail' : 'Original'}${owner ? ` · ${esc(owner.name || 'Unnamed')}` : ''}</span>
         <div class="tag-chips">${tagChips}</div>
       </div>
-      <button class="icon-btn" data-gallery-delete="${esc(img.id)}" title="Delete image" aria-label="Delete image">✕</button>
+      <button class="icon-btn" data-gallery-delete="${esc(img.id)}" title="Delete image" aria-label="Delete image">${uiIcon('x')}</button>
     </div>`;
   }).join('');
 
@@ -6282,7 +6283,7 @@ function gallery(doc, ui = {}) {
     <datalist id="gallery-tag-list">${allTags.map((t) => `<option value="${esc(t)}">`).join('')}</datalist>
     <input class="drawer-search" data-gallery-filter value="${esc(search)}" placeholder="Search by title or tag…">
     ${allTags.length ? `
-    <button class="btn ghost sm" data-gallery-tag-list-toggle>${tagListOpen ? '▾' : '▸'} Tags (${allTags.length})</button>
+    <button class="btn ghost sm" data-gallery-tag-list-toggle>${tagListOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')} Tags (${allTags.length})</button>
     ${tagListOpen ? `<div class="doc-tag-filter-chips">
       ${allTags.map((t) => `<button class="chip sm ${activeTags.has(t) ? 'active' : ''}" data-gallery-tag-filter="${esc(t)}">#${esc(t)}</button>`).join('')}
     </div>` : ''}` : ''}
@@ -6313,16 +6314,16 @@ function battlemap(doc, ui = {}) {
   const collapsedSet = ui.collapsedActorGroups || new Set();
   const mapsCollapsed = collapsedSet.has('battlemap:maps');
   const objectivesCollapsed = collapsedSet.has('battlemap:objectives');
-  const groupToggle = (key, label, collapsed) => '<button type="button" class="field-label-static actor-group-toggle" data-actor-group-toggle="' + key + '" aria-expanded="' + !collapsed + '">' + (collapsed ? '▸' : '▾') + ' ' + label + '</button>';
+  const groupToggle = (key, label, collapsed) => '<button type="button" class="field-label-static actor-group-toggle" data-actor-group-toggle="' + key + '" aria-expanded="' + !collapsed + '">' + (collapsed ? uiIcon('chevron-right') : uiIcon('chevron-down')) + ' ' + label + '</button>';
   const mapTabs = `
     <div class="battlemap-tabs">
       ${maps.map((m) => `<button type="button" class="btn ghost sm ${active && active.id === m.id ? 'active' : ''}" data-battlemap-select="${esc(m.id)}">${esc(m.name)}</button>`).join('')}
-      <button type="button" class="chip sm" data-battlemap-add>＋ New Map</button>
+      <button type="button" class="chip sm" data-battlemap-add>${uiIcon('plus')} New Map</button>
     </div>`;
   const nameRow = active ? `
     <div class="battlemap-toolbar">
       <input class="battlemap-name-input" data-battlemap-rename="${esc(active.id)}" value="${esc(active.name)}" placeholder="Map name">
-      <button type="button" class="icon-btn" data-battlemap-remove="${esc(active.id)}" title="Delete this map" aria-label="Delete map">✕</button>
+      <button type="button" class="icon-btn" data-battlemap-remove="${esc(active.id)}" title="Delete this map" aria-label="Delete map">${uiIcon('x')}</button>
     </div>` : '';
   const mapsBody = mapsCollapsed ? '' : mapTabs + nameRow;
   // No panel title (the drawer/card title already says Battlemap): "Maps"
@@ -6333,7 +6334,7 @@ function battlemap(doc, ui = {}) {
         <div class="section-head-row battlemap-section-head">${groupToggle('battlemap:maps', 'Maps', mapsCollapsed)}${helpToggle(helpKey)}</div>
         ${mapsBody}
       </div>`;
-  const help = helpBody(helpKey, 'Upload or pick a background image (or an MP4 video, which loops silently as an animated background), then place icons (hazards, doors, notes — from the palette in Map Objectives) or drag an entity onto the map to place a combatant token. Drag any placed icon to reposition it; click a token to open its entity, click an annotation to edit its note. On a wide screen, ⛶ (next to the panel title) widens the map one Storyboard section at a time, up to all three, and ⊟ narrows it back one at a time.', ui);
+  const help = helpBody(helpKey, 'Upload or pick a background image (or an MP4 video, which loops silently as an animated background), then place icons (hazards, doors, notes — from the palette in Map Objectives) or drag an entity onto the map to place a combatant token. Drag any placed icon to reposition it; click a token to open its entity, click an annotation to edit its note. On a wide screen, Widen map (next to the panel title) widens the map one Storyboard section at a time, up to all three, and ⊟ narrows it back one at a time.', ui);
 
   if (!active) return `<div class="battlemap-panel"><div class="battlemap-sections-row">${mapsColumn}</div>${help}<p class="ws-placeholder">No maps yet — create one to get started.</p></div>`;
 
@@ -6357,8 +6358,8 @@ function battlemap(doc, ui = {}) {
     if (icon.kind === 'annotation') {
       const def = findBattlemapIcon(icon.iconKey);
       return `<div class="battlemap-icon" draggable="true" data-drag-battlemap-icon="${esc(ref)}" data-battlemap-icon-edit="${esc(ref)}" style="${posStyle}" title="${esc(icon.note || (def ? def.label : ''))}">
-        <span class="battlemap-icon-glyph">${def ? def.glyph : '❓'}</span>
-        <button type="button" class="icon-btn battlemap-icon-remove" data-battlemap-icon-remove="${esc(ref)}" aria-label="Remove">✕</button>
+        <span class="battlemap-icon-glyph">${def ? def.glyph : uiIcon('circle-help')}</span>
+        <button type="button" class="icon-btn battlemap-icon-remove" data-battlemap-icon-remove="${esc(ref)}" aria-label="Remove">${uiIcon('x')}</button>
       </div>`;
     }
     const ent = icon.entityId ? getEntity(doc, icon.entityId) : null;
@@ -6366,7 +6367,7 @@ function battlemap(doc, ui = {}) {
     const name = ent ? (ent.name || 'Unnamed') : (icon.label || 'Unknown');
     return `<div class="battlemap-icon battlemap-token" draggable="true" data-drag-battlemap-icon="${esc(ref)}" ${ent ? `data-open-entity="${esc(ent.id)}"` : ''} style="${posStyle}" title="${esc(name)}">
       ${thumb ? `<img class="battlemap-token-img" src="${esc(imageSrc(thumb))}" alt="${esc(name)}">` : `<span class="battlemap-token-fallback">${esc((name[0] || '?').toUpperCase())}</span>`}
-      <button type="button" class="icon-btn battlemap-icon-remove" data-battlemap-icon-remove="${esc(ref)}" aria-label="Remove">✕</button>
+      <button type="button" class="icon-btn battlemap-icon-remove" data-battlemap-icon-remove="${esc(ref)}" aria-label="Remove">${uiIcon('x')}</button>
     </div>`;
   }).join('');
 
@@ -6381,13 +6382,13 @@ function battlemap(doc, ui = {}) {
   // is only the value on a fresh render.
   const cam = ui.battlemapCamera || { scale: 1, x: 0, y: 0 };
   const zoomControls = `<span class="battlemap-camera-controls">
-        <button type="button" class="icon-btn" data-battlemap-camera-zoom="out" title="Zoom out">－</button>
-        <button type="button" class="icon-btn" data-battlemap-camera-zoom="in" title="Zoom in">＋</button>
-        <button type="button" class="icon-btn" data-battlemap-camera-reset title="Reset view">⟲</button>
+        <button type="button" class="icon-btn" data-battlemap-camera-zoom="out" title="Zoom out">${uiIcon('minus')}</button>
+        <button type="button" class="icon-btn" data-battlemap-camera-zoom="in" title="Zoom in">${uiIcon('plus')}</button>
+        <button type="button" class="icon-btn" data-battlemap-camera-reset title="Reset view">${uiIcon('rotate-ccw')}</button>
       </span>`;
   const objectivesBody = objectivesCollapsed ? '' : `
     <div class="battlemap-toolbar">
-      <label class="chip sm" title="An image, or an MP4 video for an animated background">🖼 Background<input type="file" accept="image/*,video/mp4" data-battlemap-bg-upload="${esc(active.id)}" hidden></label>
+      <label class="chip sm" title="An image, or an MP4 video for an animated background">${uiIcon('image')} Background<input type="file" accept="image/*,video/mp4" data-battlemap-bg-upload="${esc(active.id)}" hidden></label>
       ${pickableImages.length ? `<select data-battlemap-bg-select="${esc(active.id)}">
         <option value="">— pick existing background —</option>
         ${pickableImages.map((img) => `<option value="${esc(img.id)}" ${active.backgroundImageId === img.id ? 'selected' : ''}>${isGalleryVideo(img) ? '🎞 ' : ''}${esc(img.title || img.id)}</option>`).join('')}
@@ -6744,7 +6745,7 @@ function hexcrawlMenuButton(ui, { kind, icon, label, title, items, armedKey }) {
   const armedItem = items.find((i) => i.key === armedKey);
   // An item with a picture (`img`) shows it, else its glyph; items with a
   // `group` sit under a heading.
-  const iconOf = (i) => (i.img ? `<img class="hexcrawl-menu-img" src="./assets/starchart/${esc(i.img)}" alt="">` : i.glyph);
+  const iconOf = (i) => (i.img ? `<img class="hexcrawl-menu-img" src="./assets/starchart/${esc(i.img)}" alt="">` : iconText(i.glyph));
   const face = armedItem ? iconOf(armedItem) : icon;
   const menu = open ? `
       <div class="hexcrawl-menu" role="menu">
@@ -6753,7 +6754,7 @@ function hexcrawlMenuButton(ui, { kind, icon, label, title, items, armedKey }) {
       </div>` : '';
   return `
     <div class="hexcrawl-menu-wrap">
-      <button type="button" class="hexcrawl-menu-btn ${armedItem ? 'active' : ''}" data-hexcrawl-menu-toggle="${kind}" aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(label)}" title="${esc(label + (armedItem ? ' — ' + armedItem.label + ' armed' : '') + '. ' + title)}">${face}<span class="hexcrawl-menu-caret">▾</span></button>${menu}
+      <button type="button" class="hexcrawl-menu-btn ${armedItem ? 'active' : ''}" data-hexcrawl-menu-toggle="${kind}" aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(label)}" title="${esc(label + (armedItem ? ' — ' + armedItem.label + ' armed' : '') + '. ' + title)}">${face}<span class="hexcrawl-menu-caret">${uiIcon('chevron-down')}</span></button>${menu}
     </div>`;
 }
 
@@ -6764,25 +6765,25 @@ function hexcrawlPalette(ui, doc, map = null) {
   const chart = hexMapMode(map) === 'starchart';
   const geoIcons = chart ? HEXCRAWL_STARCHART_GEOGRAPHY_ICONS.map((i) => ({ ...i, img: i.iconArt[0] })) : HEXCRAWL_GEOGRAPHY_ICONS;
   const threatIcons = chart ? HEXCRAWL_STARCHART_THREAT_ICONS.map((i) => ({ ...i, img: `poi-${i.key}.svg` })) : HEXCRAWL_THREAT_ICONS;
-  const bodyItems = [{ key: '__clear', glyph: '⌫', label: 'Remove star or world' }, ...STARCHART_BODIES.map((b) => ({ key: b.key, label: b.label, group: b.group, img: b.art[0] }))];
+  const bodyItems = [{ key: '__clear', glyph: uiIcon('eraser'), label: 'Remove star or world' }, ...STARCHART_BODIES.map((b) => ({ key: b.key, label: b.label, group: b.group, img: b.art[0] }))];
   const bodyKey = armed && armed.layer === 'body' ? armed.key : null;
-  const overlayItems = chart ? [{ key: 'road', glyph: '✨', label: 'Jump route' }] : HEXCRAWL_OVERLAY_ITEMS;
+  const overlayItems = chart ? [{ key: 'road', glyph: uiIcon('wand-sparkles'), label: 'Jump route' }] : HEXCRAWL_OVERLAY_ITEMS;
   // F8: paint faction turf. Each faction is its initial on its turf color,
   // plus its name, never color alone.
   const factions = doc ? listEntities(doc, ['faction']).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))) : [];
   const turfKey = armed && armed.layer === 'turf' ? armed.key : null;
-  const turfItems = [...factions.map((f) => ({ key: f.id, glyph: '🚩', label: f.name || 'Unnamed' })), ...(factions.length ? [{ key: '__clear', glyph: '⌫', label: 'Clear turf' }] : [])];
+  const turfItems = [...factions.map((f) => ({ key: f.id, glyph: uiIcon('flag'), label: f.name || 'Unnamed' })), ...(factions.length ? [{ key: '__clear', glyph: uiIcon('eraser'), label: 'Clear turf' }] : [])];
   const geoKey = armed && armed.layer === 'geography' ? armed.key : null;
   const quickEncounterArmed = !!(armed && armed.layer === 'threat' && armed.key === 'unknown');
   const threatKey = armed && armed.layer === 'threat' && !quickEncounterArmed ? armed.key : null;
   const overlayKey = armed && ['river', 'lake', 'road'].includes(armed.layer) ? armed.layer : null;
   return `
-    ${hexcrawlMenuButton(ui, { kind: 'geography', icon: chart ? '🌌' : '🗺️', label: chart ? 'Space' : 'Geography', title: chart ? 'Pick what fills a hex of space, then click a hex to paint it.' : 'Pick a terrain, then click a hex to paint it.', items: geoIcons, armedKey: geoKey })}
-    ${chart ? hexcrawlMenuButton(ui, { kind: 'body', icon: '🪐', label: 'Stars & worlds', title: 'Pick a star, planet or moon, then click a hex to place it.', items: bodyItems, armedKey: bodyKey }) : ''}
-    ${hexcrawlMenuButton(ui, { kind: 'threat', icon: '📍', label: 'Locations', title: 'Pick a Location, then click a hex — it fills the next open corner, clockwise from top-right. With a Location armed, clicking a filled corner prompts to remove it.', items: threatIcons, armedKey: threatKey })}
-    <button type="button" class="hexcrawl-menu-btn ${quickEncounterArmed ? 'active' : ''}" data-hexcrawl-arm-quick-encounter aria-pressed="${quickEncounterArmed}" aria-label="Encounter" title="Encounter${quickEncounterArmed ? ' — armed (click again to stop)' : ''}. Adds an encounter of unknown type to the next open corner of the hex you click; set its actual type later from the Encounter entity it links to.">⚔️</button>
-    ${turfItems.length ? hexcrawlMenuButton(ui, { kind: 'turf', icon: '🚩', label: 'Turf', title: 'Pick a faction, then click hexes to paint its turf; Clear turf removes it. A hex with a Location also shows who holds that place, from Factions.', items: turfItems, armedKey: turfKey }) : ''}
-    ${hexcrawlMenuButton(ui, { kind: 'overlay', icon: '〰️', label: 'Overlays', title: chart ? 'Jump route: click one border, then another, to draw a segment; it connects to a hex\'s own Location; clicking a line prompts to remove it.' : 'River: click one border, then another, to draw a segment; clicking a line prompts to remove it. Lake: click a hex to add one (remove it from Hex Detail). Road: like River, but connects to a hex\'s own Location.', items: overlayItems, armedKey: overlayKey })}`;
+    ${hexcrawlMenuButton(ui, { kind: 'geography', icon: chart ? uiIcon('sparkles') : uiIcon('map'), label: chart ? 'Space' : 'Geography', title: chart ? 'Pick what fills a hex of space, then click a hex to paint it.' : 'Pick a terrain, then click a hex to paint it.', items: geoIcons, armedKey: geoKey })}
+    ${chart ? hexcrawlMenuButton(ui, { kind: 'body', icon: uiIcon('orbit'), label: 'Stars & worlds', title: 'Pick a star, planet or moon, then click a hex to place it.', items: bodyItems, armedKey: bodyKey }) : ''}
+    ${hexcrawlMenuButton(ui, { kind: 'threat', icon: uiIcon('map-pin'), label: 'Locations', title: 'Pick a Location, then click a hex — it fills the next open corner, clockwise from top-right. With a Location armed, clicking a filled corner prompts to remove it.', items: threatIcons, armedKey: threatKey })}
+    <button type="button" class="hexcrawl-menu-btn ${quickEncounterArmed ? 'active' : ''}" data-hexcrawl-arm-quick-encounter aria-pressed="${quickEncounterArmed}" aria-label="Encounter" title="Encounter${quickEncounterArmed ? ' — armed (click again to stop)' : ''}. Adds an encounter of unknown type to the next open corner of the hex you click; set its actual type later from the Encounter entity it links to.">${uiIcon('swords')}</button>
+    ${turfItems.length ? hexcrawlMenuButton(ui, { kind: 'turf', icon: uiIcon('flag'), label: 'Turf', title: 'Pick a faction, then click hexes to paint its turf; Clear turf removes it. A hex with a Location also shows who holds that place, from Factions.', items: turfItems, armedKey: turfKey }) : ''}
+    ${hexcrawlMenuButton(ui, { kind: 'overlay', icon: uiIcon('route'), label: 'Overlays', title: chart ? 'Jump route: click one border, then another, to draw a segment; it connects to a hex\'s own Location; clicking a line prompts to remove it.' : 'River: click one border, then another, to draw a segment; clicking a line prompts to remove it. Lake: click a hex to add one (remove it from Hex Detail). Road: like River, but connects to a hex\'s own Location.', items: overlayItems, armedKey: overlayKey })}`;
 }
 
 function hexcrawlGrid(doc, mapId, ui) {
@@ -6828,7 +6829,7 @@ function hexcrawlGrid(doc, mapId, ui) {
         // The empty center's ＋ shows only while ⚔️ Encounter is armed (direct
         // request, 2026-11-27); otherwise the hex has no center control, and
         // Hex Detail's ＋ Link Location links one.
-        : encounterArmed ? `<button type="button" class="hex-center hex-center-empty" data-hex-center="${esc(mapId)}::${q}::${r}" title="Link a Location">＋</button>` : '';
+        : encounterArmed ? `<button type="button" class="hex-center hex-center-empty" data-hex-center="${esc(mapId)}::${q}::${r}" title="Link a Location">${uiIcon('plus')}</button>` : '';
       // .hex-vertex buttons are DOM siblings of .hex-cell (see the CSS
       // comment) — positioned in .hexcrawl-world's own coordinate space,
       // same as the cell itself, so their left/top is the hex's world
@@ -6965,13 +6966,13 @@ function hexDetailPanel(doc, mapId, ui) {
       <span class="dim small">Location ${seq + 1}</span>
       <span>${t ? `${t.glyph} ${esc(t.label)}` : '—'}</span>
       ${linkedConflict ? `<button type="button" class="chip sm" data-open-entity="${esc(linkedConflict.id)}">${esc(linkedConflict.name || 'Unnamed')}</button>` : ''}
-      ${t ? `<button type="button" class="icon-btn" data-hex-detail-threat-clear="${esc(mapId)}::${sel.q}::${sel.r}::${i}" title="Clear">✕</button>` : ''}
+      ${t ? `<button type="button" class="icon-btn" data-hex-detail-threat-clear="${esc(mapId)}::${sel.q}::${sel.r}::${i}" title="Clear">${uiIcon('x')}</button>` : ''}
     </div>`;
   }).join('');
   return `
     <div class="settings-group hex-detail-panel">
       <div class="section-head-row"><h3>Hex (${sel.q}, ${sel.r})</h3>
-        <button type="button" class="icon-btn" data-hex-detail-close title="Close">✕</button>
+        <button type="button" class="icon-btn" data-hex-detail-close title="Close">${uiIcon('x')}</button>
       </div>
       <label class="field-label">Geography
         <select data-hex-detail-geography="${esc(mapId)}::${sel.q}::${sel.r}">
@@ -6989,14 +6990,14 @@ function hexDetailPanel(doc, mapId, ui) {
       <div class="field-label">Location
         ${loc
           ? `<div class="entity-chip-row"><button type="button" class="chip" data-open-entity="${esc(loc.id)}">${esc(loc.name || 'Unnamed')}</button>
-              <button type="button" class="icon-btn" data-hex-detail-location-clear="${esc(mapId)}::${sel.q}::${sel.r}" title="Unlink">✕</button></div>`
-          : `<button type="button" class="btn ghost sm" data-hex-detail-location-pick="${esc(mapId)}::${sel.q}::${sel.r}">＋ Link Location</button>`}
+              <button type="button" class="icon-btn" data-hex-detail-location-clear="${esc(mapId)}::${sel.q}::${sel.r}" title="Unlink">${uiIcon('x')}</button></div>`
+          : `<button type="button" class="btn ghost sm" data-hex-detail-location-pick="${esc(mapId)}::${sel.q}::${sel.r}">${uiIcon('plus')} Link Location</button>`}
       </div>
       <div class="field-label">Locations (6 corners)${threatRows}</div>
       <div class="field-label">Lake
         ${hex.lake
           ? `<button type="button" class="btn ghost sm" data-hex-detail-lake-clear="${esc(mapId)}::${sel.q}::${sel.r}">Remove Lake</button>`
-          : `<button type="button" class="btn ghost sm" data-hex-detail-lake-add="${esc(mapId)}::${sel.q}::${sel.r}">＋ Add Lake</button>`}
+          : `<button type="button" class="btn ghost sm" data-hex-detail-lake-add="${esc(mapId)}::${sel.q}::${sel.r}">${uiIcon('plus')} Add Lake</button>`}
       </div>
       <div class="field-label">Rivers (${hex.rivers.length} segment${hex.rivers.length === 1 ? '' : 's'})
         ${hex.rivers.length
@@ -7018,9 +7019,9 @@ function hexDetailPanel(doc, mapId, ui) {
 // 2026-11-27): ＋ New Map as an icon, the maximize toggle, then the help as an
 // ⓘ tooltip right beside ✕. shell.js's headExtraForDrawer passes the
 // maximize button in.
-const HEXCRAWL_HELP = "Pick a Geography or Location icon below, then click a hex to paint it — a Location icon fills the next open corner automatically and offers to link (or create) a Conflict entity for the encounter that happens there, since one place can see many encounters over time. River: click one border, then another, to draw a segment between them; it keeps going into the next hex, and clicking an existing river line prompts to remove it. Lake: click a hex to add one, or click again for a new shape — rivers can connect to it from any border; remove one from the Hex Detail panel. Road: works just like River, but connects to a hex's own linked Location instead of a lake or the ocean. Link a Location entity to a hex from its Hex Detail (＋ Link Location), or, with ⚔️ Encounter armed, from the ＋ at its center; click a linked hex's center icon to open that entity. Click anywhere else on a hex to see/edit its details below the map. Scroll to pan, wheel to zoom.";
+const HEXCRAWL_HELP = "Pick a Geography or Location icon below, then click a hex to paint it — a Location icon fills the next open corner automatically and offers to link (or create) a Conflict entity for the encounter that happens there, since one place can see many encounters over time. River: click one border, then another, to draw a segment between them; it keeps going into the next hex, and clicking an existing river line prompts to remove it. Lake: click a hex to add one, or click again for a new shape — rivers can connect to it from any border; remove one from the Hex Detail panel. Road: works just like River, but connects to a hex's own linked Location instead of a lake or the ocean. Link a Location entity to a hex from its Hex Detail (＋ Link Location), or, with Encounter armed, from the ＋ at its center; click a linked hex's center icon to open that entity. Click anywhere else on a hex to see/edit its details below the map. Scroll to pan, wheel to zoom.";
 export function hexcrawlHeadExtra(maximizeHtml = '', align = 'end') {
-  return `<button type="button" class="icon-btn" data-hexcrawl-add title="New Map" aria-label="New Map">＋</button>${maximizeHtml}${helpTip(HEXCRAWL_HELP, { align })}`;
+  return `<button type="button" class="icon-btn" data-hexcrawl-add title="New Map" aria-label="New Map">${uiIcon('plus')}</button>${maximizeHtml}${helpTip(HEXCRAWL_HELP, { align })}`;
 }
 
 // A sci-fi map's kind (direct request, 2026-11-27): a planetary surface or a
@@ -7030,9 +7031,9 @@ function hexMapKindControl(doc, map) {
   if (!isSciFiPlaces(doc.settings)) return '';
   const chart = hexMapMode(map) === 'starchart';
   const sector = chart && map.sectorId ? getEntity(doc, map.sectorId) : null;
-  const sectorChip = sector ? `<button type="button" class="chip sm" data-open-entity="${esc(sector.id)}" title="The sector this star chart charts">🌌 ${esc(sector.name || 'Sector')}</button>` : '';
+  const sectorChip = sector ? `<button type="button" class="chip sm" data-open-entity="${esc(sector.id)}" title="The sector this star chart charts">${uiIcon('sparkles')} ${esc(sector.name || 'Sector')}</button>` : '';
   if (map.mode && hexMapHasLocation(map)) {
-    return `<span class="chip sm hexcrawl-kind" title="Fixed: a Location is placed on this map, and which Locations it takes depends on its kind">${chart ? '✦ Star chart' : '🪐 Planetary surface'}</span>${sectorChip}`;
+    return `<span class="chip sm hexcrawl-kind" title="Fixed: a Location is placed on this map, and which Locations it takes depends on its kind">${chart ? `${uiIcon('star')} Star chart` : `${uiIcon('orbit')} Planetary surface`}</span>${sectorChip}`;
   }
   return `<select class="hexcrawl-kind" data-hexcrawl-mode="${esc(map.id)}" aria-label="Kind of map" title="A star chart takes planets, systems and other stellar objects; a planetary surface takes places on a world. Fixed once a Location is placed.">
       <option value="surface" ${chart ? '' : 'selected'}>🪐 Planetary surface</option>
@@ -7049,11 +7050,11 @@ function hexcrawl(doc, ui = {}) {
   const active = getActiveHexMap(doc);
   const tabs = maps.map((m) => (active && active.id === m.id
     ? `<span class="hexcrawl-tab is-active" role="group" aria-label="${esc(m.name)}, the map shown">
-        <button type="button" class="hexcrawl-tab-name" data-hexcrawl-select="${esc(m.id)}" aria-pressed="true">${hexMapMode(m) === 'starchart' ? '✦ ' : ''}${esc(m.name)}</button>
-        <button type="button" class="icon-btn" data-hexcrawl-rename-open="${esc(m.id)}" title="Rename map" aria-label="Rename map">✎</button>
-        <button type="button" class="icon-btn" data-hexcrawl-remove="${esc(m.id)}" title="Delete this map" aria-label="Delete map">✕</button>
+        <button type="button" class="hexcrawl-tab-name" data-hexcrawl-select="${esc(m.id)}" aria-pressed="true">${hexMapMode(m) === 'starchart' ? `${uiIcon('star')} ` : ''}${esc(m.name)}</button>
+        <button type="button" class="icon-btn" data-hexcrawl-rename-open="${esc(m.id)}" title="Rename map" aria-label="Rename map">${uiIcon('pencil')}</button>
+        <button type="button" class="icon-btn" data-hexcrawl-remove="${esc(m.id)}" title="Delete this map" aria-label="Delete map">${uiIcon('x')}</button>
       </span>`
-    : `<button type="button" class="hexcrawl-tab" data-hexcrawl-select="${esc(m.id)}" aria-pressed="false">${hexMapMode(m) === 'starchart' ? '✦ ' : ''}${esc(m.name)}</button>`)).join('');
+    : `<button type="button" class="hexcrawl-tab" data-hexcrawl-select="${esc(m.id)}" aria-pressed="false">${hexMapMode(m) === 'starchart' ? `${uiIcon('star')} ` : ''}${esc(m.name)}</button>`)).join('');
   const head = maps.length ? `<div class="battlemap-tabs hexcrawl-tabs">${tabs}</div>` : '';
 
   if (!active) return `${head}<p class="ws-placeholder">No hex maps yet: ＋ in the header makes one.</p>`;
@@ -7062,9 +7063,9 @@ function hexcrawl(doc, ui = {}) {
   return `${head}
     <div class="hexcrawl-palette">${hexMapKindControl(doc, active)}${hexcrawlPalette(ui, doc, active)}
       <span class="battlemap-camera-controls">
-        <button type="button" class="icon-btn" data-hexcrawl-camera-zoom="out" title="Zoom out">－</button>
-        <button type="button" class="icon-btn" data-hexcrawl-camera-zoom="in" title="Zoom in">＋</button>
-        <button type="button" class="icon-btn" data-hexcrawl-camera-reset title="Reset view">⟲</button>
+        <button type="button" class="icon-btn" data-hexcrawl-camera-zoom="out" title="Zoom out">${uiIcon('minus')}</button>
+        <button type="button" class="icon-btn" data-hexcrawl-camera-zoom="in" title="Zoom in">${uiIcon('plus')}</button>
+        <button type="button" class="icon-btn" data-hexcrawl-camera-reset title="Reset view">${uiIcon('rotate-ccw')}</button>
       </span>
     </div>
     <div class="hexcrawl-viewport ${hexMapMode(active) === 'starchart' ? 'hexcrawl-starchart ' : ''}${ui.hexcrawlPlacingIcon ? 'placing' : ''}" data-hexcrawl-canvas="${esc(active.id)}">
@@ -7118,7 +7119,7 @@ function dungeoncrawl(doc, ui = {}) {
   if (!maps.length) {
     return `${head}
     <div class="battlemap-toolbar">
-      <button type="button" class="btn ghost sm" data-dungeoncrawl-add>＋ New Map</button>
+      <button type="button" class="btn ghost sm" data-dungeoncrawl-add>${uiIcon('plus')} New Map</button>
     </div>
     <p class="ws-placeholder">No Dungeon Crawl maps yet — create one to get started.</p>`;
   }
@@ -7159,31 +7160,31 @@ function dungeoncrawl(doc, ui = {}) {
   return `${head}
     <div class="battlemap-toolbar">
       <select data-dungeoncrawl-select title="Switch map">${mapOptions}</select>
-      <button type="button" class="icon-btn" data-dungeoncrawl-rename-open="${esc(active.id)}" title="Rename map">✎</button>
+      <button type="button" class="icon-btn" data-dungeoncrawl-rename-open="${esc(active.id)}" title="Rename map">${uiIcon('pencil')}</button>
       <select data-dungeoncrawl-dressing-arm title="Pick a dungeon-dressing object, then click a placed Tile to drop it on its 12x12 grid">
         <option value="">＋ Dressing…</option>
         ${dressingOptions}
       </select>
-      <button type="button" class="icon-btn ${mergeMode ? 'active' : ''}" data-dungeoncrawl-merge-toggle title="${mergeMode ? 'Merge mode on — select two or more adjacent placed Tiles forming a rectangle, then confirm' : 'Merge Tiles — select two or more adjacent placed Tiles forming a rectangle and combine them into one bigger Room'}">${mergeMode ? '✓' : '⊞'}</button>
+      <button type="button" class="icon-btn ${mergeMode ? 'active' : ''}" data-dungeoncrawl-merge-toggle title="${mergeMode ? 'Merge mode on — select two or more adjacent placed Tiles forming a rectangle, then confirm' : 'Merge Tiles — select two or more adjacent placed Tiles forming a rectangle and combine them into one bigger Room'}">${mergeMode ? uiIcon('check') : uiIcon('combine')}</button>
       ${floorIcon}
-      <button type="button" class="icon-btn" data-dungeoncrawl-add title="New Map">＋</button>
-      <button type="button" class="icon-btn" data-dungeoncrawl-remove="${esc(active.id)}" title="Delete this map" aria-label="Delete map">🗑</button>
-      ${mergeMode && mergeRect ? `<button type="button" class="btn sm" data-dungeoncrawl-merge-commit="${esc(active.id)}">✓ Merge ${mergeSelection.size} Tiles into a Room</button>` : ''}
-      ${mergeMode ? `<button type="button" class="btn ghost sm" data-dungeoncrawl-merge-cancel>✕ Cancel</button>` : ''}
+      <button type="button" class="icon-btn" data-dungeoncrawl-add title="New Map">${uiIcon('plus')}</button>
+      <button type="button" class="icon-btn" data-dungeoncrawl-remove="${esc(active.id)}" title="Delete this map" aria-label="Delete map">${uiIcon('trash-2')}</button>
+      ${mergeMode && mergeRect ? `<button type="button" class="btn sm" data-dungeoncrawl-merge-commit="${esc(active.id)}">${uiIcon('check')} Merge ${mergeSelection.size} Tiles into a Room</button>` : ''}
+      ${mergeMode ? `<button type="button" class="btn ghost sm" data-dungeoncrawl-merge-cancel>${uiIcon('x')} Cancel</button>` : ''}
     </div>
     <div class="entity-chip-row dc-location-row">
       ${linkedLocation
-        ? `<button type="button" class="entity-chip" data-open-entity="${esc(linkedLocation.id)}" title="Open ${esc(linkedLocation.name || 'Unnamed')}">📍 ${esc(linkedLocation.name || 'Unnamed')}</button>
-           <button type="button" class="icon-btn" data-dungeoncrawl-location-unlink="${esc(active.id)}" title="Unlink Location">✕</button>`
-        : `<button type="button" class="chip sm" data-dungeoncrawl-location-link="${esc(active.id)}" title="Link this map to a Location (or create one)">📍 ＋ Link Location</button>`}
+        ? `<button type="button" class="entity-chip" data-open-entity="${esc(linkedLocation.id)}" title="Open ${esc(linkedLocation.name || 'Unnamed')}">${uiIcon('map-pin')} ${esc(linkedLocation.name || 'Unnamed')}</button>
+           <button type="button" class="icon-btn" data-dungeoncrawl-location-unlink="${esc(active.id)}" title="Unlink Location">${uiIcon('x')}</button>`
+        : `<button type="button" class="chip sm" data-dungeoncrawl-location-link="${esc(active.id)}" title="Link this map to a Location (or create one)">${uiIcon('map-pin')} Link Location</button>`}
     </div>
     ${mergeMode ? `<p class="dim small">${mergeSelection.size === 0 ? 'Click two or more adjacent, already-placed Tiles to select them.' : mergeRect ? `${mergeSelection.size} Tiles selected — forms a valid ${mergeRect.w}×${mergeRect.h} rectangle.` : `${mergeSelection.size} Tiles selected — must form a solid rectangle with no gaps before they can be merged.`}</p>` : ''}
     ${armedDressing ? `<p class="dim small">Click anywhere on a placed Tile (small grid or the big view below) to drop a ${esc((findDungeonDressingIcon(armedDressing) || {}).label || armedDressing)} there — it snaps to the nearest 5' square. Double-click (then confirm) a placed dressing icon to remove it.</p>` : ''}
     ${dungeonNeedsEntrance(active) && !ui.dungeonCrawlPending
       ? `<div class="dc-entrance-alert" role="alert">${ui.dungeonCrawlConvertEntrance
           ? `<span>Tap the Tile that becomes the entrance.</span> <button type="button" class="btn ghost sm" data-dungeoncrawl-entrance-convert-cancel>Cancel</button>`
-          : `<span>⚠ This map has no entrance: there is no other way in.</span>
-             <button type="button" class="btn sm" data-dungeoncrawl-entrance-place="${esc(active.id)}">🚪 Place a new entrance</button>
+          : `<span>${uiIcon('triangle-alert')} This map has no entrance: there is no other way in.</span>
+             <button type="button" class="btn sm" data-dungeoncrawl-entrance-place="${esc(active.id)}">${uiIcon('door-open')} Place a new entrance</button>
              <button type="button" class="btn ghost sm" data-dungeoncrawl-entrance-convert>Make a Tile the entrance</button>`}</div>`
       : ''}
     <div class="dungeoncrawl-grid">${dungeoncrawlCells(doc, active, ui)}</div>
@@ -7227,13 +7228,13 @@ function dungeoncrawlCells(doc, map, ui) {
           <button type="button" class="dc-corner dc-corner-tr" data-dungeoncrawl-rotate="${map.id},${x},${y}" title="Rotate 90°" aria-label="Rotate"></button>
           <button type="button" class="dc-corner dc-corner-bl" data-dungeoncrawl-rotate="${map.id},${x},${y}" title="Rotate 90°" aria-label="Rotate"></button>
           <button type="button" class="dc-corner dc-corner-br" data-dungeoncrawl-rotate="${map.id},${x},${y}" title="Rotate 90°" aria-label="Rotate"></button>
-          <button type="button" class="dc-commit" data-dungeoncrawl-commit="${map.id},${x},${y}" title="Commit this Tile" aria-label="Commit">✓</button>
-          <button type="button" class="dc-reroll" data-dungeoncrawl-reroll="${map.id},${x},${y}" title="Pick a different random Tile" aria-label="Reroll">🎲</button>
+          <button type="button" class="dc-commit" data-dungeoncrawl-commit="${map.id},${x},${y}" title="Commit this Tile" aria-label="Commit">${uiIcon('check')}</button>
+          <button type="button" class="dc-reroll" data-dungeoncrawl-reroll="${map.id},${x},${y}" title="Pick a different random Tile" aria-label="Reroll">${uiIcon('dices')}</button>
           ${tile
             // Editing a Tile already on the map (long press / double-click):
             // ✕ deletes it (direct request, 2026-11-26); ✓ keeps it as it was.
-            ? `<button type="button" class="dc-cancel" data-dungeoncrawl-delete-pending="${map.id},${x},${y}" title="Delete this Tile" aria-label="Delete this Tile">✕</button>`
-            : `<button type="button" class="dc-cancel" data-dungeoncrawl-cancel="${map.id},${x},${y}" title="Cancel" aria-label="Cancel">✕</button>`}
+            ? `<button type="button" class="dc-cancel" data-dungeoncrawl-delete-pending="${map.id},${x},${y}" title="Delete this Tile" aria-label="Delete this Tile">${uiIcon('x')}</button>`
+            : `<button type="button" class="dc-cancel" data-dungeoncrawl-cancel="${map.id},${x},${y}" title="Cancel" aria-label="Cancel">${uiIcon('x')}</button>`}
         </div>`;
       } else if (tile) {
         const arch = findDungeonCrawlArchetype(tile.archetypeKey);
@@ -7251,7 +7252,7 @@ function dungeoncrawlCells(doc, map, ui) {
           ${dungeonDressingOverlayHtml(tile, map.id, x, y)}
         </div>`;
       } else if (appendSet.has(k) && !mergeMode) {
-        out += `<button type="button" class="dungeoncrawl-cell append" data-dungeoncrawl-append="${map.id},${x},${y}" title="Place the next Tile here">＋</button>`;
+        out += `<button type="button" class="dungeoncrawl-cell append" data-dungeoncrawl-append="${map.id},${x},${y}" title="Place the next Tile here">${uiIcon('plus')}</button>`;
       } else {
         // Direct follow-up request: "allow an unused cell in dungeon crawl
         // to be selected from a double click or long press on mobile to
@@ -7494,8 +7495,8 @@ function dungeoncrawlTileDetail(doc, map, ui) {
       <label class="field-label">Notes</label>
       <textarea class="oracle-field-textarea" rows="2" data-dungeoncrawl-tile-notes="${map.id},${sel.x},${sel.y}" placeholder="Secrets, traps, encounters here…">${esc(tile.notes || '')}</textarea>
       <div class="btn-col">
-        <button type="button" class="btn ghost sm" data-dungeoncrawl-unmerge-room="${map.id},${sel.x},${sel.y}">↩ Un-merge back into individual Tiles</button>
-        <button type="button" class="btn ghost sm" data-dungeoncrawl-remove-room="${map.id},${sel.x},${sel.y}">✕ Remove this Room</button>
+        <button type="button" class="btn ghost sm" data-dungeoncrawl-unmerge-room="${map.id},${sel.x},${sel.y}">${uiIcon('undo-2')} Un-merge back into individual Tiles</button>
+        <button type="button" class="btn ghost sm" data-dungeoncrawl-remove-room="${map.id},${sel.x},${sel.y}">${uiIcon('x')} Remove this Room</button>
       </div>
     </div>`;
   }
@@ -7510,8 +7511,8 @@ function dungeoncrawlTileDetail(doc, map, ui) {
   // out of this pure render function).
   const floorBtn = arch && arch.stairs
     ? tile.linkedFloorMapId
-      ? `<button type="button" class="btn ghost sm" data-dungeoncrawl-goto-floor="${esc(tile.linkedFloorMapId)}">⬇ Go to Floor Below</button>`
-      : `<button type="button" class="btn ghost sm" data-dungeoncrawl-create-floor="${map.id},${sel.x},${sel.y}">⬇ Create Floor Below</button>`
+      ? `<button type="button" class="btn ghost sm" data-dungeoncrawl-goto-floor="${esc(tile.linkedFloorMapId)}">${uiIcon('arrow-down')} Go to Floor Below</button>`
+      : `<button type="button" class="btn ghost sm" data-dungeoncrawl-create-floor="${map.id},${sel.x},${sel.y}">${uiIcon('arrow-down')} Create Floor Below</button>`
     : '';
   return `<div class="settings-group dungeoncrawl-tile-detail">
     <h3>Tile (${sel.x},${sel.y}) — ${esc(arch ? arch.label : 'Unknown')}</h3>
@@ -7522,10 +7523,10 @@ function dungeoncrawlTileDetail(doc, map, ui) {
       </div>
     </div>
     <div class="dc-detail-zoom-controls">
-      <button type="button" class="icon-btn" data-dc-detail-zoom="out" title="Zoom out">－</button>
+      <button type="button" class="icon-btn" data-dc-detail-zoom="out" title="Zoom out">${uiIcon('minus')}</button>
       <span class="dim small">${Math.round(zoom * 100)}%</span>
-      <button type="button" class="icon-btn" data-dc-detail-zoom="in" title="Zoom in">＋</button>
-      <button type="button" class="icon-btn" data-dc-detail-zoom-reset title="Reset zoom">⟲</button>
+      <button type="button" class="icon-btn" data-dc-detail-zoom="in" title="Zoom in">${uiIcon('plus')}</button>
+      <button type="button" class="icon-btn" data-dc-detail-zoom-reset title="Reset zoom">${uiIcon('rotate-ccw')}</button>
     </div>
     ${dungeonContentLegendHtml(pack)}
     <p class="dim small">Rotation: ${tile.rotation}°${arch && arch.stairs ? ' · Stairs Down' : ''}${arch && arch.chamber ? ' · Chamber' : ''}${arch && arch.entrance ? ' · Entrance' : ''}</p>
@@ -7533,8 +7534,8 @@ function dungeoncrawlTileDetail(doc, map, ui) {
     <textarea class="oracle-field-textarea" rows="2" data-dungeoncrawl-tile-notes="${map.id},${sel.x},${sel.y}" placeholder="Secrets, traps, encounters here…">${esc(tile.notes || '')}</textarea>
     <div class="btn-col">
       ${floorBtn}
-      <button type="button" class="btn ghost sm" data-dungeoncrawl-reactivate="${map.id},${sel.x},${sel.y}">↻ Re-rotate this Tile</button>
-      <button type="button" class="btn ghost sm" data-dungeoncrawl-remove-tile="${map.id},${sel.x},${sel.y}">✕ Remove this Tile</button>
+      <button type="button" class="btn ghost sm" data-dungeoncrawl-reactivate="${map.id},${sel.x},${sel.y}">${uiIcon('rotate-cw')} Re-rotate this Tile</button>
+      <button type="button" class="btn ghost sm" data-dungeoncrawl-remove-tile="${map.id},${sel.x},${sel.y}">${uiIcon('x')} Remove this Tile</button>
     </div>
   </div>`;
 }
@@ -7594,7 +7595,7 @@ function worldTrackerAttentionSection(doc) {
   const rows = items.map((item) => {
     if (item.kind === 'home-base') {
       return `<div class="doc-card">
-        <div class="doc-card-head"><span><b>${esc(item.label)}</b></span><button class="btn ghost sm" data-home-base-roll>🎲 Roll</button></div>
+        <div class="doc-card-head"><span><b>${esc(item.label)}</b></span><button class="btn ghost sm" data-home-base-roll>${uiIcon('dices')} Roll</button></div>
         <p class="dim small">${esc(item.detail)}</p>
       </div>`;
     }
@@ -7626,20 +7627,20 @@ function worldTrackerActionsTab(doc) {
     ${worldTrackerAttentionSection(doc)}
     <div class="settings-group">
       <h3>Campaign Progress</h3>
-      <p>Turn <b>${turn}</b> <button class="btn ghost sm" data-world-turn-advance title="Advance to the next turn — also clears any camp's 'moved from' marker">End Turn ▸</button></p>
-      <p>Milestones <span class="num-stepper"><button type="button" class="icon-btn num-stepper-btn" data-world-milestone-dec title="-1">−</button> <b>${milestones} / 7</b> <button type="button" class="icon-btn num-stepper-btn" data-world-milestone-inc title="+1">＋</button></span></p>
+      <p>Turn <b>${turn}</b> <button class="btn ghost sm" data-world-turn-advance title="Advance to the next turn — also clears any camp's 'moved from' marker">End Turn ${uiIcon('chevron-right')}</button></p>
+      <p>Milestones <span class="num-stepper"><button type="button" class="icon-btn num-stepper-btn" data-world-milestone-dec title="-1">${uiIcon('minus')}</button> <b>${milestones} / 7</b> <button type="button" class="icon-btn num-stepper-btn" data-world-milestone-inc title="+1">${uiIcon('plus')}</button></span></p>
       ${helpTip(`Shared with Colony's own Turn Sheet (Campaign Turn/Campaign Milestones) — editing either place updates the same value.`)}
     </div>
     <div class="settings-group">
       <h3>Home Base</h3>
       ${hb ? `<p>Sector <b>${hb.x},${hb.y}</b></p>` : `<p class="dim small">Not set yet.</p>`}
-      <div class="btn-col"><button class="btn ghost sm" data-home-base-roll>🎲 Roll Home Base (1d6 × 1d6)</button></div>
+      <div class="btn-col"><button class="btn ghost sm" data-home-base-roll>${uiIcon('dices')} Roll Home Base (1d6 × 1d6)</button></div>
       ${helpTip(`Or open a sector in the Sectors tab and use "Set as Home Base."`)}
     </div>
     <div class="settings-group">
       <h3>Reset</h3>
       ${helpTip(`Clears every sector, the home base, and the world-level notes — starts the grid over from scratch. This cannot be undone.`)}
-      <button class="btn ghost" data-world-tracker-reset>🗑 Reset Planetfall</button>
+      <button class="btn ghost" data-world-tracker-reset>${uiIcon('trash-2')} Reset Planetfall</button>
     </div>`;
 }
 
@@ -7709,8 +7710,8 @@ function worldTrackerFeatureRow(doc, ui, sx, sy, f, { withSector = false } = {})
         <button type="button" class="wt-feature-label-toggle" data-party-section-toggle="${esc(descKey)}" title="${descOpen ? 'Hide' : 'Show'} Description">${withSector ? `Sector ${sx},${sy} — ` : ''}${esc(wtFeatureLabel(f.kind))}${f.discovered ? '' : ' <span class="dim small">(undiscovered)</span>'}${f.movedFrom ? ` <span class="dim small">(moved from ${f.movedFrom.x},${f.movedFrom.y})</span>` : ''}</button>
         <div class="doc-card-actions">
           <button class="icon-btn" data-feature-discover-toggle="${esc(f.id)}" data-sector-coord="${sx},${sy}" title="${f.discovered ? 'Mark undiscovered' : 'Mark discovered'}">${f.discovered ? EYE_ICON : EYE_SLASH_ICON}</button>
-          ${f.mobile ? `<button class="icon-btn" data-feature-migrate-toggle="${esc(f.id)}" title="Migrate to an adjacent sector">➤</button>` : ''}
-          <button class="icon-btn" data-feature-remove="${esc(f.id)}" data-sector-coord="${sx},${sy}" title="Remove">✕</button>
+          ${f.mobile ? `<button class="icon-btn" data-feature-migrate-toggle="${esc(f.id)}" title="Migrate to an adjacent sector">${uiIcon('arrow-right')}</button>` : ''}
+          <button class="icon-btn" data-feature-remove="${esc(f.id)}" data-sector-coord="${sx},${sy}" title="Remove">${uiIcon('x')}</button>
         </div>
       </div>
       ${descOpen ? `<textarea rows="2" class="oracle-field-textarea" data-sector-feature-notes="${esc(f.id)}" data-sector-coord="${sx},${sy}" placeholder="Description…">${esc(f.notes || '')}</textarea>` : ''}
@@ -7727,8 +7728,8 @@ function worldTrackerSectorDetail(doc, ui, x, y) {
     return `<div class="wt-corner-row">
       <span class="dim small">${esc(c.replace('_', ' '))}</span>
       <span>${label ? esc(label.text) : '—'}</span>
-      <button class="icon-btn" data-corner-label-edit="${x},${y}:${c}" title="Edit">✎</button>
-      ${label ? `<button class="icon-btn" data-corner-label-remove="${x},${y}:${c}" title="Remove">✕</button>` : ''}
+      <button class="icon-btn" data-corner-label-edit="${x},${y}:${c}" title="Edit">${uiIcon('pencil')}</button>
+      ${label ? `<button class="icon-btn" data-corner-label-remove="${x},${y}:${c}" title="Remove">${uiIcon('x')}</button>` : ''}
     </div>`;
   }).join('');
   const featureRows = sector.features.map((f) => worldTrackerFeatureRow(doc, ui, x, y, f)).join('');
@@ -7750,12 +7751,12 @@ function worldTrackerSectorDetail(doc, ui, x, y) {
   const cornerLabelsOpen = !isPartySectionCollapsed(ui, 'wtSectorCornerLabels', true);
   return `
     <div class="settings-group wt-sector-detail">
-      <h3>Sector ${x},${y}${isHome ? ' 🏠' : ''}</h3>
+      <h3>Sector ${x},${y}${isHome ? ` ${uiIcon('house')}` : ''}</h3>
       <p>State: <b>${esc(sector.state)}</b></p>
       ${sector.state === 'unexplored' ? `
       <div class="btn-col-row">
-        <button class="icon-btn ${sector.investigationSite ? 'active' : ''}" data-sector-investigation-toggle="${x},${y}" title="Investigation site (p.53 &quot;?&quot; marker)" ${!sector.investigationSite && atInvestigationCap ? 'disabled' : ''}>❓</button>
-        <button class="btn ghost sm" data-sector-investigation-random="${x},${y}" title="Roll 1d6 × 1d6 to randomly pick an unexplored sector to mark" ${atInvestigationCap ? 'disabled' : ''}>🎲 Random</button>
+        <button class="icon-btn ${sector.investigationSite ? 'active' : ''}" data-sector-investigation-toggle="${x},${y}" title="Investigation site (p.53 &quot;?&quot; marker)" ${!sector.investigationSite && atInvestigationCap ? 'disabled' : ''}>${uiIcon('circle-help')}</button>
+        <button class="btn ghost sm" data-sector-investigation-random="${x},${y}" title="Roll 1d6 × 1d6 to randomly pick an unexplored sector to mark" ${atInvestigationCap ? 'disabled' : ''}>${uiIcon('dices')} Random</button>
       </div>
       <p class="dim small">${investigationCount} / ${MAX_INVESTIGATION_SITES} marked</p>` : ''}
       <div class="btn-col-row">
@@ -7816,7 +7817,7 @@ function worldTrackerFeaturesTab(doc, ui) {
 // markup source for "Run this" so both surfaces resolve a hook through
 // the exact same shell.js data-mission-hook-run handler.
 function worldTrackerMissionRunButton(h) {
-  return `<button class="btn ghost sm" data-mission-hook-run data-x="${h.x}" data-y="${h.y}" data-mission-type="${esc(h.missionType)}" data-reason="${esc(h.reason)}" data-signal="${esc(h.signal)}" ${h.featureId ? `data-feature-id="${esc(h.featureId)}"` : ''}>Run this ▸</button>`;
+  return `<button class="btn ghost sm" data-mission-hook-run data-x="${h.x}" data-y="${h.y}" data-mission-type="${esc(h.missionType)}" data-reason="${esc(h.reason)}" data-signal="${esc(h.signal)}" ${h.featureId ? `data-feature-id="${esc(h.featureId)}"` : ''}>Run this ${uiIcon('chevron-right')}</button>`;
 }
 
 function worldTrackerMissionsTab(doc) {

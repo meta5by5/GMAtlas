@@ -64,7 +64,7 @@ non-trivial change; this file only covers day-to-day mechanics.
   (waiting on ACCOUNTS-SYNC S5).
 - **`design/GRAPHIC-DESIGN-SPEC.md`** — the look for the
   sci-fi and fantasy genres: color roles, type, building blocks, icons, art,
-  and phases G0–G9 (G0–G3 built).
+  and phases G0–G9 (G0–G4 built).
 - **`PROGRESS.md`** — the phase-by-phase status ledger. Check it when a
   phase number is ambiguous.
 - New architectural decisions (a new engine, a schema shape change, a
@@ -395,6 +395,9 @@ built; 13c–13k are roadmap only. `PROGRESS.md` has the full ledger;
 - **Help text is a tooltip icon, not a paragraph** (`helpTip(text)` in
   `src/ui/helpTip.js`: an ⓘ shown on hover or tap). Empty states and
   anything clickable stay on the page.
+- **Icons, not emoji, on buttons**: `uiIcon('x')` (`src/ui/uiIcon.js`; the
+  drawings are in `src/data/icons.js`). An icon-only button needs a `title` or
+  `aria-label`. `iconText()` is for a symbol that comes from data.
 - **Never use `window.prompt()` for data entry.** A button that needs one
   more piece of free text before it can act opens `shell.js`'s generic
   inline prompt instead: `openInlinePrompt(kind, opts)` at the trigger, one

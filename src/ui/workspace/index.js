@@ -6,6 +6,7 @@
 // the shell's delegated handlers (change + click) so this stays a pure
 // render function.
 
+import { uiIcon } from '../uiIcon.js';
 import { helpTip } from '../helpTip.js';
 import { contextSummary } from '../../domain/context.js';
 import { listThreads, THREAD_STATUSES, THREAD_STATUS_LABELS, THREAD_PRIORITIES } from '../../domain/threads.js';
@@ -29,7 +30,7 @@ function enemyProjectHtml(doc) {
   const pips = t ? `<span class="fx-pips" aria-label="${t.filled} of ${t.segments}">${Array.from({ length: t.segments }, (_, i) => `<span class="${i < t.filled ? 'on' : ''}"></span>`).join('')}</span> ${t.filled}/${t.segments}` : '';
   return `<div class="fx-nav-step fx-enemy small">${sel}
     ${ep.objective ? `<span>Plan: <b>${esc(ep.objective.title)}</b> ${pips}</span>${t && !t.done ? ` <button type="button" class="btn ghost sm" data-fx-advance-project="${esc(t.id)}" title="Advance: fill the next segment and reveal its Sign">Advance</button>` : ''}`
-      : `<span class="dim">${esc(ep.faction.name || 'This faction')} has no plan yet.</span> <button type="button" class="btn ghost sm" data-fx-objective-add="${esc(ep.faction.id)}">＋ add an objective</button>`}
+      : `<span class="dim">${esc(ep.faction.name || 'This faction')} has no plan yet.</span> <button type="button" class="btn ghost sm" data-fx-objective-add="${esc(ep.faction.id)}">${uiIcon('plus')} add an objective</button>`}
   </div>`;
 }
 import { impactChip, factionTurnButton } from '../drawers/factions.js';
@@ -127,7 +128,7 @@ function dashboardSection(key, title, lead, bodyHtml, doc, ui, headerExtra = '',
     <div class="section-head-row">
       ${tabbed
         ? `<span class="dashboard-section-title">${esc(title)}</span>`
-        : `<button type="button" class="dashboard-section-toggle" data-dashboard-section-toggle="${esc(key)}">${expanded ? '▾' : '▸'} ${esc(title)}</button>`}
+        : `<button type="button" class="dashboard-section-toggle" data-dashboard-section-toggle="${esc(key)}">${expanded ? uiIcon('chevron-down') : uiIcon('chevron-right')} ${esc(title)}</button>`}
       <span class="entity-chip-row">
         ${headerExtra}
         ${expanded && lead ? helpToggle(helpKey) : ''}
@@ -167,8 +168,8 @@ function dashboardSection(key, title, lead, bodyHtml, doc, ui, headerExtra = '',
 // one remaining button trigger; this restores that trigger here.
 function whoHeaderExtra() {
   return `
-    <button type="button" class="icon-btn" data-entity-picker-open="who-add-npc" title="Add NPC — pick from Entities or create new, then choose a scene role" aria-label="Add NPC">🧑</button>
-    <button type="button" class="icon-btn" data-entity-add="faction" title="New Faction — opens a blank Entity Editor" aria-label="New Faction">🏛</button>`;
+    <button type="button" class="icon-btn" data-entity-picker-open="who-add-npc" title="Add NPC — pick from Entities or create new, then choose a scene role" aria-label="Add NPC">${uiIcon('user-plus')}</button>
+    <button type="button" class="icon-btn" data-entity-add="faction" title="New Faction — opens a blank Entity Editor" aria-label="New Faction">${uiIcon('landmark')}</button>`;
 }
 
 function whoSectionBody(doc, ui) {
@@ -202,10 +203,10 @@ function encounterFieldsBlock(doc, keys) {
     if (k === 'sessionHooks') {
       const hooks = enc.sessionHooks.map((h) => `<div class="thread-row">
           <span class="thread-name">${esc(h.text)}</span>
-          <span class="thread-actions"><button type="button" class="icon-btn" data-composer-hook-remove="${esc(h.id)}" title="Remove">✕</button></span>
+          <span class="thread-actions"><button type="button" class="icon-btn" data-composer-hook-remove="${esc(h.id)}" title="Remove">${uiIcon('x')}</button></span>
         </div>`).join('');
       return `<div class="composer-encounter-field">
-        <span class="field-label-static">Session hooks <button type="button" class="icon-btn" data-composer-field-roll="encounter.sessionHooks" title="Roll a hook">🎲</button></span>
+        <span class="field-label-static">Session hooks <button type="button" class="icon-btn" data-composer-field-roll="encounter.sessionHooks" title="Roll a hook">${uiIcon('dices')}</button></span>
         ${hooks || '<p class="dim small">None yet.</p>'}
         <div class="rel-add">
           <input data-composer-hook-input placeholder="New session hook…">
@@ -215,7 +216,7 @@ function encounterFieldsBlock(doc, keys) {
     }
     return `<div class="oracle-field-row composer-encounter-field">
       <span class="field-label-static">${esc(ENCOUNTER_FIELD_LABEL[k] || k)}</span>
-      <button type="button" class="icon-btn" data-composer-field-roll="encounter.${esc(k)}" title="Roll an oracle for ${esc(ENCOUNTER_FIELD_LABEL[k] || k)}">🎲</button>
+      <button type="button" class="icon-btn" data-composer-field-roll="encounter.${esc(k)}" title="Roll an oracle for ${esc(ENCOUNTER_FIELD_LABEL[k] || k)}">${uiIcon('dices')}</button>
       <textarea class="thread-name-input oracle-field-textarea" rows="1" data-composer-encounter-field="${esc(k)}" placeholder="${esc(ENCOUNTER_FIELD_PLACEHOLDERS[k] || '')}">${esc(enc[k])}</textarea>
     </div>`;
   }).join('');
@@ -243,9 +244,9 @@ function encounterFieldsBlock(doc, keys) {
 function oracleFieldRow(label, value, rollAttr, fieldAttr, clearAttr) {
   return `<div class="oracle-field-row">
     <span class="field-label-static">${esc(label)}</span>
-    <button type="button" class="icon-btn" ${rollAttr} title="Roll ${esc(label)}">🎲</button>
+    <button type="button" class="icon-btn" ${rollAttr} title="Roll ${esc(label)}">${uiIcon('dices')}</button>
     <textarea class="thread-name-input oracle-field-textarea" rows="1" ${fieldAttr} placeholder="—">${esc(value)}</textarea>
-    ${value ? `<button type="button" class="icon-btn" ${clearAttr} title="Clear ${esc(label)}">✕</button>` : ''}
+    ${value ? `<button type="button" class="icon-btn" ${clearAttr} title="Clear ${esc(label)}">${uiIcon('x')}</button>` : ''}
   </div>`;
 }
 
@@ -273,8 +274,8 @@ function actorThumb(doc, npc, kind, { expandable = false, expanded = false } = {
   return `<div class="actor-thumb-wrap" draggable="true" data-drag-actor="${esc(kind)}::${esc(npc.id)}">
     <div class="actor-thumb-circle">
       <button type="button" class="actor-thumb" data-open-entity="${esc(npc.id)}" title="${esc(npc.name || 'Unnamed')}">${photo}</button>
-      ${expandable ? `<button type="button" class="actor-thumb-badge actor-thumb-badge-expand" data-scene-npc-toggle="${esc(npc.id)}" title="${expanded ? 'Collapse scene details' : 'Scene details'}">${expanded ? '▾' : '▸'}</button>` : ''}
-      <button type="button" class="actor-thumb-badge actor-thumb-badge-remove" ${removeAttr}="${esc(npc.id)}" title="Remove from this scene">✕</button>
+      ${expandable ? `<button type="button" class="actor-thumb-badge actor-thumb-badge-expand" data-scene-npc-toggle="${esc(npc.id)}" title="${expanded ? 'Collapse scene details' : 'Scene details'}">${expanded ? uiIcon('chevron-down') : uiIcon('chevron-right')}</button>` : ''}
+      <button type="button" class="actor-thumb-badge actor-thumb-badge-remove" ${removeAttr}="${esc(npc.id)}" title="Remove from this scene">${uiIcon('x')}</button>
     </div>
     <span class="actor-thumb-name">${esc(npc.name || 'Unnamed')}</span>
   </div>`;
@@ -299,8 +300,8 @@ function entityThumb(doc, entity, { removeAttrHtml = '', expandAttrHtml = '', ex
     ${topLabel ? `<span class="actor-thumb-toplabel">${esc(topLabel)}</span>` : ''}
     <div class="actor-thumb-circle">
       <button type="button" class="actor-thumb" ${peek ? 'data-entity-peek' : 'data-open-entity'}="${esc(entity.id)}" title="${esc(entity.name || 'Unnamed')}">${photo}</button>
-      ${expandAttrHtml ? `<button type="button" class="actor-thumb-badge actor-thumb-badge-expand" ${expandAttrHtml} title="${expanded ? 'Collapse details' : 'Details'}">${expanded ? '▾' : '▸'}</button>` : ''}
-      ${removeAttrHtml ? `<button type="button" class="actor-thumb-badge actor-thumb-badge-remove" ${removeAttrHtml} title="Remove">✕</button>` : ''}
+      ${expandAttrHtml ? `<button type="button" class="actor-thumb-badge actor-thumb-badge-expand" ${expandAttrHtml} title="${expanded ? 'Collapse details' : 'Details'}">${expanded ? uiIcon('chevron-down') : uiIcon('chevron-right')}</button>` : ''}
+      ${removeAttrHtml ? `<button type="button" class="actor-thumb-badge actor-thumb-badge-remove" ${removeAttrHtml} title="Remove">${uiIcon('x')}</button>` : ''}
     </div>
     <span class="actor-thumb-name">${esc(entity.name || 'Unnamed')}</span>
     ${subLabel ? `<span class="actor-thumb-sublabel">${esc(subLabel)}</span>` : ''}
@@ -356,7 +357,7 @@ function collapsibleThumbGroup(ui, { key, label, count, helpKey, hint, dropGroup
   const collapsed = defaultCollapsed ? !toggled : toggled;
   return `<div class="workspace-mini-section npc-scene-group"${dropGroup ? ` ${dropAttr}="${esc(dropGroup)}"` : ''}>
     <div class="section-head-row">
-      <button type="button" class="field-label-static actor-group-toggle" data-actor-group-toggle="${esc(key)}">${collapsed ? '▸' : '▾'} ${esc(label)} (${count})</button>
+      <button type="button" class="field-label-static actor-group-toggle" data-actor-group-toggle="${esc(key)}">${collapsed ? uiIcon('chevron-right') : uiIcon('chevron-down')} ${esc(label)} (${count})</button>
       <span class="entity-chip-row">
         ${headerExtra || ''}
         ${helpToggle(helpKey)}
@@ -380,8 +381,8 @@ function npcSceneDetailBody(doc, ui, scene, npc) {
     <div class="section-head-row">
       <button type="button" class="entity-chip" data-entity-peek="${esc(npc.id)}">${esc(npc.name || 'Unnamed')}</button>
       <span class="entity-chip-row">
-        <button type="button" class="icon-btn" data-scene-npc-roll-all="${esc(npc.id)}" title="Roll all fields (Disposition, Motivation, Threat Rank, Challenges, Opportunities)">🎲🎲</button>
-        <button type="button" class="icon-btn" data-scene-npc-toggle="${esc(npc.id)}" title="Collapse">▾</button>
+        <button type="button" class="icon-btn" data-scene-npc-roll-all="${esc(npc.id)}" title="Roll all fields (Disposition, Motivation, Threat Rank, Challenges, Opportunities)">${uiIcon('dices')}${uiIcon('dices')}</button>
+        <button type="button" class="icon-btn" data-scene-npc-toggle="${esc(npc.id)}" title="Collapse">${uiIcon('chevron-down')}</button>
       </span>
     </div>
     <div class="npc-scene-card-body">
@@ -434,7 +435,7 @@ function npcSceneGroupsBlock(doc, ui) {
     if (!npcs.length) return '';
     return collapsibleThumbGroup(ui, {
       key, label, count: npcs.length, helpKey: key, hint, dropGroup: kind,
-      headerExtra: `<button type="button" class="icon-btn" data-entity-picker-open="${esc(kind)}" title="Add ${esc(singular)}">＋</button>`,
+      headerExtra: `<button type="button" class="icon-btn" data-entity-picker-open="${esc(kind)}" title="Add ${esc(singular)}">${uiIcon('plus')}</button>`,
       body: `<div class="actor-thumb-row">${npcs.map((n) => actorThumb(doc, n, kind, { expandable: true, expanded: expandedSet.has(n.id) })).join('')}</div>
       ${npcs.filter((n) => expandedSet.has(n.id)).map((n) => npcSceneDetailBody(doc, ui, scene, n)).join('')}`,
     });
@@ -478,7 +479,7 @@ function whereDetailField(fieldKey, label, val, placeholder, doc, ui) {
   const collapsed = toolbarCollapsed(doc, ui, toolbarKey);
   const tags = oracleLinkTagsFor('where', fieldKey);
   const oracleIcon = tags
-    ? `<button type="button" class="icon-btn icon-mono" data-where-field-roll="${fieldKey}" title="Roll ${tags.map(esc).join(', ')} and fill this field">🔮</button>`
+    ? `<button type="button" class="icon-btn icon-mono" data-where-field-roll="${fieldKey}" title="Roll ${tags.map(esc).join(', ')} and fill this field">${uiIcon('sparkle')}</button>`
     : '';
   return `<div class="field-label sm">
     <span class="field-label-row">
@@ -547,7 +548,7 @@ function locationDetailBody(doc, ui, loc) {
   return `<div class="npc-scene-card npc-scene-card-detail">
     <div class="section-head-row">
       <button type="button" class="entity-chip" data-entity-peek="${esc(loc.id)}">${esc(loc.name || 'Unnamed')}</button>
-      <button type="button" class="icon-btn" data-location-details-toggle="${esc(loc.id)}" title="Collapse">▾</button>
+      <button type="button" class="icon-btn" data-location-details-toggle="${esc(loc.id)}" title="Collapse">${uiIcon('chevron-down')}</button>
     </div>
     <div class="npc-scene-card-body">
       <label class="field-label sm">Location type
@@ -563,7 +564,7 @@ function locationDetailBody(doc, ui, loc) {
         <span class="field-label-row">
           <span class="field-label-static">Regional faction activity</span>
           ${richToolbarToggleHTML(toolbarKey, toolbarCollapsed(doc, ui, toolbarKey))}
-          <button type="button" class="icon-btn" data-suggest-faction-oracles="${esc(loc.id)}" title="Suggest relevant oracles in the Advisor">💡</button>
+          <button type="button" class="icon-btn" data-suggest-faction-oracles="${esc(loc.id)}" title="Suggest relevant oracles in the Advisor">${uiIcon('lightbulb')}</button>
         </span>
         <div class="rich-field">${richToolbarHTML(toolbarKey, toolbarCollapsed(doc, ui, toolbarKey), { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-location-story="${esc(loc.id)}" data-placeholder="How are factions operating here? What's brewing?">${buildMentionEditorHTML(doc, loc.locationStory)}</div></div>
       </div>
@@ -666,14 +667,14 @@ function whereLocationHierarchyBlock(doc, ui) {
         <div class="location-hierarchy-star">${star ? esc(star.name || 'Unnamed') : noStarLabel}</div>
         <div class="location-hierarchy-zonehex dim small">${zoneHex || '—'}</div>
       </div>
-      <button type="button" class="icon-btn" data-location-edit-relationships="${esc(primary.id)}" title="Edit ${esc(terms.system)}/${esc(terms.star)} via Relationships (Entities)">🔗</button>
+      <button type="button" class="icon-btn" data-location-edit-relationships="${esc(primary.id)}" title="Edit ${esc(terms.system)}/${esc(terms.star)} via Relationships (Entities)">${uiIcon('link')}</button>
     </div>`;
   } else {
     systemRow = `<div class="location-hierarchy-row">
       <div class="actor-thumb-wrap">
         <div class="actor-thumb-circle">
           <button type="button" class="actor-thumb" data-where-add-location title="Select or create the ${esc(terms.system)}">
-            <span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">＋</span>
+            <span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${uiIcon('plus')}</span>
           </button>
         </div>
         <span class="actor-thumb-name">Select ${esc(terms.system)}</span>
@@ -696,7 +697,7 @@ function whereLocationHierarchyBlock(doc, ui) {
     key: 'where:location-details', label: 'Location details', count: entries.length,
     helpKey: 'where:location-details',
     hint: `Locations in the current scene, not counting the ${esc(terms.system)} above — one per type (picking a second #district or #site replaces the first). Drag a Location entity in from Entities to add it the same way.`,
-    headerExtra: `<button type="button" class="icon-btn" data-entity-picker-open="location-current" title="Add a Location">＋</button>`,
+    headerExtra: `<button type="button" class="icon-btn" data-entity-picker-open="location-current" title="Add a Location">${uiIcon('plus')}</button>`,
     // Direct follow-up request: "allow drag of entities into sections
     // designed to load and list them... Locations to 'WHERE it happens'"
     // — a Cast entity row's own drag (data-drag-entity, ENTITY_DRAG_TYPE)
@@ -721,7 +722,7 @@ function whereLocationHierarchyBlock(doc, ui) {
 // (data-entity-picker-open="what-conflict", shell.js) filtered to Conflict
 // entities instead of a bespoke picker.
 function whatHeaderExtra() {
-  return `<button type="button" class="icon-btn" data-entity-picker-open="what-conflict" title="Attach an Encounter">＋</button>`;
+  return `<button type="button" class="icon-btn" data-entity-picker-open="what-conflict" title="Attach an Encounter">${uiIcon('plus')}</button>`;
 }
 
 // A Conflict chip attached to WHAT (context.what.entityIds — the exact
@@ -762,13 +763,13 @@ function whatConflictsBlock(doc, ui) {
 function whatConflictDetailBody(c) {
   const hookRows = (c.sessionHooks || []).map((h) => `<div class="thread-row">
       <span class="thread-name"><label><input type="checkbox" data-conflict-hook-toggle="${esc(c.id)}::${esc(h.id)}" ${h.used ? 'checked' : ''}> <span class="${h.used ? 'dim small' : ''}">${esc(h.text)}</span></label></span>
-      <span class="thread-actions"><button class="icon-btn" data-conflict-hook-remove="${esc(c.id)}::${esc(h.id)}" title="Remove">✕</button></span>
+      <span class="thread-actions"><button class="icon-btn" data-conflict-hook-remove="${esc(c.id)}::${esc(h.id)}" title="Remove">${uiIcon('x')}</button></span>
     </div>`).join('');
   return `<div class="npc-scene-card npc-scene-card-detail">
     <div class="section-head-row">
       <button type="button" class="entity-chip" data-entity-peek="${esc(c.id)}">${esc(c.name) || 'Unnamed'}</button>
       <span class="entity-chip-row">
-        <button type="button" class="icon-btn" data-what-conflict-remove="${esc(c.id)}" title="Detach from WHAT (does not delete the Conflict)">✕</button>
+        <button type="button" class="icon-btn" data-what-conflict-remove="${esc(c.id)}" title="Detach from WHAT (does not delete the Conflict)">${uiIcon('x')}</button>
       </span>
     </div>
     <div class="npc-scene-card-body">
@@ -814,7 +815,7 @@ function whatSectionBody(doc, ui) {
       </select>
     </label>
     <div class="shift-actions">
-      <button class="chip" data-suggest-oracles title="Suggest Oracle tables in the Advisor, based on Intent and Scene Details"><span class="icon-mono">🔮</span> Suggest oracles</button>
+      <button class="chip" data-suggest-oracles title="Suggest Oracle tables in the Advisor, based on Intent and Scene Details"><span class="icon-mono">${uiIcon('sparkle')}</span> Suggest oracles</button>
     </div>
     ${lastScene(doc, ui)}
     ${worldFlagsBlock(doc)}`;
@@ -824,7 +825,7 @@ function whySectionBody(doc, ui) {
   return `
     ${summaryField('why', doc.context.why.summary, 'The current goal or stakes…', doc, ui)}
     <div class="shift-actions">
-      <button class="chip" data-shift-prompt="Set Objective">◎ Set Objective</button>
+      <button class="chip" data-shift-prompt="Set Objective">${uiIcon('target')} Set Objective</button>
     </div>
     ${encounterFieldsBlock(doc, ['rootCause', 'causeGapHook', 'deepRootSummary', 'partyLeverage'])}
     ${threadsBlock(doc)}
@@ -838,7 +839,7 @@ function howSectionBody(doc, ui) {
   return `
     ${summaryField('how', doc.context.how.summary, 'Exploration, combat, social, downtime…', doc, ui)}
     <div class="shift-actions">
-      <button class="chip" data-shift="Advance Time">⏱ Advance Time</button>
+      <button class="chip" data-shift="Advance Time">${uiIcon('timer')} Advance Time</button>
     </div>
     ${encounterFieldsBlock(doc, ['sessionHooks', 'lastDeescalationAttempt', 'gmNotes'])}`;
 }
@@ -913,18 +914,18 @@ function composerToolbarHtml(ui, doc) {
     <label class="field-label sm composer-encounter-name">${editing ? 'Encounter' : 'Encounter Composer'}
       <input data-composer-encounter-field="name" value="${esc(enc.name)}" placeholder="${editing ? 'Unnamed' : 'Named from the situation if left blank'}">
     </label>
-    ${editing ? `<button type="button" class="icon-btn" data-open-entity="${esc(enc.id)}" title="Open the Encounter record in Entities" aria-label="Open the Encounter record">📂</button>` : ''}
+    ${editing ? `<button type="button" class="icon-btn" data-open-entity="${esc(enc.id)}" title="Open the Encounter record in Entities" aria-label="Open the Encounter record">${uiIcon('folder-open')}</button>` : ''}
   </div>`;
   const castNote = !inCast ? ''
     : form.current
-      ? '<span class="chip sm encounter-current-chip" title="This is the current Encounter: the Encounter panel shows it too">📌 Current</span>'
-      : `<button type="button" class="btn ghost sm" data-encounter-to-composer="${esc(form.id)}" data-encounter-unscoped title="Make this the current Encounter: the scene, and the Encounter panel">📌 Make current</button>`;
+      ? `<span class="chip sm encounter-current-chip" title="This is the current Encounter: the Encounter panel shows it too">${uiIcon('pin')} Current</span>`
+      : `<button type="button" class="btn ghost sm" data-encounter-to-composer="${esc(form.id)}" data-encounter-unscoped title="Make this the current Encounter: the scene, and the Encounter panel">${uiIcon('pin')} Make current</button>`;
   return `${head}
   <div class="composer-toolbar">
-    <button type="button" class="icon-btn" data-composer-add-encounter title="${saveTitle}" aria-label="${saveTitle}">💾</button>
-    ${editing && !inCast ? '<button type="button" class="btn ghost sm" data-composer-new-encounter title="Start a new Encounter Composer (the scene stays as it is)">＋ New</button>' : ''}
+    <button type="button" class="icon-btn" data-composer-add-encounter title="${saveTitle}" aria-label="${saveTitle}">${uiIcon('save')}</button>
+    ${editing && !inCast ? `<button type="button" class="btn ghost sm" data-composer-new-encounter title="Start a new Encounter Composer (the scene stays as it is)">${uiIcon('plus')} New</button>` : ''}
     ${castNote}
-    <button type="button" class="icon-btn composer-wizard-btn ${wizard ? 'active' : ''}" data-composer-wizard="${wizard ? 'stop' : 'start'}" title="${wizard ? 'Leave the Encounter wizard' : 'Encounter wizard: questions and oracle suggestions for each step'}" aria-label="Encounter wizard">✨</button>
+    <button type="button" class="icon-btn composer-wizard-btn ${wizard ? 'active' : ''}" data-composer-wizard="${wizard ? 'stop' : 'start'}" title="${wizard ? 'Leave the Encounter wizard' : 'Encounter wizard: questions and oracle suggestions for each step'}" aria-label="Encounter wizard">${uiIcon('wand-sparkles')}</button>
     <button type="button" class="icon-btn" data-composer-copy-prompt title="Copy everything in this Encounter as a prompt for an AI client (to write the encounter’s description)" aria-label="Copy AI prompt">${COPY_ICON}</button>
   </div>`;
 }
@@ -932,7 +933,7 @@ function composerToolbarHtml(ui, doc) {
 // Asked when the Composer opens and the campaign has no Encounter yet.
 function composerWizardOfferHtml() {
   return `<div class="drawer-note composer-wizard-offer">
-    <span>✨ No encounters yet. Build the first one step by step?</span>
+    <span>${uiIcon('wand-sparkles')} No encounters yet. Build the first one step by step?</span>
     <button type="button" class="btn sm" data-composer-wizard="start">Open the Encounter Composer</button>
     <button type="button" class="btn ghost sm" data-composer-wizard="dismiss">Not now</button>
   </div>`;
@@ -976,17 +977,17 @@ function composerWizardOracleRow(stepKey, m, ui) {
   const result = ui.composerWizardResults && ui.composerWizardResults[key];
   const fields = (ENCOUNTER_WIZARD_GUIDE[stepKey] && ENCOUNTER_WIZARD_GUIDE[stepKey].fields) || [];
   const chosen = (ui.composerWizardTargets && ui.composerWizardTargets[key]) || m.target;
-  const useLabel = chosen === 'npc' ? '＋ NPC' : '✔ Use';
+  const useLabel = chosen === 'npc' ? `${uiIcon('plus')} NPC` : `${uiIcon('check')} Use`;
   const useTitle = chosen === 'npc' ? 'Make this an NPC, then choose their role in the scene' : 'Add this to the chosen field';
   const menu = fields.length > 1 ? `<select class="composer-wizard-target" data-composer-wizard-target="${esc(key)}" aria-label="Where to put it">${fields.map(([t, l]) => `<option value="${esc(t)}" ${t === chosen ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>` : '';
   return `<div class="composer-wizard-oracle">
-    <button type="button" class="chip sm" data-composer-wizard-roll="${esc(key)}" data-wizard-tag="${esc(m.tag)}" title="Roll ${esc(m.path.join(' → '))}">🎲 ${esc(label)}</button>
+    <button type="button" class="chip sm" data-composer-wizard-roll="${esc(key)}" data-wizard-tag="${esc(m.tag)}" title="Roll ${esc(m.path.join(' → '))}">${uiIcon('dices')} ${esc(label)}</button>
     ${result ? `<span class="composer-wizard-result">${esc(result.text)}</span>
       <span class="composer-wizard-result-actions">
         ${menu}
         <button type="button" class="btn sm" data-composer-wizard-use="${esc(key)}" title="${useTitle}">${useLabel}</button>
-        <button type="button" class="icon-btn" data-composer-wizard-journal="${esc(key)}" title="Add to the Journal" aria-label="Add to the Journal">📖</button>
-        <button type="button" class="icon-btn" data-composer-wizard-discard="${esc(key)}" title="Discard" aria-label="Discard">✕</button>
+        <button type="button" class="icon-btn" data-composer-wizard-journal="${esc(key)}" title="Add to the Journal" aria-label="Add to the Journal">${uiIcon('book-open')}</button>
+        <button type="button" class="icon-btn" data-composer-wizard-discard="${esc(key)}" title="Discard" aria-label="Discard">${uiIcon('x')}</button>
       </span>` : ''}
   </div>`;
 }
@@ -997,14 +998,14 @@ function composerWizardGuideHtml(doc, ui, step, i) {
   const suggestions = wizardOracleSuggestions(doc, step.key, { offset });
   return `<div class="composer-wizard-guide">
     <div class="composer-wizard-head">
-      <strong>✨ ${composerEncounterFields(doc).id ? 'Encounter wizard' : 'Encounter Composer'}</strong>
+      <strong>${uiIcon('wand-sparkles')} ${composerEncounterFields(doc).id ? 'Encounter wizard' : 'Encounter Composer'}</strong>
       <span class="dim small">Step ${i + 1} of ${COMPOSER_STEPS.length}: ${esc(step.title)}</span>
     </div>
     ${guide.hint ? `<p class="dim small composer-wizard-hint">${esc(guide.hint)}</p>` : ''}
     <ul class="composer-wizard-prompts">${guide.prompts.map((q) => `<li>${esc(q)}</li>`).join('')}</ul>
     ${suggestions.length ? `<div class="oracle-links-block">
       <div class="oracle-links-head">Suggested oracles
-        <button type="button" class="link-btn small" data-composer-wizard-more="${esc(step.key)}" title="Show other oracle tables for this step">🔀 Others</button>
+        <button type="button" class="link-btn small" data-composer-wizard-more="${esc(step.key)}" title="Show other oracle tables for this step">${uiIcon('shuffle')} Others</button>
       </div>
       ${suggestions.map((m) => composerWizardOracleRow(step.key, m, ui)).join('')}
     </div>` : ''}
@@ -1014,10 +1015,10 @@ function composerWizardGuideHtml(doc, ui, step, i) {
 function composerWizardNavHtml(i, editing) {
   const last = i === COMPOSER_STEPS.length - 1;
   return `<div class="composer-wizard-nav">
-      <button type="button" class="btn ghost sm" data-composer-tab="${i - 1}" ${i === 0 ? 'disabled' : ''}>◀ Back</button>
+      <button type="button" class="btn ghost sm" data-composer-tab="${i - 1}" ${i === 0 ? 'disabled' : ''}>${uiIcon('arrow-left')} Back</button>
       ${last
-        ? `<button type="button" class="btn sm" data-composer-add-encounter data-composer-wizard-finish>✔ ${editing ? 'Save Encounter' : 'Save as Encounter'}</button>`
-        : `<button type="button" class="btn sm" data-composer-tab="${i + 1}">Next ▶</button>`}
+        ? `<button type="button" class="btn sm" data-composer-add-encounter data-composer-wizard-finish>${uiIcon('check')} ${editing ? 'Save Encounter' : 'Save as Encounter'}</button>`
+        : `<button type="button" class="btn sm" data-composer-tab="${i + 1}">Next ${uiIcon('arrow-right')}</button>`}
     </div>`;
 }
 
@@ -1166,7 +1167,7 @@ function navigatorStoryCard(doc, ui) {
   const choice = (doc.settings && doc.settings.storyStructure) || 'auto';
   const helpKey = 'nav:story';
   const select = `<select data-story-mode aria-label="Story structure" title="How this campaign's story is told">${STORY_STRUCTURE_CHOICES.map((c) => `<option value="${c.id}" ${c.id === choice ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select>`;
-  const guideLink = '<a class="link-btn small" href="#/help/campaign-design" title="Campaign structure, three acts and other table techniques">📖 Campaign design guide</a>';
+  const guideLink = `<a class="link-btn small" href="#/help/campaign-design" title="Campaign structure, three acts and other table techniques">${uiIcon('book-open')} Campaign design guide</a>`;
   let body;
   if (mode === 'turns') {
     const flows = activeTurnWorkflows(doc);
@@ -1194,7 +1195,7 @@ function navigatorStoryCard(doc, ui) {
       ${g.beats && g.beats.length ? `<div class="dim small">Beats: ${g.beats.map(esc).join(' · ')}</div>` : ''}
       <div class="dim small">${act ? 'In this act' : 'So far'}: ${scenes} scene${scenes === 1 ? '' : 's'}, ${encs} encounter${encs === 1 ? '' : 's'}.</div>
       <div class="story-next">
-        <button type="button" class="btn sm" data-story-start-act title="${esc(next.purpose)}">▶ Start Act ${nextNumber}: ${esc(next.title)}</button>
+        <button type="button" class="btn sm" data-story-start-act title="${esc(next.purpose)}">${uiIcon('play')} Start Act ${nextNumber}: ${esc(next.title)}</button>
         <span class="dim small">Up next: ${esc(firstLine(next.purpose))}</span>
       </div>`;
   }
@@ -1210,7 +1211,7 @@ function navigatorStoryCard(doc, ui) {
   const sceneRow = `<div class="story-scene">
       <span class="dim small">Scene being played:</span>
       ${sc ? `<b>Scene ${esc(String(sc.number || scenes.length))}</b>${sc.summary ? ` ${esc(firstLine(sc.summary))}` : ''}${scAt ? ` <span class="dim small">(${esc(scAt)})</span>` : ''}` : '<span class="dim small">none yet</span>'}
-      <button type="button" class="btn ghost sm" data-continue-story title="Roll a new scene from the oracles; it belongs to the ${mode === 'turns' ? 'current turn step' : 'current act'}">▶ New scene</button>
+      <button type="button" class="btn ghost sm" data-continue-story title="Roll a new scene from the oracles; it belongs to the ${mode === 'turns' ? 'current turn step' : 'current act'}">${uiIcon('play')} New scene</button>
     </div>
     ${helpTip(`A scene belongs to the ${mode === 'turns' ? 'turn step' : 'act'} it was started in. An Encounter you save joins the scene being played${mode === 'turns' ? ' and the current step' : ''}.`)}`;
   return `<div class="threads story-card">
@@ -1234,8 +1235,8 @@ function workflowStoryHtml(doc, def, current, turnValue) {
   return `
     ${main ? `<div class="workflow-encounters">
       <div class="field-label-static small">Encounters at this step</div>
-      ${here.length ? `<div class="entity-chips">${here.map((e) => `<button type="button" class="entity-chip" data-open-entity="${esc(e.id)}">◆ ${esc(e.name || 'Unnamed')}</button>`).join('')}</div>` : '<span class="dim small">None yet.</span>'}
-      <button type="button" class="btn ghost sm" data-story-new-encounter="${esc(def.slot)}" title="Starts a new Encounter in the Composer; saved, it is tied to this ${esc(def.label)} step">＋ New Encounter for this step</button>
+      ${here.length ? `<div class="entity-chips">${here.map((e) => `<button type="button" class="entity-chip" data-open-entity="${esc(e.id)}">${uiIcon('diamond')} ${esc(e.name || 'Unnamed')}</button>`).join('')}</div>` : '<span class="dim small">None yet.</span>'}
+      <button type="button" class="btn ghost sm" data-story-new-encounter="${esc(def.slot)}" title="Starts a new Encounter in the Composer; saved, it is tied to this ${esc(def.label)} step">${uiIcon('plus')} New Encounter for this step</button>
     </div>` : ''}
     ${up.length ? `<div class="workflow-upcoming"><div class="field-label-static small">Up next</div>
       <ol class="small">${up.map((s) => `<li><b>${esc(s.groupLabel)} ${s.index + 1}/${s.total}</b> ${esc(s.text)}</li>`).join('')}</ol></div>` : '<div class="dim small">Last step of this Campaign Turn: ▸ starts the next turn.</div>'}`;
@@ -1248,15 +1249,15 @@ function navigatorWorkflowStepCard(doc, ui, def) {
   const [prevAttr, nextAttr] = def.nav;
   const oracleTags = TURN_STEP_ORACLE_LINKS[stepId];
   const oracleBtn = oracleTags
-    ? `<button type="button" class="icon-btn icon-mono" data-turnstep-oracle-link="${esc(stepId)}" title="Jump to relevant Oracle table(s): ${oracleTags.map((t) => esc(t)).join(', ')}" aria-label="Jump to relevant Oracle tables">🔮</button>`
+    ? `<button type="button" class="icon-btn icon-mono" data-turnstep-oracle-link="${esc(stepId)}" title="Jump to relevant Oracle table(s): ${oracleTags.map((t) => esc(t)).join(', ')}" aria-label="Jump to relevant Oracle tables">${uiIcon('sparkle')}</button>`
     : '';
   const mapLink = ui && ui.navigatorStepMapLink && ui.navigatorStepMapLink[def.slot];
   const mapRow = TURN_STEP_LOCATION_STEPS.has(stepId) ? `
     <div class="turn-step-map-row">
       ${mapLink && mapLink.stepId === stepId
-        ? `<button type="button" class="chip sm" data-map-open="map:${esc(mapLink.mapType)}:${esc(mapLink.mapId)}" title="Open ${esc(mapLink.mapName)}">🗺️ ${esc(mapLink.mapName)}</button>
+        ? `<button type="button" class="chip sm" data-map-open="map:${esc(mapLink.mapType)}:${esc(mapLink.mapId)}" title="Open ${esc(mapLink.mapName)}">${uiIcon('map')} ${esc(mapLink.mapName)}</button>
            <button type="button" class="icon-btn" data-turnstep-map-pick="${esc(def.slot)}::${esc(stepId)}" title="Pick a different map">change</button>`
-        : `<button type="button" class="chip sm" data-turnstep-map-pick="${esc(def.slot)}::${esc(stepId)}">🗺️ Pick or create a map</button>`}
+        : `<button type="button" class="chip sm" data-turnstep-map-pick="${esc(def.slot)}::${esc(stepId)}">${uiIcon('map')} Pick or create a map</button>`}
     </div>` : '';
   const turnValue = def.turnValue(doc);
   return `
@@ -1267,9 +1268,9 @@ function navigatorWorkflowStepCard(doc, ui, def) {
         </label>
         <label class="field-label">${esc(def.label)} Turn Step
           <span class="turn-step-nav">
-            <button type="button" class="icon-btn" ${prevAttr} title="Previous Step" ${current.hasPrev ? '' : 'disabled'}>◂</button>
+            <button type="button" class="icon-btn" ${prevAttr} title="Previous Step" ${current.hasPrev ? '' : 'disabled'}>${uiIcon('chevron-left')}</button>
             <b class="turn-step-current">${esc(current.group.label)} ${current.index + 1}/${current.total}</b>
-            <button type="button" class="icon-btn" ${nextAttr} title="${current.hasNext ? 'Next Step' : 'Start the next Campaign Turn'}">▸</button>
+            <button type="button" class="icon-btn" ${nextAttr} title="${current.hasNext ? 'Next Step' : 'Start the next Campaign Turn'}">${uiIcon('chevron-right')}</button>
           </span>
         </label>
       </div>
@@ -1293,10 +1294,10 @@ function navigatorWorkflowStepCard(doc, ui, def) {
       </div>
       ${workflowStoryHtml(doc, def, current, turnValue)}
       ${helpfulOraclesHtml(doc, stepId)}
-      ${isFactionTurnStep(current.step) && factionSettings(doc).trigger.kind === 'auto' && listEntities(doc, ['faction']).length ? `<div class="fx-nav-step">${factionSettings(doc).frozen ? '<span class="dim small">❄ All factions are frozen (Settings › Factions).</span>' : previewRun(doc) ? '<button type="button" class="btn primary sm" data-fx-open-turn>▶ Open turn preview</button>' : '<button type="button" class="btn primary sm" data-fx-turn-start>▶ Run Faction Turn</button>'} <span class="dim small">The other powers move at this step.</span></div>` : ''}
+      ${isFactionTurnStep(current.step) && factionSettings(doc).trigger.kind === 'auto' && listEntities(doc, ['faction']).length ? `<div class="fx-nav-step">${factionSettings(doc).frozen ? `<span class="dim small">${uiIcon('snowflake')} All factions are frozen (Settings › Factions).</span>` : previewRun(doc) ? `<button type="button" class="btn primary sm" data-fx-open-turn>${uiIcon('play')} Open turn preview</button>` : `<button type="button" class="btn primary sm" data-fx-turn-start>${uiIcon('play')} Run Faction Turn</button>`} <span class="dim small">The other powers move at this step.</span></div>` : ''}
       ${ENEMY_STEPS.includes(stepId) ? enemyProjectHtml(doc) : ''}
       ${mapRow}
-      <button type="button" class="btn ghost sm" ${def.start}>＋ Add to Journal</button>
+      <button type="button" class="btn ghost sm" ${def.start}>${uiIcon('plus')} Add to Journal</button>
     </div>`;
 }
 
@@ -1331,14 +1332,14 @@ function navigatorWorkflowBlock(doc, ui) {
     const key = inStory ? `workflow-main:${def.system}` : `workflow:${def.system}`;
     const collapsed = inStory ? collapsedSet.has(key) : !collapsedSet.has(key);
     return `<div class="workspace-mini-section workflow-group">
-      <button type="button" class="field-label-static actor-group-toggle" data-actor-group-toggle="${esc(key)}">${collapsed ? '▸' : '▾'} ${esc(providerLabel(def.system))}</button>
+      <button type="button" class="field-label-static actor-group-toggle" data-actor-group-toggle="${esc(key)}">${collapsed ? uiIcon('chevron-right') : uiIcon('chevron-down')} ${esc(providerLabel(def.system))}</button>
       ${collapsed ? '' : cardHtml}
     </div>`;
   }).join('');
   const helpKey = 'nav:workflow';
   return `<div class="navigator-workflow">
     <div class="threads-head"><h3>Campaign Workflow</h3>${helpToggle(helpKey)}</div>
-    ${wsHelpBody(helpKey, "Steps through the same Campaign Turn + 5PFH/Planetfall/Five Leagues Turn Step sequence as the Timeline panel's own Colony/Starship/Warband tabs — a second, parallel way to walk the same steps, not a replacement; editing either copy of Campaign Turn updates the same value. 🔮 jumps to a suggested Oracle table when one applies; a location-flavored step offers to pick or create a map, whose link travels with the step once you add it to the Journal.", ui)}
+    ${wsHelpBody(helpKey, "Steps through the same Campaign Turn + 5PFH/Planetfall/Five Leagues Turn Step sequence as the Timeline panel's own Colony/Starship/Warband tabs — a second, parallel way to walk the same steps, not a replacement; editing either copy of Campaign Turn updates the same value. The sparkle jumps to a suggested Oracle table when one applies; a location-flavored step offers to pick or create a map, whose link travels with the step once you add it to the Journal.", ui)}
     ${cards}
   </div>`;
 }
@@ -1358,7 +1359,7 @@ function navigatorFactionsCard(doc, ui) {
   const att = factionAttention(doc);
   return `<div class="navigator-factions">
     <div class="threads-head"><h3>Factions</h3>${attentionBadge(att)}${helpToggle(helpKey)}</div>
-    ${wsHelpBody(helpKey, 'What the factions are likely to do next, and the Faction Turn. Pressing ▶ only proposes; nothing changes until you commit the preview in the Factions panel. High-impact and critical moves then wait in Review for your decision.', ui)}
+    ${wsHelpBody(helpKey, 'What the factions are likely to do next, and the Faction Turn. Pressing Faction Turn only proposes; nothing changes until you commit the preview in the Factions panel. High-impact and critical moves then wait in Review for your decision.', ui)}
     ${att.items.length ? `<div class="fx-nav-watch"><div class="dim small">Needs you</div>${att.items.map((i) => `<div class="fx-row small">${impactChip(i.impact)} ${esc(i.title)}</div>`).join('')}<button type="button" class="btn ghost sm" data-fx-open-review>Review (${att.count})</button></div>` : ''}
     ${due.reason ? `<div class="fx-due small${due.due ? ' due' : ''}">${due.due ? '◆ Faction Turn due' : '○'} · ${esc(due.reason)}</div>` : ''}
     ${watch.length ? `<div class="fx-nav-watch"><div class="dim small">${run ? 'Waiting in the preview' : 'Likely next'}</div>${watch.join('')}</div>` : ''}
@@ -1480,7 +1481,7 @@ function factionDetailBody(faction) {
   return `<div class="npc-scene-card npc-scene-card-detail">
     <div class="section-head-row">
       <button type="button" class="entity-chip" data-entity-peek="${esc(faction.id)}">${esc(faction.name || 'Unnamed')}</button>
-      <button type="button" class="icon-btn" data-faction-nearby-toggle="${esc(faction.id)}" title="Collapse">▾</button>
+      <button type="button" class="icon-btn" data-faction-nearby-toggle="${esc(faction.id)}" title="Collapse">${uiIcon('chevron-down')}</button>
     </div>
     <div class="npc-scene-card-body">
       ${rows.length ? rows.map(([label, v]) => `<div class="field-label sm">${esc(label)}<div class="dim small">${esc(strip(v))}</div></div>`).join('')
@@ -1531,7 +1532,7 @@ function factionsActiveNearbyBlock(doc, ui) {
     key: 'who:factions-nearby', label: 'Factions involved', count: active.length,
     helpKey: 'who:factions-nearby',
     hint: "The Encounter's factions: present in the region, a faction one of this scene's Protagonists/Antagonists/Bystanders belongs to, or added with ＋. ✕ leaves one out.",
-    headerExtra: `<button type="button" class="icon-btn" data-entity-picker-open="composer-faction" title="Add a faction to this encounter">＋</button>`,
+    headerExtra: `<button type="button" class="icon-btn" data-entity-picker-open="composer-faction" title="Add a faction to this encounter">${uiIcon('plus')}</button>`,
     body: `${active.length ? `<div class="actor-thumb-row">${thumbs}</div>` : '<p class="dim small">None yet.</p>'}
       ${active.filter((f) => expandedSet.has(f.id)).map((f) => factionDetailBody(f)).join('')}`,
   });
@@ -1552,7 +1553,7 @@ function assetsPresentBlock(doc, ui) {
   return collapsibleThumbGroup(ui, {
     key: 'who:assets-present', label: 'Assets present', count: assets.length,
     helpKey: 'who:assets-present', hint: 'Ships, gear caches, and other #asset entities present in this scene.',
-    headerExtra: `<button type="button" class="icon-btn" data-entity-picker-open="asset" title="Add an Asset">＋</button>`,
+    headerExtra: `<button type="button" class="icon-btn" data-entity-picker-open="asset" title="Add an Asset">${uiIcon('plus')}</button>`,
     body: assets.length ? `<div class="actor-thumb-row">${thumbs}</div>` : '<p class="dim small">None yet.</p>',
   });
 }
@@ -1677,9 +1678,9 @@ function narrativeComposerBlock(doc, ui) {
     <div class="shift-actions">
       <!-- Icon-only (direct request, 2026-11-11); ➜📖 matches the Journal tab's own add button. -->
       <button class="chip" data-composer-copy title="Copy the current text to your clipboard" aria-label="Copy">${COPY_ICON}</button>
-      <button class="chip" data-composer-journal title="Add the current text to the Journal" aria-label="Add to Journal"><span aria-hidden="true">➜📖</span></button>
-      <button class="chip" data-composer-clear title="Blank this field" aria-label="Clear">🗑</button>
-      <button class="chip" data-composer-reload title="Pull WHO/WHERE's current Focus text and checked Story Options back in, replacing what's here now" aria-label="Reload">🔄</button>
+      <button class="chip" data-composer-journal title="Add the current text to the Journal" aria-label="Add to Journal"><span aria-hidden="true">${uiIcon('arrow-right')}${uiIcon('book-open')}</span></button>
+      <button class="chip" data-composer-clear title="Blank this field" aria-label="Clear">${uiIcon('trash-2')}</button>
+      <button class="chip" data-composer-reload title="Pull WHO/WHERE's current Focus text and checked Story Options back in, replacing what's here now" aria-label="Reload">${uiIcon('refresh-cw')}</button>
     </div>
   </div>`;
 }
@@ -1718,15 +1719,15 @@ function threadsBlock(doc) {
         ${THREAD_PRIORITIES.map((p) => `<option value="${p}" ${p === t.priority ? 'selected' : ''}>${p[0].toUpperCase()}${p.slice(1)}</option>`).join('')}
       </select>
       <span class="thread-actions">
-        <button class="icon-btn" data-thread-adv="${esc(t.id)}" title="Advance">＋</button>
+        <button class="icon-btn" data-thread-adv="${esc(t.id)}" title="Advance">${uiIcon('plus')}</button>
         <button class="icon-btn" data-thread-back="${esc(t.id)}" title="Set back">－</button>
-        <button class="icon-btn" data-thread-del="${esc(t.id)}" title="Remove">✕</button>
+        <button class="icon-btn" data-thread-del="${esc(t.id)}" title="Remove">${uiIcon('x')}</button>
       </span>
       ${t.kind === 'expedition' ? expeditionDialsHtml(t) : ''}
     </div>`;
   }).join('');
   return `<div class="threads">
-    <div class="threads-head"><h3>Threads</h3><span class="threads-head-actions"><button class="chip" data-thread-add>＋ New thread</button><button class="chip" data-expedition-add>＋ Expedition</button></span></div>
+    <div class="threads-head"><h3>Threads</h3><span class="threads-head-actions"><button class="chip" data-thread-add>${uiIcon('plus')} New thread</button><button class="chip" data-expedition-add>${uiIcon('plus')} Expedition</button></span></div>
     ${threads.length ? rows : '<div class="ws-placeholder">No threads yet. Add a clock for each open question or looming danger.</div>'}
   </div>`;
 }
@@ -1743,12 +1744,12 @@ function foreshadowingBlock(doc) {
   const rows = open.map((f) => `<div class="thread-row">
       <span class="thread-name">${esc(f.text)}${f.payoffNote ? ` <span class="dim small">— ${esc(f.payoffNote)}</span>` : ''}</span>
       <span class="thread-actions">
-        <button class="icon-btn" data-foreshadowing-paidoff="${esc(f.id)}" title="Mark paid off">✓</button>
-        <button class="icon-btn" data-foreshadowing-remove="${esc(f.id)}" title="Remove">✕</button>
+        <button class="icon-btn" data-foreshadowing-paidoff="${esc(f.id)}" title="Mark paid off">${uiIcon('check')}</button>
+        <button class="icon-btn" data-foreshadowing-remove="${esc(f.id)}" title="Remove">${uiIcon('x')}</button>
       </span>
     </div>`).join('');
   return `<div class="threads">
-    <div class="threads-head"><h3>Foreshadowing</h3><span class="threads-head-actions"><button class="chip" data-foreshadowing-add>＋ Plant a detail</button></span></div>
+    <div class="threads-head"><h3>Foreshadowing</h3><span class="threads-head-actions"><button class="chip" data-foreshadowing-add>${uiIcon('plus')} Plant a detail</button></span></div>
     ${open.length ? rows : '<div class="ws-placeholder">Nothing planted yet — jot down anything you drop into a scene that you\'ll want to pay off later.</div>'}
   </div>`;
 }
@@ -1762,11 +1763,11 @@ function worldFlagsBlock(doc) {
       </select>
       <input type="text" class="thread-name-input" data-worldflag-notes="${esc(f.id)}" value="${esc(f.notes)}" placeholder="Notes…">
       <span class="thread-actions">
-        <button class="icon-btn" data-worldflag-remove="${esc(f.id)}" title="Remove">✕</button>
+        <button class="icon-btn" data-worldflag-remove="${esc(f.id)}" title="Remove">${uiIcon('x')}</button>
       </span>
     </div>`).join('');
   return `<div class="threads">
-    <div class="threads-head"><h3>World State Flags</h3><span class="threads-head-actions"><button class="chip" data-worldflag-add>＋ Add fact</button></span></div>
+    <div class="threads-head"><h3>World State Flags</h3><span class="threads-head-actions"><button class="chip" data-worldflag-add>${uiIcon('plus')} Add fact</button></span></div>
     ${flags.length ? rows : '<div class="ws-placeholder">Nothing tracked yet — log a fact whose known/unknown state matters later (e.g. "does the party know X").</div>'}
   </div>`;
 }
@@ -1778,7 +1779,7 @@ function worldFlagsBlock(doc) {
 function sceneFieldIcon(field) {
   const tags = oracleLinkTagsFor('scene', field);
   if (!tags) return '';
-  return `<button class="icon-btn icon-mono" data-oracle-field-link="scene.${field}" title="Jump to relevant Oracle table(s): ${tags.map(esc).join(', ')}" aria-label="Jump to relevant Oracle tables">🔮</button>`;
+  return `<button class="icon-btn icon-mono" data-oracle-field-link="scene.${field}" title="Jump to relevant Oracle table(s): ${tags.map(esc).join(', ')}" aria-label="Jump to relevant Oracle tables">${uiIcon('sparkle')}</button>`;
 }
 
 // A <textarea>, not <input> — these can run to a full sentence or two, and
@@ -1794,7 +1795,7 @@ function sceneField(scene, key, label, placeholder, ui) {
   const open = ((ui && ui.expandedSceneFields) || new Set()).has(`${scene.id}::${key}`);
   return `<div class="field-label sm">
     <span class="field-label-row">
-      <button type="button" class="scene-field-toggle" data-scene-field-toggle="${esc(scene.id)}::${key}">${open ? '▾' : '▸'} ${esc(label)}</button>
+      <button type="button" class="scene-field-toggle" data-scene-field-toggle="${esc(scene.id)}::${key}">${open ? uiIcon('chevron-down') : uiIcon('chevron-right')} ${esc(label)}</button>
       ${sceneFieldIcon(key)}
     </span>
     ${open ? `<textarea data-scene-field="${esc(scene.id)}::${key}" rows="1" placeholder="${esc(placeholder)}">${esc(scene[key] || '')}</textarea>` : ''}

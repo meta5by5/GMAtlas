@@ -3,6 +3,7 @@
 // global function reassignment, no timing hacks. Every mutation goes through a
 // pure domain function via store.update().
 
+import { uiIcon, iconText } from './uiIcon.js';
 import { helpTip } from './helpTip.js';
 import { store } from '../core/store.js';
 import { account } from '../core/account.js';
@@ -358,7 +359,7 @@ function renderStoryboardGrid(doc, ui, profile) {
     return `<div class="storyboard-grid">${positionCardHtml(label, renderPositionContent(maxMap, doc, ui), 'map-maximized-card storyboard-span-2' + (maxMap === 'battlemap' ? ' battlemap-card' : ''))}</div>`;
   }
   const titleWithUnanchor = (label, anchoredId) => anchoredId
-    ? `${escapeHtml(label)}${MAXIMIZABLE_MAPS.includes(anchoredId) ? ' ' + (anchoredId === 'hexcrawl' ? hexcrawlHeadExtra(mapMaximizeButtonHtml(anchoredId, false), '') : mapMaximizeButtonHtml(anchoredId, false)) : ''}${anchoredId === 'battlemap' ? battlemapSpanControlsHtml() : ''} <button type="button" class="icon-btn storyboard-unanchor" data-storyboard-unanchor="${escapeHtml(anchoredId)}" title="Return to the tab strip" aria-label="Return to the tab strip">⇤</button>`
+    ? `${escapeHtml(label)}${MAXIMIZABLE_MAPS.includes(anchoredId) ? ' ' + (anchoredId === 'hexcrawl' ? hexcrawlHeadExtra(mapMaximizeButtonHtml(anchoredId, false), '') : mapMaximizeButtonHtml(anchoredId, false)) : ''}${anchoredId === 'battlemap' ? battlemapSpanControlsHtml() : ''} <button type="button" class="icon-btn storyboard-unanchor" data-storyboard-unanchor="${escapeHtml(anchoredId)}" title="Return to the tab strip" aria-label="Return to the tab strip">${uiIcon('arrow-left-to-line')}</button>`
     : escapeHtml(label);
   const composerLabel = titleWithUnanchor((drawerMeta(composerContentId) || DRAWER_META.composer).label, anchoredComposerId);
   const navigatorLabel = titleWithUnanchor((drawerMeta(navigatorContentId) || DRAWER_META.navigator).label, anchoredNavigatorId);
@@ -596,8 +597,8 @@ function mapMaximized() {
 }
 function mapMaximizeButtonHtml(id, on) {
   return on
-    ? `<button type="button" class="icon-btn map-maximize-btn" data-map-maximize="${escapeHtml(id)}" title="Restore: return the map to the panel" aria-label="Restore map">⤡</button>`
-    : `<button type="button" class="icon-btn map-maximize-btn" data-map-maximize="${escapeHtml(id)}" title="Maximize over the Storyboard's left and center sections, with Party on the right" aria-label="Maximize map">⤢</button>`;
+    ? `<button type="button" class="icon-btn map-maximize-btn" data-map-maximize="${escapeHtml(id)}" title="Restore: return the map to the panel" aria-label="Restore map">${uiIcon('minimize-2')}</button>`
+    : `<button type="button" class="icon-btn map-maximize-btn" data-map-maximize="${escapeHtml(id)}" title="Maximize over the Storyboard's left and center sections, with Party on the right" aria-label="Maximize map">${uiIcon('maximize-2')}</button>`;
 }
 // A tab the GM brought forward with its nav button (focusDrawerPanel) — the
 // tab strip lists it first. A Storyboard slot id when the panel fills a position.
@@ -1647,8 +1648,8 @@ function syncPartyModuleTrackers() {
 // Desktop only — on phone/tablet the panel already fills the screen.
 function battlemapSpanControlsHtml() {
   if (isCompactTab()) return '';
-  const widen = battlemapSpan < 3 ? `<button type="button" class="icon-btn" data-battlemap-span-step="1" title="Widen the map to ${battlemapSpan + 1} Storyboard sections" aria-label="Widen map">⛶</button>` : '';
-  const narrow = battlemapSpan > 1 ? `<button type="button" class="icon-btn" data-battlemap-span-step="-1" title="Narrow the map to ${battlemapSpan - 1} Storyboard section${battlemapSpan - 1 === 1 ? '' : 's'}" aria-label="Narrow map">⊟</button>` : '';
+  const widen = battlemapSpan < 3 ? `<button type="button" class="icon-btn" data-battlemap-span-step="1" title="Widen the map to ${battlemapSpan + 1} Storyboard sections" aria-label="Widen map">${uiIcon('expand')}</button>` : '';
+  const narrow = battlemapSpan > 1 ? `<button type="button" class="icon-btn" data-battlemap-span-step="-1" title="Narrow the map to ${battlemapSpan - 1} Storyboard section${battlemapSpan - 1 === 1 ? '' : 's'}" aria-label="Narrow map">${uiIcon('minimize-2')}</button>` : '';
   return `<span class="battlemap-span-controls" role="group" aria-label="Map width (${battlemapSpan} of 3 sections)">${narrow}${widen}</span>`;
 }
 
@@ -1947,15 +1948,15 @@ export function mountShell(el) {
           <img src="assets/globe.png" alt="" class="startup-logo">
           <h1>GMAtlas</h1>
           <div class="startup-campaigns" data-startup-campaigns></div>
-          <button type="button" class="btn" data-new-campaign-open>＋ New campaign</button>
-          <button type="button" class="btn ghost" data-startup-open-settings>⚙ Settings</button>
+          <button type="button" class="btn" data-new-campaign-open>${uiIcon('plus')} New campaign</button>
+          <button type="button" class="btn ghost" data-startup-open-settings>${uiIcon('settings')} Settings</button>
           <p class="dim small startup-version" data-startup-version></p>
         </div>
       </div>
       <div class="new-campaign-wizard" data-new-campaign-wizard hidden role="dialog" aria-modal="true" aria-label="New campaign"></div>
       <header class="mc-header">
         <div class="brand">
-          <h1><button type="button" class="brand-menu-toggle" data-settings-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-label="GMAtlas menu: account, settings and help" title="Account, settings and help"><svg class="brand-planet" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><circle cx="10" cy="10" r="9"/><ellipse cx="10" cy="10" rx="4" ry="9"/><path d="M10 1v18M1 10h18M2.2 5.5h15.6M2.2 14.5h15.6"/></svg><span class="brand-sync-dot" data-brand-sync-dot hidden></span><span class="brand-name">GMAtlas</span><span class="brand-caret" aria-hidden="true">▾</span></button></h1>
+          <h1><button type="button" class="brand-menu-toggle" data-settings-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-label="GMAtlas menu: account, settings and help" title="Account, settings and help"><svg class="brand-planet" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><circle cx="10" cy="10" r="9"/><ellipse cx="10" cy="10" rx="4" ry="9"/><path d="M10 1v18M1 10h18M2.2 5.5h15.6M2.2 14.5h15.6"/></svg><span class="brand-sync-dot" data-brand-sync-dot hidden></span><span class="brand-name">GMAtlas</span><span class="brand-caret" aria-hidden="true">${uiIcon('chevron-down')}</span></button></h1>
           <div class="settings-menu" data-settings-menu role="menu" hidden></div>
           <span class="brand-sep" aria-hidden="true">|</span>
           <div class="campaign-switcher-wrap">
@@ -1968,13 +1969,13 @@ export function mountShell(el) {
             <button type="button" class="btn ghost sm sync-conflict-chip" data-sync-conflicts-toggle aria-expanded="false" aria-haspopup="dialog"></button>
             <div class="sync-conflicts-panel" data-sync-conflicts-panel role="dialog" aria-label="Edits overwritten by another device" hidden></div>
           </div>
-          <button class="btn ghost sm" data-search-toggle title="Search everything (Entities, Journal, Oracle, Documents, Party, Colony) — Ctrl/Cmd+K"><span class="icon-mono">🔍</span> <span class="btn-label">Search</span></button>
+          <button class="btn ghost sm" data-search-toggle title="Search everything (Entities, Journal, Oracle, Documents, Party, Colony) — Ctrl/Cmd+K"><span class="icon-mono">${uiIcon('search')}</span> <span class="btn-label">Search</span></button>
           <div class="header-drawer-tabs" data-header-drawer-tabs></div>
         </div>
       </header>
       <div class="mc-about-overlay" data-about-overlay hidden aria-label="About GMAtlas">
         <div class="mc-about-card">
-          <button class="icon-btn" data-about-close aria-label="Close">✕</button>
+          <button class="icon-btn" data-about-close aria-label="Close">${uiIcon('x')}</button>
           <h2>GMAtlas</h2>
           <p class="tagline">Frictionless Empowerment</p>
           <p class="dim small" data-about-build></p>
@@ -1996,7 +1997,7 @@ export function mountShell(el) {
         <div class="search-panel">
           <div class="search-panel-head">
             <input type="text" class="search-input" data-search-input placeholder="Search everything…" autocomplete="off">
-            <button class="icon-btn" data-search-close aria-label="Close search">✕</button>
+            <button class="icon-btn" data-search-close aria-label="Close search">${uiIcon('x')}</button>
           </div>
           <div class="search-results" data-search-results></div>
         </div>
@@ -2005,7 +2006,7 @@ export function mountShell(el) {
         <div class="search-panel">
           <div class="search-panel-head">
             <input type="text" class="search-input" data-entity-picker-query placeholder="Search NPCs…" autocomplete="off">
-            <button class="icon-btn" data-entity-picker-close aria-label="Close">✕</button>
+            <button class="icon-btn" data-entity-picker-close aria-label="Close">${uiIcon('x')}</button>
           </div>
           <div class="search-results" data-entity-picker-results></div>
         </div>
@@ -2015,8 +2016,8 @@ export function mountShell(el) {
       <div class="inline-prompt" data-inline-prompt hidden>
         <div class="inline-prompt-fields" data-inline-prompt-fields></div>
         <div class="inline-prompt-row">
-          <button type="button" class="icon-btn" data-inline-prompt-submit aria-label="Confirm">✓</button>
-          <button type="button" class="icon-btn" data-inline-prompt-cancel aria-label="Cancel">✕</button>
+          <button type="button" class="icon-btn" data-inline-prompt-submit aria-label="Confirm">${uiIcon('check')}</button>
+          <button type="button" class="icon-btn" data-inline-prompt-cancel aria-label="Cancel">${uiIcon('x')}</button>
         </div>
       </div>
       <div class="floating-tools-stack" data-floating-tools-stack>
@@ -2030,7 +2031,7 @@ export function mountShell(el) {
         </div>
       </div>
       <div class="image-lightbox-overlay" data-image-lightbox-overlay hidden aria-label="Full-size image">
-        <button type="button" class="icon-btn image-lightbox-close" data-image-lightbox-close aria-label="Close">✕</button>
+        <button type="button" class="icon-btn image-lightbox-close" data-image-lightbox-close aria-label="Close">${uiIcon('x')}</button>
         <img class="image-lightbox-img" data-image-lightbox-img src="" alt="">
       </div>
       <nav class="mc-edge" aria-label="Drawers" data-edge></nav>
@@ -2040,12 +2041,12 @@ export function mountShell(el) {
           <h2 data-drawer-title>Drawer</h2>
           <div class="drawer-head-actions">
             <div class="drawer-head-extra" data-drawer-head-extra></div>
-            <button class="icon-btn" data-close-drawer aria-label="Close">✕</button>
+            <button class="icon-btn" data-close-drawer aria-label="Close">${uiIcon('x')}</button>
           </div>
         </div>
         <div class="mc-drawer-body" data-drawer-body></div>
       </aside>
-      <button class="drawer-collapsed-restore" data-drawer-restore hidden title="Restore drawer tabs" aria-label="Restore drawer tabs">☰</button>
+      <button class="drawer-collapsed-restore" data-drawer-restore hidden title="Restore drawer tabs" aria-label="Restore drawer tabs">${uiIcon('menu')}</button>
     </div>
     <div class="toast" data-toast hidden></div>`;
 
@@ -2678,7 +2679,7 @@ function onClick(ev) {
     blurActiveField();
     const d0 = store.get();
     if (composerHoldsUnsaved(d0)
-      && !window.confirm('Start a new Encounter for this step? This replaces the unsaved Encounter Composer. Save it first (💾) if you want to keep it.')) return;
+      && !window.confirm('Start a new Encounter for this step? This replaces the unsaved Encounter Composer. Save it first if you want to keep it.')) return;
     storyEncounterSlot = storyNewEnc.dataset.storyNewEncounter || '';
     const ref = storyRefNow(d0, { slot: storyEncounterSlot });
     const cur = ref.kind === 'turn' ? getCurrentTurnStep(d0, ref.slot) : null;
@@ -2701,7 +2702,7 @@ function onClick(ev) {
   }
   if (hit('[data-composer-new-encounter]')) {
     store.update((d) => newComposerEncounter(d));
-    return toast('New Encounter Composer: 💾 saves it as a new record');
+    return toast('New Encounter Composer: Save keeps it as a new record');
   }
   const toComposer = hit('[data-encounter-to-composer]');
   if (toComposer) {
@@ -2713,7 +2714,7 @@ function onClick(ev) {
     const d0 = store.get();
     const rec = getEntity(d0, id);
     if (composerHoldsUnsaved(d0)
-      && !window.confirm(`Make “${(rec && rec.name) || 'this Encounter'}” the current Encounter? This replaces the unsaved Encounter Composer: the current scene’s cast, assets, places and factions, WHO…HOW, and the Encounter fields. Save it first (💾) if you want to keep it.`)) return;
+      && !window.confirm(`Make “${(rec && rec.name) || 'this Encounter'}” the current Encounter? This replaces the unsaved Encounter Composer: the current scene’s cast, assets, places and factions, WHO…HOW, and the Encounter fields. Save it first if you want to keep it.`)) return;
     store.update((d) => loadEncounterIntoComposer(d, id));
     showComposerTab('who');
     toast(`Current Encounter: ${(rec && rec.name) || 'Unnamed'}`);
@@ -2757,7 +2758,7 @@ function onClick(ev) {
     let text = '';
     store.update((d) => { const res = rollOracle(d, path, { toJournal: false, genrePack: store.get().settings.genrePack }); text = res.text; return res.campaign; });
     store.update((d) => applyWizardResult(d, target, oracleResultBody(text)));
-    return toast(`🎲 ${path[path.length - 1]}`);
+    return toast(`${path[path.length - 1]}`);
   }
   const wizardAction = hit('[data-composer-wizard]');
   if (wizardAction) {
@@ -3447,10 +3448,10 @@ function onClick(ev) {
       });
       if (routeToNavigator) {
         appendToSceneSummary(text);
-        toast('🎲 added to Scene Summary');
+        toast('Added to Scene Summary');
         render();
       } else {
-        toast('🎲 ' + text.split('\n').slice(-1)[0]);
+        toast(text.split('\n').slice(-1)[0]);
       }
     })();
     return;
@@ -4895,9 +4896,9 @@ function onClick(ev) {
     if (routeToNavigator) {
       appendToSceneSummary(text);
       render();
-      return toast('🎲 added to Scene Summary');
+      return toast('Added to Scene Summary');
     }
-    return toast('🎲 ' + text.split('\n').slice(-1)[0]);
+    return toast(text.split('\n').slice(-1)[0]);
   }
 
   // --- oracle: table entry editor (Phase 8) --------------------------------
@@ -11940,7 +11941,7 @@ function renderMentionSuggest() {
   const { field, items, activeIndex } = mentionSuggest;
   el.innerHTML = items.map((it, i) => `
     <button type="button" class="mention-suggest-item ${i === activeIndex ? 'active' : ''}" data-mention-suggest-item="${i}">
-      <span class="mention-suggest-label">${it.kind === 'entity' ? '👤' : '📄'} ${escapeHtml(it.label || it.title)}</span>
+      <span class="mention-suggest-label">${it.kind === 'entity' ? uiIcon('user') : uiIcon('file-text')} ${escapeHtml(it.label || it.title)}</span>
       <span class="dim small">${escapeHtml(it.sublabel)}</span>
     </button>`).join('');
   const rect = field.getBoundingClientRect();
@@ -12209,7 +12210,7 @@ function render() {
 
   const bc = root.querySelector('[data-breadcrumb]');
   const crumbs = doc.timeline.length ? doc.timeline : [{ label: doc.meta.title }, { label: `Scene ${doc.scenes.length}` }];
-  bc.innerHTML = crumbs.map((c, i) => `${i ? '<span class="sep">▸</span>' : ''}<span class="crumb">${escapeHtml(c.label || '')}</span>`).join(' ');
+  bc.innerHTML = crumbs.map((c, i) => `${i ? `<span class="sep">${uiIcon('chevron-right')}</span>` : ''}<span class="crumb">${escapeHtml(c.label || '')}</span>`).join(' ');
 
   // Rules Profile (design/adr/rules-profiles-multi-campaign.md): every
   // module-visibility/Storyboard-position decision below reads this one
@@ -12264,7 +12265,7 @@ function render() {
 
   const edge = root.querySelector('[data-edge]');
   edge.innerHTML = computeVisibleEdgeOrder(profile).map((id) => {
-    if (id === 'advisor-toggle') return `<button data-toggle-copilot aria-expanded="${(isCompactTab() || openDrawers.length) ? activeDrawer === 'advisor' : copilotOpen}" title="${escapeHtml(advisorMeta.label)}"><span class="glyph">${advisorMeta.glyph}</span><b>${escapeHtml(advisorMeta.label)}</b></button>`;
+    if (id === 'advisor-toggle') return `<button data-toggle-copilot aria-expanded="${(isCompactTab() || openDrawers.length) ? activeDrawer === 'advisor' : copilotOpen}" title="${escapeHtml(advisorMeta.label)}"><span class="glyph">${iconText(advisorMeta.glyph)}</span><b>${escapeHtml(advisorMeta.label)}</b></button>`;
     // Faction Events (docs/adr/0031/0032) is an ordinary DRAWERS entry now
     // (see renderDrawer()'s switch) — special-cased ONLY because opening it
     // also narrows Cast's own type filter to Faction (see the click
@@ -12274,12 +12275,12 @@ function render() {
       const d = drawerMeta('faction-events');
       // U4: the one attention badge, with the pending-decision count.
       const att = doc ? factionAttention(doc) : null;
-      return `<button data-toggle-faction-events aria-expanded="${openDrawers.includes('faction-events')}" title="${factionEventsDockedInWhere ? 'Factions — the event log is docked in the WHERE tab' : `Factions — overview, directory, web, plans and history${att && att.reason ? ` · ${escapeHtml(att.reason)}` : ''}`}"><span class="glyph">${d.glyph}</span><b>${d.label}</b>${attentionBadge(att, { compact: true })}${factionEventsDockedInWhere ? ' <span class="dim small">(in WHERE)</span>' : ''}</button>`;
+      return `<button data-toggle-faction-events aria-expanded="${openDrawers.includes('faction-events')}" title="${factionEventsDockedInWhere ? 'Factions — the event log is docked in the WHERE tab' : `Factions — overview, directory, web, plans and history${att && att.reason ? ` · ${escapeHtml(att.reason)}` : ''}`}"><span class="glyph">${iconText(d.glyph)}</span><b>${d.label}</b>${attentionBadge(att, { compact: true })}${factionEventsDockedInWhere ? ' <span class="dim small">(in WHERE)</span>' : ''}</button>`;
     }
     const d = drawerMeta(id);
     if (!d) return '';
     return `<button data-drawer-open="${d.id}" aria-expanded="${activeDrawer === d.id}" title="${d.label}">
-      <span class="glyph">${d.glyph}</span><b>${d.label}</b>
+      <span class="glyph">${iconText(d.glyph)}</span><b>${d.label}</b>
     </button>`;
   }).join('');
 
@@ -12292,7 +12293,7 @@ function render() {
     headerTabs.innerHTML = computeVisibleHeaderOrder(profile).map((id) => {
       const d = drawerMeta(id);
       if (!d) return '';
-      return `<button class="btn ghost sm" data-drawer-open="${d.id}" aria-expanded="${activeDrawer === d.id}" title="${d.label}"><span class="glyph">${d.glyph}</span> <span class="btn-label">${d.label}</span></button>`;
+      return `<button class="btn ghost sm" data-drawer-open="${d.id}" aria-expanded="${activeDrawer === d.id}" title="${d.label}"><span class="glyph">${iconText(d.glyph)}</span> <span class="btn-label">${d.label}</span></button>`;
     }).join('');
   }
 
@@ -12460,7 +12461,7 @@ function render() {
       const m = entityTabMeta(doc, id) || drawerMeta(resolveSlotContentId(id, profile));
       const pending = id === 'advisor' && resolveSlotContentId('advisor', profile) === 'copilot' && hasPendingAdvisorDecision(doc);
       const pinned = PINNED_TAB_IDS.includes(id);
-      const close = pinned ? '' : `<span class="drawer-tab-close" data-drawer-tab-close="${id}" aria-label="Close ${m ? m.label : id}">✕</span>`;
+      const close = pinned ? '' : `<span class="drawer-tab-close" data-drawer-tab-close="${id}" aria-label="Close ${m ? m.label : id}">${uiIcon('x')}</span>`;
       // Panel anchoring (direct follow-up request) — desktop/tablet only:
       // at compact widths there's no separate Storyboard area to anchor
       // INTO (Composer/Navigator are just two more tabs in this same
@@ -12471,15 +12472,15 @@ function render() {
       // lines up), so this button never needs its own un-anchor state;
       // that control lives on the Storyboard card itself instead
       // (renderStoryboardGrid's own data-storyboard-unanchor).
-      const anchorBtn = (pinned || compact) ? '' : `<span class="drawer-tab-anchor" data-drawer-tab-anchor="${id}" title="Anchor over the Storyboard (Encounter/Navigator)" aria-label="Anchor panel to the Storyboard">⛶</span>`;
+      const anchorBtn = (pinned || compact) ? '' : `<span class="drawer-tab-anchor" data-drawer-tab-anchor="${id}" title="Anchor over the Storyboard (Encounter/Navigator)" aria-label="Anchor panel to the Storyboard">${uiIcon('expand')}</span>`;
       return `<button class="drawer-tab ${id === activeDrawer ? 'active' : ''} ${pending ? 'pending' : ''}" data-drawer-tab="${id}" title="${m ? m.label : id}${pending ? ' — a decision is waiting' : ''}">
-        <span class="glyph">${m ? m.glyph : ''}</span><span class="drawer-tab-label">${m ? m.label : id}${pending ? ' ★' : ''}</span>
+        <span class="glyph">${m ? iconText(m.glyph) : ''}</span><span class="drawer-tab-label">${m ? m.label : id}${pending ? ` ${uiIcon('star')}` : ''}</span>
         ${anchorBtn}
         ${close}
       </button>`;
     }).join('')}</div>
-    ${compact ? '' : '<button class="drawer-tabs-collapse" data-drawer-collapse title="Hide the drawer (keeps its tabs open — click the floating icon to bring it back)" aria-label="Hide drawer">⌄</button>'}
-    <button class="drawer-tabs-close-all" data-close-all-drawers title="Close all open tabs" aria-label="Close all open tabs">✕</button>`
+    ${compact ? '' : `<button class="drawer-tabs-collapse" data-drawer-collapse title="Hide the drawer (keeps its tabs open — click the floating icon to bring it back)" aria-label="Hide drawer">${uiIcon('chevron-down')}</button>`}
+    <button class="drawer-tabs-close-all" data-close-all-drawers title="Close all open tabs" aria-label="Close all open tabs">${uiIcon('x')}</button>`
   );
   // No collapse-to-peek-behind at compact widths (above) — there's nothing
   // behind the drawer to peek at once .mc-workspace is hidden there (Steps
@@ -12525,7 +12526,7 @@ function render() {
       const title = resolved ? resolved.title : 'Document';
       return `<button class="doc-viewer-tab ${key === activeTab ? 'active' : ''}" data-doc-viewer-tab="${escapeHtml(key)}" title="${escapeHtml(title)}">
         <span class="doc-viewer-tab-title">${escapeHtml(title)}</span>
-        <span class="doc-viewer-tab-close" data-doc-viewer-tab-close="${escapeHtml(key)}" aria-label="Close tab">✕</span>
+        <span class="doc-viewer-tab-close" data-doc-viewer-tab-close="${escapeHtml(key)}" aria-label="Close tab">${uiIcon('x')}</span>
       </button>`;
     }).join('');
 
@@ -12711,7 +12712,7 @@ function commitEntityPickerPick(picker, id) {
     // Navigator workflow manager's map picker, existing-map branch — id's
     // own newId() prefix (bm_/hex_/dun_, each namespace unique) is enough
     // to know which real map object to fetch; never trusts the synthetic
-    // glyph-prefixed .name renderEntityPickerOverlay's own candidate list
+    // icon-prefixed renderEntityPickerOverlay's own candidate list
     // used for display. Purely ephemeral (navigatorStepMapLink is never
     // persisted) — reassign + re-render directly, no store.update needed.
     const { slot, stepId } = picker.scope || {};
@@ -12940,9 +12941,9 @@ function renderEntityPickerOverlay() {
   if (entityPicker.mode === 'party-shared-asset') {
     resultsEl.innerHTML = `
       <p class="dim small">Add a Shared Asset as:</p>
-      <button type="button" class="entity-picker-row" data-party-shared-asset-kind="vehicle">🚗 Vehicle</button>
-      <button type="button" class="entity-picker-row" data-party-shared-asset-kind="item">📦 Item</button>
-      <button type="button" class="entity-picker-row" data-party-shared-asset-kind="asset">🎒 Asset</button>
+      <button type="button" class="entity-picker-row" data-party-shared-asset-kind="vehicle">${uiIcon('car')} Vehicle</button>
+      <button type="button" class="entity-picker-row" data-party-shared-asset-kind="item">${uiIcon('package')} Item</button>
+      <button type="button" class="entity-picker-row" data-party-shared-asset-kind="asset">${uiIcon('backpack')} Asset</button>
       <button type="button" class="entity-picker-row entity-picker-row-remove" data-entity-picker-close>Cancel</button>`;
     return;
   }
@@ -13137,7 +13138,7 @@ function renderEntityPickerOverlay() {
     const currentId = contract && contract.patronId;
     candidates = listEntities(doc, ['npc', 'faction'])
       .filter((n) => n.id !== currentId)
-      .map((n) => ({ ...n, name: `${n.type === 'faction' ? '⚑' : '👤'} ${n.name || 'Unnamed'}` }));
+      .map((n) => ({ ...n, pickIcon: n.type === 'faction' ? 'flag' : 'user' }));
     emptyMessage = 'No NPCs or Factions yet — create one below, or add one in Entities.';
   } else if (entityPicker.entityType === 'turnstep-map') {
     // Navigator workflow manager's "🗺️ Pick or create a map" (direct
@@ -13145,15 +13146,15 @@ function renderEntityPickerOverlay() {
     // Dungeon Crawl are currently enabled for the active profile (confirmed
     // via AskUserQuestion: no fixed ruleset-to-map-type convention, the GM
     // picks each time), mixed into one list. `.name` here is DISPLAY-ONLY
-    // (glyph-prefixed so the GM can tell the three types apart in one
+    // (icon-prefixed so the GM can tell the three types apart in one
     // list) — commitEntityPickerPick re-fetches the real map fresh by its
     // own id prefix (bm_/hex_/dun_, each namespace's own newId() prefix),
     // never reads this synthetic copy back.
     const profile = store.getActiveProfile();
     candidates = [
-      ...(isModuleVisible(profile, 'battlemap') ? listBattlemaps(doc).map((m) => ({ ...m, name: `🗺️ ${m.name}` })) : []),
-      ...(isModuleVisible(profile, 'hexcrawl') ? listHexMaps(doc).map((m) => ({ ...m, name: `⬡ ${m.name}` })) : []),
-      ...(isModuleVisible(profile, 'dungeoncrawl') ? listDungeonMaps(doc).map((m) => ({ ...m, name: `🏰 ${m.name}` })) : []),
+      ...(isModuleVisible(profile, 'battlemap') ? listBattlemaps(doc).map((m) => ({ ...m, pickIcon: 'map' })) : []),
+      ...(isModuleVisible(profile, 'hexcrawl') ? listHexMaps(doc).map((m) => ({ ...m, pickIcon: 'hexagon' })) : []),
+      ...(isModuleVisible(profile, 'dungeoncrawl') ? listDungeonMaps(doc).map((m) => ({ ...m, pickIcon: 'castle' })) : []),
     ];
     emptyMessage = 'No maps yet — create one below.';
   } else if (entityPicker.mode === 'who-add-npc') {
@@ -13186,7 +13187,7 @@ function renderEntityPickerOverlay() {
   // opens the name prompt that actually runs the Generating Lifeforms
   // (Planetfall p.146) roll, via createGeneratedLifeform.
   const createLifeformBtn = entityPicker.entityType === 'colony-encounter'
-    ? `<button type="button" class="entity-picker-row entity-picker-row-create" data-lifeform-generate="${escapeHtml(entityPicker.scope)}">✨ Create New Lifeform (roll stats — Planetfall p.146)</button>`
+    ? `<button type="button" class="entity-picker-row entity-picker-row-create" data-lifeform-generate="${escapeHtml(entityPicker.scope)}">${uiIcon('wand-sparkles')} Create New Lifeform (roll stats — Planetfall p.146)</button>`
     : '';
   // Direct follow-up request: "Include a create Location entity icon in
   // the list window when the location button is selected and the option
@@ -13205,8 +13206,8 @@ function renderEntityPickerOverlay() {
   // handler (above) does the actual clearing.
   const createLocationBtn = entityPicker.entityType === 'hexcrawl-location'
     ? `<div class="entity-picker-row-pair">
-        <button type="button" class="entity-picker-row entity-picker-row-create" data-hexcrawl-location-create>🗺️ Create New Location</button>
-        <button type="button" class="entity-picker-row entity-picker-row-remove" data-hexcrawl-location-unlink>✕ Remove link</button>
+        <button type="button" class="entity-picker-row entity-picker-row-create" data-hexcrawl-location-create>${uiIcon('map')} Create New Location</button>
+        <button type="button" class="entity-picker-row entity-picker-row-remove" data-hexcrawl-location-unlink>${uiIcon('x')} Remove link</button>
       </div>`
     : '';
   // Navigator workflow manager's map picker (direct instruction: "Add
@@ -13223,7 +13224,7 @@ function renderEntityPickerOverlay() {
   const turnStepMapCreateBtn = entityPicker.entityType === 'turnstep-map'
     ? (() => {
         const profile = store.getActiveProfile();
-        const btn = (mod, attr, label) => (isModuleVisible(profile, mod) ? `<button type="button" class="entity-picker-row entity-picker-row-create" ${attr}>${escapeHtml(label)}</button>` : '');
+        const btn = (mod, attr, label) => (isModuleVisible(profile, mod) ? `<button type="button" class="entity-picker-row entity-picker-row-create" ${attr}>${iconText(escapeHtml(label))}</button>` : '');
         return btn('battlemap', 'data-turnstep-map-create-battlemap', '🗺️ Create New Battlemap')
           + btn('hexcrawl', 'data-turnstep-map-create-hexcrawl', '⬡ Create New Hexcrawl')
           + btn('dungeoncrawl', 'data-turnstep-map-create-dungeoncrawl', '🏰 Create New Dungeon Crawl');
@@ -13258,9 +13259,9 @@ function renderEntityPickerOverlay() {
   const createConflictBtn = entityPicker.entityType === 'hexcrawl-vertex-conflict'
     ? `<div class="entity-picker-row-pair">
         ${conflictLinkedEntity
-          ? `<button type="button" class="entity-picker-row entity-picker-row-create" data-hexcrawl-vertex-conflict-open>📂 Open this Encounter</button>`
-          : `<button type="button" class="entity-picker-row entity-picker-row-create" data-hexcrawl-vertex-conflict-create>⚔️ Create New Encounter</button>`}
-        <button type="button" class="entity-picker-row entity-picker-row-remove" data-hexcrawl-vertex-conflict-unlink>✕ Remove link</button>
+          ? `<button type="button" class="entity-picker-row entity-picker-row-create" data-hexcrawl-vertex-conflict-open>${uiIcon('folder-open')} Open this Encounter</button>`
+          : `<button type="button" class="entity-picker-row entity-picker-row-create" data-hexcrawl-vertex-conflict-create>${uiIcon('swords')} Create New Encounter</button>`}
+        <button type="button" class="entity-picker-row entity-picker-row-remove" data-hexcrawl-vertex-conflict-unlink>${uiIcon('x')} Remove link</button>
       </div>`
     : '';
   // Direct follow-up request: "for any entity search list (to select an
@@ -13277,15 +13278,15 @@ function renderEntityPickerOverlay() {
   // only thing that would otherwise tell them apart in this list).
   const createGenericLabel = entityTypeLabel(createGenericType, store.get().settings.genrePack) + (entityPicker.entityType === 'party-vehicle' ? ' (Vehicle)' : '') + (entityPicker.mode === 'party-add-character' ? ' (Character)' : '');
   const createGenericBtn = createGenericType
-    ? `<button type="button" class="entity-picker-row entity-picker-row-create" data-entity-picker-create>＋ Create New ${escapeHtml(createGenericLabel)}</button>`
+    ? `<button type="button" class="entity-picker-row entity-picker-row-create" data-entity-picker-create>${uiIcon('plus')} Create New ${escapeHtml(createGenericLabel)}</button>`
     : '';
   // A contract that already has a patron also offers clearing it.
   const patronContract = entityPicker.entityType === 'contract-patron' ? listContracts(store.get()).find((c) => c.id === entityPicker.scope) : null;
   const clearPatronBtn = patronContract && patronContract.patronId
-    ? '<button type="button" class="entity-picker-row entity-picker-row-remove" data-contract-patron-clear>✕ Remove patron</button>'
+    ? `<button type="button" class="entity-picker-row entity-picker-row-remove" data-contract-patron-clear>${uiIcon('x')} Remove patron</button>`
     : '';
   resultsEl.innerHTML = createLifeformBtn + createLocationBtn + createConflictBtn + turnStepMapCreateBtn + createGenericBtn + clearPatronBtn + (candidates.length
-    ? candidates.map((n) => `<button type="button" class="entity-picker-row" data-entity-picker-select="${escapeHtml(n.id)}">${escapeHtml(n.name || 'Unnamed')}</button>`).join('')
+    ? candidates.map((n) => `<button type="button" class="entity-picker-row" data-entity-picker-select="${escapeHtml(n.id)}">${n.pickIcon ? `${uiIcon(n.pickIcon)} ` : ''}${escapeHtml(n.name || 'Unnamed')}</button>`).join('')
     : `<p class="dim small">${escapeHtml(emptyMessage)}</p>`);
 }
 
@@ -13328,7 +13329,7 @@ function dnd5eImportReviewHtml(mapped) {
   const combat = mapped.sections.combat;
   const counts = mapped.counts;
   return `
-    <button class="icon-btn" data-dnd5e-import-cancel aria-label="Cancel">✕</button>
+    <button class="icon-btn" data-dnd5e-import-cancel aria-label="Cancel">${uiIcon('x')}</button>
     <h2>Import from PDF</h2>
     <p class="tagline">Review before saving</p>
     <p><b>${escapeHtml(mapped.name || 'Unnamed')}</b><br><span class="dim small">${escapeHtml(mapped.overview || '')}</span></p>
@@ -13375,7 +13376,7 @@ function renderDiceRollerPanel() {
   panel.innerHTML = `
     <div class="dice-roller-head">
       <h3>Roll Dice</h3>
-      <button type="button" class="icon-btn" data-dice-roller-close aria-label="Close">✕</button>
+      <button type="button" class="icon-btn" data-dice-roller-close aria-label="Close">${uiIcon('x')}</button>
     </div>
     <div class="dice-roller-body">
       ${!diceRollerCustomMode ? `
@@ -13393,8 +13394,8 @@ function renderDiceRollerPanel() {
           <label class="field-label sm dice-roller-modifier-field">Modifier
             <span class="num-stepper">
               <input type="number" data-dice-roller-pool-modifier value="${selected ? selected.modifier : ''}" placeholder="0" ${selected ? '' : 'disabled'}>
-              <button type="button" class="icon-btn num-stepper-btn" data-num-step="1" tabindex="-1" title="+1" ${selected ? '' : 'disabled'}>＋</button>
-              <button type="button" class="icon-btn num-stepper-btn" data-num-step="-1" tabindex="-1" title="-1" ${selected ? '' : 'disabled'}>−</button>
+              <button type="button" class="icon-btn num-stepper-btn" data-num-step="1" tabindex="-1" title="+1" ${selected ? '' : 'disabled'}>${uiIcon('plus')}</button>
+              <button type="button" class="icon-btn num-stepper-btn" data-num-step="-1" tabindex="-1" title="-1" ${selected ? '' : 'disabled'}>${uiIcon('minus')}</button>
             </span>
           </label>
         </div>` : ''}
@@ -13407,8 +13408,8 @@ function renderDiceRollerPanel() {
     </div>
     <div class="dice-roller-foot">
       <button type="button" class="btn ghost sm" data-dice-roller-mode-toggle>${diceRollerCustomMode ? 'Use Builder' : 'Custom…'}</button>
-      <button type="button" class="icon-btn" data-combat-tracker-open-btn title="Open the Combat Initiative Tracker" aria-label="Open the Combat Initiative Tracker">⚔</button>
-      <button type="button" class="btn sm" data-dice-roller-roll ${canRoll ? '' : 'disabled'}>🎲 Roll</button>
+      <button type="button" class="icon-btn" data-combat-tracker-open-btn title="Open the Combat Initiative Tracker" aria-label="Open the Combat Initiative Tracker">${uiIcon('swords')}</button>
+      <button type="button" class="btn sm" data-dice-roller-roll ${canRoll ? '' : 'disabled'}>${uiIcon('dices')} Roll</button>
     </div>`;
   if (diceRollerCustomMode) {
     const input = panel.querySelector('[data-dice-roller-custom-input]');
@@ -13517,7 +13518,7 @@ function renderCombatTrackerPanel() {
           ${partyMemberCard(entity, doc, ui, { compact: true })}
           ${isFiveLeagues && findFiveLeaguesGroupIndex(entity) !== -1 ? fiveLeaguesActiveWeaponSelectHtml(entity, entry.id) : ''}
         </div>
-        <button type="button" class="icon-btn" data-combat-tracker-remove="${escapeHtml(entry.id)}" title="Remove from tracker">✕</button>
+        <button type="button" class="icon-btn" data-combat-tracker-remove="${escapeHtml(entry.id)}" title="Remove from tracker">${uiIcon('x')}</button>
       </div>`;
   }).join('');
   // Direct follow-up request: "Factor in armor and all other combat
@@ -13597,10 +13598,10 @@ function renderCombatTrackerPanel() {
     <div class="combat-tracker-head">
       <h3>Combat Tracker</h3>
       <span class="entity-chip-row">
-        <button type="button" class="icon-btn" data-entity-picker-open="combat-tracker" title="Add a Character, NPC, or Lifeform">＋</button>
-        ${isFiveLeagues ? `<button type="button" class="btn ghost sm" data-combat-tracker-attack ${canAttack ? '' : 'disabled'} title="${escapeHtml(attackTitle)}">⚔ Attack</button>` : ''}
+        <button type="button" class="icon-btn" data-entity-picker-open="combat-tracker" title="Add a Character, NPC, or Lifeform">${uiIcon('plus')}</button>
+        ${isFiveLeagues ? `<button type="button" class="btn ghost sm" data-combat-tracker-attack ${canAttack ? '' : 'disabled'} title="${escapeHtml(attackTitle)}">${uiIcon('swords')} Attack</button>` : ''}
         <button type="button" class="btn ghost sm" data-combat-tracker-clear ${entries.length ? '' : 'disabled'}>Clear</button>
-        <button type="button" class="icon-btn" data-combat-tracker-close aria-label="Close">✕</button>
+        <button type="button" class="icon-btn" data-combat-tracker-close aria-label="Close">${uiIcon('x')}</button>
       </span>
     </div>
     <div class="combat-tracker-list">
@@ -13772,7 +13773,7 @@ function diceRollCardHtml(label, method, r, meta) {
       outcomeClass = r.winner === 'attacker' ? 'success' : 'fail';
     }
     if (r.winner !== 'draw' && meta && meta.hitPossible && !meta.parried) {
-      extraActionBtn = `<button class="icon-btn" data-dice-roll-combat-hit title="Roll the Hit (Overcome Armor/Toughness) against the loser">🩸</button>`;
+      extraActionBtn = `<button class="icon-btn" data-dice-roll-combat-hit title="Roll the Hit (Overcome Armor/Toughness) against the loser">${uiIcon('droplet')}</button>`;
     }
   } else if (method === 'fiveleagues-ranged') {
     // Direct follow-up request: "during a ranged combat attack, prompt
@@ -13797,7 +13798,7 @@ function diceRollCardHtml(label, method, r, meta) {
       : r.hit ? 'Hit!' : 'Miss';
     outcomeClass = r.naturalOne ? 'fail' : r.hit ? 'success' : 'fail';
     if (r.hit) {
-      extraActionBtn = `<button class="icon-btn" data-dice-roll-combat-hit title="Roll the Hit (Overcome Armor/Toughness) against the target">🩸</button>`;
+      extraActionBtn = `<button class="icon-btn" data-dice-roll-combat-hit title="Roll the Hit (Overcome Armor/Toughness) against the target">${uiIcon('droplet')}</button>`;
     }
   } else if (method === 'fiveleagues-hit') {
     rows = [];
@@ -13868,7 +13869,7 @@ function diceRollCardHtml(label, method, r, meta) {
         ${extraActionBtn}
         <button class="icon-btn" data-dice-roll-copy title="Copy result">⧉</button>
         <button class="icon-btn" data-dice-roll-journal title="Add to Journal">${JOURNAL_ADD_ICON}</button>
-        <button class="icon-btn" data-dice-roll-close aria-label="Close">✕</button>
+        <button class="icon-btn" data-dice-roll-close aria-label="Close">${uiIcon('x')}</button>
       </div>
     </div>
     <div class="dice-roll-body">
@@ -13926,9 +13927,9 @@ function entityHeadControlsHtml(e) {
   const id = escapeHtml(e.id);
   const reading = wikiReadIds.has(e.id);
   const nameBtn = entityNameEditing === e.id
-    ? `<button type="button" class="icon-btn" data-entity-name-save="${id}" title="Save the name" aria-label="Save the name">💾</button>`
-    : `<button type="button" class="icon-btn" data-entity-name-edit="${id}" title="Edit the name" aria-label="Edit the name">✎</button>`;
-  return `${nameBtn}<button type="button" class="icon-btn${reading ? ' active' : ''}" data-wiki-read="${id}" aria-pressed="${reading}" title="${reading ? 'Back to editing' : 'Read this as a wiki page'}" aria-label="Read as a wiki page">📖</button><button type="button" class="icon-btn" data-entity-del="${id}" title="Delete entity" aria-label="Delete entity">🗑</button>`;
+    ? `<button type="button" class="icon-btn" data-entity-name-save="${id}" title="Save the name" aria-label="Save the name">${uiIcon('save')}</button>`
+    : `<button type="button" class="icon-btn" data-entity-name-edit="${id}" title="Edit the name" aria-label="Edit the name">${uiIcon('pencil')}</button>`;
+  return `${nameBtn}<button type="button" class="icon-btn${reading ? ' active' : ''}" data-wiki-read="${id}" aria-pressed="${reading}" title="${reading ? 'Back to editing' : 'Read this as a wiki page'}" aria-label="Read as a wiki page">${uiIcon('book-open')}</button><button type="button" class="icon-btn" data-entity-del="${id}" title="Delete entity" aria-label="Delete entity">${uiIcon('trash-2')}</button>`;
 }
 
 /** Leaves name editing, saving what was typed unless cancel is set. */
@@ -14141,7 +14142,7 @@ function renderActiveDrawerHtmlUnguarded(doc) {
     const m = drawerMeta(activeDrawer);
     return `<div class="anchored-elsewhere-placeholder">
       <p><b>${escapeHtml(m ? m.label : activeDrawer)}</b> is anchored to the Storyboard.</p>
-      <button type="button" class="btn ghost sm" data-storyboard-unanchor="${escapeHtml(activeDrawer)}">⇤ Return to the tab strip</button>
+      <button type="button" class="btn ghost sm" data-storyboard-unanchor="${escapeHtml(activeDrawer)}">${uiIcon('arrow-left-to-line')} Return to the tab strip</button>
     </div>`;
   }
   if (activeDrawer === 'faction-events') {
@@ -14362,7 +14363,7 @@ function paintSyncIndicators() {
   wrap.hidden = !list.length;
   if (!list.length) syncConflictsOpen = false;
   const chip = wrap.querySelector('[data-sync-conflicts-toggle]');
-  chip.textContent = `⚠ ${list.length} edit${list.length === 1 ? '' : 's'} overwritten`;
+  chip.innerHTML = `${uiIcon('triangle-alert')} ${list.length} edit${list.length === 1 ? '' : 's'} overwritten`;
   chip.setAttribute('title', 'Changed on another device at the same time');
   chip.setAttribute('aria-expanded', String(syncConflictsOpen));
   const panel = wrap.querySelector('[data-sync-conflicts-panel]');
@@ -14447,7 +14448,7 @@ function tickTorch() {
   if (left <= 0) {
     const label = lightState(doc).label;
     store.update((d) => addNote(lightBurnOut(d), `The ${label.toLowerCase()} gutters out. Darkness.`, 'Shadowdark'));
-    toast(`🌑 The ${label.toLowerCase()} has gone out`);
+    toast(`The ${label.toLowerCase()} has gone out`);
   }
 }
 

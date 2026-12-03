@@ -62,6 +62,8 @@
   --sp-1: 0.25rem; --sp-2: 0.5rem; --sp-3: 0.75rem; --sp-4: 1rem; --sp-6: 1.5rem;
   /* Corners: small controls 4px, fields and buttons 6, panels 8, popups 10. */
   --radius-xs: 0.25rem; --radius-sm: 0.375rem; --radius: 0.5rem; --radius-lg: 0.625rem;
+  /* Icon line ends: square here, round in fantasy. */
+  --icon-cap: square; --icon-join: miter;
   /* Motion: hover, opening, and the brief "focus landed here" flash. */
   --t-fast: 120ms; --t-open: 180ms; --t-flash: 800ms;
   /* Layers, low to high, above the content. The dice and combat tools float

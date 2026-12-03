@@ -6,6 +6,7 @@
 // the portal, while ✎ Edit, a new page and journal/Guide/map sources go back
 // to the campaign.
 
+import { uiIcon } from '../uiIcon.js';
 import { store } from '../../core/store.js';
 import { getEntity, createEntity, entityTypeLabel, ENTITY_TYPES } from '../../domain/entities.js';
 import { wikiIndex, unresolvedLinks, setEntityAliases, setEntityVisibility, setPlaceKind, PLACE_KIND_LABEL } from '../../domain/wiki.js';
@@ -35,14 +36,14 @@ function campaignTitle(doc) {
 
 function playerToggle() {
   const on = state.playerView;
-  return `<button type="button" class="portal-btn${on ? ' is-on' : ''}" data-portal-wiki-player aria-pressed="${on}">👁 ${on ? 'Player View on' : 'Player View'}</button>`;
+  return `<button type="button" class="portal-btn${on ? ' is-on' : ''}" data-portal-wiki-player aria-pressed="${on}">${uiIcon('eye')} ${on ? 'Player View on' : 'Player View'}</button>`;
 }
 
 function offView(doc) {
   return `<div class="portal-article-wrap"><article class="portal-article">
     <h1>Wiki is off for ${esc(campaignTitle(doc))}</h1>
     <p>This campaign's Rules Profile has the Wiki plugin turned off. Turn it on in Settings › Modules › Visible plugins, or in Settings › Campaigns › Plugins.</p>
-    <p><a href="#/">← Back to campaign</a></p>
+    <p><a href="#/">${uiIcon('arrow-left')} Back to campaign</a></p>
   </article></div>`;
 }
 
@@ -93,7 +94,7 @@ function listHtml(section = '') {
     .sort((a, b) => entityTypeLabel(a[0], genre).localeCompare(entityTypeLabel(b[0], genre)))
     .map(([type, list]) => `<section class="portal-card">
       <h2>${esc(entityTypeLabel(type, genre))} <span class="portal-dim">${list.length}</span></h2>
-      <ul class="portal-link-list">${list.map((r) => `<li><a href="#/wiki/${esc(r.id)}">${esc(r.name)}</a>${r.placeKind ? ` <span class="portal-dim">${esc(PLACE_KIND_LABEL[r.placeKind])}</span>` : ''}${!state.playerView && r.visibility === 'players' ? ' <span class="portal-dim" title="Shared with players">👁</span>' : ''}</li>`).join('')}</ul>
+      <ul class="portal-link-list">${list.map((r) => `<li><a href="#/wiki/${esc(r.id)}">${esc(r.name)}</a>${r.placeKind ? ` <span class="portal-dim">${esc(PLACE_KIND_LABEL[r.placeKind])}</span>` : ''}${!state.playerView && r.visibility === 'players' ? ` <span class="portal-dim" title="Shared with players">${uiIcon('eye')}</span>` : ''}</li>`).join('')}</ul>
     </section>`).join('');
   const red = state.playerView || (section && section !== RED) ? [] : unresolvedLinks(doc);
   const redCard = red.length ? `<section class="portal-card">
@@ -118,7 +119,7 @@ function redPickHtml(doc) {
   return `<div class="wiki-redlink-pick" role="group" aria-label="Create a page">
     <span>Create “${esc(state.redPick)}” as</span>
     ${ENTITY_TYPES.map((t) => `<button type="button" class="chip sm" data-wiki-create-type="${t}">${esc(entityTypeLabel(t, genre))}</button>`).join('')}
-    <button type="button" class="icon-btn" data-wiki-create-cancel aria-label="Cancel">✕</button>
+    <button type="button" class="icon-btn" data-wiki-create-cancel aria-label="Cancel">${uiIcon('x')}</button>
   </div>`;
 }
 

@@ -3,6 +3,7 @@
 // mode. Pure render(doc, ui) -> html like every other drawer; clicks go
 // through shell.js's delegated handlers via data-wiki-* attributes.
 
+import { uiIcon } from '../uiIcon.js';
 import { helpTip } from '../helpTip.js';
 import { ENTITY_TYPES, entityTypeLabel } from '../../domain/entities.js';
 import {
@@ -42,13 +43,13 @@ function plainSnippet(text, max = 160) {
 
 function visibilityBadge(v) {
   return v === 'players'
-    ? '<span class="wiki-badge wiki-badge-shared" title="Players can see this page">👁 Shared</span>'
+    ? `<span class="wiki-badge wiki-badge-shared" title="Players can see this page">${uiIcon('eye')} Shared</span>`
     : '<span class="wiki-badge" title="Only the GM sees this page">GM only</span>';
 }
 
 function playerViewToggle(ui) {
   const on = !!ui.wikiPlayerView;
-  return `<button type="button" class="btn ghost sm${on ? ' active' : ''}" data-wiki-player-view aria-pressed="${on}" title="${on ? 'Back to the GM view' : 'See pages as players would: shared pages only, no GM text'}">👁 ${on ? 'Player View on' : 'Player View'}</button>`;
+  return `<button type="button" class="btn ghost sm${on ? ' active' : ''}" data-wiki-player-view aria-pressed="${on}" title="${on ? 'Back to the GM view' : 'See pages as players would: shared pages only, no GM text'}">${uiIcon('eye')} ${on ? 'Player View on' : 'Player View'}</button>`;
 }
 
 /** Inline "create a page for this red link" chooser, shown in place of a
@@ -59,7 +60,7 @@ function redLinkChooser(doc, name) {
   return `<div class="wiki-redlink-pick" role="group" aria-label="Create a page">
     <span>Create “${esc(name)}” as</span>
     ${ENTITY_TYPES.map((t) => `<button type="button" class="chip sm" data-wiki-create-type="${t}">${esc(entityTypeLabel(t, genre))}</button>`).join('')}
-    <button type="button" class="icon-btn" data-wiki-create-cancel title="Cancel" aria-label="Cancel">✕</button>
+    <button type="button" class="icon-btn" data-wiki-create-cancel title="Cancel" aria-label="Cancel">${uiIcon('x')}</button>
   </div>`;
 }
 
@@ -73,10 +74,10 @@ function sourceHtml(src) {
   switch (src.kind) {
     case 'entity': return entityLink(src.id, src.label);
     case 'journal': return `<button type="button" class="wiki-link" data-wiki-source-journal="${esc(src.id)}">${esc(src.label)}</button>`;
-    case 'guide': return `<button type="button" class="wiki-link" data-wiki-source-guide="${esc(src.id)}">📘 ${esc(src.label)}</button>`;
-    case 'hex': return `<button type="button" class="wiki-link" data-map-open="map:hexcrawl:${esc(src.mapId)}">⬡ ${esc(src.label)}</button>`;
-    case 'tile': return `<button type="button" class="wiki-link" data-map-open="map:dungeoncrawl:${esc(src.mapId)}">🧱 ${esc(src.label)}</button>`;
-    case 'battlemap': return `<button type="button" class="wiki-link" data-map-open="map:battlemap:${esc(src.mapId)}">🗺 ${esc(src.label)}</button>`;
+    case 'guide': return `<button type="button" class="wiki-link" data-wiki-source-guide="${esc(src.id)}">${uiIcon('book')} ${esc(src.label)}</button>`;
+    case 'hex': return `<button type="button" class="wiki-link" data-map-open="map:hexcrawl:${esc(src.mapId)}">${uiIcon('hexagon')} ${esc(src.label)}</button>`;
+    case 'tile': return `<button type="button" class="wiki-link" data-map-open="map:dungeoncrawl:${esc(src.mapId)}">${uiIcon('brick-wall')} ${esc(src.label)}</button>`;
+    case 'battlemap': return `<button type="button" class="wiki-link" data-map-open="map:battlemap:${esc(src.mapId)}">${uiIcon('map')} ${esc(src.label)}</button>`;
     default: return `<span>${esc(src.label)}</span>`;
   }
 }
@@ -116,7 +117,7 @@ function pageSettingsHtml(doc, e, ui) {
         </select></label>`
     : '';
   return `<div class="wiki-settings">
-    <button type="button" class="section-toggle" data-wiki-settings-toggle="${esc(e.id)}" aria-expanded="${!!open}">${open ? '▾' : '▸'} Page settings</button>
+    <button type="button" class="section-toggle" data-wiki-settings-toggle="${esc(e.id)}" aria-expanded="${!!open}">${open ? uiIcon('chevron-down') : uiIcon('chevron-right')} Page settings</button>
     ${open ? `<div class="wiki-settings-body">
       <label class="field-label">Also known as <span class="field-label-hint">(comma-separated)</span>
         <input data-wiki-aliases="${esc(e.id)}" value="${esc((e.aliases || []).join(', '))}" placeholder="Other names this page answers to"></label>
@@ -134,7 +135,7 @@ function pageSettingsHtml(doc, e, ui) {
 function pageBar(e, ui, crumbs) {
   return `<div class="wiki-page-bar">
     ${crumbs || '<span></span>'}
-    <span class="wiki-page-actions">${playerViewToggle(ui)}<button type="button" class="btn ghost sm" data-wiki-edit="${esc(e.id)}" title="Edit this entity">✎ Edit</button></span>
+    <span class="wiki-page-actions">${playerViewToggle(ui)}<button type="button" class="btn ghost sm" data-wiki-edit="${esc(e.id)}" title="Edit this entity">${uiIcon('pencil')} Edit</button></span>
   </div>`;
 }
 
@@ -287,7 +288,7 @@ function playerParts(doc, e, ui) {
       parts: [],
       html: `<article class="wiki-page wiki-player" data-wiki-page="${esc(e.id)}">
       ${pageBar(e, ui, '')}
-      <p class="wiki-hidden-note">🔒 Players can’t see this page. Share it in ✎ Edit's page settings, or turn Player View off.</p>
+      <p class="wiki-hidden-note">${uiIcon('lock')} Players can’t see this page. Share it in Edit's page settings, or turn Player View off.</p>
     </article>`,
     };
   }
@@ -307,7 +308,7 @@ function playerParts(doc, e, ui) {
     ${pageBar(e, ui, crumbs)}
     <header class="wiki-title">
       <h2>${esc(safe.name)}</h2>
-      <div class="wiki-sub">${esc(safe.typeLabel)}${safe.placeKind ? ` · ${esc(PLACE_KIND_LABEL[safe.placeKind])}` : ''} <span class="wiki-badge wiki-badge-shared">👁 Player View</span></div>
+      <div class="wiki-sub">${esc(safe.typeLabel)}${safe.placeKind ? ` · ${esc(PLACE_KIND_LABEL[safe.placeKind])}` : ''} <span class="wiki-badge wiki-badge-shared">${uiIcon('eye')} Player View</span></div>
     </header>
     <div class="wiki-layout">
       <div class="wiki-main">${parts.map((p) => p.html).join('')}</div>
@@ -333,7 +334,7 @@ export function wikiPage(doc, e, ui = {}) {
 
 /** The 📖 button on the Entity Editor's head row that switches to Read. */
 export function wikiReadButton(e) {
-  return `<button type="button" class="icon-btn" data-wiki-read="${esc(e.id)}" title="Read this as a wiki page" aria-label="Read as a wiki page">📖</button>`;
+  return `<button type="button" class="icon-btn" data-wiki-read="${esc(e.id)}" title="Read this as a wiki page" aria-label="Read as a wiki page">${uiIcon('book-open')}</button>`;
 }
 
 /** The Wiki panel: every page (or, in Player View, every shared page),
@@ -353,8 +354,8 @@ export function wikiPanel(doc, ui = {}) {
       <ul class="wiki-list">${list.map((r) => `<li>
         <button type="button" class="wiki-link" data-wiki-open="${esc(r.id)}">${esc(r.name)}</button>
         ${r.placeKind ? `<span class="dim small">${esc(PLACE_KIND_LABEL[r.placeKind])}</span>` : ''}
-        ${!player && r.visibility === 'players' ? '<span class="wiki-badge wiki-badge-shared" title="Shared with players">👁</span>' : ''}
-        ${!player && r.linkCount ? `<span class="dim small" title="Places that link here">↩ ${r.linkCount}</span>` : ''}
+        ${!player && r.visibility === 'players' ? `<span class="wiki-badge wiki-badge-shared" title="Shared with players">${uiIcon('eye')}</span>` : ''}
+        ${!player && r.linkCount ? `<span class="dim small" title="Places that link here">${uiIcon('undo-2')} ${r.linkCount}</span>` : ''}
       </li>`).join('')}</ul>
     </div>`).join('');
   const red = player ? [] : unresolvedLinks(doc);
