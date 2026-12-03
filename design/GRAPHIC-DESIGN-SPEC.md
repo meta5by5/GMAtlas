@@ -1,7 +1,7 @@
 # GMAtlas Graphic Design Spec and Roadmap
 
-**Status:** G0 (2026-12-01), G1 and G2 (2026-12-02) and the star chart art
-are built. G3 to G9 are proposed.
+**Status:** G0 (2026-12-01), G1 to G3 (2026-12-02) and the star chart art
+are built. G4 to G9 are proposed.
 **Source:** `requirements/css-initial-concept.md` (the "concept"). It covers
 sci-fi only. The fantasy half is new, built on the same rules.
 **Scope:** how GMAtlas looks. It changes no features, saved data, navigation
@@ -368,6 +368,13 @@ one work session, M is two or three, L is four or more.
   state, for testing.
 - Add visible keyboard focus everywhere.
 - Done when: every block has five states in both genres.
+- **Built.** `scripts/blocks-page.mjs` writes the hidden page
+  (`design/blocks.html`, not saved in git). `tests/styles.test.js` fails on a
+  missing state, a hidden focus ring, or a corner, layer or speed that skips
+  the shared names. On phones, buttons and menu rows are 44px. Still smaller:
+  chips (36px), small controls inside rows, and the header (G5). Icon buttons
+  get their spoken names with the new icons (G4). Empty states are moved over
+  panel by panel (G6, G7).
 
 **G4 Icons**
 - Add the icon file and helper. Replace icons panel by panel, starting with

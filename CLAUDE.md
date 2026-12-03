@@ -64,7 +64,7 @@ non-trivial change; this file only covers day-to-day mechanics.
   (waiting on ACCOUNTS-SYNC S5).
 - **`design/GRAPHIC-DESIGN-SPEC.md`** — the look for the
   sci-fi and fantasy genres: color roles, type, building blocks, icons, art,
-  and phases G0–G9 (G0–G2 built).
+  and phases G0–G9 (G0–G3 built).
 - **`PROGRESS.md`** — the phase-by-phase status ledger. Check it when a
   phase number is ambiguous.
 - New architectural decisions (a new engine, a schema shape change, a
@@ -192,7 +192,9 @@ src/
                     (design/adr/admin-v1.md)
 styles/
   tokens.css       three-tier design tokens (colors, spacing vars)
-  cockpit.css      layout + component styles (campaign surface)
+  components.css   the building blocks: buttons, fields, chips, tabs, menus, dialogs,
+                   in five states (scripts/blocks-page.mjs shows them all)
+  cockpit.css      layout and each panel (campaign surface)
   portal.css       portal surface layout: account, sign-in, wiki (shares tokens.css only)
   site.css         the GMAtlas brand: landing page and docs (design/adr/published-site.md)
 tests/

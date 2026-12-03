@@ -72,12 +72,12 @@ for (const [genre, p] of Object.entries(PALETTES)) {
   });
 }
 
-test('styles: cockpit.css has no fixed colors outside maps, pictures and documents', () => {
+test('styles: the app sheets have no fixed colors outside maps, pictures and documents', () => {
   // Art keeps its own colors in every genre: maps, the dice picture (drawn
   // on white), a PDF page, the torch's flame.
   const ART = /hex|starchart|dungeon|\bdc-|\.dc-|battlemap|iframe|dice-roller-toggle|torch/;
   const fixed = [];
-  for (const m of css('cockpit.css').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+  for (const m of (css('components.css') + css('cockpit.css')).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (!ART.test(m[1]) && /#[0-9a-f]{3,8}\b|rgba?\(/i.test(m[2])) fixed.push(m[1].trim().slice(0, 80));
   }
   assert.deepEqual(fixed, []);
@@ -86,7 +86,7 @@ test('styles: cockpit.css has no fixed colors outside maps, pictures and documen
 test('styles: the app uses only the seven text sizes (G2), outside marks on a map', () => {
   const MAP = /\.hex-|\.dc-(?!entrance)|wt-sector|starchart|battlemap/;
   const odd = [];
-  for (const f of ['cockpit.css', 'genre-scifi.css', 'genre-fantasy.css']) {
+  for (const f of ['components.css', 'cockpit.css', 'genre-scifi.css', 'genre-fantasy.css']) {
     for (const m of css(f).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       if (MAP.test(m[1]) || /@font-face/.test(m[1])) continue;
       for (const d of m[2].matchAll(/(?:^|[;\s])font(?:-size)?:\s*([^;]+)/g)) {
@@ -112,4 +112,41 @@ test('styles: a genre sheet fills the roles; both genres have them all', () => {
     for (const [genre, p] of Object.entries(PALETTES)) assert.ok(p[r], `${genre} ${r}`);
     assert.match(css('genre-fantasy.css'), new RegExp(`${r}:`), `fantasy sets its own ${r}`);
   }
+});
+
+// --- building blocks (GRAPHIC-DESIGN-SPEC G3) --------------------------------
+const rulesOf = (f) => [...css(f).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => [m[1].trim().replace(/\s+/g, ' '), m[2]]);
+
+test('styles: every building block has hover and pressed looks; all share the focus ring and the disabled look', () => {
+  const rules = rulesOf('components.css').map((r) => r[0]);
+  for (const b of ['.btn', '.btn.primary', '.btn.ghost', '.btn.danger', '.icon-btn', '.chip', '.entity-chip', '.drawer-tab', '.fx-tab', '.settings-menu button', '.entity-picker-row', 'input', 'select', 'textarea', '.help-tip']) {
+    for (const st of [':hover', ':active']) {
+      const name = new RegExp(`(^|[^\\w-])${b.replace(/\./g, '\\.')}(?![\\w-])`);
+      assert.ok(rules.some((r) => r.includes(st) && name.test(r)), `${b}${st}`);
+    }
+  }
+  assert.ok(rules.some((r) => r.startsWith('#app :focus-visible')));
+  assert.ok(rules.some((r) => r.includes(':where(:disabled)')));
+});
+
+test('styles: nothing hides the focus ring, and layers, corners and motion use the shared names', () => {
+  const MAP = /hex-|\.dc-|dungeon|battlemap|wt-|starchart/;
+  const odd = [];
+  for (const f of ['components.css', 'cockpit.css']) {
+    for (const [sel, body] of rulesOf(f)) {
+      if (MAP.test(sel)) continue;
+      const z = /z-index:\s*([^;]+)/.exec(body);
+      if (z && !/var\(--z-/.test(z[1])) odd.push(`${sel}: z-index ${z[1]}`);
+      const r = /border-radius:\s*([^;]+)/.exec(body);
+      if (r && !r[1].trim().split(' ').every((v) => /^(50%|0|2px|var\(--radius(-xs|-sm|-lg)?\))$/.test(v))) odd.push(`${sel}: corner ${r[1]}`);
+      const t = /transition:\s*([^;]+)/.exec(body);
+      if (t && t[1].trim() !== 'none' && /\d+m?s\b/.test(t[1])) odd.push(`${sel}: motion ${t[1]}`);
+      if (/outline:\s*none/.test(body) && !/\[tabindex|\[data-drawer-body\]/.test(sel)) odd.push(`${sel}: outline none`);
+    }
+  }
+  assert.deepEqual(odd, []);
+});
+
+test('styles: both pages of sheets list components.css, before cockpit.css', () => {
+  for (const f of ['index.html', 'sw.js']) assert.ok(read(f).indexOf('styles/components.css') > 0 && read(f).indexOf('styles/components.css') < read(f).indexOf('styles/cockpit.css'), f);
 });

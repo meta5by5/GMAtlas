@@ -1,0 +1,148 @@
+/* components.css — the building blocks (design/GRAPHIC-DESIGN-SPEC.md 4.5).
+   One look each, everywhere, in five states: normal, hover, focus, pressed
+   and disabled. cockpit.css loads after this and only places them.
+   See them all with `node scripts/blocks-page.mjs` (design/blocks.html). */
+
+/* --- Keyboard focus -------------------------------------------------------- */
+/* One ring for every control. The id outranks any rule that hides an outline.
+   A panel that focus merely lands on (tabindex -1) has its own flash. */
+#app :focus-visible:not([tabindex="-1"], [data-drawer-body], [data-copilot]) { outline: 2px solid var(--focus); outline-offset: 1px; }
+/* Inside the edge where a neighbor, or a box that scrolls, would hide it. */
+#app :is(input, select, textarea, [contenteditable="true"], .drawer-tab, .doc-viewer-tab, .fx-tab, .party-tab,
+  .settings-menu button, .hexcrawl-menu button, .mention-suggest-item, .entity-picker-row, .catalog-item-row,
+  .entity-list-row, .search-result-row, .mc-edge button):focus-visible { outline-offset: -2px; }
+
+/* --- Disabled -------------------------------------------------------------- */
+:where(#app) :where(button, input, select, textarea):where(:disabled) { opacity: 0.5; cursor: not-allowed; }
+
+/* --- Button ---------------------------------------------------------------- */
+.btn {
+  background: var(--tier2-bg); color: var(--text);
+  border: 1px solid var(--border-control); border-radius: var(--radius-sm);
+  padding: 0.45rem 0.8rem; font-size: var(--fs-sm);
+  transition: background var(--t-fast), border-color var(--t-fast);
+}
+.btn:hover:where(:not(:disabled)) { border-color: var(--accent); background: var(--bg-hover); }
+.btn:active:where(:not(:disabled)) { border-color: var(--accent); background: var(--bg-active); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.btn.primary:hover:where(:not(:disabled)) { background: var(--accent-strong); border-color: var(--accent-strong); }
+.btn.primary:active:where(:not(:disabled)) { background: color-mix(in srgb, var(--accent-strong) 85%, var(--text)); border-color: var(--text); }
+.btn.ghost { background: transparent; border-color: var(--border-strong); }
+.btn.ghost:hover:where(:not(:disabled)) { background: var(--bg-hover); border-color: var(--accent); }
+.btn.ghost:active:where(:not(:disabled)) { background: var(--bg-active); }
+.btn.danger { color: var(--danger); border-color: var(--danger); }
+.btn.danger:hover:where(:not(:disabled)) { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
+.btn.danger:active:where(:not(:disabled)) { background: color-mix(in srgb, var(--danger) 85%, var(--text)); border-color: var(--text); color: var(--on-accent); }
+.btn.sm { padding: 0.3rem 0.6rem; font-size: var(--fs-sm); }
+/* A button that picks a file: its real field stays reachable by keyboard. */
+.file-btn { position: relative; }
+.file-btn > input[type="file"][hidden] { display: block; position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+#app .file-btn:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+/* --- Icon button ----------------------------------------------------------- */
+.icon-btn { background: none; border: none; color: var(--text-dim); padding: 0.15rem 0.4rem; border-radius: var(--radius-xs); font-size: var(--fs-md); transition: background var(--t-fast), color var(--t-fast); }
+.icon-btn:hover:where(:not(:disabled)) { color: var(--accent); background: var(--bg-hover); }
+.icon-btn:active:where(:not(:disabled)) { color: var(--accent-strong); background: var(--bg-active); }
+/* 28px, except where it sits inside another small control, or on a map. */
+.icon-btn:where(:not(.photo-edit-btn, .help-icon, .num-stepper-btn, .drawer-tab-close, .doc-viewer-tab-close, .rich-toolbar-corner-toggle,
+  .battlemap-icon-remove, .statblock-weapon-remove-btn, [class*="hex-"], [class*="dc-"], .actor-thumb-badge,
+  .num-stepper *, .number-row *, .party-tracker-counter *, .statblock-move-buttons *, .statblock-weapons *,
+  .chip *, .entity-chip *, .tag-chip *, .rel-chip *, .doc-tag-chip *, .five-leagues-chip *, .faction-asset-chip *, .enhancement-chip *,
+  .entity-chip-row *, .entity-chip-wrap *, .hexcrawl-tab *, .field-label-row *, .field-label-actions *, .combat-tracker-panel *, .mc-header *)) { min-width: 1.75rem; min-height: 1.75rem; }
+
+/* --- Chip ------------------------------------------------------------------ */
+/* A plain chip is a label; only one you can click has a control's edge. */
+.chip, .entity-chip, .tag-chip, .rel-chip, .doc-tag-chip, .five-leagues-chip, .wiki-chip, .wiki-badge, .entity-type-tag {
+  border: 1px solid var(--border); border-radius: var(--radius-xs); color: var(--text);
+}
+.chip { background: var(--tier2-bg); padding: 0.3rem 0.7rem; font-size: var(--fs-sm); }
+.chip.sm { padding: 0.2rem 0.5rem; font-size: var(--fs-xs); }
+.entity-chip { background: var(--tier2-bg); padding: 0.25rem 0.6rem; font-size: var(--fs-sm); }
+.tag-chip { background: var(--tier2-bg); padding: 0.15rem 0.45rem; font-size: var(--fs-xs); }
+.doc-tag-chip { background: var(--bg-inset); color: var(--text-dim); padding: 0.03rem 0.4rem; font-size: var(--fs-xs); line-height: 1.4; }
+.wiki-badge { color: var(--text-dim); }
+.entity-type-tag { color: var(--accent); }
+:is(button, label, a).chip, :is(button, a).entity-chip { border-color: var(--border-control); cursor: pointer; transition: background var(--t-fast), border-color var(--t-fast); }
+:is(button, label, a).chip:hover:where(:not(:disabled)), :is(button, a).entity-chip:hover:where(:not(:disabled)) { border-color: var(--accent); color: var(--accent); background: var(--bg-hover); }
+:is(button, label, a).chip:active:where(:not(:disabled)), :is(button, a).entity-chip:active:where(:not(:disabled)) { background: var(--bg-active); }
+.chip.active, button.chip.active, button.chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+.chip.active:hover:where(:not(:disabled)) { background: var(--bg-hover); border-color: var(--accent-strong); }
+.chip.active:active:where(:not(:disabled)) { background: var(--bg-active); }
+label.chip:where(:not([hidden])) { display: inline-flex; align-items: center; gap: 0.3rem; }
+
+/* --- Input ----------------------------------------------------------------- */
+/* Every field, whatever its type. No weight, so a field with a job of its own
+   (a title, a stat box, a table cell) still has the last word. */
+:where(#app) :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea) {
+  background: var(--bg-inset); color: var(--text);
+  border: 1px solid var(--border-control); border-radius: var(--radius-sm);
+  padding: 0.3rem 0.45rem; font-size: var(--fs-md); text-transform: none; letter-spacing: normal;
+}
+textarea, select, input[type="text"], input[type="search"], .drawer-search {
+  width: 100%; box-sizing: border-box;
+  background: var(--bg-inset); color: var(--text);
+  border: 1px solid var(--border-control); border-radius: var(--radius-sm);
+  padding: 0.5rem 0.6rem; font: inherit; font-size: var(--fs-md); text-transform: none; letter-spacing: normal;
+}
+textarea { resize: vertical; }
+:where(#app) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea):where(:hover:not(:disabled)) { border-color: var(--accent); }
+:where(#app) :is(input, select, textarea):where(:active:not(:disabled)) { border-color: var(--accent-strong); }
+:is(textarea, select, input, .drawer-search, .mention-editor):focus { border-color: var(--focus); }
+.mention-editor { border-color: var(--border-control); }
+input:is([type="checkbox"], [type="radio"], [type="range"]) { accent-color: var(--accent); }
+input[type="range"] { width: 100%; }
+:where(#app) ::placeholder { color: var(--text-muted); opacity: 1; }
+
+/* --- Panel and card -------------------------------------------------------- */
+.workspace-card, .mc-copilot { background: var(--tier1-bg); border: 1px solid var(--tier1-border); border-radius: var(--radius); }
+.copilot-card, .doc-card, .gallery-card, .party-member-card, .story-card, .fx-card, .fx-rv-card, .npc-scene-card,
+.recap-panel, .statblock-weapon-card, .wiki-record-card, .wiki-infobox {
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--tier2-bg);
+}
+
+/* --- Tabs: an underline and a soft fill on the open one --------------------- */
+.drawer-tab, .doc-viewer-tab, .fx-tab, .party-tab { background: none; border: 0; border-radius: var(--radius-xs) var(--radius-xs) 0 0; color: var(--text-dim); font: inherit; cursor: pointer; transition: background var(--t-fast), color var(--t-fast); }
+:is(.drawer-tab, .doc-viewer-tab, .fx-tab, .party-tab):hover:where(:not(:disabled)) { background: var(--bg-hover); color: var(--text); }
+:is(.drawer-tab, .doc-viewer-tab, .fx-tab, .party-tab):active:where(:not(:disabled)) { background: var(--bg-active); }
+:is(.drawer-tab, .doc-viewer-tab, .fx-tab, .party-tab, .hexcrawl-tab).active,
+:is(.fx-tab, .hexcrawl-tab)[aria-selected="true"], .hexcrawl-tab.is-active, .settings-tab-bar .btn.active,
+.composer-wizard-steps li.active .link-btn {
+  background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+:is(.drawer-tab, .doc-viewer-tab, .fx-tab, .party-tab, .hexcrawl-tab).active:hover { background: var(--bg-hover); color: var(--accent-strong); }
+:is(.drawer-tab, .doc-viewer-tab, .fx-tab, .party-tab, .hexcrawl-tab).active:active { background: var(--bg-active); color: var(--accent-strong); }
+
+/* --- Menu ------------------------------------------------------------------ */
+.campaign-switcher-menu, .settings-menu, .hexcrawl-menu, .mention-suggest, .sync-conflicts-panel {
+  background: var(--bg-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow);
+}
+.settings-menu button, .hexcrawl-menu button, .mention-suggest-item, .entity-picker-row, .catalog-item-row, .search-result-row {
+  text-align: left; background: none; border: none; color: var(--text); border-radius: var(--radius-xs); transition: background var(--t-fast);
+}
+:is(.settings-menu button, .hexcrawl-menu button, .mention-suggest-item, .entity-picker-row, .catalog-item-row, .search-result-row):hover:where(:not(:disabled)),
+.mention-suggest-item.active { background: var(--bg-hover); color: var(--text); }
+:is(.settings-menu button, .hexcrawl-menu button, .mention-suggest-item, .entity-picker-row, .catalog-item-row, .search-result-row):active:where(:not(:disabled)) { background: var(--bg-active); }
+
+/* --- Dialog ---------------------------------------------------------------- */
+.mc-about-card, .new-campaign-card, .search-panel, .inline-prompt, .dice-roll-card, .dice-roller-panel, .combat-tracker-panel, .entity-peek-card {
+  background: var(--bg-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow);
+}
+/* Never taller than the screen. */
+.mc-about-card, .new-campaign-card, .inline-prompt, .dice-roll-card, .entity-peek-card { max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto; }
+
+/* --- Empty state, help ------------------------------------------------------ */
+.empty-state, .fx-empty { padding: var(--sp-4); border: 1px dashed var(--border-strong); border-radius: var(--radius); color: var(--text-dim); text-align: center; align-items: center; }
+.help-tip { color: var(--text-dim); border-radius: 50%; cursor: help; }
+.help-tip:hover { color: var(--accent); }
+.help-tip:active { color: var(--accent-strong); }
+
+/* --- Touch: 44px targets ---------------------------------------------------- */
+@media (max-width: 480px), (pointer: coarse) {
+  .btn, .settings-menu button, .hexcrawl-menu button, .mention-suggest-item, .entity-picker-row, .catalog-item-row, .search-result-row { min-height: 2.75rem; }
+  :where(.drawer-head, .card-head, .copilot-head, .search-head, .mc-about-card, .new-campaign-card, .inline-prompt) .icon-btn:where(:not(.photo-edit-btn)) { min-width: 2.75rem; min-height: 2.75rem; }
+  .drawer-head-extra .icon-btn { min-width: 2rem; padding-inline: 0; }  /* an entity's name needs the room */
+  .mc-header .btn { min-height: 0; }  /* the header is G5's */
+  :is(button, label, a).chip, :is(button, a).entity-chip { min-height: 2.25rem; }
+}
