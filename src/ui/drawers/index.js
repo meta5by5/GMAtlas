@@ -6152,7 +6152,7 @@ function documents(doc, ui = {}) {
     <div class="doc-list">${rows}</div>` : ''}
     <div class="statblock-head" style="margin-top: var(--sp-4);"><h4>Reference Library</h4>${helpToggle('documents-reflib')}</div>
     ${missingVisible ? `<div class="drawer-note doc-missing-note">
-      <span>${uiIcon('cloud')}̸ ${missingVisible} document${missingVisible === 1 ? ' isn’t' : 's aren’t'} on this device yet.</span>
+      <span>${uiIcon('cloud-off')} ${missingVisible} document${missingVisible === 1 ? ' isn’t' : 's aren’t'} on this device yet.</span>
       <label class="btn sm">Import files…<input type="file" multiple hidden data-doc-missing-import-all></label>
       <span class="dim small">Pick the same files; each fills in by its contents, whatever its name.</span>
     </div>` : ''}
