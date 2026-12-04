@@ -242,3 +242,9 @@ test('keys: arrows move between hexes, Enter clicks what is not a button, and ty
   try { assert.equal(handleKey({ target: el({ closest: (s) => s === '[data-drawer-tab]' ? tab : null }), key: 'Delete' }, { closeTab: (id) => { closed = id; } }), true); } finally { delete globalThis.document; }
   assert.equal(closed, 'oracle');
 });
+
+test('styles: nothing on the hex map hands a finger back to the browser', () => {
+  const css = ['cockpit', 'components'].map((f) => readFileSync(new URL(`styles/${f}.css`, ROOT), 'utf8')).join(' ');
+  assert.ok(/#app \.hexcrawl-viewport \* \{ touch-action: none; \}/.test(css));
+  assert.equal(/\.hex-[\w-]+[^{}]*\{[^}]*touch-action: (?!none)/.test(css), false);
+});

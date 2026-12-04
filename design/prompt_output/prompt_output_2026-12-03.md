@@ -128,4 +128,44 @@ leave out of save. draw replacements of fantasy art.
 
 #### Response
 
-The new art looks right in the app. Next: save it, merge it and put it on dev.
+The fantasy map art is now all our own drawings. It's live on dev (v0.158.0), and nothing is pushed.
+
+## What changed
+
+- **Fantasy hex maps:** 77 new pen-and-ink drawings, 11 for each kind of land: plains, forest, hills, mountains, desert, swamp and volcanic.
+- **Dungeon tiles:** 13 new stone tiles, including one for the entrance.
+- **Zoomed-in tiles:** new versions still show hidden rooms, secret doors and colored number boxes. I rewrote the text that explains the boxes.
+- **Your saved maps:** painted hexes and placed tiles stay where they are, with new pictures.
+- **One bug fixed:** the T-shaped tiles used to show an exit on the wrong side.
+
+## What I removed
+
+- **Old pictures:** all the old land and tile pictures are gone from the app and dev. They remain in the project's git history.
+- **Your two source sheets:** `map-icons2.jpg` and `map-icons3.jpg` are now in `requirements/source-art/`. That folder is only on your computer.
+- **Your deleted screenshot:** I left that out of the save, as you asked.
+
+## Checks
+
+- All tests pass: 1,028 on main, and 1,039 and 43 on server.
+- A new test checks that each dungeon tile's exits match the map rules.
+- All 109 land and tile pictures load on dev, and the old ones I tried are gone.
+- I looked at the new art in the app at desktop size, in the fantasy look.
+- I didn't try it on a phone or rerun the 72 usual pictures.
+
+## Before a public release
+
+The pictures are ours, but the 12 tile layouts and the seven kinds of number box still follow FlexTale's book. Please check that you're allowed to use them.
+
+The old art also stays in git history, so anyone who can see the project's history could still find it.
+
+## Next
+
+Look at the Hexcrawl and Dungeon Crawl panels on dev, and tell me if you want any drawing changed.
+
+### 5. Prompt (21:41)
+
+a finger press and drag on mobile does not move the hexcrawl map. pinch does not zoom. Also, the 44px standard is about 20% too tall for most buttons and should be reduced to save space..
+
+#### Response
+
+The map and keyboard checks pass. My new test has a typo, so I'll fix that, then put everything on dev.
