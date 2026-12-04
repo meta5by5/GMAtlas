@@ -7110,6 +7110,7 @@ function hexcrawl(doc, ui = {}) {
     <div class="hexcrawl-palette">${hexMapKindControl(doc, active)}${hexcrawlPalette(ui, doc, active)}
       <span class="battlemap-camera-controls">
         <button type="button" class="icon-btn" data-hexcrawl-camera-zoom="out" title="Zoom out">${uiIcon('minus')}</button>
+        <span class="hexcrawl-zoom-level" data-hexcrawl-zoom-level title="Zoom">${Math.round(cam.scale * 100)}%</span>
         <button type="button" class="icon-btn" data-hexcrawl-camera-zoom="in" title="Zoom in">${uiIcon('plus')}</button>
         <button type="button" class="icon-btn" data-hexcrawl-camera-reset title="Reset view">${uiIcon('rotate-ccw')}</button>
       </span>

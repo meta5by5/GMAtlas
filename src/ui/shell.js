@@ -10817,6 +10817,8 @@ function updateHexcrawlWorldTransform() {
   const world = root.querySelector('.hexcrawl-world');
   if (!world) return;
   world.style.transform = `translate(${hexcrawlCamera.x}px, ${hexcrawlCamera.y}px) scale(${hexcrawlCamera.scale})`;
+  const level = root.querySelector('[data-hexcrawl-zoom-level]');
+  if (level) level.textContent = Math.round(hexcrawlCamera.scale * 100) + '%';
 }
 
 /** Direct follow-up request: "The user adds encounters by clicking the
