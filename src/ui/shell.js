@@ -5,6 +5,7 @@
 
 import { uiIcon, iconText } from './uiIcon.js';
 import { recordLabel, recordStatus } from './recordLabel.js';
+import { markForKeyboard, handleKey } from './a11y.js';
 import { helpTip } from './helpTip.js';
 import { store } from '../core/store.js';
 import { account } from '../core/account.js';
@@ -2070,6 +2071,15 @@ export function mountShell(el) {
     if (twin) twin.replaceWith(pickerInput);
     else pickerInput = null;
   }).observe(el, { childList: true, subtree: true });
+  // What each render drew gets its keyboard and screen-reader attributes
+  // (a11y.js), once per burst of changes.
+  let marking = false;
+  new MutationObserver(() => {
+    if (marking) return;
+    marking = true;
+    setTimeout(() => { marking = false; if (el.isConnected) markForKeyboard(el); }, 0);
+  }).observe(el, { childList: true, subtree: true });
+  markForKeyboard(el);
 
   el.addEventListener('click', guarded(encounterScoped(onClick)));
   el.addEventListener('dblclick', guarded(encounterScoped(onDblClick)));
@@ -7473,6 +7483,8 @@ function onKeydown(ev) {
     const btn = sel && rvCard.querySelector(sel);
     if (btn) { ev.preventDefault(); if (btn.tagName === 'SELECT') btn.focus(); else btn.click(); return; }
   }
+  // Tabs, the Graph, maps, links in text (a11y.js).
+  if (handleKey(ev, { closeTab: closeDrawerTab, anchorTab: toggleAnchorPanel })) { ev.preventDefault(); return; }
   // The title row's name input: Enter saves, Escape cancels.
   if (entityNameEditing && ev.target.matches && ev.target.matches('input.drawer-title-name') && (ev.key === 'Enter' || ev.key === 'Escape')) {
     ev.preventDefault();
@@ -7523,7 +7535,21 @@ function onKeydown(ev) {
   // tab, the way any real text editor's text area behaves), so it's
   // overridden the same way the mention-suggest popup below already
   // overrides Up/Down/Enter/Escape's defaults in this same listener.
-  const tabField = ev.target.closest('.mention-editor');
+  // Escape, then Tab, leaves the field (so the keyboard is never trapped).
+  const tabField = ev.target.closest('.mention-editor[contenteditable="true"]');
+  if (tabField && ev.key === 'Escape' && !(mentionSuggest && ev.target === mentionSuggest.field)) {
+    ev.preventDefault();
+    tabField.dataset.tabLeaves = '1';
+    return;
+  }
+  if (tabField && ev.key !== 'Tab' && ev.key !== 'Shift') delete tabField.dataset.tabLeaves;
+  // Ctrl+Enter opens the link the cursor is in.
+  if (tabField && ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) {
+    const at = window.getSelection() && window.getSelection().anchorNode;
+    const link = at && (at.nodeType === 1 ? at : at.parentElement).closest('.mention-link, .ext-link');
+    if (link) { ev.preventDefault(); link.click(); return; }
+  }
+  if (tabField && ev.key === 'Tab' && tabField.dataset.tabLeaves) { delete tabField.dataset.tabLeaves; return; }
   if (tabField && ev.key === 'Tab' && !ev.shiftKey) {
     ev.preventDefault();
     const sel = window.getSelection();
@@ -12473,7 +12499,7 @@ function render() {
       const m = entityTabMeta(doc, id) || drawerMeta(resolveSlotContentId(id, profile));
       const pending = id === 'advisor' && resolveSlotContentId('advisor', profile) === 'copilot' && hasPendingAdvisorDecision(doc);
       const pinned = PINNED_TAB_IDS.includes(id);
-      const close = pinned ? '' : `<span class="drawer-tab-close" data-drawer-tab-close="${id}" aria-label="Close ${m ? m.label : id}">${uiIcon('x')}</span>`;
+      const close = pinned ? '' : `<span class="drawer-tab-close" data-drawer-tab-close="${id}" aria-hidden="true">${uiIcon('x')}</span>`;
       // Panel anchoring (direct follow-up request) — desktop/tablet only:
       // at compact widths there's no separate Storyboard area to anchor
       // INTO (Composer/Navigator are just two more tabs in this same
@@ -12484,8 +12510,8 @@ function render() {
       // lines up), so this button never needs its own un-anchor state;
       // that control lives on the Storyboard card itself instead
       // (renderStoryboardGrid's own data-storyboard-unanchor).
-      const anchorBtn = (pinned || compact) ? '' : `<span class="drawer-tab-anchor" data-drawer-tab-anchor="${id}" title="Anchor over the Storyboard (Encounter/Navigator)" aria-label="Anchor panel to the Storyboard">${uiIcon('expand')}</span>`;
-      return `<button class="drawer-tab ${id === activeDrawer ? 'active' : ''} ${pending ? 'pending' : ''}" data-drawer-tab="${id}"${id === activeDrawer ? ' aria-current="true"' : ''} title="${m ? m.label : id}${pending ? ' — a decision is waiting' : ''}">
+      const anchorBtn = (pinned || compact) ? '' : `<span class="drawer-tab-anchor" data-drawer-tab-anchor="${id}" title="Anchor over the Storyboard (Encounter/Navigator)" aria-hidden="true">${uiIcon('expand')}</span>`;
+      return `<button class="drawer-tab ${id === activeDrawer ? 'active' : ''} ${pending ? 'pending' : ''}" data-drawer-tab="${id}" aria-keyshortcuts="${[pinned ? '' : 'Delete', anchorBtn ? 'Shift+Enter' : ''].filter(Boolean).join(' ')}"${id === activeDrawer ? ' aria-current="true"' : ''} title="${m ? m.label : id}${pending ? ' — a decision is waiting' : ''}">
         <span class="glyph">${m ? iconText(m.glyph) : ''}</span><span class="drawer-tab-label">${m ? m.label : id}${pending ? ` ${uiIcon('star')}` : ''}</span>
         ${anchorBtn}
         ${close}

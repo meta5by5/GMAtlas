@@ -510,8 +510,8 @@ function inspector(doc, e, ui) {
   const relCollapsed = isPartySectionCollapsed(ui, relKey, false);
   const relAddHtml = others.length
     ? `<div class="rel-add">
-        <select data-entity-link-type>${relTypeOptions('linked')}</select>
-        <select data-entity-link-target>${others.map((o) => `<option value="${esc(o.id)}">${esc(o.name) || 'Unnamed'}</option>`).join('')}</select>
+        <select data-entity-link-type aria-label="Kind of link">${relTypeOptions('linked')}</select>
+        <select data-entity-link-target aria-label="Link to">${others.map((o) => `<option value="${esc(o.id)}">${esc(o.name) || 'Unnamed'}</option>`).join('')}</select>
         <input data-entity-link-label placeholder="label (ally, rival…)">
         <button class="btn sm" data-entity-link-add title="Link" aria-label="Link">${uiIcon('link')} Link</button>
         <button class="btn ghost sm" data-rel-picker-open title="Search Entities for an entity to link"><span class="icon-mono">${uiIcon('search')}</span> Find entity to link</button>
@@ -5955,7 +5955,7 @@ function graph(doc, ui = {}) {
       <button class="icon-btn" data-graph-zoom="in" title="Zoom in">${uiIcon('plus')}</button>
       <button class="icon-btn" data-graph-zoom="out" title="Zoom out">${uiIcon('minus')}</button>
       <button class="icon-btn" data-graph-zoom="reset" title="Reset zoom/pan">${uiIcon('rotate-ccw')}</button>
-      <input class="drawer-search" data-graph-filter value="${esc(ui.graphFilter || '')}" placeholder="Find in graph…">
+      <input class="drawer-search" data-graph-filter value="${esc(ui.graphFilter || '')}" placeholder="Find…" aria-label="Find in graph">
       ${helpToggle('graph-toolbar-tip')}
     </div>
     ${helpBody('graph-toolbar-tip', 'Scroll to zoom, drag to pan — useful once a campaign has a lot of links. Type a name above to highlight it in a busy cluster.', ui)}
@@ -6896,7 +6896,7 @@ function hexcrawlGrid(doc, mapId, ui) {
         const linkedConflict = linkedConflictId ? getEntity(doc, linkedConflictId) : null;
         const title = !t ? '' : threatToolArmed ? `${esc(t.label)} — click to remove`
           : linkedConflict ? `${esc(t.label)} — ${esc(linkedConflict.name || 'Unnamed')} (click to open)` : `${esc(t.label)} — click to link an Encounter`;
-        return `<button type="button" class="hex-vertex ${t ? 'hex-vertex-filled' : ''}" data-hex-vertex="${esc(mapId)}::${q}::${r}::${i}" style="left:${vx}px;top:${vy}px" title="${title}">${!t ? '' : chart && HEXCRAWL_STARCHART_THREAT_ICONS.some((i) => i.key === t.key) ? `<img class="hex-poi" draggable="false" src="./assets/starchart/poi-${esc(t.key)}.svg" alt="">` : markHtml(doc, t)}</button>`;
+        return `<button type="button" class="hex-vertex ${t ? 'hex-vertex-filled' : ''}" data-hex-vertex="${esc(mapId)}::${q}::${r}::${i}" style="left:${vx}px;top:${vy}px" title="${title}"${t ? ` aria-label="${title}"` : ' tabindex="-1" aria-hidden="true"'}>${!t ? '' : chart && HEXCRAWL_STARCHART_THREAT_ICONS.some((i) => i.key === t.key) ? `<img class="hex-poi" draggable="false" src="./assets/starchart/poi-${esc(t.key)}.svg" alt="">` : markHtml(doc, t)}</button>`;
       }).join('');
       // Direct follow-up request (river feature): "clicking one side/
       // border of the hex and then another." Edge buttons are DOM
@@ -6934,7 +6934,7 @@ function hexcrawlGrid(doc, mapId, ui) {
         const nb = edgeNeighbor(q, r, i);
         const isPendingStart = pendingStart && pendingStart.candidates && pendingStart.candidates.some((c) => (c.q === q && c.r === r && c.edge === i) || (c.q === nb.q && c.r === nb.r && c.edge === nb.edge));
         const pendingLabel = roadStart ? 'Road' : 'River';
-        return `<button type="button" class="hex-edge ${isPendingStart ? 'hex-edge-pending' : ''}" data-hex-edge="${esc(mapId)}::${q}::${r}::${i}::${nb.q}::${nb.r}::${nb.edge}" style="left:${ex}px;top:${ey}px" title="${isPendingStart ? `${pendingLabel} starts here — click another border to finish this segment` : ''}"></button>`;
+        return `<button type="button" class="hex-edge ${isPendingStart ? 'hex-edge-pending' : ''}" data-hex-edge="${esc(mapId)}::${q}::${r}::${i}::${nb.q}::${nb.r}::${nb.edge}" style="left:${ex}px;top:${ey}px"${riverToolArmed || roadToolArmed ? ` aria-label="Border ${i + 1} of hex ${q}, ${r}"` : ' tabindex="-1" aria-hidden="true"'} title="${isPendingStart ? `${pendingLabel} starts here — click another border to finish this segment` : ''}"></button>`;
       }).join('');
       const cellLeft = (center.x - HEX_W / 2).toFixed(1); const cellTop = (center.y - HEX_H / 2).toFixed(1);
       const active = ui.hexcrawlSelectedHex && ui.hexcrawlSelectedHex.q === q && ui.hexcrawlSelectedHex.r === r;
@@ -6975,7 +6975,7 @@ function hexcrawlGrid(doc, mapId, ui) {
           ${hexRoadSvgHtml(hex, shapeCx, shapeCy)}
         </svg>
         <div class="hex-cell" style="left:${cellLeft}px;top:${cellTop}px;width:${HEX_W.toFixed(1)}px;height:${HEX_H.toFixed(1)}px;clip-path:${HEX_CLIP_PATH}"
-             data-hex-select="${esc(mapId)}::${q}::${r}">
+             data-hex-select="${esc(mapId)}::${q}::${r}" role="button" tabindex="${(ui.hexcrawlSelectedHex ? active : q === 0 && r === 0) ? 0 : -1}" aria-label="${esc([`Hex ${q}, ${r}`, geo && geo.label, loc && (loc.name || 'Unnamed')].filter(Boolean).join(': '))}">
           ${geo ? hexGeoGlyphHtml(geo, hex.geoVariant, artFamily(doc) === 'scifi') : ''}
           ${starImg}
           ${centerHtml}
