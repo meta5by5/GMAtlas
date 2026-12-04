@@ -782,6 +782,9 @@ let hexcrawlSuppressNextClick = false;
 // into mouse events: one finger now pans the camera, exactly like the mouse
 // drag above, and two fingers pinch-zoom about their midpoint.
 let hexcrawlPinch = null; // { dist, midX, midY } while two fingers are down
+// Fingers on the hex map, by pointer id (2026-12-04: Firefox for Android only
+// showed a touch-event pan at the NEXT touch; pointer events fix that).
+const hexcrawlFingers = new Map();
 // Direct follow-up request: "remove a lake by prompting to remove after a
 // double click on the lake." A NATIVE 'dblclick' event turned out unreliable
 // here: a plain single click on a hex's own body (data-hex-select/-center)
@@ -2109,6 +2112,11 @@ export function mountShell(el) {
   el.addEventListener('mousedown', onMouseDown);
   el.addEventListener('mousemove', onGraphMouseMove);
   el.addEventListener('mouseup', onGraphMouseUp);
+  // Fingers and pens on the hex map (a mouse keeps the mouse path above).
+  el.addEventListener('pointerdown', onHexPointerDown);
+  el.addEventListener('pointermove', onHexPointerMove);
+  el.addEventListener('pointerup', onHexPointerUp);
+  el.addEventListener('pointercancel', onHexPointerUp);
   // Closes the @-mention suggestion popup when its field genuinely loses
   // focus (clicking elsewhere, tabbing away) — focusout bubbles (blur
   // doesn't), and picking a suggestion never reaches here in the first
@@ -3792,25 +3800,27 @@ function onClick(ev) {
   // still works too, this is just a second, faster path straight from the
   // map.
   //
-  // LATER direct follow-up request: a filled corner used to jump straight
-  // to its linked Conflict when one existed, with no way to reach delete/
-  // create/relink from that same click — now it ALWAYS opens the entity
-  // picker instead (same one an unlinked corner already opened), which
-  // renders itself differently depending on link state (renderEntityPickerOverlay,
-  // shell.js, further down): linked shows "📂 Open this Encounter" next to
-  // "✕ Remove link", unlinked shows "⚔️ Create New Conflict" — either way
-  // the full candidate list of OTHER Conflict entities stays selectable,
-  // and picking one REPLACES whatever was linked before (commitEntityPickerPick's
-  // 'hexcrawl-vertex-conflict' branch just overwrites, no exclusion needed).
-  const hexVertexEl = hit('[data-hex-vertex]');
+  // An unlinked corner opens the entity picker (renderEntityPickerOverlay):
+  // "Create New Conflict" or pick one. A linked corner opens its Encounter;
+  // Hex Detail's pencil (data-hex-vertex-pick) opens the picker for it, to
+  // change the link ("Remove link") or pick another, which replaces it.
+  // 2026-12-04 direct request: a corner with an encounter opens it; the
+  // picker (to change or remove the link) is the pencil in Hex Detail.
+  const hexVertexEl = hit('[data-hex-vertex], [data-hex-vertex-pick]');
   if (hexVertexEl) {
-    const [mapId, q, r, i] = hexVertexEl.dataset.hexVertex.split('::');
+    const picking = !!hexVertexEl.dataset.hexVertexPick;
+    const [mapId, q, r, i] = (hexVertexEl.dataset.hexVertex || hexVertexEl.dataset.hexVertexPick).split('::');
     const qn = Number(q); const rn = Number(r); const vi = Number(i);
     const hex = getHex(store.get(), mapId, qn, rn);
     if (!hex.threats[vi]) return;
-    if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'threat') {
+    if (!picking && hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'threat') {
       if (!window.confirm('Remove this encounter icon and unlink its Encounter entity?')) return;
       return store.update((d) => clearHexVertexConflict(clearHexThreat(d, mapId, qn, rn, vi), mapId, qn, rn, vi));
+    }
+    const linkedId = hex.vertexConflicts[vi];
+    if (!picking && linkedId && getEntity(store.get(), linkedId)) {
+      openDrawerTab('entity-detail');
+      return store.update((d) => setActiveEntity(d, linkedId));
     }
     entityPicker = { entityType: 'hexcrawl-vertex-conflict', mode: 'hexcrawl-vertex-conflict', scope: { mapId, q: qn, r: rn, vertexIndex: vi }, query: '' };
     renderEntityPickerOverlay();
@@ -11190,6 +11200,68 @@ function completeDrop(target, { entityId, documentId }, clientX, clientY) {
   }
 }
 
+// ---- fingers on the hex map: pointer events -------------------------------
+// One finger pans, two pinch-zoom about their midpoint. A mouse is left to
+// onMouseDown. Taps still reach the hex (capture starts only once a drag does).
+function hexPinchDistance() {
+  const [a, b] = [...hexcrawlFingers.values()];
+  return Math.hypot(b.x - a.x, b.y - a.y) || 1;
+}
+
+function startHexPanFrom(finger) {
+  hexcrawlPinch = null;
+  hexcrawlPan = { startClientX: finger.x, startClientY: finger.y, startX: hexcrawlCamera.x, startY: hexcrawlCamera.y };
+}
+
+function onHexPointerDown(ev) {
+  if (ev.pointerType === 'mouse') return;
+  const viewport = ev.target.closest && ev.target.closest('.hexcrawl-viewport');
+  if (!viewport) return;
+  clearTimeout(hexcrawlRangeCheckTimer); // a redraw under the finger would end the gesture
+  hexcrawlFingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, viewport });
+  if (hexcrawlFingers.size >= 2) {
+    hexcrawlPan = null;
+    hexcrawlPinch = { dist: hexPinchDistance(), rect: viewport.getBoundingClientRect() };
+    hexcrawlPanMoved = true; // a pinch is never also a tap
+    for (const id of hexcrawlFingers.keys()) { try { viewport.setPointerCapture(id); } catch { /* finger already gone */ } }
+  } else {
+    startHexPanFrom(hexcrawlFingers.get(ev.pointerId));
+    hexcrawlPanMoved = false;
+  }
+}
+
+function onHexPointerMove(ev) {
+  const finger = hexcrawlFingers.get(ev.pointerId);
+  if (!finger) return;
+  finger.x = ev.clientX; finger.y = ev.clientY;
+  if (hexcrawlPinch && hexcrawlFingers.size >= 2) {
+    const [a, b] = [...hexcrawlFingers.values()];
+    const dist = hexPinchDistance();
+    const rect = hexcrawlPinch.rect;
+    zoomHexcrawlCamera((a.x + b.x) / 2 - rect.left, (a.y + b.y) / 2 - rect.top, dist / hexcrawlPinch.dist);
+    hexcrawlPinch.dist = dist;
+    return;
+  }
+  if (!hexcrawlPan) return;
+  const dx = ev.clientX - hexcrawlPan.startClientX; const dy = ev.clientY - hexcrawlPan.startClientY;
+  if (!hexcrawlPanMoved) {
+    if (Math.hypot(dx, dy) < TOUCH_DRAG_THRESHOLD) return; // still a tap
+    hexcrawlPanMoved = true;
+    try { finger.viewport.setPointerCapture(ev.pointerId); } catch { /* finger already gone */ }
+  }
+  hexcrawlCamera = { ...hexcrawlCamera, x: hexcrawlPan.startX + dx, y: hexcrawlPan.startY + dy };
+  updateHexcrawlWorldTransform();
+}
+
+function onHexPointerUp(ev) {
+  if (!hexcrawlFingers.delete(ev.pointerId)) return;
+  if (hexcrawlFingers.size) { startHexPanFrom([...hexcrawlFingers.values()][0]); return; } // one finger of a pinch lifted
+  // A drag swallows the tap that follows it (onClick checks this).
+  if (hexcrawlPanMoved) { hexcrawlSuppressNextClick = true; setTimeout(() => { hexcrawlSuppressNextClick = false; }, 400); }
+  hexcrawlPinch = null; hexcrawlPan = null;
+  scheduleHexcrawlRangeCheck();
+}
+
 // ---- touch equivalent of the drag-and-drop above --------------------------
 // HTML5 drag-and-drop's dragstart/dragover/drop events never fire for touch
 // gestures on real mobile browsers (a well-known gap, not a bug in the code
@@ -11210,22 +11282,7 @@ let touchDrag = null;
 function onTouchStart(ev) {
   const t = ev.target;
   const hexTouchViewport = t.closest && t.closest('.hexcrawl-viewport');
-  if (hexTouchViewport) {
-    // A redraw under the finger would end the gesture: wait for it to lift.
-    clearTimeout(hexcrawlRangeCheckTimer);
-    const a = ev.touches[0]; const b = ev.touches[1];
-    if (b) {
-      hexcrawlPan = null;
-      const rect = hexTouchViewport.getBoundingClientRect();
-      hexcrawlPinch = { dist: Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY) || 1, rect };
-      hexcrawlPanMoved = true; // a pinch is never also a tap
-    } else if (a) {
-      hexcrawlPinch = null;
-      hexcrawlPan = { startClientX: a.clientX, startClientY: a.clientY, startX: hexcrawlCamera.x, startY: hexcrawlCamera.y };
-      hexcrawlPanMoved = false;
-    }
-    return;
-  }
+  if (hexTouchViewport) return; // the hex map uses pointer events (onHexPointerDown)
   // Direct follow-up request: "double clicking (or long press on mobile)
   // should reactivate the placement option" — independent of the drag
   // system below (a long press here is never a drag), so it's checked
@@ -11344,26 +11401,7 @@ function updateTouchDragHover(under) {
 }
 
 function onTouchMove(ev) {
-  if (hexcrawlPinch && ev.touches[1]) {
-    const a = ev.touches[0]; const b = ev.touches[1];
-    const dist = Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY) || 1;
-    const rect = hexcrawlPinch.rect;
-    zoomHexcrawlCamera((a.clientX + b.clientX) / 2 - rect.left, (a.clientY + b.clientY) / 2 - rect.top, dist / hexcrawlPinch.dist);
-    hexcrawlPinch.dist = dist;
-    if (ev.cancelable) ev.preventDefault();
-    return;
-  }
-  if (hexcrawlPan && ev.touches[0]) {
-    const touch = ev.touches[0];
-    const dx = touch.clientX - hexcrawlPan.startClientX; const dy = touch.clientY - hexcrawlPan.startClientY;
-    // From the first move: a browser that isn't told at once keeps the drag.
-    if (ev.cancelable) ev.preventDefault();
-    if (!hexcrawlPanMoved && Math.hypot(dx, dy) < TOUCH_DRAG_THRESHOLD) return; // still a tap
-    hexcrawlPanMoved = true;
-    hexcrawlCamera = { ...hexcrawlCamera, x: hexcrawlPan.startX + dx, y: hexcrawlPan.startY + dy };
-    updateHexcrawlWorldTransform();
-    return;
-  }
+  if (ev.target.closest && ev.target.closest('.hexcrawl-viewport')) return; // pointer events move the hex map
   if (dungeonCrawlLongPressTimer && ev.touches[0] && dungeonCrawlLongPressStart) {
     const touch = ev.touches[0];
     if (Math.hypot(touch.clientX - dungeonCrawlLongPressStart.x, touch.clientY - dungeonCrawlLongPressStart.y) >= TOUCH_DRAG_THRESHOLD) {
@@ -11412,20 +11450,7 @@ function onTouchMove(ev) {
 }
 
 function onTouchEnd(ev) {
-  if (hexcrawlPinch || hexcrawlPan) {
-    // Lifting one finger of a pinch leaves the other one panning on.
-    const left = ev && ev.touches && ev.touches[0];
-    if (hexcrawlPinch && left) {
-      hexcrawlPinch = null;
-      hexcrawlPan = { startClientX: left.clientX, startClientY: left.clientY, startX: hexcrawlCamera.x, startY: hexcrawlCamera.y };
-      return;
-    }
-    // A drag swallows the tap a phone sends after it (onClick checks this).
-    if (hexcrawlPanMoved) { hexcrawlSuppressNextClick = true; setTimeout(() => { hexcrawlSuppressNextClick = false; }, 400); }
-    hexcrawlPinch = null; hexcrawlPan = null;
-    scheduleHexcrawlRangeCheck();
-    return;
-  }
+  if (ev && ev.target && ev.target.closest && ev.target.closest('.hexcrawl-viewport')) return; // pointer events end a hex map gesture
   if (dungeonCrawlLongPressTimer) { clearTimeout(dungeonCrawlLongPressTimer); dungeonCrawlLongPressTimer = null; dungeonCrawlLongPressTarget = null; dungeonCrawlLongPressStart = null; }
   if (castLongPress) { clearTimeout(castLongPress.timer); castLongPress = null; }
   // The click a finished long-press leaves behind must not open the row.

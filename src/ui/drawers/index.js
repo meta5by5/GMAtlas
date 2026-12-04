@@ -6575,11 +6575,13 @@ function hexLakeSvgHtml(hex, cx, cy) {
 // than an offset lake blob) and the total absence of an ocean-mouth-style
 // widening (roads never target Ocean geography the way rivers do).
 
-function roadSegmentGeometry(hex, cx, cy) {
+// A star chart's jump routes are straight lines; a fantasy road wanders.
+function roadSegmentGeometry(hex, cx, cy, straight) {
   const endPoint = (end) => (end === 'location' ? (hex.locationEntityId ? { x: cx, y: cy } : null) : HEX_EDGE_MIDPOINTS_LOCAL[end]);
   return (hex.roads || []).map((seg, index) => {
     const a = endPoint(seg.from); const b = endPoint(seg.to);
     if (!a || !b) return null;
+    if (straight) return { index, d: `M${a.x.toFixed(1)},${a.y.toFixed(1)} L${b.x.toFixed(1)},${b.y.toFixed(1)}` };
     const pts = riverMeanderPoints(a, b, seg.seed);
     return { index, d: smoothPathD(pts) };
   }).filter(Boolean);
@@ -6593,17 +6595,17 @@ function roadSegmentGeometry(hex, cx, cy) {
  *  riverSegmentGeometry already use for 'lake'). Purely decorative
  *  (pointer-events:none via CSS) — see hexRoadHitSvgHtml for the actual
  *  clickable layer. */
-function hexRoadSvgHtml(hex, cx, cy) {
-  return roadSegmentGeometry(hex, cx, cy).map((s) => `<path class="hex-road" d="${s.d}" />`).join('');
+function hexRoadSvgHtml(hex, cx, cy, straight) {
+  return roadSegmentGeometry(hex, cx, cy, straight).map((s) => `<path class="hex-road" d="${s.d}" />`).join('');
 }
 
 /** Same "arm the Road tool to make existing lines clickable, click one to
  *  prompt removal" posture as hexRiverHitSvgHtml — see its own doc comment
  *  for why this needs a separate on-top svg rather than reusing the
  *  decorative one. */
-function hexRoadHitSvgHtml(hex, cx, cy, armed, mapId, q, r) {
+function hexRoadHitSvgHtml(hex, cx, cy, armed, mapId, q, r, straight) {
   if (!armed) return '';
-  const segs = roadSegmentGeometry(hex, cx, cy);
+  const segs = roadSegmentGeometry(hex, cx, cy, straight);
   if (!segs.length) return '';
   return segs.map((s) => `<path class="hex-road-hit" d="${s.d}" data-hex-road="${esc(mapId)}::${q}::${r}::${s.index}" />`).join('');
 }
@@ -6972,7 +6974,7 @@ function hexcrawlGrid(doc, mapId, ui) {
           ${turfShape}
           ${hexLakeSvgHtml(hex, shapeCx, shapeCy)}
           ${hexRiverSvgHtml(doc, mapId, q, r, hex, shapeCx, shapeCy)}
-          ${hexRoadSvgHtml(hex, shapeCx, shapeCy)}
+          ${hexRoadSvgHtml(hex, shapeCx, shapeCy, chart)}
         </svg>
         <div class="hex-cell" style="left:${cellLeft}px;top:${cellTop}px;width:${HEX_W.toFixed(1)}px;height:${HEX_H.toFixed(1)}px;clip-path:${HEX_CLIP_PATH}"
              data-hex-select="${esc(mapId)}::${q}::${r}" role="button" tabindex="${(ui.hexcrawlSelectedHex ? active : q === 0 && r === 0) ? 0 : -1}" aria-label="${esc([`Hex ${q}, ${r}`, geo && geo.label, loc && (loc.name || 'Unnamed')].filter(Boolean).join(': '))}">
@@ -6982,7 +6984,7 @@ function hexcrawlGrid(doc, mapId, ui) {
           ${turfBadge}
         </div>
         ${riverToolArmed ? `<svg class="hex-shape hex-river-hit-layer" style="left:${cellLeft}px;top:${cellTop}px" width="${HEX_W.toFixed(1)}" height="${HEX_H.toFixed(1)}">${hexRiverHitSvgHtml(doc, mapId, q, r, hex, shapeCx, shapeCy, riverToolArmed)}</svg>` : ''}
-        ${roadToolArmed ? `<svg class="hex-shape hex-road-hit-layer" style="left:${cellLeft}px;top:${cellTop}px" width="${HEX_W.toFixed(1)}" height="${HEX_H.toFixed(1)}">${hexRoadHitSvgHtml(hex, shapeCx, shapeCy, roadToolArmed, mapId, q, r)}</svg>` : ''}
+        ${roadToolArmed ? `<svg class="hex-shape hex-road-hit-layer" style="left:${cellLeft}px;top:${cellTop}px" width="${HEX_W.toFixed(1)}" height="${HEX_H.toFixed(1)}">${hexRoadHitSvgHtml(hex, shapeCx, shapeCy, roadToolArmed, mapId, q, r, chart)}</svg>` : ''}
         ${edgeHtml}
         ${vertexHtml}`);
     }
@@ -7012,6 +7014,7 @@ function hexDetailPanel(doc, mapId, ui) {
       <span class="dim small">Location ${seq + 1}</span>
       <span>${t ? `${markHtml(doc, t)} ${esc(t.label)}` : '—'}</span>
       ${linkedConflict ? `<button type="button" class="chip sm" data-open-entity="${esc(linkedConflict.id)}">${esc(linkedConflict.name || 'Unnamed')}</button>` : ''}
+      ${t ? `<button type="button" class="icon-btn" data-hex-vertex-pick="${esc(mapId)}::${sel.q}::${sel.r}::${i}" title="${linkedConflict ? 'Change encounter' : 'Link an encounter'}" aria-label="${linkedConflict ? 'Change encounter' : 'Link an encounter'}">${uiIcon('pencil')}</button>` : ''}
       ${t ? `<button type="button" class="icon-btn" data-hex-detail-threat-clear="${esc(mapId)}::${sel.q}::${sel.r}::${i}" title="Clear">${uiIcon('x')}</button>` : ''}
     </div>`;
   }).join('');
