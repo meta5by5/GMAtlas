@@ -80,4 +80,52 @@ start G9
 
 #### Response
 
-Nothing new broke. Now I'm saving the work without your deleted screenshot, merging it, and putting it on dev.
+G9 is done, and so is the whole graphic design plan (G0 to G9). It's live on dev (v0.157.0). Nothing is pushed.
+
+## What changed
+
+- **Keyboard:** links, Graph names and map hexes now work without a mouse. Text boxes no longer trap the Tab key.
+- **Names:** every control I checked now has a name a screen reader can say.
+- **Touch:** most phone buttons are now at least 44px, a comfortable size for a finger.
+- **Large text:** the header and tabs no longer break on a phone when text is double size.
+
+| New key | What it does |
+|---|---|
+| Delete, on a panel's tab | Closes that panel |
+| Shift+Enter, on a panel's tab | Puts the panel over the Storyboard |
+| Arrow keys, on a hex map | Move between hexes |
+| Enter, on a hex | Same as clicking it |
+| Escape, then Tab, in a text box | Leaves the box |
+| Ctrl+Enter, on a link you're writing | Opens the link |
+
+## Checks
+
+- **Tests:** all pass on main (1,027) and server (1,038 and 43).
+- **Keyboard and offline:** all pass in Microsoft Edge with real key presses. With the network off, GMAtlas still opens with your data. Map pictures you've already seen still show.
+- **Double-size text:** no sideways scrolling in either genre. I made a few small spacing fixes after that check and didn't repeat it.
+- **Motion off:** the app follows the device's setting.
+- **Pictures:** in the usual 72, only the campaign name on phones was cut short, plus one search hint that I then shortened.
+- **Click-through checks:** 28 of 31 pass on main. The other 3 failed the same way before G9. All 7 I ran on the server version pass.
+- **Not checked:** a real phone, a screen reader, or other browsers.
+
+## What's still limited
+
+- Some phone controls are still under 44px: header buttons, icons in crowded rows, checkboxes and map markers.
+- Drawing rivers and roads, linking a place to a hex, and dragging still need a mouse or finger.
+
+## Two things for you
+
+1. **Deleted file:** `assets/Screenshot_20261014_205844_Firefox.jpg` is missing from your folder. I didn't delete it, and I left it out of my commits. Should the deletion be saved, or should I bring the file back?
+2. **Older fantasy map art:** before a public release, please check that you're allowed to use it. If not, I can draw replacements.
+
+## Next
+
+Try dev on your phone. If it looks right, the next step is pushing the work, which I'll do only when you say so.
+
+### 4. Prompt (20:55)
+
+leave out of save. draw replacements of fantasy art.
+
+#### Response
+
+The new art looks right in the app. Next: save it, merge it and put it on dev.
