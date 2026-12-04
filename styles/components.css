@@ -186,26 +186,26 @@ input[type="range"] { width: 100%; }
 .help-tip:hover { color: var(--accent); }
 .help-tip:active { color: var(--accent-strong); }
 
-/* --- Touch: 44px targets ---------------------------------------------------- */
+/* --- Touch: 35px tall targets ------------------------------------------------ */
 @media (max-width: 480px), (pointer: coarse) {
-  .btn, .settings-menu button, .hexcrawl-menu button, .mention-suggest-item, .entity-picker-row, .catalog-item-row, .search-result-row { min-height: 2.75rem; }
-  :where(.drawer-head, .card-head, .copilot-head, .search-head, .mc-about-card, .new-campaign-card, .inline-prompt) .icon-btn:where(:not(.photo-edit-btn)) { min-width: 2.75rem; min-height: 2.75rem; }
+  .btn, .settings-menu button, .hexcrawl-menu button, .mention-suggest-item, .entity-picker-row, .catalog-item-row, .search-result-row { min-height: var(--touch-h); }
+  :where(.drawer-head, .card-head, .copilot-head, .search-head, .mc-about-card, .new-campaign-card, .inline-prompt) .icon-btn:where(:not(.photo-edit-btn)) { min-width: 2.75rem; min-height: var(--touch-h); }
   .drawer-head-extra .icon-btn { min-width: 2rem; padding-inline: 0; }  /* an entity's name needs the room */
   .drawer-tab-close, .drawer-tab-anchor, .doc-viewer-tab-close { padding: 0.5rem; margin-right: -0.25rem; }
   .drawer-tabs-collapse, .drawer-tabs-close-all { min-width: 2.75rem; justify-content: center; }
-  .brand-menu-toggle, .mc-header .campaign-title { min-height: 2.75rem; min-width: 2.5rem; }
-  :is(button, label, a).chip, :is(button, a).entity-chip { min-height: 2.75rem; min-width: 2.75rem; justify-content: center; }
+  .brand-menu-toggle, .mc-header .campaign-title { min-height: var(--touch-h); min-width: 2.5rem; }
+  :is(button, label, a).chip, :is(button, a).entity-chip { min-height: var(--touch-h); min-width: 2.75rem; justify-content: center; }
   .icon-btn:where(:not(.photo-edit-btn, .drawer-tab-close, .doc-viewer-tab-close, .battlemap-icon-remove, .actor-thumb-badge, .num-stepper-btn, .num-stepper *, .party-tracker-counter *,
-    .chip *, .entity-chip *, .tag-chip *, .doc-tag-chip *, .rel-chip *, .combat-tracker-panel *)) { min-width: 2.75rem; min-height: 2.75rem; }
+    .chip *, .entity-chip *, .tag-chip *, .doc-tag-chip *, .rel-chip *, .combat-tracker-panel *)) { min-width: 2.75rem; min-height: var(--touch-h); }
   .icon-btn:where(.oracle-row-actions *, .guide-node-actions *, .mc-header *, .drawer-head-extra *) { min-width: 2.5rem; }  /* three in a row beside a name */
   #app :is(select, .fx-tab, .party-tab, .section-toggle, .party-section-toggle, .actor-group-toggle, .fx-section-head, .oracle-group-head, .rich-toolbar-toggle,
-    .hexcrawl-menu-btn, .hexcrawl-tab-name, .guide-node-title, .guide-title-input, .party-member-name, .drawer-search) { min-height: 2.75rem; }
-  .entity-list-row, .wiki-link, summary, .journal-submit, [data-composer-encounter-field], .drive-config-input { min-height: 2.75rem; }
+    .hexcrawl-menu-btn, .hexcrawl-tab-name, .guide-node-title, .guide-title-input, .party-member-name, .drawer-search) { min-height: var(--touch-h); }
+  .entity-list-row, .wiki-link, summary, .journal-submit, [data-composer-encounter-field], .drive-config-input { min-height: var(--touch-h); }
   .hexcrawl-menu-btn, .icon-btn.help-icon { min-width: 2.75rem; }
   .graph-toolbar .icon-btn:where(*) { min-width: 2.25rem; }  /* room for the search field */
 
   /* Small on purpose, so the finger's target is larger than the mark. */
-  .actor-thumb-badge, .hex-center, .hex-vertex-filled { touch-action: manipulation; }
+  .actor-thumb-badge { touch-action: manipulation; }
   .actor-thumb-badge::after, .hex-center-filled::after, .hex-vertex-filled::after { content: ""; position: absolute; inset: -0.5rem; }
   #app :is(input[type="checkbox"], input[type="radio"]) { width: 1.25rem; height: 1.25rem; }
 }

@@ -10326,6 +10326,7 @@ const ACTOR_DRAG_TYPE = 'application/x-gmatlas-actor';
 const COMBAT_TRACKER_ENTRY_DRAG_TYPE = 'application/x-gmatlas-combat-tracker-entry';
 
 function onDragStart(ev) {
+  if (ev.target.closest && ev.target.closest('.hexcrawl-viewport')) { ev.preventDefault(); return; } // the map drags, not its pictures
   const tlSrc = ev.target.closest('[data-drag-tl]');
   if (tlSrc) {
     ev.dataTransfer.setData(TIMELINE_DRAG_TYPE, tlSrc.dataset.dragTl);
@@ -10388,6 +10389,8 @@ function onDragEnd(ev) {
 // A long-press on an Entities row arms it; the browser's own long-press
 // menu would otherwise open over it.
 function onContextMenu(ev) {
+  // A finger held on the hex map is about to drag it.
+  if ((hexcrawlPan || hexcrawlPinch) && ev.target.closest('.hexcrawl-viewport')) ev.preventDefault();
   if ((castLongPress || Date.now() < suppressCastClickUntil) && ev.target.closest('[data-entity-list-row]')) ev.preventDefault();
 }
 
@@ -11051,6 +11054,7 @@ function scheduleHexcrawlRangeCheck() {
  *  which widening-only growth would otherwise make permanent for the
  *  rest of the session. */
 function ensureHexcrawlRangeCoversViewport() {
+  if (hexcrawlPan || hexcrawlPinch) return; // runs again when the drag ends
   try {
     const viewport = root.querySelector('.hexcrawl-viewport');
     if (!viewport) return;
@@ -11205,6 +11209,8 @@ function onTouchStart(ev) {
   const t = ev.target;
   const hexTouchViewport = t.closest && t.closest('.hexcrawl-viewport');
   if (hexTouchViewport) {
+    // A redraw under the finger would end the gesture: wait for it to lift.
+    clearTimeout(hexcrawlRangeCheckTimer);
     const a = ev.touches[0]; const b = ev.touches[1];
     if (b) {
       hexcrawlPan = null;
@@ -11348,11 +11354,12 @@ function onTouchMove(ev) {
   if (hexcrawlPan && ev.touches[0]) {
     const touch = ev.touches[0];
     const dx = touch.clientX - hexcrawlPan.startClientX; const dy = touch.clientY - hexcrawlPan.startClientY;
+    // From the first move: a browser that isn't told at once keeps the drag.
+    if (ev.cancelable) ev.preventDefault();
     if (!hexcrawlPanMoved && Math.hypot(dx, dy) < TOUCH_DRAG_THRESHOLD) return; // still a tap
     hexcrawlPanMoved = true;
     hexcrawlCamera = { ...hexcrawlCamera, x: hexcrawlPan.startX + dx, y: hexcrawlPan.startY + dy };
     updateHexcrawlWorldTransform();
-    if (ev.cancelable) ev.preventDefault();
     return;
   }
   if (dungeonCrawlLongPressTimer && ev.touches[0] && dungeonCrawlLongPressStart) {

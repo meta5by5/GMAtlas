@@ -140,13 +140,13 @@ and disabled.
 | Block | Rule |
 |---|---|
 | Button | Four kinds: primary, secondary, ghost, danger. One primary per panel |
-| Icon button | 28px on desktop, 44px on touch. Always has a spoken name |
+| Icon button | 28px on desktop, 35px tall on touch. Always has a spoken name |
 | Input | Solid background, clear edge, 2px focus ring |
 | Panel | Title left, actions right, close button last |
 | Card | Picture, name, one line, status. Works without a picture |
 | Chip | Small label. Only clickable chips look clickable |
 | Tabs | Underline plus a soft fill on the active tab |
-| Menu | Solid background. Picture, then label. 44px rows on touch |
+| Menu | Solid background. Picture, then label. 35px rows on touch |
 | Dialog | Title, content, buttons. Never taller than the screen |
 | Empty state | Says what's missing and gives one button to add it |
 | Help | The ⓘ tooltip. Never hides something a GM must know |
@@ -156,7 +156,7 @@ and disabled.
 - Normal text scores at least **4.5**. Large text, icons and control edges
   score at least **3.0**. A test checks this (phase 1).
 - Every control can be reached and seen with the keyboard.
-- Touch targets are at least 44px.
+- Touch targets are at least 35px tall (owner, 2026-12-03; was 44px).
 - Screen size down to 360px wide, with no sideways scrolling.
 
 ## 5. Sci-fi: the operations center
@@ -371,7 +371,7 @@ one work session, M is two or three, L is four or more.
 - **Built.** `scripts/blocks-page.mjs` writes the hidden page
   (`design/blocks.html`, not saved in git). `tests/styles.test.js` fails on a
   missing state, a hidden focus ring, or a corner, layer or speed that skips
-  the shared names. On phones, buttons and menu rows are 44px. Still smaller:
+  the shared names. On phones, buttons and menu rows are 35px tall (`--touch-h`). Still smaller:
   chips (36px), small controls inside rows, and the header (G5). Icon buttons
   get their spoken names with the new icons (G4). Empty states are moved over
   panel by panel (G6, G7).
@@ -392,7 +392,7 @@ one work session, M is two or three, L is four or more.
   the tabs with a fill and a line, never color alone. Panel titles carry the
   sci-fi tick or the fantasy double ink line. Tabs no longer cover the title,
   and the open tab is always in sight. On phones, header buttons, tabs and
-  the dice button are 44px tall; header buttons are 34 to 44px wide, because
+  the dice button were 44px tall (tabs now 35px); header buttons are 34 to 44px wide, because
   five of them, the menu and the campaign name share 300px. The class label
   (5.3) belongs to records, so it comes with G7. `scripts/design-shots.mjs`
   now checks the header, the tabs and the title at each width.

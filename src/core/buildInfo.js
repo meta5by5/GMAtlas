@@ -12,9 +12,10 @@
 // display site now reads just `v${BUILD.version} — ${BUILD.label}`.
 
 export const BUILD = {
-  version: '0.150.0',
-  label: 'Our own fantasy terrain and dungeon tiles',
+  version: '0.151.0',
+  label: 'Hex map touch fixes and shorter buttons',
   notes: [
+    "2026-12-03 Direct request: \"a finger press and drag on mobile does not move the hexcrawl map. pinch does not zoom.\" The browser can no longer take a finger that lands on the map, a held finger no longer selects or drags a picture, and the map waits for the finger to lift before it redraws. Phone buttons, tabs and rows are 35px tall, down from 44px.",
     "2026-12-03 Direct request: \"draw replacements of fantasy art.\" All the fantasy hex terrain (77 drawings) and the stone dungeon tiles (13, plain and with the GM's numbered markers) are now our own. Painted hexes and placed tiles keep their spots. The T tile's picture now opens where the map says it does; before, it showed the wrong side.",
     "2026-12-03 Direct request (design/GRAPHIC-DESIGN-SPEC.md G9). Everything checked by keyboard, touch, large text, motion off and offline. New keys: Delete closes a panel tab, arrows move between hexes, Escape then Tab leaves a writing field. Most phone controls are 44px. The frame no longer breaks with double-size text on a phone.",
     "2026-12-03 Direct request (design/GRAPHIC-DESIGN-SPEC.md G8). Our own drawings replace the emoji on maps and in map menus; sci-fi surface maps show planet terrain; fantasy water and ice are drawn in ink; factions have emblems; each kind of entity has a stand-in picture; dice results have cut corners in sci-fi and carved edges in fantasy.",

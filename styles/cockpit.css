@@ -1657,7 +1657,12 @@ button.doc-badge:hover { background: var(--accent-soft); }
      its own" — the standard, well-established fix for custom pan/zoom
      surfaces nested inside a scrollable page. */
   touch-action: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
+/* Everything on the map too, or a browser may still take a finger that
+   lands on a hex or marker; and a held picture must not start its own drag. */
+#app .hexcrawl-viewport * { touch-action: none; }
+.hexcrawl-viewport img { -webkit-user-drag: none; }
 .hexcrawl-viewport.placing { cursor: crosshair; }
 /* On a phone (direct bug report, 2026-11-26) the 690px minimum filled the
    screen, and since the map takes every touch (touch-action:none) the
@@ -3830,7 +3835,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .composer-wizard-steps.composer-tabs li .link-btn { width: 100%; min-height: 2.25rem; padding: 0 2px; border: 0; border-radius: var(--radius-xs) var(--radius-xs) 0 0; font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0.02em; }
 .composer-wizard-steps.composer-tabs li .link-btn:hover { background: var(--bg-hover); color: var(--text); }
 .composer-wizard-steps.composer-tabs li.active .link-btn { color: var(--accent); }
-@media (max-width: 480px), (pointer: coarse) { .composer-wizard-steps.composer-tabs li .link-btn { min-height: 2.75rem; } }
+@media (max-width: 480px), (pointer: coarse) { .composer-wizard-steps.composer-tabs li .link-btn { min-height: 2.2rem; } }
 .composer-tabs li.done:not(.active) .link-btn::after { content: ' ✓'; color: var(--accent); }
 .dashboard-section-title { font-weight: 600; font-size: var(--fs-lg); }
 .composer-body > .field-label + .dashboard-section { margin-top: var(--sp-3); }
@@ -4227,7 +4232,7 @@ input[type="number"] { -moz-appearance: textfield; }
 /* A phone: a full-width card with large buttons, no swipe gestures (U8). */
 @media (max-width: 640px) {
   .fx-rv-card { padding: var(--sp-3); }
-  .fx-rv-actions .btn, .fx-rv-defer { min-height: 44px; flex: 1 1 40%; }
+  .fx-rv-actions .btn, .fx-rv-defer { min-height: 2.2rem; flex: 1 1 40%; }
   .fx-rv-versions { grid-template-columns: 1fr; }
 }
 
@@ -4282,7 +4287,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .fx-enemy { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; }
 .fx-enemy select { max-width: 14em; }
 @media (max-width: 640px) {
-  .fx-hook .action-bar select, .fx-hook .action-bar .btn, .fx-roll-offer .btn { min-height: 44px; flex: 1 1 40%; max-width: none; }
+  .fx-hook .action-bar select, .fx-hook .action-bar .btn, .fx-roll-offer .btn { min-height: 2.2rem; flex: 1 1 40%; max-width: none; }
 }
 
 /* ---- Factions F8: internal politics, resources, knowledge, analytics,
