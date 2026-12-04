@@ -1,7 +1,7 @@
 # GMAtlas Graphic Design Spec and Roadmap
 
-**Status:** G0 (2026-12-01), G1 to G8 (2026-12-03) and the star chart art
-are built. G9 is proposed.
+**Status:** G0 (2026-12-01), G1 to G9 (2026-12-03) and the star chart art
+are built.
 **Source:** `requirements/css-initial-concept.md` (the "concept"). It covers
 sci-fi only. The fantasy half is new, built on the same rules.
 **Scope:** how GMAtlas looks. It changes no features, saved data, navigation
@@ -431,20 +431,40 @@ one work session, M is two or three, L is four or more.
 **G9 Final check**
 - Keyboard only, phone, tablet, desktop, motion off, large text, offline.
 - Done when: section 10 is all checked.
+- **Built.** `src/ui/a11y.js` marks up each render (open or closed sections,
+  chosen chips, links in text) and answers the keys:
+
+| Key | Does |
+|---|---|
+| Delete, on a panel's tab | Closes it |
+| Shift+Enter, on a panel's tab | Anchors it over the Storyboard |
+| Arrows, on a hex | Moves to the next hex; Enter clicks it |
+| Escape, then Tab, in a writing field | Leaves it (Tab alone indents) |
+| Ctrl+Enter, in a link being written | Opens it |
+
+  Checked in Edge: real key presses, double-size text at 360, 850 and 1440px,
+  motion off, and a reload with the network off. At double size the header and
+  right strip stop growing on narrow screens; text people read does not.
+- **Known limits:** on phones, header buttons are 34 to 44px wide, map
+  markers, badges and checkboxes stay small to look at (badges and markers
+  take a wider touch), and icon buttons in crowded rows are 32 to 40px wide.
+  Linking a Location, drawing rivers and roads, and drag and drop still need
+  a pointer or a tap. Map pictures work offline once seen. Not tried on a
+  real phone or with a screen reader.
 
 **Suggested first release:** G0, G1 and G2 together. They give the biggest
 visible change for the least risk.
 
 ## 10. Done means
 
-- [ ] Both genres pass the contrast test.
-- [ ] Seven text sizes, seven layers, one icon set.
-- [ ] No fixed colors outside genre files, maps and art.
-- [ ] Every control shows keyboard focus and has a spoken name.
-- [ ] Status never depends on color alone.
-- [ ] Works at 360px wide, offline, and from `file://`.
-- [ ] All existing tests and browser checks still pass.
-- [ ] No feature, saved data or file format changed.
+- [x] Both genres pass the contrast test.
+- [x] Seven text sizes, seven layers, one icon set.
+- [x] No fixed colors outside genre files, maps and art.
+- [x] Every control shows keyboard focus and has a spoken name.
+- [x] Status never depends on color alone.
+- [x] Works at 360px wide, offline, and from `file://`.
+- [x] All existing tests and browser checks still pass.
+- [x] No feature removed; no saved data or file format changed.
 
 ## 11. Risks
 

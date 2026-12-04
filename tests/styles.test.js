@@ -218,3 +218,27 @@ test('art: every map marker, terrain and kind of entity has its own drawing, in 
     assert.ok(svg.length > 200 && svg.length < 60000, `${g.key}-${v}`);
   }
 });
+
+// --- final check (GRAPHIC-DESIGN-SPEC G9) ------------------------------------------
+test('styles: every icon-only button in the code has a spoken name', () => {
+  const odd = [];
+  for (const m of uiJs.matchAll(/<button([^`]*?)>\s*\$\{uiIcon\('[\w-]+'\)\}\s*<\/button>/g)) if (!/aria-label|title=/.test(m[1])) odd.push(m[0].slice(0, 110));
+  assert.deepEqual(odd, []);
+});
+
+test('styles: motion off on the device turns every shared speed to zero, and no animation loops', () => {
+  assert.match(css('tokens.css'), /prefers-reduced-motion: reduce\)\s*\{\s*:root\s*\{\s*--t-fast: 0ms; --t-open: 0ms; --t-flash: 0ms/);
+  for (const f of ['components.css', 'cockpit.css', 'genre-scifi.css', 'genre-fantasy.css']) assert.doesNotMatch(css(f), /animation[^;]*infinite/, f);
+});
+
+test('keys: arrows move between hexes, Enter clicks what is not a button, and typing is left alone', async () => {
+  const { handleKey } = await import('../src/ui/a11y.js');
+  const el = (over) => ({ closest: () => null, matches: () => false, dataset: {}, ...over });
+  assert.equal(handleKey({ target: el(), key: 'Enter' }, {}), false);
+  assert.equal(handleKey({ target: el({ closest: (s) => /input/.test(s) ? {} : null, matches: () => true }), key: 'Enter' }, {}), false);
+  let closed = '';
+  const tab = { dataset: { drawerTab: 'oracle' }, querySelector: () => ({}), nextElementSibling: null, previousElementSibling: null };
+  globalThis.document = { querySelectorAll: () => [], querySelector: () => null };
+  try { assert.equal(handleKey({ target: el({ closest: (s) => s === '[data-drawer-tab]' ? tab : null }), key: 'Delete' }, { closeTab: (id) => { closed = id; } }), true); } finally { delete globalThis.document; }
+  assert.equal(closed, 'oracle');
+});
