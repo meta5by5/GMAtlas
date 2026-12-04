@@ -44,4 +44,40 @@ start G8
 
 #### Response
 
-No new failures: 28 checks pass, and the other 3 already failed before G8. Now I'm saving the work, merging it and deploying to dev.
+G8 is done: GMAtlas now has its own map drawings and art. It's live on dev (v0.156.0). Nothing is pushed.
+
+## What changed
+
+- **Sci-fi surface maps:** each terrain now looks like a planet seen from above. Every terrain except ocean varies from hex to hex.
+- **Fantasy maps:** water and ice now have ink drawings. The other terrain looks the same.
+- **Places and markers:** drawings replace emoji on hex maps, battle maps, dungeon maps, the sector map and map menus. Ruins, towns, cities and keeps look different in sci-fi and fantasy. Drop-down lists still use emoji, because they can't show drawings.
+- **Factions:** a faction without a picture gets an emblem. There are 12 designs per genre, so two factions can share one. Each keeps its own emblem.
+- **Entities:** anything without a picture gets a drawing of its kind instead of a letter.
+- **Dice results:** six-sided dice have cut corners in sci-fi and carved, rounded edges in fantasy.
+
+## Checks
+
+- **Tests:** all pass on main (1,024) and server (1,035 and 43).
+- **Pictures:** I took the usual 72, plus 36 of the new art. In the usual 72, only the campaign name on phones is cut short.
+- **Click-through checks:** 28 of 31 pass on main. The other 3 failed the same way before G8. I also ran 7 on the server version, and all pass.
+- **Not checked:** a real phone, or how the new dice look in a live roll.
+
+## One thing for you to check
+
+The new art is all original, but **the older fantasy terrain isn't**. It was cut from the two picture sheets you gave me (`map-icons2.jpg` and `map-icons3.jpg`). I didn't check where the older dungeon tiles came from.
+
+Before a public release, please make sure you're allowed to use them. If not, I can draw replacements.
+
+## Next: G9, the final check
+
+G9 tests the whole look: keyboard only, phone, tablet, desktop, large text, motion off and offline.
+
+Say **"start G9"** when you're ready.
+
+### 3. Prompt (19:09)
+
+start G9
+
+#### Response
+
+Nothing new broke. Now I'm saving the work without your deleted screenshot, merging it, and putting it on dev.
