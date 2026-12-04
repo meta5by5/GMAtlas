@@ -7081,6 +7081,19 @@ test('findDungeonCrawlPack falls back to the first pack (dungeon) for an unknown
   assert.equal(DUNGEON_CRAWL_PACKS.length, 3);
 });
 
+test('every dungeon tile is drawn, plain and with the GM markers, and opens exactly where its Archetype says', () => {
+  const pack = findDungeonCrawlPack('dungeon');
+  for (const a of ALL_DUNGEON_CRAWL_ARCHETYPES) {
+    const plain = fs.readFileSync(path.join(__dirname, '..', pack.imageDir, `${a.key}.svg`), 'utf8');
+    const full = fs.readFileSync(path.join(__dirname, '..', pack.imageFullDir, `${a.key}.svg`), 'utf8');
+    assert.equal(/<text/.test(plain), false, `${a.key}: no markers on the players' copy`);
+    assert.equal(/<text/.test(full), !a.entrance, `${a.key}: markers on the GM copy`);
+    // Floor drawn in the edge squares of each side = a way out there.
+    const at = (x, y) => new RegExp(`<rect x="${x}" y="${y}" width="(?:5|10)" height="(?:5|10)" fill="#[0-9a-f]{6}" stroke="#453e35"`).test(plain);
+    assert.deepEqual({ N: at(50, 0), E: at(110, 50), S: at(50, 110), W: at(0, 50) }, a.edges, a.key);
+  }
+});
+
 test('rotateEdges cyclically shifts N/E/S/W clockwise per 90-degree step, and wraps/rounds any input to one of the 4 cardinal steps', () => {
   const lBend = findDungeonCrawlArchetype('l-bend').edges; // {N:true,E:false,S:false,W:true}
   assert.deepEqual(rotateEdges(lBend, 0), { N: true, E: false, S: false, W: true });
@@ -8044,14 +8057,7 @@ test('the D&D 5e SRD Monsters content pack is registered in the manifest with a 
   assert.match(entry.description, /System Reference Document 5\.2\.1/);
 });
 
-// Direct follow-up request: "create three more variants than exist for
-// more variety of map icons in addition to assets\hexcrawl-icons that
-// models the style of this template assets\map-icons2.jpg" (3 -> 6 per
-// biome), THEN a follow-up: "add to the existing map icons... by parsing
-// five variants of each biome from the template assets\map-icons3.jpg"
-// (6 -> 11 per biome) — every filename listed needs to actually exist on
-// disk (a manual asset-authoring step, unlike everything else in this
-// catalog which is plain data).
+// Every listed picture is on disk, and all of it is our own drawing.
 test('every HEXCRAWL_GEOGRAPHY_ICONS entry with iconArt lists 11 variants (our own water and ice, 3), each a real file under assets/hexcrawl-icons/', () => {
   const withArt = HEXCRAWL_GEOGRAPHY_ICONS.filter((g) => Array.isArray(g.iconArt));
   assert.ok(withArt.length >= 6, 'at least the 6 original pen-and-ink biomes still carry iconArt');
@@ -8060,6 +8066,7 @@ test('every HEXCRAWL_GEOGRAPHY_ICONS entry with iconArt lists 11 variants (our o
     assert.equal(geo.iconArt.length, want, `${geo.key}: expected ${want} variants, got ${geo.iconArt.length}`);
     assert.equal(new Set(geo.iconArt).size, want, `${geo.key}: all filenames should be distinct`);
     for (const file of geo.iconArt) {
+      assert.ok(file.endsWith('.svg'), `${file} is drawn by us`);
       const full = path.join(__dirname, '..', 'assets', 'hexcrawl-icons', file);
       assert.ok(fs.existsSync(full), `${geo.key}: ${file} exists on disk`);
       assert.ok(fs.statSync(full).size > 0, `${geo.key}: ${file} is not an empty file`);

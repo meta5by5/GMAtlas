@@ -77,7 +77,7 @@ import {
   listDungeonMaps, getActiveDungeonMap, getDungeonTile, computeDungeonAppendCells, computeMergeRectangle, dungeonNeedsEntrance,
   listDungeonFloors, floorLabel, DUNGEON_GRID_SIZE,
 } from '../../domain/dungeonCrawls.js';
-import { DUNGEON_CRAWL_ARCHETYPES, ALL_DUNGEON_CRAWL_ARCHETYPES, findDungeonCrawlArchetype, findDungeonCrawlPack, DUNGEON_ROOM_FALLBACK_PALETTE, FLEXCRAWL_DYNAMIC_CONTENT_CATEGORIES } from '../../data/dungeonCrawlTiles.js';
+import { DUNGEON_CRAWL_ARCHETYPES, ALL_DUNGEON_CRAWL_ARCHETYPES, findDungeonCrawlArchetype, findDungeonCrawlPack, DUNGEON_ROOM_FALLBACK_PALETTE, DUNGEON_CONTENT_CATEGORIES } from '../../data/dungeonCrawlTiles.js';
 import { DUNGEON_DRESSING_ICONS, findDungeonDressingIcon, DUNGEON_TILE_GRID_SIZE } from '../../data/dungeonCrawlDressing.js';
 import { FIVE_LEAGUES_ORIGINS, FIVE_LEAGUES_COMPENDIUM_ORIGINS, findFiveLeaguesOrigin } from '../../data/fiveLeaguesOrigins.js';
 import {
@@ -7322,24 +7322,16 @@ function dungeoncrawlCells(doc, map, ui) {
 
 /** Renders one Tile's art, rotated, sized to fill its parent (the small
  *  grid cell's own absolute-inset:0 layering, see .dungeoncrawl-tile-art)
- *  — an <img> for the `dungeon` pack's real extracted Player-side photo
- *  art, or a generated inline <svg> for the two procedural packs (`cave`/
- *  `forest`) — see data/dungeonCrawlTiles.js's own doc comment for why
- *  those two have no real source art to extract from. The Entrance
- *  Archetype (data/dungeonCrawlTiles.js's DUNGEON_CRAWL_ENTRANCE_ARCHETYPE)
- *  always renders procedurally regardless of pack — nothing in the real
- *  book defines one, so there's no photo art for it to use even under the
- *  `dungeon` pack. Either way the WHOLE element is rotated via a plain CSS
- *  transform, mirroring the book's own "physically rotate the printed
- *  square card" model (p.51) exactly. */
+ *  — an <img> of our own drawing for the `dungeon` pack, or a generated
+ *  inline <svg> for `cave`/`forest`. The whole element is rotated. */
 function dungeonTileArtHtml(archetype, pack, rotation) {
   if (!archetype) return '';
   const rot = Number(rotation) || 0;
-  if (archetype.entrance) {
+  if (archetype.entrance && pack.kind !== 'image') {
     return `<div class="dungeoncrawl-tile-art" style="transform:rotate(${rot}deg)">${dungeonEntranceSvg(pack)}</div>`;
   }
   if (pack.kind === 'image') {
-    return `<img class="dungeoncrawl-tile-art" src="./${pack.imageDir}/${esc(archetype.key)}.png" alt="${esc(archetype.label)}" style="transform:rotate(${rot}deg)">`;
+    return `<img class="dungeoncrawl-tile-art" src="./${pack.imageDir}/${esc(archetype.key)}.svg" alt="${esc(archetype.label)}" draggable="false" style="transform:rotate(${rot}deg)">`;
   }
   return `<div class="dungeoncrawl-tile-art" style="transform:rotate(${rot}deg)">${dungeonProceduralTileSvg(archetype, pack)}</div>`;
 }
@@ -7347,9 +7339,7 @@ function dungeonTileArtHtml(archetype, pack, rotation) {
 /** The big, zoomable Tile Detail view's own art — direct follow-up
  *  request: "allow zoom capability to read markings like secret doors and
  *  color coded encounter zones." For the `dungeon` pack this swaps in the
- *  real Full/GM-side image (pack.imageFullDir, much higher resolution than
- *  the small grid art) instead of the Player-side one, since that's the
- *  version that actually carries those markings; the two procedural packs
+ *  GM picture (pack.imageFullDir), which carries those markings; the two procedural packs
  *  have no separate "full" asset at all (their SVG is already generated
  *  fresh and scales to any size with zero quality loss), so they just
  *  reuse the exact same render as the small grid cell. Sized to fill
@@ -7359,13 +7349,12 @@ function dungeonTileArtHtml(archetype, pack, rotation) {
 function dungeonTileDetailArtHtml(archetype, pack, rotation) {
   if (!archetype) return '';
   const rot = Number(rotation) || 0;
-  if (archetype.entrance) {
+  if (archetype.entrance && pack.kind !== 'image') {
     return `<div class="dc-detail-art-inner" style="transform:rotate(${rot}deg)">${dungeonEntranceSvg(pack)}</div>`;
   }
   if (pack.kind === 'image') {
     const dir = pack.imageFullDir || pack.imageDir;
-    const ext = pack.imageFullDir ? 'jpg' : 'png';
-    return `<img class="dc-detail-art-inner" src="./${dir}/${esc(archetype.key)}.${ext}" alt="${esc(archetype.label)}" style="transform:rotate(${rot}deg)">`;
+    return `<img class="dc-detail-art-inner" src="./${dir}/${esc(archetype.key)}.svg" alt="${esc(archetype.label)}" style="transform:rotate(${rot}deg)">`;
   }
   return `<div class="dc-detail-art-inner" style="transform:rotate(${rot}deg)">${dungeonProceduralTileSvg(archetype, pack)}</div>`;
 }
@@ -7431,8 +7420,7 @@ function dungeonProceduralTileSvg(archetype, pack) {
 // DUNGEON_CRAWL_ENTRANCE_ARCHETYPE) — direct follow-up request: "start the
 // first tile with an entrance such as a door, cave, or stairs." Reuses the
 // same floor/wall palette every procedural Tile does (`pack.palette`, or
-// DUNGEON_ROOM_FALLBACK_PALETTE for the `dungeon` pack, which has no
-// `palette` of its own since it normally uses real photo art instead), but
+// DUNGEON_ROOM_FALLBACK_PALETTE for a pack with no `palette`), but
 // always draws its own icon rather than delegating to
 // dungeonProceduralTileSvg — the icon itself is pack-specific (a stone
 // doorway/cave mouth/flight of steps, one per pack, matching the user's own
@@ -7473,8 +7461,8 @@ function dungeonEntranceIconSvg(packKey, wall, floor) {
 
 // A merged multi-Tile Room's own art (domain/dungeonCrawls.js's
 // mergeDungeonTilesIntoRoom) — direct follow-up request: "replace them
-// with a larger tile that gives a bigger room." There's no real source art
-// for an arbitrarily-sized merged footprint (every real Archetype image is
+// with a larger tile that gives a bigger room." There's no drawing
+// for an arbitrarily-sized merged footprint (every Archetype picture is
 // exactly one Tile square), so this always renders as a plain floor-
 // colored rectangle with corner decoration, regardless of which pack is
 // active — `dungeon` falls back to DUNGEON_ROOM_FALLBACK_PALETTE since it
@@ -7495,21 +7483,13 @@ function dungeonBigRoomArtHtml(pack) {
   </div>`;
 }
 
-// Direct follow-up request: "Below the enlarged map tile picture needs to
-// be a key explaining the color and number coding used in the tiles to
-// represent encounter options per FlexTale." Real source: FlexCrawl
-// Toolkit's own Table 18 (data/dungeonCrawlTiles.js's own doc comment has
-// the full citation/extraction detail). Only the `dungeon` pack's own
-// "Full"/GM-side image actually carries these real color-coded markers —
-// this app's two procedural packs (`cave`/`forest`) are original
-// stylized art with none of that real licensed detail, so the legend
-// only ever renders alongside the pack it's actually true of.
+// What the zoomed tile's numbered boxes mean; only the `dungeon` pack has them.
 function dungeonContentLegendHtml(pack) {
   if (pack.kind !== 'image') return '';
   return `<div class="dc-content-legend">
-    <p class="field-label sm">Dynamic Content Key <span class="five-leagues-hint" title="FlexCrawl Toolkit, Table 18 (p.82) — each colored box is ONE of up to 6 possible locations for that category's content on this Tile; a box existing doesn't mean that content is actually present, only that it COULD be. To find out, roll a d6 per category you want to check — a result matching a box's own printed number says that's where it is.">ⓘ</span></p>
+    <p class="field-label sm">Dynamic Content Key <span class="five-leagues-hint" title="Each colored box is a place where something could be. Pick a kind and roll a d6: if a box of that color has the number you rolled, it's there. If none does, it isn't on this tile.">ⓘ</span></p>
     <div class="dc-content-legend-rows">
-      ${FLEXCRAWL_DYNAMIC_CONTENT_CATEGORIES.map((c) => `
+      ${DUNGEON_CONTENT_CATEGORIES.map((c) => `
         <div class="dc-content-legend-row">
           <span class="dc-content-legend-swatch" style="background:${c.swatch}" aria-hidden="true"></span>
           <span class="dc-content-legend-label">${esc(c.label)}</span>

@@ -423,10 +423,10 @@ one work session, M is two or three, L is four or more.
   and 12 faction emblems per genre), drawn by `src/ui/mapArt.js`.
   `scripts/surface-art.mjs` draws planet terrain for sci-fi surface maps
   (`assets/surface`) and fantasy's missing water and ice. Emoji stay only in
-  drop-down lists. **Not original:** the older fantasy terrain
-  (`assets/hexcrawl-icons/*.png`, cropped from the two owner-supplied sheets
-  `assets/map-icons2.jpg` and `map-icons3.jpg`) and the dungeon tiles were
-  kept as they are; their source needs the owner's check before release.
+  drop-down lists. `scripts/fantasy-art.mjs` draws fantasy's hex
+  terrain (`assets/hexcrawl-icons`) and the dungeon tiles, plain and with the
+  GM's numbered markers (`assets/dungeoncrawl-tiles`), replacing the older art
+  that was not ours (2026-12-03).
 
 **G9 Final check**
 - Keyboard only, phone, tablet, desktop, motion off, large text, offline.

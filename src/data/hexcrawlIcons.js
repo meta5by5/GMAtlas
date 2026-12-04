@@ -12,75 +12,32 @@
 // type rather than a shared neutral cell background with just a faint
 // glyph watermark, tuned against this app's own dark cockpit palette
 // (styles/tokens.css has no light/dark toggle to account for).
-// `iconArt` — direct follow-up request: "update the geography icons to be
-// more fantasy pencil pen and ink similar to used in dungeoncraft maps. Add
-// 3 variations of each geography biome icon that rotate when placed to
-// create variety." Hand-authoring convincing pen-and-ink line art isn't
-// something this tool can generate, so these are real crops crop from a
-// user-supplied pen-and-ink hex-map icon sheet (assets/map-icons2.jpg),
-// processed to a transparent black-ink overlay (assets/hexcrawl-icons/,
-// see processIcons.cjs in git history for the one-off extraction script)
-// so they read correctly over any of this catalog's own solid `color`
-// fills. `water` and `ice`, which the sheets never drew, are our own ink
-// (scripts/surface-art.mjs). A sci-fi campaign's surface maps show our own
-// planet terrain instead (assets/surface, SURFACE_VARIANTS each). A hex's `geoVariant` (domain/hexcrawls.js) records which one was
-// picked at paint time so it stays stable across re-renders.
-//
-// LATER direct follow-up request: "create three more variants than exist
-// for more variety of map icons... that models the style of this template
-// assets/map-icons2.jpg" — 3 more crops per biome (6 total then), found by
-// combing the same source sheet for clusters/formations not used in the
-// first pass (a second mountain ridge, the sheet's small hill-bump grid
-// which the first pass had barely touched, round-tree clusters alongside
-// the original pine ones, more grass rows, more swamp pool-blob clusters,
-// standing stones + an obelisk + a 4th arch for ruins). That sheet only
-// ever drew 3 distinct volcano cones total — rather than inventing art
-// that isn't there, volcanic_4/5/6 reuse those same 3 cones at genuinely
-// different framings (a wide two-cone composite, and two tighter peak-only
-// zooms), disclosed here rather than silently passed off as fresh source
-// art.
-//
-// STILL LATER direct follow-up request: "add to the existing map icons...
-// by parsing five variants of each biome from the template assets/
-// map-icons3.jpg" — a second, cleanly labeled reference sheet (each
-// biome its own named row of icons: Mountains/Hills/Plains/Desert/
-// Forests/Swamp/Volcanic/Ruins, 4-5 icons per row) brought every biome up
-// to 11 variants (_7 through _11), same extraction pipeline as before
-// (crop, grayscale-to-alpha with a fixed dark-ink RGB, trim to content).
-// That sheet's own Volcanic row only drew 4 cones, not 5 — rather than
-// reusing art again, volcanic_11 instead comes from that sheet's
-// Miscellaneous row's smoking-vent/fumarole icon, a genuinely different
-// but still clearly volcanic formation.
+// `iconArt` is our own pen-and-ink terrain (scripts/fantasy-art.mjs; water
+// and ice, scripts/surface-art.mjs), drawn over the `color`. A hex's
+// `geoVariant` (domain/hexcrawls.js) is picked at paint time and indexes it.
+// A sci-fi campaign's surface maps show our own planet terrain instead
+// (assets/surface, SURFACE_VARIANTS each).
 /** Pictures per terrain in assets/surface: <key>-1.svg … */
 export const SURFACE_VARIANTS = 3;
 export const HEXCRAWL_GEOGRAPHY_ICONS = [
-  { key: 'plains', label: 'Plains', glyph: '🌾', color: '#8a8f3a', iconArt: ['plains_1.png', 'plains_2.png', 'plains_3.png', 'plains_4.png', 'plains_5.png', 'plains_6.png', 'plains_7.png', 'plains_8.png', 'plains_9.png', 'plains_10.png', 'plains_11.png'] },
-  { key: 'forest', label: 'Forest', glyph: '🌲', color: '#2f5233', iconArt: ['forest_1.png', 'forest_2.png', 'forest_3.png', 'forest_4.png', 'forest_5.png', 'forest_6.png', 'forest_7.png', 'forest_8.png', 'forest_9.png', 'forest_10.png', 'forest_11.png'] },
-  { key: 'hills', label: 'Hills', glyph: '⛰️', color: '#7a6a3f', iconArt: ['hills_1.png', 'hills_2.png', 'hills_3.png', 'hills_4.png', 'hills_5.png', 'hills_6.png', 'hills_7.png', 'hills_8.png', 'hills_9.png', 'hills_10.png', 'hills_11.png'] },
-  { key: 'mountains', label: 'Mountains', glyph: '🏔️', color: '#5f6066', iconArt: ['mountains_1.png', 'mountains_2.png', 'mountains_3.png', 'mountains_4.png', 'mountains_5.png', 'mountains_6.png', 'mountains_7.png', 'mountains_8.png', 'mountains_9.png', 'mountains_10.png', 'mountains_11.png'] },
-  { key: 'desert', label: 'Desert', glyph: '🏜️', color: '#b8902f', iconArt: ['desert_1.png', 'desert_2.png', 'desert_3.png', 'desert_4.png', 'desert_5.png', 'desert_6.png', 'desert_7.png', 'desert_8.png', 'desert_9.png', 'desert_10.png', 'desert_11.png'] },
-  { key: 'swamp', label: 'Swamp / Marsh', glyph: '🥀', color: '#465c3d', iconArt: ['swamp_1.png', 'swamp_2.png', 'swamp_3.png', 'swamp_4.png', 'swamp_5.png', 'swamp_6.png', 'swamp_7.png', 'swamp_8.png', 'swamp_9.png', 'swamp_10.png', 'swamp_11.png'] },
+  { key: 'plains', label: 'Plains', glyph: '🌾', color: '#8a8f3a', iconArt: ['plains_1.svg', 'plains_2.svg', 'plains_3.svg', 'plains_4.svg', 'plains_5.svg', 'plains_6.svg', 'plains_7.svg', 'plains_8.svg', 'plains_9.svg', 'plains_10.svg', 'plains_11.svg'] },
+  { key: 'forest', label: 'Forest', glyph: '🌲', color: '#2f5233', iconArt: ['forest_1.svg', 'forest_2.svg', 'forest_3.svg', 'forest_4.svg', 'forest_5.svg', 'forest_6.svg', 'forest_7.svg', 'forest_8.svg', 'forest_9.svg', 'forest_10.svg', 'forest_11.svg'] },
+  { key: 'hills', label: 'Hills', glyph: '⛰️', color: '#7a6a3f', iconArt: ['hills_1.svg', 'hills_2.svg', 'hills_3.svg', 'hills_4.svg', 'hills_5.svg', 'hills_6.svg', 'hills_7.svg', 'hills_8.svg', 'hills_9.svg', 'hills_10.svg', 'hills_11.svg'] },
+  { key: 'mountains', label: 'Mountains', glyph: '🏔️', color: '#5f6066', iconArt: ['mountains_1.svg', 'mountains_2.svg', 'mountains_3.svg', 'mountains_4.svg', 'mountains_5.svg', 'mountains_6.svg', 'mountains_7.svg', 'mountains_8.svg', 'mountains_9.svg', 'mountains_10.svg', 'mountains_11.svg'] },
+  { key: 'desert', label: 'Desert', glyph: '🏜️', color: '#b8902f', iconArt: ['desert_1.svg', 'desert_2.svg', 'desert_3.svg', 'desert_4.svg', 'desert_5.svg', 'desert_6.svg', 'desert_7.svg', 'desert_8.svg', 'desert_9.svg', 'desert_10.svg', 'desert_11.svg'] },
+  { key: 'swamp', label: 'Swamp / Marsh', glyph: '🥀', color: '#465c3d', iconArt: ['swamp_1.svg', 'swamp_2.svg', 'swamp_3.svg', 'swamp_4.svg', 'swamp_5.svg', 'swamp_6.svg', 'swamp_7.svg', 'swamp_8.svg', 'swamp_9.svg', 'swamp_10.svg', 'swamp_11.svg'] },
   { key: 'water', label: 'Water / Coast', glyph: '🌊', color: '#2d6a8f', iconArt: ['water_1.svg', 'water_2.svg', 'water_3.svg'] },
   { key: 'ice', label: 'Ice / Tundra', glyph: '❄️', color: '#7fa8b8', iconArt: ['ice_1.svg', 'ice_2.svg', 'ice_3.svg'] },
-  { key: 'volcanic', label: 'Volcanic', glyph: '🌋', color: '#7c3626', iconArt: ['volcanic_1.png', 'volcanic_2.png', 'volcanic_3.png', 'volcanic_4.png', 'volcanic_5.png', 'volcanic_6.png', 'volcanic_7.png', 'volcanic_8.png', 'volcanic_9.png', 'volcanic_10.png', 'volcanic_11.png'] },
+  { key: 'volcanic', label: 'Volcanic', glyph: '🌋', color: '#7c3626', iconArt: ['volcanic_1.svg', 'volcanic_2.svg', 'volcanic_3.svg', 'volcanic_4.svg', 'volcanic_5.svg', 'volcanic_6.svg', 'volcanic_7.svg', 'volcanic_8.svg', 'volcanic_9.svg', 'volcanic_10.svg', 'volcanic_11.svg'] },
   // 'ruins' moved to HEXCRAWL_THREAT_ICONS below (direct follow-up
   // request: "Move Ruins to an Encounter and not a geography") — a ruin
   // is a point of interest a party finds IN a hex, not the hex's own
-  // whole-cell terrain, same reasoning every other Encounter already
-  // fits. Its former iconArt crops (ruins_1-11.png, grown the same two
-  // times every other biome's own set was) stay unused on disk rather
-  // than deleted — Encounters render a plain glyph, not iconArt, same as
-  // every other entry in that catalog.
+  // whole-cell terrain, same reasoning every other Encounter already fits.
   // Direct follow-up request: "Add a sea button that will add blue ocean
   // with waves similar to the other geography graphics" — a NEW button
   // distinct from the existing generic 'water' entry above (which stays
-  // as its own plain-emoji terrain choice). No source sprite-sheet art
-  // exists for open-ocean waves the way it did for the other biomes'
-  // `iconArt` crops (assets/map-icons2.jpg), so this uses `svgArt`
-  // instead — a hand-authored inline SVG wave-line pattern in the SAME
-  // black-ink-on-transparent style those crops were processed into
-  // (hexGeoGlyphHtml, drawers/index.js, renders whichever of iconArt/
-  // svgArt/glyph a geography entry actually has, in that priority order).
+  // as its own plain-emoji terrain choice). Uses `svgArt`,
+  // an inline wave pattern (hexGeoGlyphHtml, drawers/index.js).
   {
     key: 'ocean', label: 'Ocean', glyph: '🌊', color: '#123a52',
     svgArt: '<path d="M-28,-14 Q-21,-20 -14,-14 T0,-14 T14,-14 T28,-14" stroke="#0a0a0a" stroke-width="2.4" fill="none" stroke-linecap="round"/>'
