@@ -3,6 +3,7 @@
 // interactions are handled by the shell's delegated event handlers.
 
 import { uiIcon, iconText } from '../uiIcon.js';
+import { mapArt, hasMapArt, typeArt, artFamily } from '../mapArt.js';
 import { recordLabel, recordStatus, recordThumb } from '../recordLabel.js';
 import { helpTip } from '../helpTip.js';
 import {
@@ -71,7 +72,7 @@ import { BATTLEMAP_ICONS, findBattlemapIcon } from '../../data/battlemapIcons.js
 import { listHexMaps, getActiveHexMap, getHex, axialToPixel, hexVertexPoints, HEX_SIZE, ENCOUNTER_VERTEX_ORDER, hexEdgeMidpoints, edgeNeighbor, hexMapMode, hexMapHasLocation, hexBodyArt } from '../../domain/hexcrawls.js';
 import { STARCHART_BODIES } from '../../data/starchartArt.js';
 import { isSciFiPlaces } from '../../data/locationGroups.js';
-import { HEXCRAWL_GEOGRAPHY_ICONS, findHexcrawlGeography, HEXCRAWL_THREAT_ICONS, findHexcrawlThreat, HEXCRAWL_STARCHART_GEOGRAPHY_ICONS, HEXCRAWL_STARCHART_THREAT_ICONS } from '../../data/hexcrawlIcons.js';
+import { HEXCRAWL_GEOGRAPHY_ICONS, findHexcrawlGeography, HEXCRAWL_THREAT_ICONS, findHexcrawlThreat, HEXCRAWL_STARCHART_GEOGRAPHY_ICONS, HEXCRAWL_STARCHART_THREAT_ICONS, SURFACE_VARIANTS } from '../../data/hexcrawlIcons.js';
 import {
   listDungeonMaps, getActiveDungeonMap, getDungeonTile, computeDungeonAppendCells, computeMergeRectangle, dungeonNeedsEntrance,
   listDungeonFloors, floorLabel, DUNGEON_GRID_SIZE,
@@ -462,7 +463,7 @@ function inspector(doc, e, ui) {
     const flag = flagged ? `<span class="rel-flag" title="Flagged: ${RELATIONSHIP_TYPE_LABEL[r.type]} doesn't usually apply between ${withArticle(entityTypeLabel(e.type, doc.settings.genrePack))} entity and ${withArticle(entityTypeLabel(other.type, doc.settings.genrePack))} entity — nothing changed, just worth a review">${uiIcon('triangle-alert')}</span>` : '';
     return `<div class="rel-item ${flagged ? 'rel-flagged' : ''} ${relOpen ? 'open' : ''}">
       <div class="rel-item-head">
-        <button type="button" class="rel-thumb" data-entity-peek="${esc(other.id)}"${peekFrom} title="Peek at ${otherName} (Open is inside)" aria-label="Peek at ${otherName}">${thumbSrc ? `<img src="${esc(thumbSrc)}" alt="">` : `<span class="rel-thumb-initial">${esc((other.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>`}</button>
+        <button type="button" class="rel-thumb" data-entity-peek="${esc(other.id)}"${peekFrom} title="Peek at ${otherName} (Open is inside)" aria-label="Peek at ${otherName}">${thumbSrc ? `<img src="${esc(thumbSrc)}" alt="">` : `<span class="rel-thumb-initial">${typeArt(doc, other.type)}</span>`}</button>
         <button type="button" class="rel-chip-name" data-entity-peek="${esc(other.id)}"${peekFrom} title="Peek at ${otherName} (Open is inside)">${otherName}</button>
         ${flag}
         <button type="button" class="icon-btn rel-expand" data-rel-expand="${esc(relOpenKey)}" aria-expanded="${relOpen}" title="${relOpen ? 'Hide' : 'Show'} the relationship type and comment">${relOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')}</button>
@@ -4607,7 +4608,7 @@ function partyMemberThumb(doc, e) {
   const img = e.thumbnailId ? getGalleryImage(doc, e.thumbnailId) : null;
   const inner = img
     ? `<img class="actor-thumb-photo" src="${esc(imageSrc(img))}" alt="">`
-    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${esc((e.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>`;
+    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${typeArt(doc, e.type)}</span>`;
   // draggable/data-drag-entity (direct follow-up request — "just like the
   // Party Roster"): the SAME ENTITY_DRAG_TYPE Cast's own entity list rows
   // already carry, so a Party member can be dragged straight into the
@@ -4626,7 +4627,7 @@ function sharedAssetVehicleThumb(doc, entityId) {
   const img = a.thumbnailId ? getGalleryImage(doc, a.thumbnailId) : null;
   const photo = img
     ? `<img class="actor-thumb-photo" src="${esc(imageSrc(img))}" alt="">`
-    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${esc((a.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>`;
+    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${typeArt(doc, a.type)}</span>`;
   return `<div class="actor-thumb-wrap">
     <div class="actor-thumb-circle">
       <button type="button" class="actor-thumb" data-open-entity="${esc(entityId)}" title="${esc(a.name || 'Unnamed')}">${photo}</button>
@@ -4992,7 +4993,7 @@ function crewCharacterThumb(doc, rowId, characterId) {
   const img = entity.thumbnailId ? getGalleryImage(doc, entity.thumbnailId) : null;
   const photo = img
     ? `<img class="actor-thumb-photo" src="${esc(imageSrc(img))}" alt="">`
-    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${esc((entity.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>`;
+    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${typeArt(doc, entity.type)}</span>`;
   return `<div class="actor-thumb-wrap">
     <div class="actor-thumb-circle">
       <button type="button" class="actor-thumb" draggable="true" data-drag-entity="${esc(entity.id)}" data-open-entity="${esc(entity.id)}" title="${esc(entity.name || 'Unnamed')}">${photo}</button>
@@ -5023,7 +5024,7 @@ function lifeformEncounterThumb(doc, rowId, entityId) {
   const img = entity.thumbnailId ? getGalleryImage(doc, entity.thumbnailId) : null;
   const photo = img
     ? `<img class="actor-thumb-photo" src="${esc(imageSrc(img))}" alt="">`
-    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${esc((entity.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>`;
+    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${typeArt(doc, entity.type)}</span>`;
   return `<div class="actor-thumb-wrap">
     <div class="actor-thumb-circle">
       <button type="button" class="actor-thumb" draggable="true" data-drag-entity="${esc(entity.id)}" data-open-entity="${esc(entity.id)}" title="${esc(entity.name || 'Unnamed')}">${photo}</button>
@@ -5182,7 +5183,7 @@ function starshipThumbnailRowHtml(doc) {
         const img = entity.thumbnailId ? getGalleryImage(doc, entity.thumbnailId) : null;
         const inner = img
           ? `<img class="gallery-thumb-circle" src="${esc(imageSrc(img))}" alt="">`
-          : `<span class="gallery-thumb-circle gallery-thumb-circle-empty" aria-hidden="true">${esc((entity.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>`;
+          : `<span class="gallery-thumb-circle gallery-thumb-circle-empty" aria-hidden="true">${typeArt(doc, entity.type)}</span>`;
         return `<div class="inspector-photo"><button type="button" class="gallery-thumb-circle-btn" data-open-entity="${esc(entity.id)}" title="Open ${esc(entity.name || 'Unnamed')}">${inner}</button></div>`;
       })()
     : `<div class="inspector-photo"><button type="button" class="inspector-photo-empty" data-entity-picker-open="party-starship" title="Select a starship">${uiIcon('plus')} Select Starship</button></div>`;
@@ -6389,7 +6390,7 @@ function battlemap(doc, ui = {}) {
   const pickableImages = listGalleryImages(doc, { tags: ['battlemap'] }).filter((img) => img.kind === 'thumbnail');
 
   const palette = BATTLEMAP_ICONS.map((i) => `
-    <button type="button" class="chip sm ${ui.battlemapPlacingIcon === i.key ? 'active' : ''}" data-battlemap-palette-pick="${esc(i.key)}" title="${esc(i.label)}">${i.glyph} ${esc(i.label)}</button>`).join('');
+    <button type="button" class="chip sm ${ui.battlemapPlacingIcon === i.key ? 'active' : ''}" data-battlemap-palette-pick="${esc(i.key)}" title="${esc(i.label)}">${markHtml(doc, i)} ${esc(i.label)}</button>`).join('');
 
   const markers = active.icons.map((icon) => {
     const posStyle = `left:${(icon.x * 100).toFixed(2)}%;top:${(icon.y * 100).toFixed(2)}%`;
@@ -6397,7 +6398,7 @@ function battlemap(doc, ui = {}) {
     if (icon.kind === 'annotation') {
       const def = findBattlemapIcon(icon.iconKey);
       return `<div class="battlemap-icon" draggable="true" data-drag-battlemap-icon="${esc(ref)}" data-battlemap-icon-edit="${esc(ref)}" style="${posStyle}" title="${esc(icon.note || (def ? def.label : ''))}">
-        <span class="battlemap-icon-glyph">${def ? def.glyph : uiIcon('circle-help')}</span>
+        <span class="battlemap-icon-glyph">${def ? markHtml(doc, def) : uiIcon('circle-help')}</span>
         <button type="button" class="icon-btn battlemap-icon-remove" data-battlemap-icon-remove="${esc(ref)}" aria-label="Remove">${uiIcon('x')}</button>
       </div>`;
     }
@@ -6750,10 +6751,15 @@ function riverMouthHtml(end, nearWaypoint) {
 // similar to the other geography graphics") added `svgArt` — a
 // hand-authored inline SVG pattern for a biome with no matching source
 // crop at all (raw markup, not a file reference, so no <img> involved);
-// checked before the plain iconArt/glyph fallback. `water`/`ice` (neither
-// svgArt nor iconArt) fall back to their emoji glyph, same rendering rule
-// the palette/select still use.
-function hexGeoGlyphHtml(geo, geoVariant) {
+// checked before the plain iconArt/glyph fallback. `surface`: a sci-fi
+// campaign, which shows planet terrain instead.
+// A drawing for a map item, else its symbol.
+function markHtml(doc, item, key = item.key) { return hasMapArt(key) ? mapArt(key, artFamily(doc)) : iconText(item.glyph); }
+
+function hexGeoGlyphHtml(geo, geoVariant, surface) {
+  if (surface && !geo.artDir) {
+    return `<img class="hex-geo-glyph hex-geo-glyph-img hex-geo-surface" draggable="false" src="./assets/surface/${esc(geo.key)}-${(geoVariant % SURFACE_VARIANTS) + 1}.svg" alt="" style="width:${HEX_H.toFixed(1)}px;height:${HEX_H.toFixed(1)}px">`;
+  }
   if (Array.isArray(geo.iconArt) && geo.iconArt.length) {
     const file = geo.iconArt[geoVariant % geo.iconArt.length] || geo.iconArt[0];
     // Star chart art fills the hex; a surface's ink art keeps its size.
@@ -6775,16 +6781,16 @@ function hexGeoGlyphHtml(geo, geoVariant) {
 // thing is ever armed (ui.hexcrawlPlacingIcon), and only one menu is open
 // (ui.hexcrawlPaletteMenu). Each button's usage guidance is its tooltip.
 const HEXCRAWL_OVERLAY_ITEMS = [
-  { key: 'river', glyph: '🏞️', label: 'River' },
-  { key: 'lake', glyph: '🫧', label: 'Lake' },
-  { key: 'road', glyph: '🛣️', label: 'Road' },
+  { key: 'river', label: 'River' },
+  { key: 'lake', label: 'Lake' },
+  { key: 'road', label: 'Road' },
 ];
 function hexcrawlMenuButton(ui, { kind, icon, label, title, items, armedKey }) {
   const open = ui.hexcrawlPaletteMenu === kind;
   const armedItem = items.find((i) => i.key === armedKey);
   // An item with a picture (`img`) shows it, else its glyph; items with a
   // `group` sit under a heading.
-  const iconOf = (i) => (i.img ? `<img class="hexcrawl-menu-img" src="./assets/starchart/${esc(i.img)}" alt="">` : iconText(i.glyph));
+  const iconOf = (i) => (i.img ? `<img class="hexcrawl-menu-img" src="./assets/starchart/${esc(i.img)}" alt="">` : i.glyph && !i.art ? iconText(i.glyph) : mapArt(i.key, ui.artFamily));
   const face = armedItem ? iconOf(armedItem) : icon;
   const menu = open ? `
       <div class="hexcrawl-menu" role="menu">
@@ -6797,13 +6803,14 @@ function hexcrawlMenuButton(ui, { kind, icon, label, title, items, armedKey }) {
     </div>`;
 }
 
-function hexcrawlPalette(ui, doc, map = null) {
+function hexcrawlPalette(uiState, doc, map = null) {
+  const ui = { ...uiState, artFamily: artFamily(doc) };
   const armed = ui.hexcrawlPlacingIcon;
   // A star chart paints space, marks space's points of interest, and draws
   // jump routes (a road's mechanics) instead of rivers, lakes and roads.
   const chart = hexMapMode(map) === 'starchart';
-  const geoIcons = chart ? HEXCRAWL_STARCHART_GEOGRAPHY_ICONS.map((i) => ({ ...i, img: i.iconArt[0] })) : HEXCRAWL_GEOGRAPHY_ICONS;
-  const threatIcons = chart ? HEXCRAWL_STARCHART_THREAT_ICONS.map((i) => ({ ...i, img: `poi-${i.key}.svg` })) : HEXCRAWL_THREAT_ICONS;
+  const geoIcons = chart ? HEXCRAWL_STARCHART_GEOGRAPHY_ICONS.map((i) => ({ ...i, img: i.iconArt[0] })) : HEXCRAWL_GEOGRAPHY_ICONS.map((i) => ({ ...i, art: true }));
+  const threatIcons = chart ? HEXCRAWL_STARCHART_THREAT_ICONS.map((i) => ({ ...i, img: `poi-${i.key}.svg` })) : HEXCRAWL_THREAT_ICONS.map((i) => ({ ...i, art: true }));
   const bodyItems = [{ key: '__clear', glyph: uiIcon('eraser'), label: 'Remove star or world' }, ...STARCHART_BODIES.map((b) => ({ key: b.key, label: b.label, group: b.group, img: b.art[0] }))];
   const bodyKey = armed && armed.layer === 'body' ? armed.key : null;
   const overlayItems = chart ? [{ key: 'road', glyph: uiIcon('wand-sparkles'), label: 'Jump route' }] : HEXCRAWL_OVERLAY_ITEMS;
@@ -6862,7 +6869,7 @@ function hexcrawlGrid(doc, mapId, ui) {
         : loc
         ? `<button type="button" class="hex-center hex-center-filled" data-hex-center="${esc(mapId)}::${q}::${r}" title="${esc(loc.name || 'Unnamed')}">
             ${locThumb ? `<img class="hex-center-img" src="${esc(imageSrc(locThumb))}" alt="">`
-              : locTypeIcon ? `<span class="hex-center-type-icon" title="${esc(locTypeIcon.label)}">${locTypeIcon.glyph}</span>`
+              : locTypeIcon ? `<span class="hex-center-type-icon" title="${esc(locTypeIcon.label)}">${markHtml(doc, locTypeIcon)}</span>`
               : `<span class="hex-center-fallback">${esc((loc.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>`}
           </button>`
         // The empty center's ＋ shows only while ⚔️ Encounter is armed (direct
@@ -6889,7 +6896,7 @@ function hexcrawlGrid(doc, mapId, ui) {
         const linkedConflict = linkedConflictId ? getEntity(doc, linkedConflictId) : null;
         const title = !t ? '' : threatToolArmed ? `${esc(t.label)} — click to remove`
           : linkedConflict ? `${esc(t.label)} — ${esc(linkedConflict.name || 'Unnamed')} (click to open)` : `${esc(t.label)} — click to link an Encounter`;
-        return `<button type="button" class="hex-vertex ${t ? 'hex-vertex-filled' : ''}" data-hex-vertex="${esc(mapId)}::${q}::${r}::${i}" style="left:${vx}px;top:${vy}px" title="${title}">${!t ? '' : chart && HEXCRAWL_STARCHART_THREAT_ICONS.some((i) => i.key === t.key) ? `<img class="hex-poi" draggable="false" src="./assets/starchart/poi-${esc(t.key)}.svg" alt="">` : t.glyph}</button>`;
+        return `<button type="button" class="hex-vertex ${t ? 'hex-vertex-filled' : ''}" data-hex-vertex="${esc(mapId)}::${q}::${r}::${i}" style="left:${vx}px;top:${vy}px" title="${title}">${!t ? '' : chart && HEXCRAWL_STARCHART_THREAT_ICONS.some((i) => i.key === t.key) ? `<img class="hex-poi" draggable="false" src="./assets/starchart/poi-${esc(t.key)}.svg" alt="">` : markHtml(doc, t)}</button>`;
       }).join('');
       // Direct follow-up request (river feature): "clicking one side/
       // border of the hex and then another." Edge buttons are DOM
@@ -6969,7 +6976,7 @@ function hexcrawlGrid(doc, mapId, ui) {
         </svg>
         <div class="hex-cell" style="left:${cellLeft}px;top:${cellTop}px;width:${HEX_W.toFixed(1)}px;height:${HEX_H.toFixed(1)}px;clip-path:${HEX_CLIP_PATH}"
              data-hex-select="${esc(mapId)}::${q}::${r}">
-          ${geo ? hexGeoGlyphHtml(geo, hex.geoVariant) : ''}
+          ${geo ? hexGeoGlyphHtml(geo, hex.geoVariant, artFamily(doc) === 'scifi') : ''}
           ${starImg}
           ${centerHtml}
           ${turfBadge}
@@ -7003,7 +7010,7 @@ function hexDetailPanel(doc, mapId, ui) {
     const linkedConflict = t && hex.vertexConflicts[i] ? getEntity(doc, hex.vertexConflicts[i]) : null;
     return `<div class="hex-detail-threat-row">
       <span class="dim small">Location ${seq + 1}</span>
-      <span>${t ? `${t.glyph} ${esc(t.label)}` : '—'}</span>
+      <span>${t ? `${markHtml(doc, t)} ${esc(t.label)}` : '—'}</span>
       ${linkedConflict ? `<button type="button" class="chip sm" data-open-entity="${esc(linkedConflict.id)}">${esc(linkedConflict.name || 'Unnamed')}</button>` : ''}
       ${t ? `<button type="button" class="icon-btn" data-hex-detail-threat-clear="${esc(mapId)}::${sel.q}::${sel.r}::${i}" title="Clear">${uiIcon('x')}</button>` : ''}
     </div>`;
@@ -7387,7 +7394,7 @@ function dungeonDressingOverlayHtml(tile, mapId, x, y) {
     if (!icon) return '';
     const leftPct = ((d.gx + 0.5) / DUNGEON_TILE_GRID_SIZE) * 100;
     const topPct = ((d.gy + 0.5) / DUNGEON_TILE_GRID_SIZE) * 100;
-    return `<button type="button" class="dc-dressing-icon${icon.secret ? ' secret' : ''}" style="left:${leftPct.toFixed(2)}%;top:${topPct.toFixed(2)}%;" data-dungeoncrawl-dressing-remove="${mapId},${x},${y},${esc(d.id)}" title="${esc(icon.label)} — double-click, then confirm, to remove">${icon.glyph}</button>`;
+    return `<button type="button" class="dc-dressing-icon${icon.secret ? ' secret' : ''}" style="left:${leftPct.toFixed(2)}%;top:${topPct.toFixed(2)}%;" data-dungeoncrawl-dressing-remove="${mapId},${x},${y},${esc(d.id)}" title="${esc(icon.label)} — double-click, then confirm, to remove">${mapArt(icon.key) || icon.glyph}</button>`;
   }).join('');
 }
 
@@ -7701,7 +7708,7 @@ function worldTrackerGrid(doc, ui) {
       const isSelected = !!(selected && selected.x === x && selected.y === y);
       cells += `<button type="button" class="wt-sector wt-sector-${sector.state} ${isSelected ? 'active' : ''}" style="--wt-resource:${sector.resourceLevel || 0};--wt-hazard:${sector.hazardLevel || 0}" data-sector-select="${x},${y}" title="Sector ${x},${y} — ${sector.state}">
         ${corners}
-        ${icon ? `<span class="wt-sector-icon">${esc(icon.glyph)}</span>` : ''}
+        ${icon ? `<span class="wt-sector-icon">${icon.key === 'unexplored' ? esc(icon.glyph) : markHtml(doc, icon)}</span>` : ''}
       </button>`;
     }
   }

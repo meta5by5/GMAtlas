@@ -1786,6 +1786,13 @@ button.doc-badge:hover { background: var(--accent-soft); }
 }
 .hex-vertex-filled { opacity: 1; background: var(--tier3-bg); border: 1px solid var(--border-strong); }
 .hex-vertex-filled:hover { opacity: 1; }
+.hex-vertex .map-art { width: 86%; height: 86%; stroke-width: 3.6; }
+.hex-vertex-filled:has(.map-art) { width: 1.5rem; height: 1.5rem; color: var(--text); }
+.hex-center-type-icon .map-art { width: 1.5rem; height: 1.5rem; display: block; color: #000; }
+.hex-geo-surface { opacity: 1; }
+.wt-sector-icon .map-art { width: 1.1rem; height: 1.1rem; }
+/* Ink on pale stone, readable on any floor. */
+.dc-dressing-icon .map-art { width: 100%; height: 100%; padding: 2px; background: #f4f1e8; border-radius: 2px; color: #141210; stroke-width: 3.6; }
 .hex-detail-panel { margin-top: var(--sp-2); }
 /* Star charts (design/adr/hexcrawl-star-charts.md): art with transparent
    backgrounds on black. Literal colors: space is black in every theme. */

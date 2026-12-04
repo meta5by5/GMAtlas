@@ -194,3 +194,27 @@ test('styles: a record says what it is and its status in words, with a mark', as
   assert.match(recordStatus({ type: 'conflict', status: 'inactive' }), /Set aside/);
   assert.equal(recordStatus({ type: 'npc', status: 'active' }), '');
 });
+
+// --- maps and art (GRAPHIC-DESIGN-SPEC G8) ---------------------------------------
+test('art: every map marker, terrain and kind of entity has its own drawing, in both genres', async () => {
+  const { MAP_ART, EMBLEMS } = await import('../src/data/mapArt.js');
+  const { mapArt, emblemArt } = await import('../src/ui/mapArt.js');
+  const { ENTITY_TYPES } = await import('../src/domain/entities.js');
+  const { HEXCRAWL_GEOGRAPHY_ICONS, HEXCRAWL_THREAT_ICONS, SURFACE_VARIANTS } = await import('../src/data/hexcrawlIcons.js');
+  const { BATTLEMAP_ICONS } = await import('../src/data/battlemapIcons.js');
+  const { WORLD_TRACKER_ICONS } = await import('../src/data/worldTrackerIcons.js');
+  const { DUNGEON_DRESSING_ICONS } = await import('../src/data/dungeonCrawlDressing.js');
+  const { FIVELEAGUES_LOCATION_TYPE_ICONS } = await import('../src/data/locationTypeIcons.js');
+  const keys = [HEXCRAWL_GEOGRAPHY_ICONS, HEXCRAWL_THREAT_ICONS, BATTLEMAP_ICONS, WORLD_TRACKER_ICONS, DUNGEON_DRESSING_ICONS, FIVELEAGUES_LOCATION_TYPE_ICONS].flat().map((i) => i.key)
+    .concat(ENTITY_TYPES.map((t) => `type-${t}`), 'river', 'lake', 'road');
+  for (const key of keys) for (const fam of ['fantasy', 'scifi']) assert.match(mapArt(key, fam), /^<svg/, `${key} ${fam}`);
+  for (const [key, v] of Object.entries(MAP_ART)) if (typeof v !== 'string') assert.deepEqual(Object.keys(v).sort(), ['fantasy', 'scifi'], key);
+  assert.equal(mapArt('constructor'), '');
+  const doc = { settings: { genrePack: 'fantasy' } };
+  assert.equal(emblemArt(doc, 'ent_a'), emblemArt(doc, 'ent_a'));
+  assert.ok(new Set(Array.from({ length: 60 }, (_, i) => emblemArt(doc, `ent_${i}`))).size === EMBLEMS.fantasy.length);
+  for (const g of HEXCRAWL_GEOGRAPHY_ICONS) for (let v = 1; v <= SURFACE_VARIANTS; v++) {
+    const svg = readFileSync(new URL(`assets/surface/${g.key}-${v}.svg`, ROOT));
+    assert.ok(svg.length > 200 && svg.length < 60000, `${g.key}-${v}`);
+  }
+});

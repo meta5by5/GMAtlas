@@ -4,6 +4,7 @@
 
 import { uiIcon } from './uiIcon.js';
 import { imageSrc } from './imageSrc.js';
+import { typeArt } from './mapArt.js';
 import { entityTypeLabel } from '../domain/entities.js';
 import { hasCharacterTag } from '../domain/statblocks.js';
 import { getGalleryImage } from '../domain/gallery.js';
@@ -33,8 +34,8 @@ export function recordStatus(e) {
   return `<span class="record-status record-${cls}"><span class="record-mark" aria-hidden="true">${mark}</span>${status === 'inactive' ? 'Set aside' : status[0].toUpperCase() + status.slice(1)}</span>`;
 }
 
-/** Its picture, or its first letter. */
+/** Its picture, or its kind's drawing. */
 export function recordThumb(doc, e) {
   const src = e.thumbnailId ? imageSrc(getGalleryImage(doc, e.thumbnailId)) : '';
-  return `<span class="record-thumb" aria-hidden="true">${src ? `<img src="${esc(src)}" alt="">` : esc((e.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>`;
+  return `<span class="record-thumb" aria-hidden="true">${src ? `<img src="${esc(src)}" alt="">` : typeArt(doc, e.type)}</span>`;
 }

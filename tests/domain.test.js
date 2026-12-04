@@ -8052,12 +8052,13 @@ test('the D&D 5e SRD Monsters content pack is registered in the manifest with a 
 // (6 -> 11 per biome) — every filename listed needs to actually exist on
 // disk (a manual asset-authoring step, unlike everything else in this
 // catalog which is plain data).
-test('every HEXCRAWL_GEOGRAPHY_ICONS entry with iconArt now lists 11 variants, each a real file under assets/hexcrawl-icons/', () => {
+test('every HEXCRAWL_GEOGRAPHY_ICONS entry with iconArt lists 11 variants (our own water and ice, 3), each a real file under assets/hexcrawl-icons/', () => {
   const withArt = HEXCRAWL_GEOGRAPHY_ICONS.filter((g) => Array.isArray(g.iconArt));
   assert.ok(withArt.length >= 6, 'at least the 6 original pen-and-ink biomes still carry iconArt');
   for (const geo of withArt) {
-    assert.equal(geo.iconArt.length, 11, `${geo.key}: expected 11 variants, got ${geo.iconArt.length}`);
-    assert.equal(new Set(geo.iconArt).size, 11, `${geo.key}: all 11 filenames should be distinct`);
+    const want = ['water', 'ice'].includes(geo.key) ? 3 : 11;
+    assert.equal(geo.iconArt.length, want, `${geo.key}: expected ${want} variants, got ${geo.iconArt.length}`);
+    assert.equal(new Set(geo.iconArt).size, want, `${geo.key}: all filenames should be distinct`);
     for (const file of geo.iconArt) {
       const full = path.join(__dirname, '..', 'assets', 'hexcrawl-icons', file);
       assert.ok(fs.existsSync(full), `${geo.key}: ${file} exists on disk`);

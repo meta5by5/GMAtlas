@@ -15,6 +15,7 @@ import { uiIcon, iconText } from '../uiIcon.js';
 import { helpTip } from '../helpTip.js';
 import { ideaMark } from '../ideaMark.js';
 import { imageSrc } from '../imageSrc.js';
+import { emblemArt } from '../mapArt.js';
 import { recordLabel } from '../recordLabel.js';
 import { getGalleryImage } from '../../domain/gallery.js';
 import { listEntities, getEntity, entityTypeLabel } from '../../domain/entities.js';
@@ -244,11 +245,11 @@ function stanceBadge(doc, fromId, toId) {
   return `<span class="fx-stance fx-stance-${s.n < 0 ? 'neg' : s.n > 0 ? 'pos' : 'zero'}" title="${esc(s.label)}${st.pinned ? ' (pinned)' : ''}">${iconText(esc(s.text))}${st.pinned ? ` ${uiIcon('pin')}` : ''}</span>`;
 }
 
-/** A faction's picture, or its initial, on its house color: the color its
+/** A faction's picture, or an emblem, on its house color: the color its
  *  turf has on the map. */
 function factionCrest(doc, f, big = false) {
   const src = f.thumbnailId ? imageSrc(getGalleryImage(doc, f.thumbnailId)) : '';
-  return `<span class="fx-crest${big ? ' big' : ''}" style="--house:${esc(factionTurfColors(doc).get(f.id) || '')}" aria-hidden="true"><span>${src ? `<img src="${esc(src)}" alt="">` : esc((f.name || '?').trim().charAt(0).toUpperCase() || '?')}</span></span>`;
+  return `<span class="fx-crest${big ? ' big' : ''}" style="--house:${esc(factionTurfColors(doc).get(f.id) || '')}" aria-hidden="true"><span>${src ? `<img src="${esc(src)}" alt="">` : emblemArt(doc, f.id)}</span></span>`;
 }
 
 /** A number on its scale, filled out from zero. Its words are beside it. */

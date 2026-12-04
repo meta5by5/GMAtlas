@@ -1,7 +1,7 @@
 # GMAtlas Graphic Design Spec and Roadmap
 
-**Status:** G0 (2026-12-01), G1 to G7 (2026-12-03) and the star chart art
-are built. G8 and G9 are proposed.
+**Status:** G0 (2026-12-01), G1 to G8 (2026-12-03) and the star chart art
+are built. G9 is proposed.
 **Source:** `requirements/css-initial-concept.md` (the "concept"). It covers
 sci-fi only. The fantasy half is new, built on the same rules.
 **Scope:** how GMAtlas looks. It changes no features, saved data, navigation
@@ -418,6 +418,15 @@ one work session, M is two or three, L is four or more.
 **G8 Maps and art**
 - Start with places and surface terrain, then emblems and placeholders.
 - Done when: every picture is original, within size, and clear at 24px.
+- **Built.** `src/data/mapArt.js` holds our own small drawings (markers on
+  every map, map menus, dungeon dressing, one stand-in per kind of entity,
+  and 12 faction emblems per genre), drawn by `src/ui/mapArt.js`.
+  `scripts/surface-art.mjs` draws planet terrain for sci-fi surface maps
+  (`assets/surface`) and fantasy's missing water and ice. Emoji stay only in
+  drop-down lists. **Not original:** the older fantasy terrain
+  (`assets/hexcrawl-icons/*.png`, cropped from the two owner-supplied sheets
+  `assets/map-icons2.jpg` and `map-icons3.jpg`) and the dungeon tiles were
+  kept as they are; their source needs the owner's check before release.
 
 **G9 Final check**
 - Keyboard only, phone, tablet, desktop, motion off, large text, offline.

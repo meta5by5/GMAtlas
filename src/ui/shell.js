@@ -13713,7 +13713,7 @@ const DIE_PIP_POSITIONS = {
 function diePipsIcon(n) {
   const pts = DIE_PIP_POSITIONS[Math.max(1, Math.min(6, n | 0))];
   const pips = pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="currentColor" stroke="none"/>`).join('');
-  return `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="2" width="20" height="20" rx="4.5"/>${pips}</svg>`;
+  return `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6"><path class="die-cut" d="M6 2h12l4 4v12l-4 4H6l-4-4V6z"/><g class="die-carved"><rect x="1.5" y="1.5" width="21" height="21" rx="6"/><rect x="4" y="4" width="16" height="16" rx="4" stroke-width=".7"/></g>${pips}</svg>`;
 }
 
 // Shared by the dice roll window's copy (⧉) and "add to Journal" buttons —
