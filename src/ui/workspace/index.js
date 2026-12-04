@@ -8,6 +8,7 @@
 
 import { uiIcon } from '../uiIcon.js';
 import { ideaMark } from '../ideaMark.js';
+import { typeArt } from '../mapArt.js';
 import { helpTip } from '../helpTip.js';
 import { contextSummary } from '../../domain/context.js';
 import { listThreads, THREAD_STATUSES, THREAD_STATUS_LABELS, THREAD_PRIORITIES } from '../../domain/threads.js';
@@ -269,7 +270,7 @@ function actorThumb(doc, npc, kind, { expandable = false, expanded = false } = {
   const img = npc.thumbnailId ? getGalleryImage(doc, npc.thumbnailId) : null;
   const photo = img
     ? `<img class="actor-thumb-photo" src="${esc(imageSrc(img))}" alt="">`
-    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${esc((npc.name || '?').trim().slice(0, 1).toUpperCase())}</span>`;
+    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${typeArt(doc, npc.type)}</span>`;
   const removeAttr = kind === 'protagonist' ? 'data-scene-protagonist-remove'
     : kind === 'antagonist' ? 'data-scene-antagonist-remove' : 'data-scene-bystander-remove';
   return `<div class="actor-thumb-wrap" draggable="true" data-drag-actor="${esc(kind)}::${esc(npc.id)}">
@@ -296,7 +297,7 @@ function entityThumb(doc, entity, { removeAttrHtml = '', expandAttrHtml = '', ex
   const img = entity.thumbnailId ? getGalleryImage(doc, entity.thumbnailId) : null;
   const photo = img
     ? `<img class="actor-thumb-photo" src="${esc(imageSrc(img))}" alt="">`
-    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${esc((entity.name || '?').trim().slice(0, 1).toUpperCase())}</span>`;
+    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${typeArt(doc, entity.type)}</span>`;
   return `<div class="actor-thumb-wrap">
     ${topLabel ? `<span class="actor-thumb-toplabel">${esc(topLabel)}</span>` : ''}
     <div class="actor-thumb-circle">

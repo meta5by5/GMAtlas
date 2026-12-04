@@ -9,9 +9,8 @@
 // single-glyph posture as every other icon catalog here (battlemapIcons.js,
 // hexcrawlIcons.js's own Threat catalog) — a real hand-drawn pen-and-ink
 // set isn't something this tool can hand-author convincingly (same
-// constraint noted for Hexcrawl's Geography icons before a real source
-// sprite sheet was supplied to crop from); these are plain emoji glyphs
-// instead, matching the app-wide convention.
+// constraint noted for Hexcrawl's Geography icons); the drawings are GMAtlas's own
+// (data/mapArt.js, by key); `glyph` stays for drop-down lists.
 //
 // Shown as a picker in the Entity Editor for a Location entity only while
 // Five Leagues is the active ruleset (settings.statRuleset ===

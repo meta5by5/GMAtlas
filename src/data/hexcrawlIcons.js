@@ -21,11 +21,10 @@
 // processed to a transparent black-ink overlay (assets/hexcrawl-icons/,
 // see processIcons.cjs in git history for the one-off extraction script)
 // so they read correctly over any of this catalog's own solid `color`
-// fills. A hex's `geoVariant` (domain/hexcrawls.js) records which one was
-// picked at paint time so it stays stable across re-renders. `water` and
-// `ice` have no matching pen-and-ink art anywhere in the source sheet —
-// they keep their plain emoji `glyph` as a deliberate, disclosed fallback
-// rather than forcing a mismatched icon.
+// fills. `water` and `ice`, which the sheets never drew, are our own ink
+// (scripts/surface-art.mjs). A sci-fi campaign's surface maps show our own
+// planet terrain instead (assets/surface, SURFACE_VARIANTS each). A hex's `geoVariant` (domain/hexcrawls.js) records which one was
+// picked at paint time so it stays stable across re-renders.
 //
 // LATER direct follow-up request: "create three more variants than exist
 // for more variety of map icons... that models the style of this template
@@ -52,6 +51,8 @@
 // reusing art again, volcanic_11 instead comes from that sheet's
 // Miscellaneous row's smoking-vent/fumarole icon, a genuinely different
 // but still clearly volcanic formation.
+/** Pictures per terrain in assets/surface: <key>-1.svg … */
+export const SURFACE_VARIANTS = 3;
 export const HEXCRAWL_GEOGRAPHY_ICONS = [
   { key: 'plains', label: 'Plains', glyph: '🌾', color: '#8a8f3a', iconArt: ['plains_1.png', 'plains_2.png', 'plains_3.png', 'plains_4.png', 'plains_5.png', 'plains_6.png', 'plains_7.png', 'plains_8.png', 'plains_9.png', 'plains_10.png', 'plains_11.png'] },
   { key: 'forest', label: 'Forest', glyph: '🌲', color: '#2f5233', iconArt: ['forest_1.png', 'forest_2.png', 'forest_3.png', 'forest_4.png', 'forest_5.png', 'forest_6.png', 'forest_7.png', 'forest_8.png', 'forest_9.png', 'forest_10.png', 'forest_11.png'] },
@@ -59,8 +60,8 @@ export const HEXCRAWL_GEOGRAPHY_ICONS = [
   { key: 'mountains', label: 'Mountains', glyph: '🏔️', color: '#5f6066', iconArt: ['mountains_1.png', 'mountains_2.png', 'mountains_3.png', 'mountains_4.png', 'mountains_5.png', 'mountains_6.png', 'mountains_7.png', 'mountains_8.png', 'mountains_9.png', 'mountains_10.png', 'mountains_11.png'] },
   { key: 'desert', label: 'Desert', glyph: '🏜️', color: '#b8902f', iconArt: ['desert_1.png', 'desert_2.png', 'desert_3.png', 'desert_4.png', 'desert_5.png', 'desert_6.png', 'desert_7.png', 'desert_8.png', 'desert_9.png', 'desert_10.png', 'desert_11.png'] },
   { key: 'swamp', label: 'Swamp / Marsh', glyph: '🥀', color: '#465c3d', iconArt: ['swamp_1.png', 'swamp_2.png', 'swamp_3.png', 'swamp_4.png', 'swamp_5.png', 'swamp_6.png', 'swamp_7.png', 'swamp_8.png', 'swamp_9.png', 'swamp_10.png', 'swamp_11.png'] },
-  { key: 'water', label: 'Water / Coast', glyph: '🌊', color: '#2d6a8f' },
-  { key: 'ice', label: 'Ice / Tundra', glyph: '❄️', color: '#7fa8b8' },
+  { key: 'water', label: 'Water / Coast', glyph: '🌊', color: '#2d6a8f', iconArt: ['water_1.svg', 'water_2.svg', 'water_3.svg'] },
+  { key: 'ice', label: 'Ice / Tundra', glyph: '❄️', color: '#7fa8b8', iconArt: ['ice_1.svg', 'ice_2.svg', 'ice_3.svg'] },
   { key: 'volcanic', label: 'Volcanic', glyph: '🌋', color: '#7c3626', iconArt: ['volcanic_1.png', 'volcanic_2.png', 'volcanic_3.png', 'volcanic_4.png', 'volcanic_5.png', 'volcanic_6.png', 'volcanic_7.png', 'volcanic_8.png', 'volcanic_9.png', 'volcanic_10.png', 'volcanic_11.png'] },
   // 'ruins' moved to HEXCRAWL_THREAT_ICONS below (direct follow-up
   // request: "Move Ruins to an Encounter and not a geography") — a ruin
