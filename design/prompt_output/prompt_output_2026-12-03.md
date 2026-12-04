@@ -168,4 +168,39 @@ a finger press and drag on mobile does not move the hexcrawl map. pinch does not
 
 #### Response
 
-The map and keyboard checks pass. My new test has a typo, so I'll fix that, then put everything on dev.
+I fixed three things that could stop the hex map from moving on a phone, and made phone buttons about 20% shorter. Both changes are on dev (v0.159.0).
+
+**I couldn't make the map problem happen here, so I can't promise it's fixed.** Dragging and pinching already worked in Firefox on this computer with simulated touch. Please try it on your phone.
+
+## Hex map
+
+- **Drag and pinch:** the phone's browser could take over a finger that landed on a map marker. Now the map always gets it. My earlier touch work (G9) caused this one.
+- **Press, hold, then drag:** holding could make the phone select text or grab a picture instead. Now it moves the map.
+- **Quick second swipe:** the map could redraw during a swipe and stop it. Now it waits until you lift your finger.
+
+## Buttons
+
+- Buttons, tabs, menu rows and drop-downs are now **35px tall** on phones, down from 44px.
+- Button widths are the same, so they're still easy to hit.
+- The dice button and the icon strip on the right didn't change.
+- Two-line rows, like the ones in Entities, are still taller so their text fits.
+
+## Checks
+
+- All tests pass.
+- Dragging, hold-then-drag and pinching still work in Firefox with simulated touch.
+- The keyboard and offline checks pass.
+- At phone size, I measured five panels in both genres, and nothing scrolls sideways.
+- Not checked: a real phone. My Edge touch check kept freezing, so I didn't use it for the final check.
+
+Nothing is pushed, and your deleted screenshot is still left out.
+
+## Next
+
+1. Close GMAtlas on your phone and open dev again.
+2. Check that Settings → Build says **0.159.0**.
+3. Try dragging and pinching the map.
+
+If it still doesn't move, tell me:
+- which phone and browser you use
+- whether the map stays still, moves a little then stops, or the whole page moves instead
