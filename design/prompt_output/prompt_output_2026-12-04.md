@@ -70,4 +70,32 @@ Hexcrawl and Dungeon Crawl must resize to cover multiple sections in the same wa
 
 #### Response
 
-The Dungeon Crawl grid grows from 387px to 660px when widened. At that size it fills the screen's height. Next I'll save, merge and put it on dev.
+Hexcrawl and Dungeon Crawl can now widen across the screen the same way Battlemap does. It's on dev as version 0.163.0.
+
+**What changed:**
+- Both maps now have Battlemap's widen and narrow buttons in their title bar. They work in the side panel and when the map is pinned to the Storyboard.
+- Each map can cover 1, 2 or all 3 sections, and each remembers its own width.
+- A widened hex map grows to fill the screen's height.
+- The Dungeon Crawl tile grid used to stay small, at 480px at most. Now it grows to fit the space.
+- On a phone or tablet, nothing changes. The buttons don't show there, the same as Battlemap.
+
+**What I checked:**
+- All tests pass.
+- I checked on a wide screen in Firefox. All three maps widen from 420px to 900px to 1,380px, and narrow back again.
+- The hex map grew to fill the wider panel.
+- The dungeon grid grew from 387px to 660px square, which fills the screen's height.
+- No errors appeared.
+
+**Not checked:**
+- How it looks to your eye. I measured sizes but didn't look at pictures.
+- Widening a map while it's pinned to the Storyboard. That uses the same code as Battlemap, but I didn't test it.
+
+Nothing is pushed, and your deleted screenshot is still left out of the commits.
+
+### 4. Prompt (20:36)
+
+Replace the tooltip icon under Dynamic Content Key on Hexcrawl with a statement to roll a 1d6 for each content type where a 6 has a positive result and another 1d6 is then rolled to determine the placement according to the location of that number of the same color. This randomizess the presence and placement of the content on the tile.
+
+#### Response
+
+Tests pass. Next I'll save it and put it on dev.
