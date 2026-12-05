@@ -1,7 +1,9 @@
 // fantasy-art.mjs — draws fantasy's own art: pen-and-ink hex terrain
 // (assets/hexcrawl-icons) and stone dungeon tiles, plain and with the GM's
-// numbered markers (assets/dungeoncrawl-tiles). All original, the same every
-// run. Dev-only: node scripts/fantasy-art.mjs
+// hidden rooms and secret doors (assets/dungeoncrawl-tiles). It also writes
+// where each kind of content can go on each tile, numbered 1 to 6
+// (src/data/dungeonContentSpots.js); the app rolls for them and draws dots.
+// All original, the same every run. Dev-only: node scripts/fantasy-art.mjs
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { ALL_DUNGEON_CRAWL_ARCHETYPES, DUNGEON_CONTENT_CATEGORIES } from '../src/data/dungeonCrawlTiles.js';
@@ -209,23 +211,38 @@ function tile(a, gm) {
   let grid = ''; for (let i = 1; i < 12; i++) grid += `M${i * 10} 0v120M0 ${i * 10}h120`;
   o += `<path d="${grid}" stroke="#fff" stroke-opacity=".13" stroke-width=".35" fill="none"/>`;
   if (gm && !a.entrance) o += markers(a, f, hidden);
+  if (!a.entrance) SPOTS[a.key] = contentSpots(a, f, hidden);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="960" viewBox="0 0 120 120">${o}</svg>\n`;
 }
-// The GM's numbered boxes: for each kind, 1 to 6 as far as there is room.
-// Each box is 20% opaque, so the room's layout shows through (2026-12-04).
-function markers(a, f, hidden) {
+// Where each kind of content can go: for each kind, squares numbered 1 to 6
+// as far as there is room. Secrets and rewards go in hidden rooms first.
+// (These were numbered boxes drawn on the GM tile; since 2026-12-04 the app
+// rolls for them and draws a dot instead, so the GM tile shows the room.)
+function contentSpots(a, f, hidden) {
   const r = rng(`marks ${a.key}`);
   const free = [...f].map((s) => s.split(',').map(Number)).map((c) => [r(), c]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
   const secret = hidden.flatMap((h) => h.c); const each = Math.min(6, Math.floor((free.length * 0.75 + secret.length) / 7));
-  const box = ([x, y], c, num) => { const X = x * 10; const Y = y * 10; return '<g opacity=".2">' + rect(X + 1, Y + 1, 8, 8, '#14110e', ` fill-opacity=".72" stroke="${c.swatch}" stroke-width="1.1"`) + `<text x="${X + 5}" y="${Y + 7.2}" font-family="Georgia,serif" font-size="6.4" font-weight="700" text-anchor="middle" fill="${c.swatch}">${num}</text></g>`; };
-  let o = ''; let i = 0; const take = (hide) => (hide && secret.length ? secret.shift() : free[i++]);
-  for (let num = 1; num <= each; num++) for (const c of DUNGEON_CONTENT_CATEGORIES) { const at = take(c.key === 'secrets' || c.key === 'rewards'); if (at) o += box(at, c, num); }
+  const out = Object.fromEntries(DUNGEON_CONTENT_CATEGORIES.map((c) => [c.key, []]));
+  let i = 0; const take = (hide) => (hide && secret.length ? secret.shift() : free[i++]);
+  for (let num = 1; num <= each; num++) for (const c of DUNGEON_CONTENT_CATEGORIES) { const at = take(c.key === 'secrets' || c.key === 'rewards'); if (at) out[c.key].push(at); }
+  return out;
+}
+// The GM tile's secret-door marks.
+function markers(a, f, hidden) {
+  let o = '';
   for (const h of hidden) { const x = h.x * 10 + 5 + h.dx * 5; const y = h.y * 10 + 5 + h.dy * 5; o += `<circle cx="${x}" cy="${y}" r="2.9" fill="#14110e" stroke="#e7a6ff" stroke-width=".6"/><text x="${x}" y="${y + 1.7}" font-family="Georgia,serif" font-size="4.8" font-weight="700" text-anchor="middle" fill="#e7a6ff">S</text>`; }
   return o;
 }
 
+const SPOTS = {};
 let count = 0; let bytes = 0;
 function put(dir, name, body) { mkdirSync(new URL(`${dir}/`, ROOT), { recursive: true }); writeFileSync(new URL(`${dir}/${name}.svg`, ROOT), body); count++; bytes += body.length; }
 for (const [k, draw] of Object.entries(TERRAIN)) for (let v = 0; v < 11; v++) put('hexcrawl-icons', `${k}_${v + 1}`, `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">${['hills', 'mountains', 'desert'].includes(k) ? `<g transform="translate(64 64) scale(1.16) translate(-64 -72)">${draw(rng(`${k} ${v}`), v)}</g>` : draw(rng(`${k} ${v}`), v)}</svg>\n`);
 for (const a of ALL_DUNGEON_CRAWL_ARCHETYPES) { put('dungeoncrawl-tiles/dungeon', a.key, tile(a, false)); put('dungeoncrawl-tiles/dungeon-full', a.key, tile(a, true)); }
-console.log(`${count} drawings, ${Math.round(bytes / 1024)} KB`);
+writeFileSync(new URL('../src/data/dungeonContentSpots.js', import.meta.url), `// dungeonContentSpots.js — written by scripts/fantasy-art.mjs; do not edit.
+// For each dungeon tile, where each kind of content can go: a list of
+// [column, row] squares on the tile's 12x12 grid (before it is turned),
+// the first for a roll of 1, the second for 2, and so on up to 6.
+export const DUNGEON_CONTENT_SPOTS = ${JSON.stringify(SPOTS)};
+`);
+console.log(`${count} drawings, ${Math.round(bytes / 1024)} KB, content spots for ${Object.keys(SPOTS).length} tiles`);

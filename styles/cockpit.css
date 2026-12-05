@@ -2035,6 +2035,12 @@ button.doc-badge:hover { background: var(--accent-soft); }
    be a key explaining the color and number coding used in the tiles to
    represent encounter options per FlexTale." */
 .dc-content-legend { margin: var(--sp-2) 0; }
+.dc-content-legend > .btn { margin: var(--sp-1) 0; }
+/* A rolled content dot: small, in its kind's color, not clickable. */
+.dc-content-dot {
+  position: absolute; transform: translate(-50%, -50%); width: 5%; height: 5%; min-width: 4px; min-height: 4px;
+  border-radius: 50%; border: 1px solid rgba(0,0,0,0.85); box-shadow: 0 0 3px rgba(0,0,0,0.9); pointer-events: none;
+}
 .dc-content-legend-rows { display: flex; flex-direction: column; gap: 0.3rem; margin-top: var(--sp-1); }
 .dc-content-legend-row { display: flex; align-items: center; gap: var(--sp-2); }
 .dc-content-legend-swatch {

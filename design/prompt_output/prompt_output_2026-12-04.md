@@ -114,4 +114,19 @@ Redraw each GM version of the tiles to have the content reference numbers be onl
 
 #### Response
 
-The numbers are now faint, and the room's walls, floor and pillars show through them. On a close look you can still read the numbers. Next I'll run the tests, save, and put it on dev.
+I redrew all 13 GM dungeon tiles so the numbered content boxes are 20% opaque. It's on dev as version 0.165.0.
+
+- **What changed:** the numbers and their dark boxes are faint now, so the walls, floor and pillars show through them.
+- **What stayed the same:** the player tiles have no numbers, so they're unchanged. The purple "S" marks for secret doors also stay at full strength. They aren't content numbers, so I left them alone; tell me if you want them faint too.
+- **What I checked:** all tests pass. I also made a picture of two GM tiles, and the room layout shows clearly through the numbers. You can still read the numbers up close, though they may be hard to read on a small phone screen.
+- **On dev:** the new tiles are live.
+
+Nothing is pushed, and your deleted screenshot is still left out of the commits.
+
+### 6. Prompt (20:41)
+
+If possible, add a button that automates the calculation of each content type and then places a small dot of that color on GM tile and the tile of the main dungeon grid. Then the GM tile does not need the color coded numbers and can just have a full sized version of the tile. When the automation places the various content icons/dots on the tile, they cannot be edited, but the button to re-roll and generate a different set of results is possible.
+
+#### Response
+
+It's fixed and all tests pass. Next I'll save it, add it to the server branch, and put it on dev.
