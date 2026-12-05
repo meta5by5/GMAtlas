@@ -212,11 +212,12 @@ function tile(a, gm) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="960" viewBox="0 0 120 120">${o}</svg>\n`;
 }
 // The GM's numbered boxes: for each kind, 1 to 6 as far as there is room.
+// Each box is 20% opaque, so the room's layout shows through (2026-12-04).
 function markers(a, f, hidden) {
   const r = rng(`marks ${a.key}`);
   const free = [...f].map((s) => s.split(',').map(Number)).map((c) => [r(), c]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
   const secret = hidden.flatMap((h) => h.c); const each = Math.min(6, Math.floor((free.length * 0.75 + secret.length) / 7));
-  const box = ([x, y], c, num) => { const X = x * 10; const Y = y * 10; return rect(X + 1, Y + 1, 8, 8, '#14110e', ` fill-opacity=".72" stroke="${c.swatch}" stroke-width="1.1"`) + `<text x="${X + 5}" y="${Y + 7.2}" font-family="Georgia,serif" font-size="6.4" font-weight="700" text-anchor="middle" fill="${c.swatch}">${num}</text>`; };
+  const box = ([x, y], c, num) => { const X = x * 10; const Y = y * 10; return '<g opacity=".2">' + rect(X + 1, Y + 1, 8, 8, '#14110e', ` fill-opacity=".72" stroke="${c.swatch}" stroke-width="1.1"`) + `<text x="${X + 5}" y="${Y + 7.2}" font-family="Georgia,serif" font-size="6.4" font-weight="700" text-anchor="middle" fill="${c.swatch}">${num}</text></g>`; };
   let o = ''; let i = 0; const take = (hide) => (hide && secret.length ? secret.shift() : free[i++]);
   for (let num = 1; num <= each; num++) for (const c of DUNGEON_CONTENT_CATEGORIES) { const at = take(c.key === 'secrets' || c.key === 'rewards'); if (at) o += box(at, c, num); }
   for (const h of hidden) { const x = h.x * 10 + 5 + h.dx * 5; const y = h.y * 10 + 5 + h.dy * 5; o += `<circle cx="${x}" cy="${y}" r="2.9" fill="#14110e" stroke="#e7a6ff" stroke-width=".6"/><text x="${x}" y="${y + 1.7}" font-family="Georgia,serif" font-size="4.8" font-weight="700" text-anchor="middle" fill="#e7a6ff">S</text>`; }

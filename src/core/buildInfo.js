@@ -12,9 +12,10 @@
 // display site now reads just `v${BUILD.version} — ${BUILD.label}`.
 
 export const BUILD = {
-  version: '0.156.0',
-  label: 'Dungeon Crawl content key says how to roll',
+  version: '0.157.0',
+  label: 'Faint content numbers on GM dungeon tiles',
   notes: [
+    "2026-12-04 Direct request: on the GM's copy of every dungeon tile, the numbered content boxes are 20% opaque, so the room's layout shows through them. Redrawn by scripts/fantasy-art.mjs.",
     "2026-12-04 Direct request: the Dynamic Content Key under a zoomed Dungeon Crawl tile now says how to use it, on the page instead of in a tooltip: roll 1d6 per kind of content, a 6 means it is there, then roll 1d6 again for which box of its color it goes in.",
     "2026-12-04 Direct request: Hexcrawl and Dungeon Crawl widen over 1, 2 or all 3 Storyboard sections with the same buttons as Battlemap, in the drawer and when anchored. Each map keeps its own width. A widened hex map fills the screen's height and the dungeon tile grid grows to fit.",
     "2026-12-04 Direct request: The Party is a default faction for the players (design/adr/party-faction.md). Every campaign has one, id 'party', so each faction's stance toward it is its stance toward the players, and it has no standing toward itself. A hand-made faction named The Party becomes it, keeping its notes, links and history. It never takes a Faction Turn and cannot be deleted.",
