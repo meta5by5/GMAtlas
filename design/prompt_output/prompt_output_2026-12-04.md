@@ -35,4 +35,39 @@ The pinch zoom and touch drag both use a non-standard approach where you pinch o
 
 #### Response
 
-Tests pass. Next I'll save it, add it to the server branch, and put it on dev.
+All four changes are on dev as version 0.162.0. I haven't tried any of them on a real phone.
+
+**Hex map on phones:** your clue (the map moves only on the next touch) pointed to how Firefox on Android hands finger movement to the page. The map now listens for fingers the newer, standard way, called pointer events.
+- One finger drags and two fingers pinch, and the map should follow as you move.
+- A plain tap on a hex still opens it.
+- Checked in Firefox at phone size: drag, pinch and tap all work.
+
+**Star chart routes:** jump routes are now straight lines. Fantasy roads still wander, and both work the same way.
+
+**Hex encounters:**
+- Tapping a corner that already has an encounter opens that encounter.
+- To change or remove which encounter a corner links to, use the new pencil next to it in the hex details.
+- Checked in Firefox: a tap opened the encounter, and the pencil opened the picker.
+
+**The Party:**
+- Every campaign now has a faction called **The Party** for the players.
+- Other factions' feelings about the players are their feelings about this faction, so it has no standing toward itself.
+- It never takes a Faction Turn, and it can't be deleted, but you can rename it.
+- Your hand-made "The Party" faction will be merged into it the next time that campaign opens. Its notes, links and history carry over.
+- Checked in Firefox: the panel shows no errors, the party is listed, and it has no standing toward itself.
+- The design notes are in [party-faction.md](design/adr/party-faction.md).
+
+All tests pass. Nothing is pushed, and your deleted screenshot is still left out of the commits.
+
+**Please try on your phone:**
+1. Reload dev and check that Settings → Build says **0.162.0**.
+2. Drag and pinch the hex map. Does it now move while your finger moves?
+3. Open the campaign where you made "The Party", and check that it now shows only once.
+
+### 3. Prompt (20:23)
+
+Hexcrawl and Dungeon Crawl must resize to cover multiple sections in the same way as Battlemap.
+
+#### Response
+
+The Dungeon Crawl grid grows from 387px to 660px when widened. At that size it fills the screen's height. Next I'll save, merge and put it on dev.

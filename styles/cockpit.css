@@ -1494,6 +1494,18 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .mc-drawer.drawer-span-2 { width: calc(var(--drawer-w) + (100vw - var(--edge-w) - var(--drawer-w)) / 2); }
 .mc-drawer.drawer-span-3 { width: calc(100vw - var(--edge-w)); }
 @media (max-width: 1023px) { .battlemap-span-controls { display: none; } }
+/* A widened (or maximized) Hexcrawl or Dungeon Crawl uses the room it gets:
+   the hex map fills the screen's height, and the tile grid grows to fit it. */
+@media (min-width: 1024px) {
+  .mc-drawer:is(.drawer-span-2, .drawer-span-3) .hexcrawl-viewport,
+  .workspace-card:is(.map-wide-card, .map-maximized-card) .hexcrawl-viewport {
+    padding-top: 0; min-height: 24rem; height: calc(100vh - var(--header-h) - 14rem);
+  }
+  .mc-drawer:is(.drawer-span-2, .drawer-span-3) .dungeoncrawl-grid,
+  .workspace-card:is(.map-wide-card, .map-maximized-card) .dungeoncrawl-grid {
+    max-width: min(100%, max(480px, calc(100vh - var(--header-h) - 12rem)));
+  }
+}
 /* A map maximized over Composer + Navigator (shell.js toggleMapMaximize):
    one card across both columns, filling the Storyboard's height. The card
    fills its grid row exactly. No min-height of its own: a card taller than
