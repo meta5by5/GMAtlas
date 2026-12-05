@@ -8,7 +8,8 @@
 // has no Tile placed there yet; there is no synthesized default the way
 // hexcrawls.js's getHex has one (getDungeonTile below returns null).
 
-import { DUNGEON_CRAWL_ARCHETYPES, findDungeonCrawlArchetype } from '../data/dungeonCrawlTiles.js';
+import { DUNGEON_CRAWL_ARCHETYPES, findDungeonCrawlArchetype, DUNGEON_CONTENT_CATEGORIES } from '../data/dungeonCrawlTiles.js';
+import { DUNGEON_CONTENT_SPOTS } from '../data/dungeonContentSpots.js';
 import { DUNGEON_TILE_GRID_SIZE } from '../data/dungeonCrawlDressing.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
@@ -244,6 +245,8 @@ export function placeDungeonTile(campaign, mapId, x, y, archetypeKey, rotation) 
     notes: (existing && existing.notes) || '',
     dressing: (existing && Array.isArray(existing.dressing)) ? existing.dressing : [],
     linkedFloorMapId: (existing && arch.stairs) ? (existing.linkedFloorMapId || null) : null,
+    // Rolled content only fits the tile it was rolled for.
+    content: (existing && existing.archetypeKey === archetypeKey && existing.content) || null,
   };
   return next;
 }
@@ -333,6 +336,51 @@ export function removeDungeonTileDressing(campaign, mapId, x, y, dressingId) {
   const tile = m && m.tiles[key(x, y)];
   if (tile && Array.isArray(tile.dressing)) tile.dressing = tile.dressing.filter((dd) => dd.id !== dressingId);
   return next;
+}
+
+// --- Rolled content (direct request, 2026-12-04) ----------------------------
+// For each kind of content (traps, encounters, ...), roll 1d6: on a 6 it is
+// on the tile, and a second 1d6 says which of that kind's numbered squares it
+// is in (data/dungeonContentSpots.js). If that kind has no square with that
+// number, it isn't on this tile after all. The result is stored on the tile
+// (`tile.content`) and can't be edited, only rolled again.
+
+/** True if this tile has squares to roll content into. */
+export function canRollDungeonContent(archetypeKey) {
+  return !!DUNGEON_CONTENT_SPOTS[archetypeKey];
+}
+
+/** Rolls (or rolls again) the content of one tile. `rng` returns 0 to <1. */
+export function rollDungeonTileContent(campaign, mapId, x, y, { rng = Math.random, now = new Date().toISOString() } = {}) {
+  const next = clone(campaign);
+  const m = ensure(next).maps.find((mm) => mm.id === mapId);
+  const tile = m && m.tiles[key(x, y)];
+  const spots = tile && DUNGEON_CONTENT_SPOTS[tile.archetypeKey];
+  if (!spots) return next;
+  const d6 = () => Math.min(6, Math.floor(rng() * 6) + 1);
+  const results = DUNGEON_CONTENT_CATEGORIES.map((c) => {
+    const presence = d6();
+    const place = presence === 6 ? d6() : null;
+    const at = place ? (spots[c.key] || [])[place - 1] : null;
+    return { category: c.key, presence, place, gx: at ? at[0] : null, gy: at ? at[1] : null };
+  });
+  tile.content = { rolledAt: now, results };
+  return next;
+}
+
+/** Where a tile's rolled content shows, turned with the tile: one entry per
+ *  kind that is on the tile, with its column gx and row gy (0-11) on the
+ *  12x12 grid as seen on screen. */
+export function dungeonContentDots(tile) {
+  const results = (tile && tile.content && Array.isArray(tile.content.results)) ? tile.content.results : [];
+  const turns = ((Math.round((Number(tile && tile.rotation) || 0) / 90) % 4) + 4) % 4;
+  const last = DUNGEON_TILE_GRID_SIZE - 1;
+  return results.filter((r) => Number.isInteger(r.gx) && Number.isInteger(r.gy)).map((r) => {
+    let gx = r.gx; let gy = r.gy;
+    // A quarter turn clockwise moves column c, row r to column (last - r), row c.
+    for (let i = 0; i < turns; i++) [gx, gy] = [last - gy, gx];
+    return { category: r.category, gx, gy };
+  });
 }
 
 // --- Merging multiple Tiles into one bigger Room ---------------------------

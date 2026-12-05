@@ -76,7 +76,7 @@ import { isSciFiPlaces } from '../../data/locationGroups.js';
 import { HEXCRAWL_GEOGRAPHY_ICONS, findHexcrawlGeography, HEXCRAWL_THREAT_ICONS, findHexcrawlThreat, HEXCRAWL_STARCHART_GEOGRAPHY_ICONS, HEXCRAWL_STARCHART_THREAT_ICONS, SURFACE_VARIANTS } from '../../data/hexcrawlIcons.js';
 import {
   listDungeonMaps, getActiveDungeonMap, getDungeonTile, computeDungeonAppendCells, computeMergeRectangle, dungeonNeedsEntrance,
-  listDungeonFloors, floorLabel, DUNGEON_GRID_SIZE,
+  listDungeonFloors, floorLabel, DUNGEON_GRID_SIZE, canRollDungeonContent, dungeonContentDots,
 } from '../../domain/dungeonCrawls.js';
 import { DUNGEON_CRAWL_ARCHETYPES, ALL_DUNGEON_CRAWL_ARCHETYPES, findDungeonCrawlArchetype, findDungeonCrawlPack, DUNGEON_ROOM_FALLBACK_PALETTE, DUNGEON_CONTENT_CATEGORIES } from '../../data/dungeonCrawlTiles.js';
 import { DUNGEON_DRESSING_ICONS, findDungeonDressingIcon, DUNGEON_TILE_GRID_SIZE } from '../../data/dungeonCrawlDressing.js';
@@ -7300,6 +7300,7 @@ function dungeoncrawlCells(doc, map, ui) {
         // reachable despite not being a real button element.
         out += `<div class="dungeoncrawl-cell filled ${isSel ? 'sel' : ''} ${isMergeSel ? 'merge-sel' : ''}" role="button" tabindex="0" data-dungeoncrawl-cell="${map.id},${x},${y}" title="${esc(title)}">
           ${arch ? dungeonTileArtHtml(arch, pack, tile.rotation) : ''}
+          ${dungeonContentDotsHtml(tile)}
           ${dungeonDressingOverlayHtml(tile, map.id, x, y)}
         </div>`;
       } else if (appendSet.has(k) && !mergeMode) {
@@ -7344,7 +7345,7 @@ function dungeonTileArtHtml(archetype, pack, rotation) {
 /** The big, zoomable Tile Detail view's own art — direct follow-up
  *  request: "allow zoom capability to read markings like secret doors and
  *  color coded encounter zones." For the `dungeon` pack this swaps in the
- *  GM picture (pack.imageFullDir), which carries those markings; the two procedural packs
+ *  GM picture (pack.imageFullDir), with hidden rooms and secret doors; the two procedural packs
  *  have no separate "full" asset at all (their SVG is already generated
  *  fresh and scales to any size with zero quality loss), so they just
  *  reuse the exact same render as the small grid cell. Sized to fill
@@ -7380,6 +7381,19 @@ function dungeonTileDetailArtHtml(archetype, pack, rotation) {
 // dcCell and the big view's own data-dungeoncrawl-detail-place) are
 // checked AFTER this more specific target, so clicking an existing icon
 // never also places a new one underneath it.
+// A tile's rolled content (domain/dungeonCrawls.js rollDungeonTileContent):
+// one dot in each kind's color, turned with the tile. Only the roll button
+// changes them; a dot can't be clicked, moved or removed.
+function dungeonContentDotsHtml(tile) {
+  return dungeonContentDots(tile).map((d) => {
+    const c = DUNGEON_CONTENT_CATEGORIES.find((k) => k.key === d.category);
+    if (!c) return '';
+    const left = ((d.gx + 0.5) / DUNGEON_TILE_GRID_SIZE) * 100;
+    const top = ((d.gy + 0.5) / DUNGEON_TILE_GRID_SIZE) * 100;
+    return `<span class="dc-content-dot" style="left:${left.toFixed(2)}%;top:${top.toFixed(2)}%;background:${c.swatch}" aria-hidden="true"></span>`;
+  }).join('');
+}
+
 function dungeonDressingOverlayHtml(tile, mapId, x, y) {
   const items = (tile && Array.isArray(tile.dressing)) ? tile.dressing : [];
   if (!items.length) return '';
@@ -7488,18 +7502,27 @@ function dungeonBigRoomArtHtml(pack) {
   </div>`;
 }
 
-// What the zoomed tile's numbered boxes mean; only the `dungeon` pack has them.
-function dungeonContentLegendHtml(pack) {
-  if (pack.kind !== 'image') return '';
+// The tile's content: a button that rolls it, and what each roll gave.
+// Only the `dungeon` pack's tiles have squares to roll into.
+function dungeonContentLegendHtml(pack, tile, mapId, x, y) {
+  if (pack.kind !== 'image' || !tile || !canRollDungeonContent(tile.archetypeKey)) return '';
+  const results = (tile.content && Array.isArray(tile.content.results)) ? tile.content.results : [];
+  const outcome = (c) => {
+    const r = results.find((x) => x.category === c.key);
+    if (!r) return '';
+    if (r.presence !== 6) return `rolled ${r.presence}: not here`;
+    return Number.isInteger(r.gx) ? `rolled 6, then ${r.place}: here` : `rolled 6, then ${r.place}: no square ${r.place}, so not here`;
+  };
   return `<div class="dc-content-legend">
-    <p class="field-label sm">Dynamic Content Key</p>
-    <p class="dim small dc-content-legend-how">Roll 1d6 for each kind of content below. On a 6, it is on this tile. Then roll 1d6 again: it goes in the box of that kind's color with that number. So each tile gets different content in different places.</p>
+    <p class="field-label sm">Dynamic Content</p>
+    <p class="dim small dc-content-legend-how">Roll content rolls 1d6 for each kind below. On a 6, it is on this tile, and a second 1d6 picks which of that kind's squares it is in. A dot of its color shows where.</p>
+    <button type="button" class="btn sm" data-dungeoncrawl-roll-content="${mapId},${x},${y}">${uiIcon('dices')} ${results.length ? 'Roll content again' : 'Roll content'}</button>
     <div class="dc-content-legend-rows">
       ${DUNGEON_CONTENT_CATEGORIES.map((c) => `
         <div class="dc-content-legend-row">
           <span class="dc-content-legend-swatch" style="background:${c.swatch}" aria-hidden="true"></span>
           <span class="dc-content-legend-label">${esc(c.label)}</span>
-          <span class="dim small">${esc(c.description)}</span>
+          <span class="dim small">${results.length ? esc(outcome(c)) : esc(c.description)}</span>
         </div>`).join('')}
       <div class="dc-content-legend-row">
         <span class="dc-content-legend-swatch dc-content-legend-secret" aria-hidden="true">S</span>
@@ -7551,6 +7574,7 @@ function dungeoncrawlTileDetail(doc, map, ui) {
     <div class="dc-detail-viewport">
       <div class="dc-detail-art" data-dungeoncrawl-detail-place="${map.id},${sel.x},${sel.y}" style="width:${zoom * 100}%;">
         ${arch ? dungeonTileDetailArtHtml(arch, pack, tile.rotation) : ''}
+        ${dungeonContentDotsHtml(tile)}
         ${dungeonDressingOverlayHtml(tile, map.id, sel.x, sel.y)}
       </div>
     </div>
@@ -7560,7 +7584,7 @@ function dungeoncrawlTileDetail(doc, map, ui) {
       <button type="button" class="icon-btn" data-dc-detail-zoom="in" title="Zoom in">${uiIcon('plus')}</button>
       <button type="button" class="icon-btn" data-dc-detail-zoom-reset title="Reset zoom">${uiIcon('rotate-ccw')}</button>
     </div>
-    ${dungeonContentLegendHtml(pack)}
+    ${dungeonContentLegendHtml(pack, tile, map.id, sel.x, sel.y)}
     <p class="dim small">Rotation: ${tile.rotation}°${arch && arch.stairs ? ' · Stairs Down' : ''}${arch && arch.chamber ? ' · Chamber' : ''}${arch && arch.entrance ? ' · Entrance' : ''}</p>
     <label class="field-label">Notes</label>
     <textarea class="oracle-field-textarea" rows="2" data-dungeoncrawl-tile-notes="${map.id},${sel.x},${sel.y}" placeholder="Secrets, traps, encounters here…">${esc(tile.notes || '')}</textarea>

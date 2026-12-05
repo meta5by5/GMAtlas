@@ -83,8 +83,8 @@ export function findDungeonCrawlArchetype(key) {
 //
 // `dungeon` (kind: 'image') is our own drawn set, one picture per Archetype
 // (and the Entrance), made from each one's `edges` by scripts/fantasy-art.mjs:
-// `imageDir` for the map, `imageFullDir` with the GM's numbered markers for
-// the zoomed view. Re-run the script after changing an Archetype.
+// `imageDir` for the map, `imageFullDir` with the GM's hidden rooms and
+// secret doors for the zoomed view. Re-run the script after changing an Archetype.
 // `cave` and `forest` (kind: 'procedural') are ORIGINAL, disclosed art —
 // generated at render time (drawers/index.js's dungeonProceduralTileSvg)
 // from each Archetype's flags. Both packs reuse
@@ -117,9 +117,10 @@ export function findDungeonCrawlPack(key) {
 // represent encounter options per FlexTale." The seven kinds follow
 // FlexCrawl Toolkit's Table 18 (p.82).
 //
-// A numbered box is one of up to six places that kind of content could be;
-// a d6 roll matching its number says it is there. Only the `dungeon` pack's
-// GM pictures carry the boxes, so only that pack shows the key. Our wording.
+// Each kind has up to six numbered squares on a tile where it could be
+// (data/dungeonContentSpots.js). The Roll content button rolls for each kind
+// and puts a dot of its swatch color in the square it lands in. Only the
+// `dungeon` pack's tiles have the squares. Our wording.
 export const DUNGEON_CONTENT_CATEGORIES = [
   { key: 'secrets', label: 'Secrets', color: 'Pink/Purple', swatch: '#c084fc', description: 'Hidden ways and rooms.' },
   { key: 'obstacles', label: 'Obstacles', color: 'Orange', swatch: '#fb923c', description: 'Something in the way: a stuck door, a gate, fallen stone.' },

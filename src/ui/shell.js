@@ -92,7 +92,7 @@ import {
   mergeDungeonTilesIntoRoom, unmergeDungeonRoom, removeDungeonRoom,
   setDungeonMapLocation, clearDungeonMapLocation, createDungeonFloorBelowStairs,
   addDungeonTileDressing, removeDungeonTileDressing,
-  removingLeavesNoEntrance, convertDungeonTileToEntrance, inDungeonBounds,
+  removingLeavesNoEntrance, convertDungeonTileToEntrance, inDungeonBounds, rollDungeonTileContent,
 } from '../domain/dungeonCrawls.js';
 import { DUNGEON_CRAWL_ARCHETYPES, DUNGEON_CRAWL_ENTRANCE_ARCHETYPE, DUNGEON_CRAWL_PACKS, ALL_DUNGEON_CRAWL_ARCHETYPES } from '../data/dungeonCrawlTiles.js';
 import { DUNGEON_TILE_GRID_SIZE } from '../data/dungeonCrawlDressing.js';
@@ -4274,6 +4274,11 @@ function onClick(ev) {
     dungeonCrawlPending = { mapId, x: Number(x), y: Number(y), archetypeKey: tile.archetypeKey, rotation: tile.rotation };
     dungeonCrawlSelected = null;
     return renderDrawerBody();
+  }
+  const dcRollContent = hit('[data-dungeoncrawl-roll-content]');
+  if (dcRollContent) {
+    const [mapId, x, y] = dcRollContent.dataset.dungeoncrawlRollContent.split(',');
+    return store.update((d) => rollDungeonTileContent(d, mapId, Number(x), Number(y)));
   }
   const dcRemoveTile = hit('[data-dungeoncrawl-remove-tile]');
   if (dcRemoveTile) {

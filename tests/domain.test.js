@@ -16270,3 +16270,51 @@ test('The Party: it never takes a Faction Turn or counts as a faction that moves
     assert.ok(!run.actions.some((a) => a.factionId === 'party'), `seed ${seed}`);
   }
 });
+
+// --- Dungeon Crawl rolled content (2026-12-04) -------------------------------
+import * as DCC from '../src/domain/dungeonCrawls.js';
+import { DUNGEON_CONTENT_SPOTS } from '../src/data/dungeonContentSpots.js';
+import { DUNGEON_CONTENT_CATEGORIES as DCC_KINDS, ALL_DUNGEON_CRAWL_ARCHETYPES as DCC_ARCHES } from '../src/data/dungeonCrawlTiles.js';
+
+function dccTile(archetypeKey = 'four-way-chamber', rotation = 0) {
+  let c = defaultCampaign();
+  const made = DCC.createDungeonMap(c, 'Deep', 'dungeon'); c = made.campaign;
+  c = DCC.placeDungeonTile(c, made.id, 2, 2, archetypeKey, rotation);
+  return { c, mapId: made.id };
+}
+
+test('Dungeon content: every tile but the Entrance has squares for every kind of content', () => {
+  for (const a of DCC_ARCHES) {
+    if (a.entrance) { assert.equal(DCC.canRollDungeonContent(a.key), false); continue; }
+    assert.ok(DCC.canRollDungeonContent(a.key), a.key);
+    for (const k of DCC_KINDS) assert.ok(DUNGEON_CONTENT_SPOTS[a.key][k.key].length >= 1, `${a.key} ${k.key}`);
+  }
+});
+
+test('Dungeon content: a 6 places the kind in the square with the second roll\'s number; anything else leaves it off', () => {
+  const { c, mapId } = dccTile();
+  const all6 = DCC.rollDungeonTileContent(c, mapId, 2, 2, { rng: () => 0.99 });
+  const t = DCC.getDungeonTile(all6, mapId, 2, 2);
+  assert.equal(t.content.results.length, DCC_KINDS.length);
+  for (const r of t.content.results) {
+    assert.equal(r.presence, 6); assert.equal(r.place, 6);
+    const spot = DUNGEON_CONTENT_SPOTS['four-way-chamber'][r.category][5];
+    assert.deepEqual([r.gx, r.gy], spot ? spot : [null, null], 'no sixth square means it is not on the tile');
+  }
+  const none = DCC.getDungeonTile(DCC.rollDungeonTileContent(c, mapId, 2, 2, { rng: () => 0 }), mapId, 2, 2);
+  assert.ok(none.content.results.every((r) => r.presence === 1 && r.place === null && r.gx === null));
+  assert.deepEqual(DCC.dungeonContentDots(none), []);
+  assert.equal(DCC.getDungeonTile(c, mapId, 2, 2).content, null, 'rolling never changes the campaign it was given');
+});
+
+test('Dungeon content: dots turn with the tile; a different tile drops the old roll', () => {
+  const { c, mapId } = dccTile('four-way-chamber', 0);
+  const rolled = DCC.rollDungeonTileContent(c, mapId, 2, 2, { rng: () => 0.99 });
+  const flat = DCC.dungeonContentDots(DCC.getDungeonTile(rolled, mapId, 2, 2));
+  assert.ok(flat.length >= 1);
+  const turned = DCC.placeDungeonTile(rolled, mapId, 2, 2, 'four-way-chamber', 90);
+  const dots = DCC.dungeonContentDots(DCC.getDungeonTile(turned, mapId, 2, 2));
+  assert.deepEqual(dots, flat.map((d) => ({ category: d.category, gx: 11 - d.gy, gy: d.gx })), 'a quarter turn clockwise');
+  const other = DCC.placeDungeonTile(rolled, mapId, 2, 2, 'straight-hall', 0);
+  assert.equal(DCC.getDungeonTile(other, mapId, 2, 2).content, null);
+});

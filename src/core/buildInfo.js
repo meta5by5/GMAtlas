@@ -12,9 +12,10 @@
 // display site now reads just `v${BUILD.version} — ${BUILD.label}`.
 
 export const BUILD = {
-  version: '0.157.0',
-  label: 'Faint content numbers on GM dungeon tiles',
+  version: '0.158.0',
+  label: 'Roll a dungeon tile’s content',
   notes: [
+    "2026-12-04 Direct request: a Roll content button on a zoomed dungeon tile rolls 1d6 for each kind of content; on a 6 a second 1d6 picks which of that kind's squares it goes in, and a dot of its color shows there, on the zoomed tile and the main grid, turned with the tile. The dots can't be edited; the button rolls a new set. The GM tile pictures no longer carry numbered boxes, only hidden rooms and secret doors. The squares are data now (src/data/dungeonContentSpots.js, written by scripts/fantasy-art.mjs).",
     "2026-12-04 Direct request: on the GM's copy of every dungeon tile, the numbered content boxes are 20% opaque, so the room's layout shows through them. Redrawn by scripts/fantasy-art.mjs.",
     "2026-12-04 Direct request: the Dynamic Content Key under a zoomed Dungeon Crawl tile now says how to use it, on the page instead of in a tooltip: roll 1d6 per kind of content, a 6 means it is there, then roll 1d6 again for which box of its color it goes in.",
     "2026-12-04 Direct request: Hexcrawl and Dungeon Crawl widen over 1, 2 or all 3 Storyboard sections with the same buttons as Battlemap, in the drawer and when anchored. Each map keeps its own width. A widened hex map fills the screen's height and the dungeon tile grid grows to fit.",
