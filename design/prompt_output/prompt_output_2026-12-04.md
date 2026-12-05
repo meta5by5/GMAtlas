@@ -35,4 +35,4 @@ The pinch zoom and touch drag both use a non-standard approach where you pinch o
 
 #### Response
 
-I'll finish and ship the three fixes that are done first. "The Party" touches about 50 places, so it needs a few decisions from you before I build it.
+Tests pass. Next I'll save it, add it to the server branch, and put it on dev.

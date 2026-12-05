@@ -30,7 +30,7 @@
 
 import { uiIcon } from '../uiIcon.js';
 import { helpTip } from '../helpTip.js';
-import { listEntities, getEntity, computeFactionMaxHp } from '../../domain/entities.js';
+import { listEntities, getEntity, computeFactionMaxHp, listMovingFactions } from '../../domain/entities.js';
 import { factionProviderFor } from '../../data/factionRulesProviders.js';
 import { factionsPresentAt, factionsAtLocation, getCurrentWhereLocations, getFactionGoalTrack, factionEventsByRound, getConflictEscalationTrack } from '../../domain/factionTurnEngine.js';
 import { buildMentionEditorHTML } from '../mentionEditor.js';
@@ -217,7 +217,7 @@ function factionActivitySummaryHtml(doc, f, activeLocationId) {
  *  since left the Active Location — only the LISTED roster is
  *  location-scoped, not an already-open card. */
 function renderFactionRoster(doc, factionEventsFactionFilterId, activeFactions, activeLocationId) {
-  const allFactions = listEntities(doc, 'faction');
+  const allFactions = listMovingFactions(doc);
   const selected = factionEventsFactionFilterId ? allFactions.find((f) => f.id === factionEventsFactionFilterId) : null;
   if (selected) {
     return `<div class="faction-roster">
@@ -354,7 +354,7 @@ function conflictEscalationSuggestionsHtml(suggestions) {
 }
 
 export function renderFactionEvents(doc, { factionEventsDrafts, factionEventsFactionFilterId, factionEventsLocationFilterId, factionEventsStepFactionId, factionRoundHistoryOpen = false, conflictEscalationSuggestions, docked = false } = {}) {
-  const allFactions = listEntities(doc, 'faction');
+  const allFactions = listMovingFactions(doc);
   const locations = listEntities(doc, 'location');
   // "Active Location" — WHERE's own current Focus @mention(s), the same
   // single source of truth getCurrentWhereLocations already established

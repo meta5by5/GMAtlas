@@ -495,7 +495,7 @@ function createStore() {
       }
       const activeId = appConfig.activeCampaignId;
       let activeDoc = await idbGet(database, campaignDocKey(activeId));
-      activeDoc = activeDoc ? migrateDocument(activeDoc) : defaultCampaign();
+      activeDoc = migrateDocument(activeDoc || defaultCampaign());
       activeDoc = backfillCampaignTurnStepSlots(activeDoc);
       activeDoc = ensureRulesetGuideDefault(activeDoc, resolveActiveStatRuleset(appConfig, activeId));
       docs.set(activeId, activeDoc);

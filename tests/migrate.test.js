@@ -31,7 +31,7 @@ test('core domain data carries over intact', () => {
   assert.equal(doc.meta.title, 'Hostile Frontier');
   assert.equal(doc.scenes.length, 2);
   assert.equal(doc.journal.length, 2);
-  assert.equal(doc.entities.items.length, 2);
+  assert.equal(doc.entities.items.filter((e) => e.id !== 'party').length, 2);
   assert.equal(doc.entities.activeId, 'ent_a');
   assert.deepEqual(doc.oracles.usage, { 'Core Oracles': 12, 'Plot Engine': 5 });
 });
@@ -428,7 +428,7 @@ test('migrateDocument drops an untouched archived Bestiary from #character NPCs,
   assert.deepEqual(kinds('a'), ['character']);
   assert.deepEqual(kinds('b'), ['character', 'npc(archived)']);
   assert.deepEqual(kinds('c'), ['npc']);
-  assert.deepEqual(migrateDocument(out).entities.items.map((e) => e.statblocks.length), [1, 2, 1], 'idempotent');
+  assert.deepEqual(migrateDocument(out).entities.items.filter((e) => e.id !== 'party').map((e) => e.statblocks.length), [1, 2, 1], 'idempotent');
 });
 
 test('the wiki fields (aliases, visibility, placeKind) survive migrateDocument and importCampaign (design/WIKI-ROADMAP.md W1)', () => {
@@ -472,7 +472,7 @@ test('version 3, once: a sci-fi campaign\'s Hostile canon stars gain #system; ot
   assert.equal(sys(migrateDocument(make('fantasy')), 's1'), 0, 'not a sci-fi campaign');
   // Once only: a GM who later removes the tag keeps it removed.
   const later = JSON.parse(JSON.stringify(m));
-  later.entities.items[0].tags = ['hostile-canon', 'star'];
+  later.entities.items.find((e) => e.id === 's1').tags = ['hostile-canon', 'star'];
   assert.equal(sys(migrateDocument(later), 's1'), 0);
 });
 

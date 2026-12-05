@@ -11,7 +11,7 @@
 //
 // Pure and DOM-free: every mutator takes a campaign and returns a new one.
 
-import { getEntity, listEntities } from './entities.js';
+import { getEntity, listEntities, listMovingFactions } from './entities.js';
 import { factionProfile, effectiveFactionMode, currentFactionTurn, addFactionMemory } from './factionProfile.js';
 import { recordEvent } from './factionChanges.js';
 import { makeRng } from './oracles.js';
@@ -143,7 +143,7 @@ export function coupRisk(campaign, factionId) {
  *  Returns the attempts only. Deterministic for the same seed. */
 export function proposeInternalPolitics(campaign, { seed = Date.now() } = {}) {
   const out = [];
-  for (const f of listEntities(campaign, ['faction'])) {
+  for (const f of listMovingFactions(campaign)) {
     const p = factionProfile(f);
     if (p.lifeStatus !== 'active' || p.paused || effectiveFactionMode(campaign, f) !== 'advanced') continue;
     const risk = coupRisk(campaign, f.id);

@@ -14,7 +14,7 @@ import { contextSummary } from '../../domain/context.js';
 import { listThreads, THREAD_STATUSES, THREAD_STATUS_LABELS, THREAD_PRIORITIES } from '../../domain/threads.js';
 import { ACTIVITIES } from '../../domain/activities.js';
 import { imageSrc } from '../imageSrc.js';
-import { isSameDistrict, getEntity, listEntities, LOCATION_OBJECT_TYPES, getSystemForLocation, getStarForLocation, getHexZoneForLocation, getEntityFaction } from '../../domain/entities.js';
+import { isSameDistrict, getEntity, listEntities, LOCATION_OBJECT_TYPES, getSystemForLocation, getStarForLocation, getHexZoneForLocation, getEntityFaction, listMovingFactions } from '../../domain/entities.js';
 import { getCurrentWhereLocations, factionsInRegion, factionPresenceReasons } from '../../domain/factionTurnEngine.js';
 import { standing, stanceLabel } from '../../domain/factionProfile.js';
 import { likelyNext, factionTurnDue, previewRun, factionSettings, isFactionTurnStep, enemyFactionProject } from '../../domain/factionTurn.js';
@@ -23,7 +23,7 @@ import { likelyNext, factionTurnDue, previewRun, factionSettings, isFactionTurnS
 // faction and the plan it is pushing, with its project clock.
 const ENEMY_STEPS = ['fl10', 'fl20'];
 function enemyProjectHtml(doc) {
-  const facs = listEntities(doc, ['faction']);
+  const facs = listMovingFactions(doc);
   if (!facs.length) return '';
   const ep = enemyFactionProject(doc);
   const sel = `<select data-fx-setting="enemyFactionId" aria-label="The named enemy faction"><option value="">Name the enemy faction…</option>${facs.map((f) => `<option value="${esc(f.id)}" ${ep && ep.faction.id === f.id ? 'selected' : ''}>${esc(f.name || 'Unnamed')}</option>`).join('')}</select>`;
@@ -1065,7 +1065,7 @@ export function navigatorBodyHtml(doc, ui) {
 // Decisions waiting on the GM: the factions' Review Queue and a Faction Turn
 // that is due.
 function navigatorNeedsBlock(doc) {
-  const hasFactions = !!listEntities(doc, ['faction']).length;
+  const hasFactions = !!listMovingFactions(doc).length;
   const att = hasFactions ? factionAttention(doc) : { items: [], count: 0 };
   const due = hasFactions ? factionTurnDue(doc) : {};
   if (!att.items.length && !due.due) return '<p class="nav-calm dim small">Nothing is waiting for you.</p>';
@@ -1368,7 +1368,7 @@ function navigatorWorkflowBlock(doc, ui) {
 // three things to watch, what is likely next, and ▶ Faction Turn. Only shown
 // once the campaign has a faction.
 function navigatorFactionsCard(doc, ui) {
-  if (!listEntities(doc, ['faction']).length) return '';
+  if (!listMovingFactions(doc).length) return '';
   const due = factionTurnDue(doc);
   const run = previewRun(doc);
   const watch = run

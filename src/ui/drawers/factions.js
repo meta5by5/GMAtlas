@@ -18,7 +18,7 @@ import { imageSrc } from '../imageSrc.js';
 import { emblemArt } from '../mapArt.js';
 import { recordLabel } from '../recordLabel.js';
 import { getGalleryImage } from '../../domain/gallery.js';
-import { listEntities, getEntity, entityTypeLabel } from '../../domain/entities.js';
+import { listEntities, getEntity, entityTypeLabel, listMovingFactions, isPartyFaction } from '../../domain/entities.js';
 import {
   factionProfile, standing, standingBreakdown, stanceLabel, factionObjectives, currentFactionTurn,
 } from '../../domain/factionProfile.js';
@@ -66,12 +66,12 @@ const verb = (id) => (FACTION_VERBS.find((v) => v.id === id) || { label: id }).l
 
 /** The tabs this campaign has earned, in order. */
 export function factionsPanelTabs(doc) {
-  const factions = listEntities(doc, ['faction']);
+  const factions = listMovingFactions(doc);
   const tabs = [{ id: 'overview', label: 'Overview' }];
   if (previewRun(doc)) tabs.push({ id: 'turn', label: 'Turn preview' });
   const waiting = reviewQueue(doc).length;
   if (waiting || deferredReviews(doc).length || reviewBriefs(doc).runId) tabs.push({ id: 'review', label: waiting ? `Review (${waiting})` : 'Review', attention: factionAttention(doc) });
-  tabs.push({ id: 'factions', label: `Factions (${factions.length})` });
+  tabs.push({ id: 'factions', label: `Factions (${listEntities(doc, ['faction']).length})` }); // the party is listed too
   if (factions.length >= 2) tabs.push({ id: 'web', label: 'Web' });
   if (factionsState(doc).objectives.length) tabs.push({ id: 'plans', label: 'Plans' });
   const nConf = listEntities(doc, ['faction-conflict']).filter((c) => c.conflictStatus !== 'resolved').length;
@@ -149,7 +149,7 @@ function poolsHtml(doc, f) {
 const KNOWER_PARTY = { id: 'party', name: 'The party' };
 
 function knowerOptions(doc, exclude = []) {
-  const list = [KNOWER_PARTY, ...listPartyMembers(doc), ...listEntities(doc, ['faction'])].filter((x) => !exclude.includes(x.id));
+  const list = [KNOWER_PARTY, ...listPartyMembers(doc), ...listMovingFactions(doc)].filter((x) => !exclude.includes(x.id));
   return list.map((x) => `<option value="${esc(x.id)}">${esc(x.name || 'Unnamed')}</option>`).join('');
 }
 
@@ -278,8 +278,8 @@ function identityStrip(doc, f) {
         <div class="class-label">${esc(recordLabel(doc, f))}</div>
         <h3>${esc(f.name || 'Unnamed faction')}</h3>
         ${about ? `<div class="dim small">${esc(about)}</div>` : ''}
-        <div class="fx-gauge"><span class="fx-gauge-name">Stance</span>${standingBar(standing(doc, f.id, 'party').value, STANCE_MIN, STANCE_MAX)}${stanceBadge(doc, f.id, 'party')}</div>
-        <div class="fx-gauge"><span class="fx-gauge-name">Trust</span>${standingBar(trust, TRUST_MIN, TRUST_MAX)}<span class="fx-stance">${trust > 0 ? '+' : ''}${trust}</span></div>
+        ${isPartyFaction(f) ? '<div class="dim small">The players. Other factions’ stance toward the party is their stance toward this faction.</div>' : `<div class="fx-gauge"><span class="fx-gauge-name">Stance</span>${standingBar(standing(doc, f.id, 'party').value, STANCE_MIN, STANCE_MAX)}${stanceBadge(doc, f.id, 'party')}</div>
+        <div class="fx-gauge"><span class="fx-gauge-name">Trust</span>${standingBar(trust, TRUST_MIN, TRUST_MAX)}<span class="fx-stance">${trust > 0 ? '+' : ''}${trust}</span></div>`}
       </div>
     </div>`;
 }
@@ -305,7 +305,7 @@ export function impactChip(impact) {
 
 /** ▶ Faction Turn, or "Open preview" when one is waiting. */
 export function factionTurnButton(doc) {
-  if (!listEntities(doc, ['faction']).length) return '';
+  if (!listMovingFactions(doc).length) return '';
   if (factionSettings(doc).frozen) return `<button type="button" class="btn ghost sm" disabled title="All factions are frozen (Settings › Factions)">${uiIcon('snowflake')} Frozen</button>`;
   return previewRun(doc)
     ? `<button type="button" class="btn primary sm" data-fx-tab="turn" title="A Faction Turn is waiting for you to review it">${uiIcon('play')} Open turn preview</button>`
@@ -497,7 +497,7 @@ function reviewHtml(doc, ui) {
 // Overview (static sections in F1).
 
 function overviewHtml(doc, ui = {}) {
-  const factions = listEntities(doc, ['faction']);
+  const factions = listMovingFactions(doc);
   if (!factions.length) {
     return `<div class="fx-empty">
       <p><b>No factions yet.</b> Factions are the powers that move while the party is busy elsewhere.</p>
@@ -515,7 +515,7 @@ function overviewHtml(doc, ui = {}) {
     const full = factionObjectives(doc, o.factionId).find((x) => x.id === o.id);
     return full;
   }).filter(Boolean).sort((a, b) => ((b.thread && b.thread.filled / b.thread.segments) || 0) - ((a.thread && a.thread.filled / a.thread.segments) || 0));
-  const byStance = factions.map((f) => ({ f, v: standing(doc, f.id, 'party').value })).sort((a, b) => a.v - b.v);
+  const byStance = factions.filter((f) => !isPartyFaction(f)).map((f) => ({ f, v: standing(doc, f.id, 'party').value })).sort((a, b) => a.v - b.v);
   const recent = factionEventList(doc, { includeUndone: false }).slice(0, 4)
     .map((e) => `<div class="fx-row dim small">• T${e.turn} ${esc(e.title)}</div>`);
   const classic = (Array.isArray(doc.factionEvents) ? doc.factionEvents : []).slice(-Math.max(0, 4 - recent.length)).reverse()
@@ -580,7 +580,7 @@ function directoryHtml(doc, ui) {
     const p = factionProfile(f);
     const obj = factionObjectives(doc, f.id).find((o) => o.status === 'active');
     return `<div class="fx-card">
-      <div class="fx-card-head">${factionCrest(doc, f)}<button type="button" class="fx-card-name" data-fx-detail="${esc(f.id)}">${esc(f.name || 'Unnamed faction')}</button><span class="fx-card-standing">${stanceBadge(doc, f.id, 'party')}${standingBar(standing(doc, f.id, 'party').value, STANCE_MIN, STANCE_MAX)}</span></div>
+      <div class="fx-card-head">${factionCrest(doc, f)}<button type="button" class="fx-card-name" data-fx-detail="${esc(f.id)}">${esc(f.name || 'Unnamed faction')}</button>${isPartyFaction(f) ? '<span class="fx-card-standing dim small">The players</span>' : `<span class="fx-card-standing">${stanceBadge(doc, f.id, 'party')}${standingBar(standing(doc, f.id, 'party').value, STANCE_MIN, STANCE_MAX)}</span>`}</div>
       <div class="dim small">${esc([p.factionType, p.drive && `Drive: ${p.drive}`, p.motivation].filter(Boolean).join(' · ') || 'No profile yet')}</div>
       ${obj ? `<div class="small">${esc(obj.title)} <span class="dim">${esc(progressText(obj.thread))}</span></div>` : ''}
       ${p.muted || p.paused || p.excluded || p.modeOverride ? `<div class="dim small">${[p.muted && 'muted', p.paused && 'paused', p.excluded && 'excluded', p.modeOverride && `${(FACTION_MODES.find((m) => m.id === p.modeOverride) || {}).label} mode`].filter(Boolean).join(' · ')}</div>` : ''}
@@ -622,7 +622,8 @@ function breakdownHtml(doc, fromId, toId) {
 }
 
 function webHtml(doc, ui) {
-  const factions = listEntities(doc, ['faction']);
+  const factions = listMovingFactions(doc);
+  const partyName = (getEntity(doc, 'party') || {}).name || 'Party';
   const pair = ui.factionsWebPair || '';
   const [pf, pt] = pair.split('::');
   const cell = (a, b) => {
@@ -632,8 +633,8 @@ function webHtml(doc, ui) {
     const sel = pf === a.id && pt === b.id;
     return `<td><button type="button" class="fx-web-cell fx-stance-${s.n < 0 ? 'neg' : s.n > 0 ? 'pos' : 'zero'}${sel ? ' selected' : ''}" data-fx-web-pair="${esc(a.id)}::${esc(b.id)}" title="${esc(a.name)} → ${esc(b.name)}: ${esc(s.label)}"><span>${esc(s.glyph)} ${s.n > 0 ? '+' : ''}${s.n}</span>${st.pinned ? uiIcon('pin') : ''}</button></td>`;
   };
-  const head = `<tr><th class="dim small">regards →</th>${factions.map((f) => `<th><span class="fx-web-col">${esc(f.name || '?')}</span></th>`).join('')}<th>Party</th></tr>`;
-  const rows = factions.map((a) => `<tr><th><button type="button" class="entity-chip" data-entity-peek="${esc(a.id)}">${esc(a.name || '?')}</button></th>${factions.map((b) => cell(a, b)).join('')}${cell(a, { id: 'party', name: 'the party' })}</tr>`).join('');
+  const head = `<tr><th class="dim small">regards →</th>${factions.map((f) => `<th><span class="fx-web-col">${esc(f.name || '?')}</span></th>`).join('')}<th>${esc(partyName)}</th></tr>`;
+  const rows = factions.map((a) => `<tr><th><button type="button" class="entity-chip" data-entity-peek="${esc(a.id)}">${esc(a.name || '?')}</button></th>${factions.map((b) => cell(a, b)).join('')}${cell(a, { id: 'party', name: partyName })}</tr>`).join('');
   const list = [];
   for (let i = 0; i < factions.length; i += 1) {
     for (let j = i + 1; j < factions.length; j += 1) {
@@ -956,7 +957,16 @@ function detailSectionBody(doc, f, key) {
       <label class="fx-field fx-field-sm"><span>Attention on the party (0–9)</span><input type="number" min="0" max="9" data-fx-profile="${esc(id)}::attention" value="${p.attention}"></label>`;
   }
   if (key === 'relationships') {
-    const others = listEntities(doc, ['faction']).filter((o) => o.id !== id);
+    const others = listMovingFactions(doc).filter((o) => o.id !== id);
+    // The party's own page lists how each faction regards it; it has no
+    // standing of its own toward the others, or toward itself.
+    if (isPartyFaction(f)) {
+      const rows = others.map((o) => `<div class="fx-rel-row">
+      <span class="fx-rel-name"><button type="button" class="entity-chip" data-entity-peek="${esc(o.id)}">${esc(o.name || 'Unnamed')}</button></span>
+      <span class="small">regards the party: ${stanceBadge(doc, o.id, id)}</span>
+      <button type="button" class="btn ghost sm" data-fx-web-pair="${esc(o.id)}::${esc(id)}">Why</button></div>`).join('');
+      return `<div class="fx-rel-wrap"><div class="fx-rel-rows">${rows || '<p class="dim small">No other factions yet.</p>'}</div>${localGraphSvg(doc, id)}</div>`;
+    }
     const rows = [{ id: 'party', name: 'The party' }, ...others].map((o) => `<div class="fx-rel-row">
       <span class="fx-rel-name">${o.id === 'party' ? '<b>The party</b>' : `<button type="button" class="entity-chip" data-entity-peek="${esc(o.id)}">${esc(o.name || 'Unnamed')}</button>`}</span>
       <span class="small">regards: ${stanceBadge(doc, id, o.id)}</span>
@@ -1066,7 +1076,7 @@ function recordFormHtml(doc) {
     <label class="fx-field"><span>What happened</span><input type="text" data-fx-rec="title" placeholder="e.g. The Guild seizes the river toll"></label>
     <label class="fx-field"><span>Details</span><input type="text" data-fx-rec="summary" placeholder="Optional"></label>
     <label class="fx-field fx-field-sm"><span>Who acted</span><select data-fx-rec="actorId">${opt('', '—')}${factions.map((f) => opt(f.id, f.name || 'Unnamed')).join('')}</select></label>
-    <label class="fx-field fx-field-sm"><span>Toward</span><select data-fx-rec="towardId">${opt('', '—')}${opt('party', 'The party')}${factions.map((f) => opt(f.id, f.name || 'Unnamed')).join('')}</select></label>
+    <label class="fx-field fx-field-sm"><span>Toward</span><select data-fx-rec="towardId">${opt('', '—')}${factions.map((f) => opt(f.id, f.name || 'Unnamed')).join('')}</select></label>
     <label class="fx-field fx-field-sm"><span>Stance change</span><select data-fx-rec="stanceDelta">${deltas}</select></label>
     <label class="fx-field fx-field-sm"><span>Trust change</span><select data-fx-rec="trustDelta">${deltas}</select></label>
     <label class="fx-field fx-field-sm"><span>Remembered as</span><select data-fx-rec="memoryKind">${opt('', '— no memory —')}${MEMORY_KINDS.map((k) => opt(k.id, k.label)).join('')}</select></label>
@@ -1206,15 +1216,14 @@ export function entityPeekHtml(doc, id, { pinned = false, confirm = '', fromId =
     // (anywhere else) shows its standing with the party.
     const from = fromId && fromId !== e.id ? getEntity(doc, fromId) : null;
     const betweenFactions = !!(from && from.type === 'faction');
-    lines.push(betweenFactions
-      ? `<div class="small">${factionPairStanceHtml(doc, from.id, e.id)}</div>`
-      : `<div class="small">Toward the party: ${stanceBadge(doc, e.id, 'party')}</div>`);
+    if (betweenFactions) lines.push(`<div class="small">${factionPairStanceHtml(doc, from.id, e.id)}</div>`);
+    else if (!isPartyFaction(e)) lines.push(`<div class="small">Toward the party: ${stanceBadge(doc, e.id, 'party')}</div>`);
     const obj = factionObjectives(doc, e.id).find((o) => o.status === 'active');
     if (obj) lines.push(`<div class="small">Now: ${esc(obj.title)} <span class="dim">${esc(progressText(obj.thread))}</span></div>`);
     actions.push(`<button type="button" class="btn ghost sm" data-fx-detail-open="${esc(e.id)}">Faction page</button>`);
     if (obj && obj.thread && !obj.thread.done) actions.push(`<button type="button" class="btn ghost sm" data-fx-advance-project="${esc(obj.thread.id)}">${esc(verb('advance'))}</button>`);
     const q = confirm && QUICK_ACTIONS.find((a) => a.id === confirm);
-    if (!betweenFactions) lines.push(q
+    if (!betweenFactions && !isPartyFaction(e)) lines.push(q
       ? `<div class="fx-quick-confirm small">Record: <b>the party ${esc(q.past)} ${esc(e.name || 'them')}</b>?
           <button type="button" class="btn primary sm" data-fx-quick-confirm="${esc(e.id)}::${q.id}">Record</button>
           <button type="button" class="btn ghost sm" data-fx-quick-cancel>Cancel</button></div>`
