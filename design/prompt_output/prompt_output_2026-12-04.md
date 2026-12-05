@@ -98,4 +98,20 @@ Replace the tooltip icon under Dynamic Content Key on Hexcrawl with a statement 
 
 #### Response
 
-Tests pass. Next I'll save it and put it on dev.
+The ⓘ icon under **Dynamic Content Key** is gone. In its place is this line:
+
+> Roll 1d6 for each kind of content below. On a 6, it is on this tile. Then roll 1d6 again: it goes in the box of that kind's color with that number. So each tile gets different content in different places.
+
+That key is on the **Dungeon Crawl** zoomed-tile view, not the Hexcrawl. It's the only "Dynamic Content Key" in the app, so I changed that one.
+
+It's on dev as version 0.164.0, and all tests pass. I checked that the new line is in the app, but I didn't open a tile to look at it.
+
+Nothing is pushed, and your deleted screenshot is still left out of the commits.
+
+### 5. Prompt (20:37)
+
+Redraw each GM version of the tiles to have the content reference numbers be only 20% opaque so as to help maintain perspective of the overall layout in the tile.
+
+#### Response
+
+The numbers are now faint, and the room's walls, floor and pillars show through them. On a close look you can still read the numbers. Next I'll run the tests, save, and put it on dev.
