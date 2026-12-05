@@ -21,6 +21,7 @@ import { CREW_TASKS_5PFH } from '../data/crewTasksDefault5pfh.js';
 import { MAX_ENCOUNTERS } from '../domain/colony.js';
 import { hasCharacterTag, isPristineStatblockGroup, renameLegacyToughFields } from '../domain/statblocks.js';
 import { tagLegacyModuleTrackers } from '../domain/party.js';
+import { ensurePartyFaction } from '../domain/entities.js';
 import { normalizeFactionsState, seedMigratedLedger, adoptFactionPacing } from '../domain/factionState.js';
 import { dnd5eStoryboardProfile, fiveLeaguesStoryboardProfile, FIVE_PARSECS_PROFILE_NAME, FIVE_PARSECS_HEADLINE_FIELDS } from '../domain/rulesProfiles.js';
 
@@ -155,6 +156,7 @@ export function migrateFromLegacyKeys(keys = {}, now = new Date().toISOString())
     if (!handled.has(k)) doc._legacy[k] = v;
   }
 
+  ensurePartyFaction(doc);
   return doc;
 }
 
@@ -320,6 +322,9 @@ export function migrateDocument(doc, now = new Date().toISOString()) {
   // worlds resolve a System. Nothing else changes.
   if (fromVersion < 3) tagHostileStarsAsSystems(d);
   if (fromVersion < 4) startCampaignTurnsAtOne(d);
+  // Every campaign has the party's own faction (2026-12-04); a hand-made
+  // "The Party" faction becomes it, keeping its notes and links.
+  ensurePartyFaction(d);
 
   d.schemaVersion = SCHEMA_VERSION;
   d.app = APP_NAME;

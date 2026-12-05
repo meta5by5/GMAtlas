@@ -14008,7 +14008,7 @@ function entityHeadControlsHtml(e) {
   const nameBtn = entityNameEditing === e.id
     ? `<button type="button" class="icon-btn" data-entity-name-save="${id}" title="Save the name" aria-label="Save the name">${uiIcon('save')}</button>`
     : `<button type="button" class="icon-btn" data-entity-name-edit="${id}" title="Edit the name" aria-label="Edit the name">${uiIcon('pencil')}</button>`;
-  return `${nameBtn}<button type="button" class="icon-btn${reading ? ' active' : ''}" data-wiki-read="${id}" aria-pressed="${reading}" title="${reading ? 'Back to editing' : 'Read this as a wiki page'}" aria-label="Read as a wiki page">${uiIcon('book-open')}</button><button type="button" class="icon-btn" data-entity-del="${id}" title="Delete entity" aria-label="Delete entity">${uiIcon('trash-2')}</button>`;
+  return `${nameBtn}<button type="button" class="icon-btn${reading ? ' active' : ''}" data-wiki-read="${id}" aria-pressed="${reading}" title="${reading ? 'Back to editing' : 'Read this as a wiki page'}" aria-label="Read as a wiki page">${uiIcon('book-open')}</button>${e.id === 'party' ? '' : `<button type="button" class="icon-btn" data-entity-del="${id}" title="Delete entity" aria-label="Delete entity">${uiIcon('trash-2')}</button>`}`;
 }
 
 /** Leaves name editing, saving what was typed unless cancel is set. */

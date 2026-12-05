@@ -162,6 +162,49 @@ export function listEntities(campaign, types) {
   return types ? items.filter((e) => types.includes(e.type)) : items;
 }
 
+// --- The Party faction (direct request, 2026-12-04) --------------------------
+// Every campaign has one faction for the players. Its id is 'party', the
+// same id every faction's standing toward the players has always used, so
+// a faction's stance toward it is simply its stance toward 'party', and it
+// never has a standing toward itself. The players move it: it never takes a
+// Faction Turn, joins internal politics, or is counted by the health check.
+export const PARTY_FACTION_ID = 'party';
+export function isPartyFaction(e) { return !!e && e.id === PARTY_FACTION_ID; }
+
+/** Factions that act on their own: every faction except the party. */
+export function listMovingFactions(campaign) {
+  return listEntities(campaign, ['faction']).filter((f) => f.id !== PARTY_FACTION_ID);
+}
+
+/** Makes sure the campaign has the party faction, in place. A faction a GM
+ *  already made by hand named "The Party" becomes it: its id is changed to
+ *  'party' everywhere it appears, so its notes, links and history stay. */
+export function ensurePartyFaction(campaign) {
+  const ents = ensure(campaign);
+  const have = ents.items.find((e) => e && e.id === PARTY_FACTION_ID);
+  if (have) {
+    if (have.type !== 'faction') { have.type = 'faction'; ensureFactionFields(have); }
+    return campaign;
+  }
+  const own = ents.items.find((e) => e && e.type === 'faction' && /^the party$/i.test(String(e.name || '').trim()));
+  if (own) {
+    const oldId = own.id;
+    const esc = oldId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const moved = JSON.parse(JSON.stringify(campaign).replace(new RegExp(`(?<![\\w-])${esc}(?![\\w-])`, 'g'), PARTY_FACTION_ID));
+    Object.keys(campaign).forEach((k) => { delete campaign[k]; });
+    Object.assign(campaign, moved);
+    return campaign;
+  }
+  const activeId = ents.activeId;
+  const rec = _create(campaign, { type: 'faction', name: 'The Party' });
+  rec.id = PARTY_FACTION_ID;
+  rec.overview = 'The players. Every faction’s standing toward the party is its standing toward this faction.';
+  // First in the list, and the panel the GM was on stays on.
+  ents.items = [rec, ...ents.items.filter((e) => e !== rec)];
+  ents.activeId = activeId;
+  return campaign;
+}
+
 /** The exact type/tag/search narrowing the Cast drawer's own filter row
  *  applies (`ui/drawers/index.js`'s `entities()`) — pulled out to a real,
  *  pure function so anything ELSE that needs to know "what does Cast
@@ -972,6 +1015,7 @@ export function listEntityTagVocabulary(campaign, { types, search } = {}) {
 }
 
 export function removeEntity(campaign, id) {
+  if (id === PARTY_FACTION_ID) return clone(campaign); // the party faction stays
   const next = clone(campaign);
   const ents = ensure(next);
   ents.items = ents.items.filter((e) => e.id !== id);

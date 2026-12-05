@@ -13,7 +13,7 @@
 //
 // Pure and DOM-free: every mutator takes a campaign and returns a new one.
 
-import { getEntity, listEntities, createEntity, addRelationship } from './entities.js';
+import { getEntity, listEntities, createEntity, addRelationship, listMovingFactions } from './entities.js';
 import { normalizeFactionsState } from './factionState.js';
 import { factionProfile, stanceOf, changeStanding, setFactionProfile, addFactionMemory } from './factionProfile.js';
 import { recordReviewedEvent } from './factionChanges.js';
@@ -22,7 +22,7 @@ import { FACTION_FATES } from '../data/factionFates.js';
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 const TERRITORY = ['controls', 'owns', 'occupies', 'claims', 'contests', 'influences', 'blockades'];
 const nameOf = (c, id) => ((getEntity(c, id) || {}).name || 'a faction');
-const others = (c, ids) => listEntities(c, ['faction']).filter((f) => !ids.includes(f.id) && factionProfile(f).lifeStatus === 'active');
+const others = (c, ids) => listMovingFactions(c).filter((f) => !ids.includes(f.id) && factionProfile(f).lifeStatus === 'active');
 
 function hook(x, eventId, key, fields, at) {
   x.factions.hooks.push({ id: `fhk_${key}_${eventId}`, eventId, type: 'open-thread', summary: '', refs: [], locationId: '', urgency: 'soon', visibility: 'gm', status: 'open', createdAt: at, ...fields });

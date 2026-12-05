@@ -5,7 +5,7 @@
 // faction web is missing, each with a fix-it action the UI wires to an
 // existing control. Pure and DOM-free; nothing here changes the campaign.
 
-import { getEntity, listEntities } from './entities.js';
+import { getEntity, listEntities, listMovingFactions } from './entities.js';
 import { factionProfile, standing, factionObjectives } from './factionProfile.js';
 import { territoryEdges } from './territory.js';
 
@@ -69,7 +69,7 @@ export function factionLensGraph(campaign) {
  *  an existing control. Fallen and merged factions are left out. */
 export function factionHealthCheck(campaign) {
   const out = [];
-  const living = listEntities(campaign, ['faction']).filter((f) => factionProfile(f).lifeStatus === 'active');
+  const living = listMovingFactions(campaign).filter((f) => factionProfile(f).lifeStatus === 'active');
   const turn = Number((campaign.factions && campaign.factions.lastProcessed && campaign.factions.lastProcessed.turn) || 0);
   const ledger = (campaign.factions && Array.isArray(campaign.factions.ledger)) ? campaign.factions.ledger : [];
   for (const f of living) {

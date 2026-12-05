@@ -4,7 +4,7 @@
 // an undone move stops counting the moment it is undone.
 // Pure and DOM-free.
 
-import { getEntity, listEntities } from './entities.js';
+import { getEntity, listEntities, listMovingFactions } from './entities.js';
 import { factionsState } from './factionState.js';
 import { currentFactionTurn } from './factionProfile.js';
 import { SUCCESS_BANDS, ACTION_FAMILIES } from '../data/factionActions.js';
@@ -39,7 +39,7 @@ export function factionAnalytics(campaign) {
   const committed = f.runs.filter((r) => r.status === 'committed' && !r.reaction);
   const days = new Set(committed.map((r) => dayOf(r.committedAt || r.createdAt)).filter(Boolean));
   const per = new Map();
-  for (const fac of listEntities(campaign, ['faction'])) {
+  for (const fac of listMovingFactions(campaign)) {
     per.set(fac.id, { id: fac.id, name: fac.name || 'Unnamed', moves: 0, wins: 0, losses: 0, stalemates: 0, lastTurn: null, families: new Map(), against: new Map() });
   }
   for (const e of moves) {

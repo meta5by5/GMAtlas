@@ -12,7 +12,7 @@
 //
 // Pure and DOM-free: every mutator takes a campaign and returns a new one.
 
-import { getEntity, listEntities, createEntity, addConflictSide } from './entities.js';
+import { getEntity, listEntities, createEntity, addConflictSide, listMovingFactions } from './entities.js';
 import { normalizeFactionsState, factionsState } from './factionState.js';
 import { factionProfile, stanceOf, currentFactionTurn, factionObjectives, changeStanding } from './factionProfile.js';
 import { recordReviewedEvent } from './factionChanges.js';
@@ -31,7 +31,7 @@ const stageLabel = (n) => (CONFLICT_STAGES.find((s) => s.n === n) || { label: `S
 
 /** Factions that are still in play (not fallen or merged). */
 export function livingFactions(campaign) {
-  return listEntities(campaign, ['faction']).filter((f) => factionProfile(f).lifeStatus === 'active');
+  return listMovingFactions(campaign).filter((f) => factionProfile(f).lifeStatus === 'active');
 }
 
 /** The Conflicts both factions are sides of; by default only unresolved. */

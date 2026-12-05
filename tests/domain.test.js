@@ -13762,7 +13762,7 @@ test('Factions F0: an export from before F0 imports with its data unchanged and 
   assert.equal(m.schemaVersion, F0_VERSION);
   assert.deepEqual(m.factionEvents, old.factionEvents);
   assert.equal(m.factionTurnNumber, 4);
-  assert.deepEqual(m.entities.items.map((e) => e.id), old.entities.items.map((e) => e.id));
+  assert.deepEqual(m.entities.items.filter((e) => e.id !== 'party').map((e) => e.id), old.entities.items.map((e) => e.id));
   assert.deepEqual(F0.getEntity(m, a).relationships, F0.getEntity(old, a).relationships, 'edges untouched');
   const led = m.factions.ledger;
   assert.equal(led.length, 2, 'faction-to-faction allied_with and rival_of only; the NPC rivalry is not seeded');
@@ -16225,4 +16225,48 @@ test('story: with two workflows (5PFH with Planetfall) the Timeline keeps each o
   assert.deepEqual(ids(tl[0]), [b]);
   assert.deepEqual(ids(tl[1]), [a]);
   assert.deepEqual(SS.encountersAtStep(c, { slot: 'starship', turn: 1, stepId: 's1' }).map((e) => e.id), [b], 'a turn 0 stamp counts as Turn 1');
+});
+
+// --- The Party faction (2026-12-04) ------------------------------------------
+import * as PF from '../src/domain/entities.js';
+
+test('The Party: every campaign gets one party faction, once', () => {
+  const c = f0Migrate(defaultCampaign());
+  const party = c.entities.items.filter((e) => e.type === 'faction' && e.id === 'party');
+  assert.equal(party.length, 1);
+  assert.equal(party[0].name, 'The Party');
+  assert.equal(f0Migrate(c).entities.items.filter((e) => e.id === 'party').length, 1, 'loading again adds no second one');
+});
+
+test('The Party: a hand-made "The Party" faction becomes it, keeping its links and history', () => {
+  let c = defaultCampaign();
+  const own = PF.createEntity(c, { type: 'faction', name: ' the party ' }); c = own.campaign;
+  const guild = PF.createEntity(c, { type: 'faction', name: 'Lantern Guild' }); c = guild.campaign;
+  c = PF.addRelationship(c, guild.id, own.id, 'rival_of');
+  c = F1.changeStanding(c, { fromId: guild.id, toId: own.id, delta: -2, reason: 'a grudge', ripple: false });
+  c = F1.changeStanding(c, { fromId: guild.id, toId: 'party', delta: 1, reason: 'a favor', ripple: false });
+  const m = f0Migrate(c);
+  assert.ok(!PF.getEntity(m, own.id), 'the old id is gone');
+  assert.equal(m.entities.items.filter((e) => e.type === 'faction').length, 2, 'no second party faction is made');
+  assert.equal(PF.getEntity(m, 'party').name, ' the party ', 'its own name is kept');
+  assert.ok(PF.getEntity(m, guild.id).relationships.some((r) => r.to === 'party'), 'links now point at the party');
+  assert.equal(F1.stanceOf(m, guild.id, 'party'), -1, 'both standings count toward the party');
+});
+
+test('The Party: it cannot be deleted', () => {
+  const c = f0Migrate(defaultCampaign());
+  assert.ok(PF.getEntity(PF.removeEntity(c, 'party'), 'party'));
+});
+
+test('The Party: it never takes a Faction Turn or counts as a faction that moves', () => {
+  const { h, ids } = f3World();
+  const c = f0Migrate(h.c);
+  assert.ok(PF.getEntity(c, 'party'));
+  assert.ok(!PF.listMovingFactions(c).some((f) => f.id === 'party'));
+  assert.ok(PF.listMovingFactions(c).some((f) => f.id === ids.guild));
+  for (const seed of [1, 7, 42]) {
+    const run = F3.proposeFactionTurn(c, { seed });
+    assert.ok(!run.considered.some((x) => x.factionId === 'party'), `seed ${seed}`);
+    assert.ok(!run.actions.some((a) => a.factionId === 'party'), `seed ${seed}`);
+  }
 });

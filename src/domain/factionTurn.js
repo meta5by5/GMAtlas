@@ -14,7 +14,7 @@
 //
 // Pure and DOM-free: every mutator takes a campaign and returns a new one.
 
-import { getEntity, listEntities } from './entities.js';
+import { getEntity, listEntities, listMovingFactions } from './entities.js';
 import { normalizeFactionsState, factionsState } from './factionState.js';
 import {
   factionProfile, stanceOf, currentFactionTurn, changeStanding, setFactionProfile, addFactionMemory,
@@ -205,7 +205,7 @@ export function factionRelevance(campaign, f, { triggers, mode, others } = {}) {
   const parts = [];
   const add = (key, value, text) => { if (value) parts.push({ key, value: Math.round(value * 100) / 100, text }); };
   const list = triggers || pendingTriggers(campaign);
-  const facs = others || listEntities(campaign, ['faction']);
+  const facs = others || listMovingFactions(campaign);
   // Trigger: an event names this faction, or names a faction it cares about.
   const direct = list.filter((t) => (t.refs || []).includes(f.id));
   if (direct.length) add('trigger', w.trigger * Math.min(2, direct.length) / (direct.length > 1 ? 1.5 : 1), `Responding to: ${direct[0].summary}`);
@@ -722,13 +722,13 @@ export function proposeFactionTurn(campaign, { seed = Date.now(), cause = 'butto
   // A reaction answers only the triggers that name its factions.
   const triggers = reaction && onlyFactionIds ? all.filter((t) => (t.refs || []).some((r) => onlyFactionIds.includes(r))) : all;
   const facs = livingFactions(campaign);
-  const considered = listEntities(campaign, ['faction'])
+  const considered = listMovingFactions(campaign)
     .filter((f) => !onlyFactionIds || onlyFactionIds.includes(f.id))
     .map((f) => ({ f, rel: settings.frozen ? { score: 0, reasons: [], parts: [], skip: 'all factions are frozen' } : factionRelevance(campaign, f, { triggers, mode, others: facs }) }))
     .sort((a, b) => b.rel.score - a.rel.score || String(a.f.name).localeCompare(String(b.f.name)) || a.f.id.localeCompare(b.f.id));
   // A trigger that names a paused faction stays queued for when it resumes
   // (SRS 14.3); a frozen run answers none.
-  const held = new Set(listEntities(campaign, ['faction']).filter((f) => factionProfile(f).paused).map((f) => f.id));
+  const held = new Set(listMovingFactions(campaign).filter((f) => factionProfile(f).paused).map((f) => f.id));
   const answers = settings.frozen ? [] : triggers.filter((t) => !(t.refs || []).some((r) => held.has(r)));
   const acting = considered.filter((x) => !x.rel.skip).slice(0, budget.factions);
   const actingIds = new Set(acting.map((x) => x.f.id));
@@ -752,7 +752,7 @@ export function proposeFactionTurn(campaign, { seed = Date.now(), cause = 'butto
   // the turn's pool income, both recorded at commit like any move.
   const fullTurn = !reaction && !settings.frozen;
   const internal = fullTurn ? proposeInternalPolitics(campaign, { seed }).filter((i) => !onlyFactionIds || onlyFactionIds.includes(i.factionId)) : [];
-  const income = fullTurn ? poolIncomePlan(campaign, listEntities(campaign, ['faction']).filter((f) => !onlyFactionIds || onlyFactionIds.includes(f.id))) : [];
+  const income = fullTurn ? poolIncomePlan(campaign, listMovingFactions(campaign).filter((f) => !onlyFactionIds || onlyFactionIds.includes(f.id))) : [];
   return {
     internal, income,
     id: rid('frun'), seed: String(seed), cause, mode, pressure, style,

@@ -54,7 +54,7 @@
 // - "District" is a single-level contains/located_at check (entities.js's
 //   isSameDistrict), not deep ancestor recursion.
 
-import { getEntity, updateEntity, listEntities, getRelationshipBetween, isSameDistrict, ensureFactionTurnFields, getContainingLocation, getContainedLocations, getEntityFaction, setEntityFactionMembership, RELATIONSHIP_TYPE_LABEL } from './entities.js';
+import { getEntity, updateEntity, listEntities, getRelationshipBetween, isSameDistrict, ensureFactionTurnFields, getContainingLocation, getContainedLocations, getEntityFaction, setEntityFactionMembership, RELATIONSHIP_TYPE_LABEL, listMovingFactions } from './entities.js';
 import { listThreads, addThread, advanceThread, removeThread } from './threads.js';
 // Provider indirection (docs/adr/0032): every asset/tag/goal catalog lookup
 // below resolves through factionProviderFor(campaign, faction) instead of
@@ -138,7 +138,7 @@ export function relationshipStanceBetween(campaign, aId, bId) {
  *  be an attack target. */
 export function factionsAtLocation(campaign, factionId, locationId) {
   const out = [];
-  for (const f of listEntities(campaign, 'faction')) {
+  for (const f of listMovingFactions(campaign)) {
     if (f.id === factionId) continue;
     const stance = relationshipStanceBetween(campaign, factionId, f.id);
     const assets = (f.factionAssets || []).filter((a) => a.locationId === locationId && a.status === 'active' && !a.stealthed);
@@ -205,7 +205,7 @@ function regionLocationIds(campaign, locationId, maxDepth) {
 export function factionsInRegion(campaign, locationId, { anchorFactionId = null, maxDepth = 6 } = {}) {
   const regionIds = regionLocationIds(campaign, locationId, maxDepth);
   const out = [];
-  for (const f of listEntities(campaign, 'faction')) {
+  for (const f of listMovingFactions(campaign)) {
     if (f.id === anchorFactionId) continue;
     const viaAsset = (f.factionAssets || []).some((a) => regionIds.has(a.locationId));
     const viaHomeworld = regionIds.has(f.homeworldId);
@@ -237,7 +237,7 @@ export function factionsInRegion(campaign, locationId, { anchorFactionId = null,
 export function factionsPresentAt(campaign, locationId) {
   if (!locationId) return [];
   const owner = getEntityFaction(campaign, locationId);
-  return listEntities(campaign, 'faction').filter((f) => {
+  return listMovingFactions(campaign).filter((f) => {
     const viaAsset = (f.factionAssets || []).some((a) => a.locationId === locationId && a.status === 'active' && !a.stealthed);
     const viaHomeworld = f.homeworldId === locationId;
     const viaBase = (f.basesOfInfluence || []).some((b) => b.locationId === locationId);
@@ -581,7 +581,7 @@ export function getFactionDossier(campaign, factionId) {
   const goalDefinition = faction.currentGoalId ? provider.findGoal(faction.currentGoalId) : null;
   const goalTrack = getFactionGoalTrack(campaign, factionId);
   const allies = []; const rivals = [];
-  for (const other of listEntities(campaign, 'faction')) {
+  for (const other of listMovingFactions(campaign)) {
     if (other.id === factionId) continue;
     const stance = relationshipStanceBetween(campaign, factionId, other.id);
     if (stance === 'ally') allies.push(other);
@@ -1426,7 +1426,7 @@ function proposeAndLog(campaign, factionId, opts) {
 export function advanceFactionTurnRound(campaign, { rng = Math.random, factionIds } = {}) {
   let working = startTurnRound(campaign);
   const turnNumber = working.factionTurnNumber;
-  const ids = factionIds || listEntities(working, 'faction').map((f) => f.id);
+  const ids = factionIds || listMovingFactions(working).map((f) => f.id);
   const order = initiativeOrder(ids, rng);
   const drafts = [];
   for (const factionId of order) {

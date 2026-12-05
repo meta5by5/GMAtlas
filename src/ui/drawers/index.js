@@ -30,6 +30,7 @@ import {
   listEntities, filterEntities, getEntity, ENTITY_TYPES, TYPE_LABEL, entityTypeLabel, listTagVocabulary, listEntityTagVocabulary,
   RELATIONSHIP_TYPES, RELATIONSHIP_TYPE_LABEL, isRelationshipFlagged, computeFactionMaxHp,
   getSystemForLocation, getStarForLocation, getHexZoneForLocation, LOCATION_FANTASY_FIELD_ORACLE_PATH, weaponItems, groupLocationLinks,
+  listMovingFactions,
 } from '../../domain/entities.js';
 import { factionTurfColors, hexTurf } from '../../domain/territory.js';
 import { sortStatblockGroups, getStatblockTemplates, isNumberTextfield } from '../../domain/statblocks.js';
@@ -536,7 +537,7 @@ function inspector(doc, e, ui) {
       ${inTitle ? '' : `<input class="inspector-name" data-entity-field="name" value="${esc(e.name)}" placeholder="Name">`}
       ${inTitle ? '' : wikiReadButton(e)}
       ${deepen}
-      ${inTitle ? '' : `<button class="icon-btn" data-entity-del="${esc(e.id)}" title="Delete entity">${uiIcon('trash-2')}</button>`}
+      ${inTitle || e.id === 'party' ? '' : `<button class="icon-btn" data-entity-del="${esc(e.id)}" title="Delete entity">${uiIcon('trash-2')}</button>`}
     </div>`;
     })()}
     ${isFiveLeaguesAberrationEntity(e) ? '<p class="fiveleagues-enemy-subtitle">Aberration</p>' : ''}
@@ -5830,7 +5831,7 @@ function mechanicsIndexList(doc) {
 // The lens switch (F7, U6): every linked entity, or factions with their
 // faces and turf. Shown once the campaign has a faction.
 function graphLensBar(doc, lens) {
-  if (!listEntities(doc, ['faction']).length) return '';
+  if (!listMovingFactions(doc).length) return '';
   const b = (id, label) => `<button type="button" class="chip sm${lens === id ? ' active' : ''}" data-graph-lens="${id}" aria-pressed="${lens === id}">${label}</button>`;
   return `<div class="graph-lens" role="group" aria-label="Graph lens">${b('all', 'Everything')}${b('factions', `${uiIcon('flag')} Factions`)}</div>`;
 }
@@ -5875,7 +5876,7 @@ function factionHealthHtml(doc) {
 }
 
 function graph(doc, ui = {}) {
-  const lens = ui.graphLens === 'factions' && listEntities(doc, ['faction']).length ? 'factions' : 'all';
+  const lens = ui.graphLens === 'factions' && listMovingFactions(doc).length ? 'factions' : 'all';
   // Direct follow-up request: "do not display any entities unless they
   // have an existing relationship" — buildGraph's own `degree` (a node's
   // relationship count) is already exactly what's needed; filtered here,

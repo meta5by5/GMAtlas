@@ -8,7 +8,7 @@
 //   dismissed it. It shows; it never runs anything by itself.
 // Pure and DOM-free: every mutator takes a campaign and returns a new one.
 
-import { getEntity, listEntities } from './entities.js';
+import { getEntity, listEntities, listMovingFactions } from './entities.js';
 import { normalizeFactionsState, factionsState } from './factionState.js';
 import { standing, factionProfile, factionObjectives } from './factionProfile.js';
 import { recordEvent, factionEventList } from './factionChanges.js';
@@ -110,7 +110,7 @@ export function awayDigest(campaign, { at = new Date().toISOString() } = {}) {
   const any = events.length || pending.length || hooks.length || hot.length || near.length;
   const newDay = !seen || dayOf(seen) !== dayOf(at);
   return {
-    show: !!(any && newDay && listEntities(campaign, ['faction']).length), since: seen,
+    show: !!(any && newDay && listMovingFactions(campaign).length), since: seen,
     events: events.slice(0, 6), eventCount: events.length,
     pending: pending.length, deferredDue: deferredDue.length, stillDeferred,
     hooks: hooks.slice(0, 4), hookCount: hooks.length, hot, near,

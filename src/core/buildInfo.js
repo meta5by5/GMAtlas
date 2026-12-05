@@ -12,9 +12,10 @@
 // display site now reads just `v${BUILD.version} — ${BUILD.label}`.
 
 export const BUILD = {
-  version: '0.153.0',
-  label: 'Hex map follows the finger; straight jump routes; encounters open',
+  version: '0.154.0',
+  label: 'The Party is a faction',
   notes: [
+    "2026-12-04 Direct request: The Party is a default faction for the players (design/adr/party-faction.md). Every campaign has one, id 'party', so each faction's stance toward it is its stance toward the players, and it has no standing toward itself. A hand-made faction named The Party becomes it, keeping its notes, links and history. It never takes a Faction Turn and cannot be deleted.",
     "2026-12-04 Direct bug reports. (1) On Firefox for Android a hex map drag or pinch only showed at the next touch: the map now follows fingers through pointer events (one finger pans, two pinch), not touch events. (2) A star chart's jump routes are straight lines; a fantasy road still wanders. (3) Tapping a hex corner that has an encounter opens that encounter; the pencil beside it in Hex Detail opens the picker to change or remove the link.",
     "2026-12-04 Direct bug report: the hex map does not move on Firefox for Android, and its + and - buttons do not zoom. Firefox on a computer, at phone size, moves and zooms fine, so the change is probably made but not drawn on the phone. The map is now its own drawing layer (will-change: transform), and a zoom percent sits between - and +, so if it still fails we can tell a missing redraw from a missing touch.",
     "2026-12-03 Direct request: \"a finger press and drag on mobile does not move the hexcrawl map. pinch does not zoom.\" The browser can no longer take a finger that lands on the map, a held finger no longer selects or drags a picture, and the map waits for the finger to lift before it redraws. Phone buttons, tabs and rows are 35px tall, down from 44px.",
