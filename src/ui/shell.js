@@ -361,17 +361,18 @@ function renderStoryboardGrid(doc, ui, profile) {
     return `<div class="storyboard-grid">${positionCardHtml(label, renderPositionContent(maxMap, doc, ui), 'map-maximized-card storyboard-span-2' + (maxMap === 'battlemap' ? ' battlemap-card' : ''))}</div>`;
   }
   const titleWithUnanchor = (label, anchoredId) => anchoredId
-    ? `${escapeHtml(label)}${MAXIMIZABLE_MAPS.includes(anchoredId) ? ' ' + (anchoredId === 'hexcrawl' ? hexcrawlHeadExtra(mapMaximizeButtonHtml(anchoredId, false), '') : mapMaximizeButtonHtml(anchoredId, false)) : ''}${anchoredId === 'battlemap' ? battlemapSpanControlsHtml() : ''} <button type="button" class="icon-btn storyboard-unanchor" data-storyboard-unanchor="${escapeHtml(anchoredId)}" title="Return to the tab strip" aria-label="Return to the tab strip">${uiIcon('arrow-left-to-line')}</button>`
+    ? `${escapeHtml(label)}${MAXIMIZABLE_MAPS.includes(anchoredId) ? ' ' + (anchoredId === 'hexcrawl' ? hexcrawlHeadExtra(mapMaximizeButtonHtml(anchoredId, false), '') : mapMaximizeButtonHtml(anchoredId, false)) : ''}${MAXIMIZABLE_MAPS.includes(anchoredId) ? mapSpanControlsHtml(anchoredId) : ''} <button type="button" class="icon-btn storyboard-unanchor" data-storyboard-unanchor="${escapeHtml(anchoredId)}" title="Return to the tab strip" aria-label="Return to the tab strip">${uiIcon('arrow-left-to-line')}</button>`
     : escapeHtml(label);
   const composerLabel = titleWithUnanchor((drawerMeta(composerContentId) || DRAWER_META.composer).label, anchoredComposerId);
   const navigatorLabel = titleWithUnanchor((drawerMeta(navigatorContentId) || DRAWER_META.navigator).label, anchoredNavigatorId);
-  // An anchored Battlemap widened to 2 or 3 sections takes the whole grid
+  // An anchored map widened to 2 or 3 sections takes the whole grid
   // (2 = both Storyboard columns; 3 = also over the right-hand column).
-  const wideBattlemapSlot = battlemapSpan >= 2 && !isCompactTab()
-    ? (anchoredNavigatorId === 'battlemap' ? 'navigator' : anchoredComposerId === 'battlemap' ? 'composer' : null) : null;
-  if (wideBattlemapSlot) {
-    const label = wideBattlemapSlot === 'navigator' ? navigatorLabel : composerLabel;
-    return `<div class="storyboard-grid">${positionCardHtml(label, renderPositionContent('battlemap', doc, ui), 'battlemap-card storyboard-span-' + battlemapSpan)}</div>`;
+  const wideMap = isCompactTab() ? null
+    : [[anchoredNavigatorId, 'navigator'], [anchoredComposerId, 'composer']].find(([id]) => MAXIMIZABLE_MAPS.includes(id) && mapSpan(id) >= 2);
+  if (wideMap) {
+    const [mapId, slot] = wideMap;
+    const label = slot === 'navigator' ? navigatorLabel : composerLabel;
+    return `<div class="storyboard-grid">${positionCardHtml(label, renderPositionContent(mapId, doc, ui), (mapId === 'battlemap' ? 'battlemap-card' : 'map-wide-card') + ' storyboard-span-' + mapSpan(mapId))}</div>`;
   }
   return `<div class="storyboard-grid">${positionCardHtml(composerLabel, renderPositionContent(composerContentId, doc, ui), anchoredComposerId === 'battlemap' ? 'battlemap-card' : '')}${positionCardHtml(navigatorLabel, renderPositionContent(navigatorContentId, doc, ui), 'navigator-card' + (anchoredNavigatorId === 'battlemap' ? ' battlemap-card' : ''))}</div>`;
 }
@@ -585,8 +586,9 @@ let settingsMenuOpen = false; // ephemeral — the header gear's Settings/About 
 let campaignSwitcherOpen = false;
 // Which Hexcrawl palette menu is open ('geography' | 'threat' | 'overlay' | null).
 let hexcrawlPaletteMenu = null;
-// How many Storyboard sections the Battlemap panel covers (1 | 2 | 3), desktop only.
-let battlemapSpan = 1;
+// How many Storyboard sections each map panel covers (1 | 2 | 3), desktop
+// only. Battlemap first; Hexcrawl and Dungeon Crawl too (direct request,
+// 2026-12-04). Defined below MAXIMIZABLE_MAPS, which lists the same maps.
 // The map panel maximized over the Storyboard's left and center sections
 // (direct request, 2026-11-11): Battlemap, Hexcrawl and Dungeon Crawl each
 // carry a maximize button. Maximizing anchors the map (anchoredPanels, alone)
@@ -594,6 +596,8 @@ let battlemapSpan = 1;
 // desktop only; mapMaximized() is the one test.
 const MAXIMIZABLE_MAPS = ['battlemap', 'hexcrawl', 'dungeoncrawl'];
 let maximizedMap = null;
+const mapSpans = { battlemap: 1, hexcrawl: 1, dungeoncrawl: 1 };
+const mapSpan = (id) => mapSpans[id] || 1;
 function mapMaximized() {
   return maximizedMap && anchoredPanels.includes(maximizedMap) && !isCompactTab() ? maximizedMap : null;
 }
@@ -1651,15 +1655,17 @@ function syncPartyModuleTrackers() {
   if (before !== after) store.update((d) => syncModuleTrackers(d, settings), { system: true });
 }
 
-// The Battlemap's width controls, shown on the panel's own title row (the
-// drawer head, or its Storyboard card when anchored): ⛶ widens it one
-// Storyboard section at a time up to all three, ⊟ narrows it one at a time.
-// Desktop only — on phone/tablet the panel already fills the screen.
-function battlemapSpanControlsHtml() {
+// A map's width controls (Battlemap, Hexcrawl, Dungeon Crawl), shown on the
+// panel's own title row (the drawer head, or its Storyboard card when
+// anchored): widen one Storyboard section at a time up to all three, or
+// narrow one at a time. Desktop only: on phone/tablet the panel already
+// fills the screen.
+function mapSpanControlsHtml(id) {
   if (isCompactTab()) return '';
-  const widen = battlemapSpan < 3 ? `<button type="button" class="icon-btn" data-battlemap-span-step="1" title="Widen the map to ${battlemapSpan + 1} Storyboard sections" aria-label="Widen map">${uiIcon('expand')}</button>` : '';
-  const narrow = battlemapSpan > 1 ? `<button type="button" class="icon-btn" data-battlemap-span-step="-1" title="Narrow the map to ${battlemapSpan - 1} Storyboard section${battlemapSpan - 1 === 1 ? '' : 's'}" aria-label="Narrow map">${uiIcon('minimize-2')}</button>` : '';
-  return `<span class="battlemap-span-controls" role="group" aria-label="Map width (${battlemapSpan} of 3 sections)">${narrow}${widen}</span>`;
+  const n = mapSpan(id);
+  const widen = n < 3 ? `<button type="button" class="icon-btn" data-map-span-step="${id}::1" title="Widen the map to ${n + 1} Storyboard sections" aria-label="Widen map">${uiIcon('expand')}</button>` : '';
+  const narrow = n > 1 ? `<button type="button" class="icon-btn" data-map-span-step="${id}::-1" title="Narrow the map to ${n - 1} Storyboard section${n - 1 === 1 ? '' : 's'}" aria-label="Narrow map">${uiIcon('minimize-2')}</button>` : '';
+  return `<span class="battlemap-span-controls" role="group" aria-label="Map width (${n} of 3 sections)">${narrow}${widen}</span>`;
 }
 
 function refreshRefDocBlobKeys() {
@@ -3967,8 +3973,12 @@ function onClick(ev) {
   // same toggle semantics as re-picking "Select" in the dropdown.
   const mapMaximizeBtn = hit('[data-map-maximize]');
   if (mapMaximizeBtn) return toggleMapMaximize(mapMaximizeBtn.dataset.mapMaximize);
-  const battlemapSpanBtn = hit('[data-battlemap-span-step]');
-  if (battlemapSpanBtn) { battlemapSpan = Math.min(3, Math.max(1, battlemapSpan + Number(battlemapSpanBtn.dataset.battlemapSpanStep))); return render(); }
+  const mapSpanBtn = hit('[data-map-span-step]');
+  if (mapSpanBtn) {
+    const [id, step] = mapSpanBtn.dataset.mapSpanStep.split('::');
+    if (MAXIMIZABLE_MAPS.includes(id)) mapSpans[id] = Math.min(3, Math.max(1, mapSpan(id) + Number(step)));
+    return render();
+  }
   const hexMenuToggle = hit('[data-hexcrawl-menu-toggle]');
   if (hexMenuToggle) {
     const kind = hexMenuToggle.dataset.hexcrawlMenuToggle;
@@ -12442,8 +12452,8 @@ function render() {
   // with nothing active.
   if (compact && !activeDrawer) activeDrawer = 'composer';
   const drawer = root.querySelector('[data-drawer]');
-  // The Battlemap can widen over two (Navigator) or all three Storyboard sections.
-  const span = activeDrawer === 'battlemap' && !compact && !anchoredPanels.includes('battlemap') ? battlemapSpan : 1;
+  // A map can widen over two (Navigator) or all three Storyboard sections.
+  const span = MAXIMIZABLE_MAPS.includes(activeDrawer) && !compact && !anchoredPanels.includes(activeDrawer) ? mapSpan(activeDrawer) : 1;
   drawer.classList.toggle('drawer-battlemap', activeDrawer === 'battlemap');
   drawer.classList.toggle('drawer-span-2', span === 2);
   drawer.classList.toggle('drawer-span-3', span === 3);
@@ -14042,9 +14052,8 @@ function headExtraForDrawer(id) {
   if (id === 'cast') return castGenerateSelectHtml();
   const headEntity = entityForDrawer(store.get(), id);
   if (headEntity) return entityHeadControlsHtml(headEntity);
-  if (id === 'battlemap') return mapMaximizeButtonHtml(id, false) + battlemapSpanControlsHtml();
-  if (id === 'hexcrawl') return hexcrawlHeadExtra(mapMaximizeButtonHtml(id, false));
-  if (MAXIMIZABLE_MAPS.includes(id)) return mapMaximizeButtonHtml(id, false);
+  if (id === 'hexcrawl') return hexcrawlHeadExtra(mapMaximizeButtonHtml(id, false) + mapSpanControlsHtml(id));
+  if (MAXIMIZABLE_MAPS.includes(id)) return mapMaximizeButtonHtml(id, false) + mapSpanControlsHtml(id);
   // (Party's ＋ picker lives on the Party panel's own "Party" section header.)
   // Guide/Documents' top-of-drawer intro tips have no in-content header of
   // their own to sit next to (unlike a Settings group's <h3> or Documents'
@@ -14081,7 +14090,7 @@ function buildDrawerUi() {
     journalEditOpen, graphFilter, graphLens, helpOpen, settingsMenuOpen, settingsTab, rulesetsSubTab, aboutOpen,
     galleryFilter, galleryTagFilters, galleryTagListOpen, galleryUploadDraft, linkFetchState, drive: driveUi(),
     battlemapPlacingIcon, battlemapCamera,
-    hexcrawlPlacingIcon, hexcrawlPaletteMenu, battlemapSpan, hexcrawlCamera, hexcrawlSelectedHex, hexcrawlRange, hexcrawlRiverStart, hexcrawlRoadStart,
+    hexcrawlPlacingIcon, hexcrawlPaletteMenu, hexcrawlCamera, hexcrawlSelectedHex, hexcrawlRange, hexcrawlRiverStart, hexcrawlRoadStart,
     dungeonCrawlPending, dungeonCrawlSelected, dungeonCrawlDetailZoom, dungeonCrawlMergeMode, dungeonCrawlMergeSelection, dungeonCrawlArmedDressing, dungeonCrawlConvertEntrance,
     contentPackFlags, contentPackImporting, dataPackImporting, licenseDocLoading, canLoadReference: canLoadRulesetReference(),
     refDocLocation: { protocol: location.protocol, hostname: location.hostname }, exportIncludeAttachments, exportAttachmentsPreview,
