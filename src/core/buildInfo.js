@@ -12,9 +12,10 @@
 // display site now reads just `v${BUILD.version} — ${BUILD.label}`.
 
 export const BUILD = {
-  version: '0.155.0',
-  label: 'Hexcrawl and Dungeon Crawl widen like Battlemap',
+  version: '0.156.0',
+  label: 'Dungeon Crawl content key says how to roll',
   notes: [
+    "2026-12-04 Direct request: the Dynamic Content Key under a zoomed Dungeon Crawl tile now says how to use it, on the page instead of in a tooltip: roll 1d6 per kind of content, a 6 means it is there, then roll 1d6 again for which box of its color it goes in.",
     "2026-12-04 Direct request: Hexcrawl and Dungeon Crawl widen over 1, 2 or all 3 Storyboard sections with the same buttons as Battlemap, in the drawer and when anchored. Each map keeps its own width. A widened hex map fills the screen's height and the dungeon tile grid grows to fit.",
     "2026-12-04 Direct request: The Party is a default faction for the players (design/adr/party-faction.md). Every campaign has one, id 'party', so each faction's stance toward it is its stance toward the players, and it has no standing toward itself. A hand-made faction named The Party becomes it, keeping its notes, links and history. It never takes a Faction Turn and cannot be deleted.",
     "2026-12-04 Direct bug reports. (1) On Firefox for Android a hex map drag or pinch only showed at the next touch: the map now follows fingers through pointer events (one finger pans, two pinch), not touch events. (2) A star chart's jump routes are straight lines; a fantasy road still wanders. (3) Tapping a hex corner that has an encounter opens that encounter; the pencil beside it in Hex Detail opens the picker to change or remove the link.",

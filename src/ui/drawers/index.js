@@ -7492,7 +7492,8 @@ function dungeonBigRoomArtHtml(pack) {
 function dungeonContentLegendHtml(pack) {
   if (pack.kind !== 'image') return '';
   return `<div class="dc-content-legend">
-    <p class="field-label sm">Dynamic Content Key <span class="five-leagues-hint" title="Each colored box is a place where something could be. Pick a kind and roll a d6: if a box of that color has the number you rolled, it's there. If none does, it isn't on this tile.">ⓘ</span></p>
+    <p class="field-label sm">Dynamic Content Key</p>
+    <p class="dim small dc-content-legend-how">Roll 1d6 for each kind of content below. On a 6, it is on this tile. Then roll 1d6 again: it goes in the box of that kind's color with that number. So each tile gets different content in different places.</p>
     <div class="dc-content-legend-rows">
       ${DUNGEON_CONTENT_CATEGORIES.map((c) => `
         <div class="dc-content-legend-row">
