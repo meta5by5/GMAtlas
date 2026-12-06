@@ -129,4 +129,27 @@ If possible, add a button that automates the calculation of each content type an
 
 #### Response
 
-It's fixed and all tests pass. Next I'll save it, add it to the server branch, and put it on dev.
+There's now a button that rolls a dungeon tile's content and marks it with colored dots. It's on dev as version 0.166.0.
+
+**How it works:**
+- Click a tile on the main grid to zoom in. Below the picture, press **Roll content**.
+- For each kind of content (Secrets, Traps, Encounters and so on), it rolls 1d6. On a 6, that kind is on the tile, and a second 1d6 picks which of its squares it goes in.
+- A small dot in that kind's color appears on the zoomed tile and on the main grid. The dots turn with the tile.
+- Under the button, each kind shows what it rolled, for example "rolled 6, then 4: here" or "rolled 3: not here".
+- You can't click, move or remove the dots. The button then reads **Roll content again**, and pressing it replaces the whole set.
+
+**Other changes:**
+- The GM tile pictures no longer show numbered boxes. You see the whole room, with the hidden rooms and secret-door "S" marks still shown.
+- A roll stays put when you rotate the tile. If you change it to a different kind of tile, the roll is cleared, because the squares are in different places.
+- The Entrance tile has no content squares, so it has no button. The cave and forest tile sets don't have one either.
+
+**One thing to know:** some kinds have fewer than 6 squares on a tile. If the second roll is higher than the number of squares, that kind isn't there, and the list says so. This matches the old printed rule.
+
+**What I checked:**
+- All tests pass, including new ones for the rolling, the turning and clearing a roll.
+- In Firefox I placed a turned tile and rolled. The dots showed on both the zoomed tile and the main grid, and the results list was right.
+- In a picture, the three dots were easy to see against the room.
+
+**Not checked:** a real phone.
+
+Nothing is pushed, and your deleted screenshot is still left out of the commits.
