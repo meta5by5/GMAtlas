@@ -134,9 +134,9 @@
   }
 }
 
-/* Touch: 35px tall buttons and tabs, 44px dice button. */
+/* Touch: 32px tall buttons and tabs (was 35px until 2026-12-06), 44px dice button. */
 @media (max-width: 480px), (pointer: coarse) {
-  :root { --touch-h: 2.2rem; --tab-h: var(--touch-h); --dice-size: 2.75rem; }
+  :root { --touch-h: 2rem; --tab-h: var(--touch-h); --dice-size: 2.75rem; }
 }
 
 /* Motion off on the device: off here too. */

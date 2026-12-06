@@ -7,6 +7,7 @@ import { uiIcon, iconText } from './uiIcon.js';
 import { recordLabel, recordStatus } from './recordLabel.js';
 import { markForKeyboard, handleKey } from './a11y.js';
 import { helpTip } from './helpTip.js';
+import { startWindowLink, popoutKind, openPopout, openEntityInMainWindow } from './windowLink.js';
 import { store } from '../core/store.js';
 import { account } from '../core/account.js';
 import { sync } from '../core/sync.js';
@@ -44,7 +45,7 @@ import {
   rollFiveLeaguesHit, formatFiveLeaguesHitText, formatFiveLeaguesHitCopyText, FIVE_LEAGUES_HIT_OUTCOME_LABEL,
   resolveFiveLeaguesHitEligibility,
   rollFiveLeaguesRangedAttack, formatFiveLeaguesRangedAttackText, formatFiveLeaguesRangedAttackCopyText,
-  FIVE_LEAGUES_RANGED_BANDS, findFiveLeaguesRangedBand,
+  FIVE_LEAGUES_RANGED_BANDS, findFiveLeaguesRangedBand, fiveLeaguesRangedOutcomes,
 } from '../domain/dice.js';
 import {
   createEntity, applyNewNpcRoleStatblock, updateEntity, addEntityTag, removeEntityTag, removeEntity, filterEntities, setActiveEntity, addRelationship, removeRelationship,
@@ -92,7 +93,7 @@ import {
   mergeDungeonTilesIntoRoom, unmergeDungeonRoom, removeDungeonRoom,
   setDungeonMapLocation, clearDungeonMapLocation, createDungeonFloorBelowStairs,
   addDungeonTileDressing, removeDungeonTileDressing,
-  removingLeavesNoEntrance, convertDungeonTileToEntrance, inDungeonBounds, rollDungeonTileContent,
+  removingLeavesNoEntrance, convertDungeonTileToEntrance, inDungeonBounds, rollDungeonTileContent, rerollDungeonContentLine, dungeonContentJournalText,
 } from '../domain/dungeonCrawls.js';
 import { DUNGEON_CRAWL_ARCHETYPES, DUNGEON_CRAWL_ENTRANCE_ARCHETYPE, DUNGEON_CRAWL_PACKS, ALL_DUNGEON_CRAWL_ARCHETYPES } from '../data/dungeonCrawlTiles.js';
 import { DUNGEON_TILE_GRID_SIZE } from '../data/dungeonCrawlDressing.js';
@@ -1070,7 +1071,7 @@ let combatDefenderEntryId = null;
 // defaults to the closest/easiest band, the GM narrows it down before
 // rolling.
 function defaultCombatOptions() {
-  return { tactic: 'fight', furiousBonusStat: 'armor', counterAttack: false, defenderStunned: false, attackerStunned: false, rangedBand: 'close', enemyRangedActive: false };
+  return { tactic: 'fight', furiousBonusStat: 'armor', counterAttack: false, defenderStunned: false, attackerStunned: false, rangedBand: 'close', enemyRangedActive: false, shooterMoved: false };
 }
 let combatOptions = defaultCombatOptions();
 let recapOpen = false; // ephemeral — collapses the "Previously on..." session recap panel
@@ -2164,6 +2165,15 @@ export function mountShell(el) {
   });
 
   store.subscribe(render);
+  // A pop-out window of this app (ui/windowLink.js): edits go both ways,
+  // and an entity opened in the pop-out opens here.
+  startWindowLink({ onOpenEntity: (id) => { if (id) { openEntityRecord(id); render(); } } });
+  if (popoutKind() === 'dungeoncrawl') {
+    document.documentElement.classList.add('popout-dungeoncrawl');
+    document.title = 'Dungeon Crawl · GMAtlas';
+    openDrawerTab('dungeoncrawl');
+    render();
+  }
   // Shadowdark's real-time torch (tickTorch): a timer, not an event listener.
   const torchTimer = setInterval(tickTorch, 1000);
   if (torchTimer && torchTimer.unref) torchTimer.unref();
@@ -3212,7 +3222,9 @@ function onClick(ev) {
       // add their Combat Skill" — always assumed true (no movement
       // tracking either; disclosed in domain/dice.js's own doc comment).
       const band = findFiveLeaguesRangedBand(combatOptions.rangedBand) || FIVE_LEAGUES_RANGED_BANDS[0];
-      const r = rollFiveLeaguesRangedAttack(getFiveLeaguesStat(attacker, 'Combat Skill'), band.targetNumber);
+      // p.39: Combat Skill is added only if the shooter stayed still. The
+      // GM ticks "moved" when they didn't (2026-12-06; it was always assumed).
+      const r = rollFiveLeaguesRangedAttack(getFiveLeaguesStat(attacker, 'Combat Skill'), band.targetNumber, { stationary: !combatOptions.shooterMoved });
       store.update((d) => logRoll(d, formatFiveLeaguesRangedAttackText(attackerLabel, r)));
       diceRollResult = {
         label: `${attackerLabel} (${weaponLabel}) → ${defenderLabel}`,
@@ -3221,7 +3233,7 @@ function onClick(ev) {
           attackerLabel, defenderLabel, weaponLabel,
           defenderArmor: getFiveLeaguesStat(defender, 'Armor'), defenderToughness: getFiveLeaguesStat(defender, 'Toughness'),
           weaponOvercomeArmor, weaponOvercomeToughness,
-          bandLabel: band.label,
+          bandLabel: band.label, bandKey: band.key, shooterMoved: !!combatOptions.shooterMoved,
           limitedAmmunition: attackerProfile.limitedAmmunition,
         },
       };
@@ -3741,6 +3753,8 @@ function onClick(ev) {
     return;
   }
   hexcrawlSuppressNextClick = false;
+  if (dcTileSuppressClick && ev.target.closest('.dc-detail-viewport-fit')) { dcTileSuppressClick = false; return; }
+  dcTileSuppressClick = false;
 
   // Direct follow-up request: "remove a lake by prompting to remove after a
   // double click on the lake" — manually tracked (see hexcrawlLastClickKey's
@@ -4280,6 +4294,21 @@ function onClick(ev) {
     const [mapId, x, y] = dcRollContent.dataset.dungeoncrawlRollContent.split(',');
     return store.update((d) => rollDungeonTileContent(d, mapId, Number(x), Number(y)));
   }
+  // One oracle line of a rolled kind, rolled again. The label can hold
+  // commas, so it is everything after the fourth one.
+  const dcRerollLine = hit('[data-dungeoncrawl-reroll-line]');
+  if (dcRerollLine) {
+    const [mapId, x, y, category, ...rest] = dcRerollLine.dataset.dungeoncrawlRerollLine.split(',');
+    return store.update((d) => rerollDungeonContentLine(d, mapId, Number(x), Number(y), category, rest.join(',')));
+  }
+  const dcContentJournal = hit('[data-dungeoncrawl-content-journal]');
+  if (dcContentJournal) {
+    const [mapId, x, y, category] = dcContentJournal.dataset.dungeoncrawlContentJournal.split(',');
+    const text = dungeonContentJournalText(store.get(), mapId, Number(x), Number(y), category);
+    if (!text) return;
+    store.update((d) => addNote(d, text, 'Dungeon Crawl'));
+    return toast('Added to Journal');
+  }
   const dcRemoveTile = hit('[data-dungeoncrawl-remove-tile]');
   if (dcRemoveTile) {
     const [mapId, x, y] = dcRemoveTile.dataset.dungeoncrawlRemoveTile.split(',');
@@ -4495,6 +4524,15 @@ function onClick(ev) {
     return;
   }
   const openEnt = hit('[data-open-entity]');
+  // In the Dungeon Crawl pop-out, an entity opens in the main window.
+  if (openEnt && popoutKind() && openEntityInMainWindow(openEnt.dataset.openEntity)) {
+    ev.preventDefault();
+    return toast('Opened in the main window');
+  }
+  if (hit('[data-dungeoncrawl-popout]')) {
+    if (!openPopout('dungeoncrawl')) return toast('The browser blocked the new window. Allow pop-ups for this page and try again.');
+    return;
+  }
   if (openEnt) {
     // A click inside a contenteditable mention-link would otherwise still
     // run the browser's own default "place the caret here" action after
@@ -8398,6 +8436,11 @@ function onChange(ev) {
   // posture as every other combatOptions checkbox here) only ever
   // rendered for such an entity when its own Ranged field says some of
   // its models carry a ranged weapon.
+  const shooterMovedToggle = t.closest('[data-combat-tracker-shooter-moved]');
+  if (shooterMovedToggle) {
+    combatOptions = { ...combatOptions, shooterMoved: t.checked };
+    return renderCombatTrackerPanel();
+  }
   const enemyRangedToggle = t.closest('[data-combat-tracker-enemy-ranged-toggle]');
   if (enemyRangedToggle) {
     combatOptions = { ...combatOptions, enemyRangedActive: t.checked };
@@ -11229,7 +11272,44 @@ function startHexPanFrom(finger) {
   hexcrawlPan = { startClientX: finger.x, startClientY: finger.y, startX: hexcrawlCamera.x, startY: hexcrawlCamera.y };
 }
 
+// The zoomed dungeon tile (direct request, 2026-12-06): when the picture is
+// bigger than its frame, drag it with a mouse or a finger to move it. Moves
+// the frame's scroll position; a drag swallows the click that follows it, so
+// it never also places a dressing icon.
+let dcTilePan = null;
+let dcTileSuppressClick = false;
+function onDcTilePointerDown(ev, frame) {
+  if (ev.button > 0) return;
+  if (frame.scrollWidth <= frame.clientWidth + 1 && frame.scrollHeight <= frame.clientHeight + 1) return; // it all fits
+  if (ev.target.closest('button')) return; // a dressing icon
+  dcTilePan = { id: ev.pointerId, frame, x: ev.clientX, y: ev.clientY, left: frame.scrollLeft, top: frame.scrollTop, moved: false };
+}
+function onDcTilePointerMove(ev) {
+  if (!dcTilePan || ev.pointerId !== dcTilePan.id) return false;
+  const dx = ev.clientX - dcTilePan.x; const dy = ev.clientY - dcTilePan.y;
+  if (!dcTilePan.moved) {
+    if (Math.hypot(dx, dy) < 4) return true; // still a click
+    dcTilePan.moved = true;
+    dcTilePan.frame.classList.add('is-dragging');
+    try { dcTilePan.frame.setPointerCapture(ev.pointerId); } catch { /* pointer already gone */ }
+  }
+  dcTilePan.frame.scrollLeft = dcTilePan.left - dx;
+  dcTilePan.frame.scrollTop = dcTilePan.top - dy;
+  return true;
+}
+function onDcTilePointerUp(ev) {
+  if (!dcTilePan || ev.pointerId !== dcTilePan.id) return false;
+  if (dcTilePan.moved) {
+    dcTilePan.frame.classList.remove('is-dragging');
+    dcTileSuppressClick = true; setTimeout(() => { dcTileSuppressClick = false; }, 400);
+  }
+  dcTilePan = null;
+  return true;
+}
+
 function onHexPointerDown(ev) {
+  const dcFrame = ev.target.closest && ev.target.closest('.dc-detail-viewport-fit');
+  if (dcFrame) return onDcTilePointerDown(ev, dcFrame);
   if (ev.pointerType === 'mouse') return;
   const viewport = ev.target.closest && ev.target.closest('.hexcrawl-viewport');
   if (!viewport) return;
@@ -11247,6 +11327,7 @@ function onHexPointerDown(ev) {
 }
 
 function onHexPointerMove(ev) {
+  if (onDcTilePointerMove(ev)) return;
   const finger = hexcrawlFingers.get(ev.pointerId);
   if (!finger) return;
   finger.x = ev.clientX; finger.y = ev.clientY;
@@ -11270,6 +11351,7 @@ function onHexPointerMove(ev) {
 }
 
 function onHexPointerUp(ev) {
+  if (onDcTilePointerUp(ev)) return;
   if (!hexcrawlFingers.delete(ev.pointerId)) return;
   if (hexcrawlFingers.size) { startHexPanFrom([...hexcrawlFingers.values()][0]); return; } // one finger of a pinch lifted
   // A drag swallows the tap that follows it (onClick checks this).
@@ -13656,6 +13738,9 @@ function renderCombatTrackerPanel() {
         <label class="field-label sm">Range / Cover
           <select data-combat-tracker-ranged-band>${bandOpts}</select>
         </label>
+        <label class="combat-tracker-option-check" title="p.39: a shooter who stayed still adds their Combat Skill to the roll. One who moved this round doesn't.">
+          <input type="checkbox" data-combat-tracker-shooter-moved ${combatOptions.shooterMoved ? 'checked' : ''}> Shooter moved this round
+        </label>
       </div>`;
     } else {
       optionsHtml = `
@@ -13882,7 +13967,13 @@ function diceRollCardHtml(label, method, r, meta) {
     rows = [
       { icon: diePipsIcon(r.die), label: meta3.attackerLabel || 'Attacker', text: `${r.die} + ${r.skill}${addsPart2} = ${r.total} vs ${r.targetNumber}+` },
     ];
-    if (meta3.bandLabel) rows.push({ icon: DICE_TARGET_ICON, label: 'Range', text: meta3.bandLabel });
+    if (meta3.shooterMoved) rows.push({ icon: DICE_TARGET_ICON, label: 'Moved', text: 'No Combat Skill (the shooter moved)' });
+    // The same roll in every range/cover case (2026-12-06), the one picked
+    // marked, so the GM can see what cover or distance would have changed.
+    for (const o of fiveLeaguesRangedOutcomes(r)) {
+      const picked = o.key === meta3.bandKey;
+      rows.push({ icon: DICE_TARGET_ICON, label: `${picked ? '▶ ' : ''}${o.targetNumber}+`, text: `${o.label}: ${o.hit ? 'Hit' : 'Miss'}` });
+    }
     // p.39: "If a weapon is indicated as having Limited Ammunition, a
     // roll to Hit of a natural 1 means that it is out of ammunition,
     // unless this is the first shot with it in the current battle" — not

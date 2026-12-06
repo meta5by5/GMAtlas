@@ -12,9 +12,10 @@
 // display site now reads just `v${BUILD.version} — ${BUILD.label}`.
 
 export const BUILD = {
-  version: '0.159.0',
-  label: 'Dungeon content oracles and zoom',
+  version: '0.160.0',
+  label: 'Dungeon Crawl pop-out window',
   notes: [
+    "2026-12-06 Direct requests. (1) Dungeon content: each oracle line is a button that rolls that line again, and each kind has an Add to Journal button. (2) The standard button is 32px tall (less padding above and below); on touch screens it was 35px. (3) The zoomed GM tile's frame grows with the picture up to 1080px wide (or the panel's width), and once the picture is bigger than the frame you drag it to move it. (4) Dungeon Crawl can open in its own window that stays linked to the main one (src/ui/windowLink.js): an edit saved in either window shows in the other, and an NPC opened from it opens in the main window. (5) Party panel: Five Leagues stats read Combat and Tough, with narrower boxes so all six fit on one row. (6) Five Leagues ranged attacks show the roll's result in all three range/cover cases (p.39), and a Shooter moved option drops Combat Skill from the roll.",
     "2026-12-06 Direct request: a zoomed dungeon tile zooms from 25% to 250% in steps of 25%, and its window is always the tile's size (it shrinks with the tile below 100%). Every tile, the Entrance and the cave and forest sets too, has six squares for every kind of content, so every kind can turn up anywhere. Obstacles, traps and encounters are there on a 5 or 6; the rest on a 6. A kind that is there rolls its own oracle lines (src/data/dungeonContentOracles.js, also under Oracles > Dungeon Content in every genre). An encounter picks one of the campaign's NPCs (those at the map's Location first, or the Who table if there are none) and adds the active game's encounter rolls, such as Shadowdark's reaction and distance.",
     "2026-12-04 Direct request: a Roll content button on a zoomed dungeon tile rolls 1d6 for each kind of content; on a 6 a second 1d6 picks which of that kind's squares it goes in, and a dot of its color shows there, on the zoomed tile and the main grid, turned with the tile. The dots can't be edited; the button rolls a new set. The GM tile pictures no longer carry numbered boxes, only hidden rooms and secret doors. The squares are data now (src/data/dungeonContentSpots.js, written by scripts/fantasy-art.mjs).",
     "2026-12-04 Direct request: on the GM's copy of every dungeon tile, the numbered content boxes are 20% opaque, so the room's layout shows through them. Redrawn by scripts/fantasy-art.mjs.",

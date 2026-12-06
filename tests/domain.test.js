@@ -1686,8 +1686,17 @@ test('entityHasFiveLeaguesCounterAttack/entityHasFiveLeaguesParry are courtesy a
 // distance and cover. Do the challenge method for melee attacks.") -----
 import {
   rollFiveLeaguesRangedAttack, formatFiveLeaguesRangedAttackText, formatFiveLeaguesRangedAttackCopyText,
-  FIVE_LEAGUES_RANGED_BANDS, findFiveLeaguesRangedBand,
+  FIVE_LEAGUES_RANGED_BANDS, findFiveLeaguesRangedBand, fiveLeaguesRangedOutcomes,
 } from '../src/domain/dice.js';
+
+test('Five Leagues ranged: one roll shows the result in every range/cover case; moving drops Combat Skill', () => {
+  const r = rollFiveLeaguesRangedAttack(1, 3, { dice: { die: 4 } }); // 4 + 1 = 5
+  assert.deepEqual(fiveLeaguesRangedOutcomes(r).map((o) => [o.targetNumber, o.hit]), [[3, true], [5, true], [6, false]]);
+  const moved = rollFiveLeaguesRangedAttack(1, 3, { stationary: false, dice: { die: 4 } }); // 4 only
+  assert.deepEqual(fiveLeaguesRangedOutcomes(moved).map((o) => o.hit), [true, false, false]);
+  const one = rollFiveLeaguesRangedAttack(9, 3, { dice: { die: 1 } });
+  assert.ok(fiveLeaguesRangedOutcomes(one).every((o) => !o.hit), 'a natural 1 always misses');
+});
 
 test('FIVE_LEAGUES_RANGED_BANDS is the complete real 3-row table (p.39) — no 4th "within 6\\" and in Cover" row exists in the book', () => {
   assert.deepEqual(FIVE_LEAGUES_RANGED_BANDS.map((b) => b.targetNumber), [3, 5, 6]);
@@ -16378,6 +16387,36 @@ test('Dungeon content: an encounter follows the ruleset\'s encounter rolls', () 
   c.settings.statRuleset = 'no-such-ruleset';
   const t2 = DCC.getDungeonTile(DCC.rollDungeonTileContent(c, mapId, 2, 2, { rng: () => 0.99 }), mapId, 2, 2);
   assert.equal(t2.content.results.find((r) => r.category === 'encounters').rules, 'Any game');
+});
+
+test('Dungeon content: one oracle line rolls again on its own; the rest stay', () => {
+  const { c, mapId } = dccTile();
+  const rolled = DCC.rollDungeonTileContent(c, mapId, 2, 2, { rng: () => 0.99 });
+  const before = DCC.getDungeonTile(rolled, mapId, 2, 2).content.results.find((r) => r.category === 'traps');
+  const again = DCC.rerollDungeonContentLine(rolled, mapId, 2, 2, 'traps', 'Effect', { rng: () => 0 });
+  const after = DCC.getDungeonTile(again, mapId, 2, 2).content.results.find((r) => r.category === 'traps');
+  assert.deepEqual(after.details[0], before.details[0], 'Trigger is untouched');
+  assert.notEqual(after.details[1].text, before.details[1].text);
+  assert.equal(after.details[1].label, 'Effect');
+  assert.equal(DCC.getDungeonTile(rolled, mapId, 2, 2).content.results.find((r) => r.category === 'traps').details[1].text, before.details[1].text, 'the input is not changed');
+  // A label with commas in it (a ruleset roll) rolls again too.
+  let sd = structuredClone(rolled); sd.settings.statRuleset = 'shadowdark';
+  sd = DCC.rollDungeonTileContent(sd, mapId, 2, 2, { rng: () => 0.99 });
+  const label = 'Reaction (2d6, add the talker’s CHA modifier)';
+  const sd2 = DCC.rerollDungeonContentLine(sd, mapId, 2, 2, 'encounters', label, { rng: () => 0 });
+  const enc = DCC.getDungeonTile(sd2, mapId, 2, 2).content.results.find((r) => r.category === 'encounters');
+  assert.equal(enc.details.find((d) => d.label === label).text, '2: Hostile');
+});
+
+test('Dungeon content: a kind on a tile becomes Journal text', () => {
+  const { c, mapId } = dccTile();
+  const rolled = DCC.rollDungeonTileContent(c, mapId, 2, 2, { rng: () => 0.99 });
+  const text = DCC.dungeonContentJournalText(rolled, mapId, 2, 2, 'traps');
+  const lines = text.split('\n');
+  assert.equal(lines[0], 'Deep, tile (2,2): Traps');
+  assert.ok(lines[1].startsWith('Trigger: ') && lines[2].startsWith('Effect: '));
+  const none = DCC.rollDungeonTileContent(c, mapId, 2, 2, { rng: () => 0 });
+  assert.equal(DCC.dungeonContentJournalText(none, mapId, 2, 2, 'traps'), '', 'nothing to add when it is not there');
 });
 
 test('Dungeon content: every genre pack has the Dungeon Content oracle tables', async () => {

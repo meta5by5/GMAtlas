@@ -1967,12 +1967,22 @@ button.doc-badge:hover { background: var(--accent-soft); }
   border: 1px solid var(--border); border-radius: var(--radius-sm);
   background: var(--bg-inset); margin-bottom: var(--sp-2);
 }
-/* A tile's window: square, the size of the tile at 100% and shrinking with
-   it below that (--dc-fit is the zoom, at most 1), so it always fits the tile. */
+/* The zoomed GM tile (2026-12-06). At 100% the picture is 432px, or the
+   panel's width if that is less; --dc-zoom (0.25 to 2.5) scales it, so 250%
+   is 1080px. The frame is the picture's size, up to 1080px or the panel's
+   width (100cqw) and most of the screen's height. Past that the picture is
+   bigger than the frame: no scroll bars, drag it to move it. */
+.dungeoncrawl-tile-detail { container-type: inline-size; }
 .dc-detail-viewport-fit {
-  width: calc(min(100%, 60vh) * var(--dc-fit, 1)); aspect-ratio: 1; max-height: none;
+  --dc-art: calc(var(--dc-zoom, 1) * min(432px, 100cqw));
+  width: min(100cqw, 1080px, var(--dc-art)); aspect-ratio: 1; max-height: 85vh;
   margin-left: auto; margin-right: auto;
+  overflow: hidden; touch-action: none; user-select: none;
 }
+.dc-detail-viewport-fit .dc-detail-art { width: var(--dc-art); margin: 0; }
+.dc-detail-viewport-fit .dc-detail-art img { -webkit-user-drag: none; }
+.dc-detail-viewport-fit:active { cursor: grab; }
+.dc-detail-viewport-fit.is-dragging { cursor: grabbing; }
 .dc-detail-art { position: relative; aspect-ratio: 1; margin: 0 auto; }
 .dc-detail-art-inner { width: 100%; height: 100%; display: block; }
 .dc-detail-art-inner svg { width: 100%; height: 100%; display: block; }
@@ -2049,7 +2059,8 @@ button.doc-badge:hover { background: var(--accent-soft); }
 }
 .dc-content-legend-rows { display: flex; flex-direction: column; gap: 0.3rem; margin-top: var(--sp-1); }
 .dc-content-details { margin: 0 0 var(--sp-1) 1.5rem; padding-left: var(--sp-2); border-left: 2px solid var(--border); list-style: none; }
-.dc-content-details li { margin: 0.15rem 0; }
+.dc-content-details li { margin: 0.15rem 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1); }
+.dc-oracle-btn { text-align: left; white-space: normal; height: auto; }
 .dc-content-legend-row { display: flex; align-items: center; gap: var(--sp-2); }
 .dc-content-legend-swatch {
   flex: 0 0 auto; width: 1rem; height: 1rem; border-radius: 3px; border: 1px solid var(--border-strong);
@@ -3389,10 +3400,12 @@ button.doc-badge:hover { background: var(--accent-soft); }
    split alone was enough; narrowing on top of it wasn't wanted), so the
    size/padding/font values below are back to what they were before that
    narrowing pass. */
-.party-stat-pills { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+/* Narrower side padding and gaps (2026-12-06) so a Five Leagues sheet's six
+   stats fit on one row of the Party panel. */
+.party-stat-pills { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .party-stat-pill {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  min-width: 2.75rem; max-width: 100%; min-height: 2.75rem; padding: 0.15rem 0.3rem; box-sizing: border-box;
+  min-width: 2.5rem; max-width: 100%; min-height: 2.75rem; padding: 0.15rem 0.1rem; box-sizing: border-box;
   border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-inset); color: var(--text);
   font: inherit;
 }
@@ -4397,3 +4410,16 @@ input[type="number"] { -moz-appearance: textfield; }
   .composer-wizard-steps.composer-tabs { display: flex; flex-wrap: wrap; }
   .composer-wizard-steps.composer-tabs li { flex: 1 0 auto; }
 }
+
+/* The Dungeon Crawl pop-out window (?popout=dungeoncrawl, ui/windowLink.js,
+   2026-12-06): the whole app, showing only its Dungeon Crawl panel, filling
+   the window. The dice button stays. */
+html.popout-dungeoncrawl :is(.mc-header, .mc-breadcrumb, .mc-workspace, .mc-copilot, .mc-edge, .mc-doc-viewer),
+html.popout-dungeoncrawl .cockpit::before,
+html.popout-dungeoncrawl .mc-drawer [data-close-drawer],
+html.popout-dungeoncrawl .dc-popout-btn { display: none; }
+html.popout-dungeoncrawl .cockpit { padding-right: 0; }
+html.popout-dungeoncrawl .mc-drawer {
+  top: 0; right: 0; left: 0; width: auto; border-left: 0; box-shadow: none;
+}
+html.popout-dungeoncrawl .dungeoncrawl-grid { max-width: min(100%, max(480px, calc(100vh - 12rem))); }

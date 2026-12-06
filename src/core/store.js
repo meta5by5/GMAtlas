@@ -586,13 +586,40 @@ function createStore() {
     docs.set(activeId, nextDoc);
     if (!system) noteEdited(activeId, prev, nextDoc);
     if (!silent) notify();
-    persistCampaignDoc(activeId, prev, nextDoc).catch((err) => {
+    persistCampaignDoc(activeId, prev, nextDoc).then(() => {
+      // Saved: tell this app's other windows (a pop-out), which only read it.
+      for (const fn of savedDocSubs) {
+        try { fn(activeId, nextDoc); } catch (e) { console.error('saved-doc subscriber failed', e); }
+      }
+    }).catch((err) => {
       console.warn('persist failed (IndexedDB)', err);
       if (docs.get(activeId) === nextDoc) { docs.set(activeId, prev); notify(); }
       notifyPersistError(err);
     });
     if (listInlineBlobs(nextDoc).length) moveInlineBlobs(activeId);
     return get();
+  }
+
+  // --- Another window of this app (direct request, 2026-12-06: pop the
+  // Dungeon Crawl out into its own window, still connected) --------------
+  // Each window saves only its own edits. Once one is saved, onDocSaved's
+  // listeners send it to the other window (ui/windowLink.js), which takes it
+  // in with applyPeerDoc: already saved, so no second save, and no sync
+  // flush either (the window that made the edit syncs it).
+  const savedDocSubs = new Set();
+  function onDocSaved(fn) { savedDocSubs.add(fn); return () => savedDocSubs.delete(fn); }
+
+  /** Takes in a campaign document another window of this app has just
+   *  saved. Ignored for a campaign this window hasn't loaded, or one older
+   *  than the copy here. */
+  async function applyPeerDoc(id, doc) {
+    const current = docs.get(id);
+    if (!current || !doc || !doc.meta) return false;
+    if (current.meta && current.meta.updatedAt && doc.meta.updatedAt && doc.meta.updatedAt < current.meta.updatedAt) return false;
+    Map.prototype.set.call(docs, id, doc);
+    await warmBlobCache(doc); // images added in the other window
+    if (docs.get(id) === doc && id === appConfig.activeCampaignId) notify();
+    return true;
   }
 
   function subscribe(fn) { subs.add(fn); return () => subs.delete(fn); }
@@ -1432,7 +1459,7 @@ function createStore() {
   }
 
   return {
-    load, get, update, subscribe, onPersistError,
+    load, get, update, subscribe, onPersistError, onDocSaved, applyPeerDoc,
     export: exportDocument, import: importDocument, newCampaign,
     supportsFileBinding, bindFile, saveBoundFile,
     storageInfo, restoreBackup,

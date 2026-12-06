@@ -4406,7 +4406,9 @@ function partyStatPill(f, entityId, gi, fi, opts = {}) {
   // site in shell.js's renderCombatTrackerPanel — the Party Roster's own
   // expanded card is unaffected, still shows the real field name). The
   // full name still shows in the title tooltip either way.
-  const displayKey = (opts.compact && opts.ruleset === 'fiveleagues') ? fiveLeaguesCompactStatLabel(f.key) : f.key;
+  // Since 2026-12-06 the Party panel's full card uses the short names too
+  // (direct request: just "Combat" and "Tough", so all six fit on one row).
+  const displayKey = opts.ruleset === 'fiveleagues' ? fiveLeaguesCompactStatLabel(f.key) : f.key;
   if (f.track) {
     // Direct follow-up request: a tracker (Health/Spirit/Supply — longer
     // names) reads as one row (label beside its value, wide as needed)
@@ -7220,6 +7222,7 @@ function dungeoncrawl(doc, ui = {}) {
       ${floorIcon}
       <button type="button" class="icon-btn" data-dungeoncrawl-add title="New Map">${uiIcon('plus')}</button>
       <button type="button" class="icon-btn" data-dungeoncrawl-remove="${esc(active.id)}" title="Delete this map" aria-label="Delete map">${uiIcon('trash-2')}</button>
+      <button type="button" class="icon-btn dc-popout-btn" data-dungeoncrawl-popout title="Open in its own window (stays linked to this one)" aria-label="Open in its own window">${uiIcon('external-link')}</button>
       ${mergeMode && mergeRect ? `<button type="button" class="btn sm" data-dungeoncrawl-merge-commit="${esc(active.id)}">${uiIcon('check')} Merge ${mergeSelection.size} Tiles into a Room</button>` : ''}
       ${mergeMode ? `<button type="button" class="btn ghost sm" data-dungeoncrawl-merge-cancel>${uiIcon('x')} Cancel</button>` : ''}
     </div>
@@ -7523,14 +7526,17 @@ function dungeonContentLegendHtml(doc, tile, mapId, x, y) {
     const r = results.find((x) => x.category === c.key);
     if (!isDungeonContentPresent(r) || !Array.isArray(r.details) || !r.details.length) return '';
     const npc = r.npcId ? getEntity(doc, r.npcId) : null;
+    // Each line is an oracle button: press it to roll that line again.
     const lines = r.details.map((d) => {
-      const text = d.label === 'Who' && npc
-        ? `<button type="button" class="entity-chip" data-open-entity="${esc(npc.id)}">${esc(npc.name || d.text)}</button>`
-        : esc(d.text);
-      return `<li><span class="dim">${esc(d.label)}:</span> ${text}</li>`;
+      const reroll = `<button type="button" class="btn ghost sm dc-oracle-btn" data-dungeoncrawl-reroll-line="${mapId},${x},${y},${c.key},${esc(d.label)}" title="Roll ${esc(d.label)} again">${uiIcon('dices')} <span class="dim">${esc(d.label)}:</span> ${d.label === 'Who' && npc ? '' : esc(d.text)}</button>`;
+      const npcChip = d.label === 'Who' && npc
+        ? ` <button type="button" class="entity-chip" data-open-entity="${esc(npc.id)}" title="Open ${esc(npc.name || d.text)}">${esc(npc.name || d.text)}</button>`
+        : '';
+      return `<li>${reroll}${npcChip}</li>`;
     }).join('');
     const rules = r.rules ? `<li class="dim small">${esc(r.rules)}: ${esc(r.note || '')}</li>` : '';
-    return `<ul class="dc-content-details">${lines}${rules}</ul>`;
+    const journal = `<li><button type="button" class="btn ghost sm" data-dungeoncrawl-content-journal="${mapId},${x},${y},${c.key}">${uiIcon('book-open')} Add ${esc(c.label)} to Journal</button></li>`;
+    return `<ul class="dc-content-details">${lines}${rules}${journal}</ul>`;
   };
   return `<div class="dc-content-legend">
     <p class="field-label sm">Dynamic Content</p>
@@ -7575,9 +7581,10 @@ function dungeoncrawlTileDetail(doc, map, ui) {
     </div>`;
   }
   const arch = findDungeonCrawlArchetype(tile.archetypeKey);
-  // 25% to 250% (direct request, 2026-12-06). The window is a square the
-  // size of the tile at 100%; below that it shrinks with the tile, so there
-  // is never empty space around it, and above it the tile scrolls inside.
+  // 25% to 250% (direct requests, 2026-12-06). The frame grows and shrinks
+  // with the picture, up to 1080px wide or the space there is. Only past that
+  // is the picture bigger than its frame, and then you drag it to move it
+  // (shell.js onDcTilePointerDown). Sizes are in styles/cockpit.css.
   const zoom = Math.max(0.25, Math.min(2.5, Number(ui.dungeonCrawlDetailZoom) || 1));
   // Direct follow-up request: "allow multiple map grids as different
   // floors... create on the fly when selecting yes when promoted after
@@ -7593,8 +7600,8 @@ function dungeoncrawlTileDetail(doc, map, ui) {
     : '';
   return `<div class="settings-group dungeoncrawl-tile-detail">
     <h3>Tile (${sel.x},${sel.y}) — ${esc(arch ? arch.label : 'Unknown')}</h3>
-    <div class="dc-detail-viewport dc-detail-viewport-fit" style="--dc-fit:${Math.min(zoom, 1)};">
-      <div class="dc-detail-art" data-dungeoncrawl-detail-place="${map.id},${sel.x},${sel.y}" style="width:${Math.max(zoom, 1) * 100}%;">
+    <div class="dc-detail-viewport dc-detail-viewport-fit" style="--dc-zoom:${zoom};">
+      <div class="dc-detail-art" data-dungeoncrawl-detail-place="${map.id},${sel.x},${sel.y}">
         ${arch ? dungeonTileDetailArtHtml(arch, pack, tile.rotation) : ''}
         ${dungeonContentDotsHtml(tile)}
         ${dungeonDressingOverlayHtml(tile, map.id, sel.x, sel.y)}
