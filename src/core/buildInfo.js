@@ -12,9 +12,10 @@
 // display site now reads just `v${BUILD.version} — ${BUILD.label}`.
 
 export const BUILD = {
-  version: '0.158.0',
-  label: 'Roll a dungeon tile’s content',
+  version: '0.159.0',
+  label: 'Dungeon content oracles and zoom',
   notes: [
+    "2026-12-06 Direct request: a zoomed dungeon tile zooms from 25% to 250% in steps of 25%, and its window is always the tile's size (it shrinks with the tile below 100%). Every tile, the Entrance and the cave and forest sets too, has six squares for every kind of content, so every kind can turn up anywhere. Obstacles, traps and encounters are there on a 5 or 6; the rest on a 6. A kind that is there rolls its own oracle lines (src/data/dungeonContentOracles.js, also under Oracles > Dungeon Content in every genre). An encounter picks one of the campaign's NPCs (those at the map's Location first, or the Who table if there are none) and adds the active game's encounter rolls, such as Shadowdark's reaction and distance.",
     "2026-12-04 Direct request: a Roll content button on a zoomed dungeon tile rolls 1d6 for each kind of content; on a 6 a second 1d6 picks which of that kind's squares it goes in, and a dot of its color shows there, on the zoomed tile and the main grid, turned with the tile. The dots can't be edited; the button rolls a new set. The GM tile pictures no longer carry numbered boxes, only hidden rooms and secret doors. The squares are data now (src/data/dungeonContentSpots.js, written by scripts/fantasy-art.mjs).",
     "2026-12-04 Direct request: on the GM's copy of every dungeon tile, the numbered content boxes are 20% opaque, so the room's layout shows through them. Redrawn by scripts/fantasy-art.mjs.",
     "2026-12-04 Direct request: the Dynamic Content Key under a zoomed Dungeon Crawl tile now says how to use it, on the page instead of in a tooltip: roll 1d6 per kind of content, a 6 means it is there, then roll 1d6 again for which box of its color it goes in.",

@@ -14,9 +14,11 @@ import { DND5E_TABLES } from './tables-dnd5e.js';
 import { FANTASY_FULL_TABLES } from './tables-fantasy-full.js';
 import { SHADOWDARK_TABLES } from './tables-shadowdark.js';
 import { QUEST_ORACLES } from './questOracles.js';
+import { DUNGEON_CONTENT_ORACLES, DUNGEON_CONTENT_GROUP } from './dungeonContentOracles.js';
 
-// Each pack's tables plus its own "Quests" category (data/questOracles.js).
-const withQuests = (tables, id) => ({ ...tables, Quests: QUEST_ORACLES[id] });
+// Each pack's tables plus its own "Quests" category (data/questOracles.js)
+// and the shared Dungeon Content tables (data/dungeonContentOracles.js).
+const withQuests = (tables, id) => ({ ...tables, Quests: QUEST_ORACLES[id], [DUNGEON_CONTENT_GROUP]: DUNGEON_CONTENT_ORACLES });
 
 // Phase A audit (A4): "the Hostile (sci-fi, default) Genre Pack becomes
 // the Hostile Game System (not renamed as a pack — restructured as a

@@ -76,7 +76,7 @@ import { isSciFiPlaces } from '../../data/locationGroups.js';
 import { HEXCRAWL_GEOGRAPHY_ICONS, findHexcrawlGeography, HEXCRAWL_THREAT_ICONS, findHexcrawlThreat, HEXCRAWL_STARCHART_GEOGRAPHY_ICONS, HEXCRAWL_STARCHART_THREAT_ICONS, SURFACE_VARIANTS } from '../../data/hexcrawlIcons.js';
 import {
   listDungeonMaps, getActiveDungeonMap, getDungeonTile, computeDungeonAppendCells, computeMergeRectangle, dungeonNeedsEntrance,
-  listDungeonFloors, floorLabel, DUNGEON_GRID_SIZE, canRollDungeonContent, dungeonContentDots,
+  listDungeonFloors, floorLabel, DUNGEON_GRID_SIZE, canRollDungeonContent, dungeonContentDots, dungeonContentPresentOn, isDungeonContentPresent,
 } from '../../domain/dungeonCrawls.js';
 import { DUNGEON_CRAWL_ARCHETYPES, ALL_DUNGEON_CRAWL_ARCHETYPES, findDungeonCrawlArchetype, findDungeonCrawlPack, DUNGEON_ROOM_FALLBACK_PALETTE, DUNGEON_CONTENT_CATEGORIES } from '../../data/dungeonCrawlTiles.js';
 import { DUNGEON_DRESSING_ICONS, findDungeonDressingIcon, DUNGEON_TILE_GRID_SIZE } from '../../data/dungeonCrawlDressing.js';
@@ -7385,10 +7385,15 @@ function dungeonTileDetailArtHtml(archetype, pack, rotation) {
 // one dot in each kind's color, turned with the tile. Only the roll button
 // changes them; a dot can't be clicked, moved or removed.
 function dungeonContentDotsHtml(tile) {
-  return dungeonContentDots(tile).map((d) => {
+  const dots = dungeonContentDots(tile);
+  // Kinds can share a square, so dots in the same square sit side by side.
+  const inSquare = (d) => dots.filter((o) => o.gx === d.gx && o.gy === d.gy);
+  return dots.map((d) => {
     const c = DUNGEON_CONTENT_CATEGORIES.find((k) => k.key === d.category);
     if (!c) return '';
-    const left = ((d.gx + 0.5) / DUNGEON_TILE_GRID_SIZE) * 100;
+    const same = inSquare(d); const i = same.indexOf(d);
+    const shift = same.length > 1 ? (i - (same.length - 1) / 2) * 0.45 : 0;
+    const left = ((d.gx + 0.5 + shift) / DUNGEON_TILE_GRID_SIZE) * 100;
     const top = ((d.gy + 0.5) / DUNGEON_TILE_GRID_SIZE) * 100;
     return `<span class="dc-content-dot" style="left:${left.toFixed(2)}%;top:${top.toFixed(2)}%;background:${c.swatch}" aria-hidden="true"></span>`;
   }).join('');
@@ -7502,28 +7507,42 @@ function dungeonBigRoomArtHtml(pack) {
   </div>`;
 }
 
-// The tile's content: a button that rolls it, and what each roll gave.
-// Only the `dungeon` pack's tiles have squares to roll into.
-function dungeonContentLegendHtml(pack, tile, mapId, x, y) {
-  if (pack.kind !== 'image' || !tile || !canRollDungeonContent(tile.archetypeKey)) return '';
+// The tile's content: a button that rolls it, what each roll gave, and for
+// each kind that is there, its oracle lines (an NPC encounter links to the NPC).
+function dungeonContentLegendHtml(doc, tile, mapId, x, y) {
+  if (!tile || !canRollDungeonContent(tile.archetypeKey)) return '';
   const results = (tile.content && Array.isArray(tile.content.results)) ? tile.content.results : [];
+  const odds = (c) => (dungeonContentPresentOn(c.key) === 5 ? '5 or 6' : '6');
   const outcome = (c) => {
     const r = results.find((x) => x.category === c.key);
     if (!r) return '';
-    if (r.presence !== 6) return `rolled ${r.presence}: not here`;
-    return Number.isInteger(r.gx) ? `rolled 6, then ${r.place}: here` : `rolled 6, then ${r.place}: no square ${r.place}, so not here`;
+    if (!r.place) return `rolled ${r.presence}: not here`;
+    return isDungeonContentPresent(r) ? `rolled ${r.presence}, then ${r.place}: here` : `rolled ${r.presence}, then ${r.place}: no square ${r.place}, so not here`;
+  };
+  const details = (c) => {
+    const r = results.find((x) => x.category === c.key);
+    if (!isDungeonContentPresent(r) || !Array.isArray(r.details) || !r.details.length) return '';
+    const npc = r.npcId ? getEntity(doc, r.npcId) : null;
+    const lines = r.details.map((d) => {
+      const text = d.label === 'Who' && npc
+        ? `<button type="button" class="entity-chip" data-open-entity="${esc(npc.id)}">${esc(npc.name || d.text)}</button>`
+        : esc(d.text);
+      return `<li><span class="dim">${esc(d.label)}:</span> ${text}</li>`;
+    }).join('');
+    const rules = r.rules ? `<li class="dim small">${esc(r.rules)}: ${esc(r.note || '')}</li>` : '';
+    return `<ul class="dc-content-details">${lines}${rules}</ul>`;
   };
   return `<div class="dc-content-legend">
     <p class="field-label sm">Dynamic Content</p>
-    <p class="dim small dc-content-legend-how">Roll content rolls 1d6 for each kind below. On a 6, it is on this tile, and a second 1d6 picks which of that kind's squares it is in. A dot of its color shows where.</p>
+    <p class="dim small dc-content-legend-how">Roll content rolls 1d6 for each kind below. On the number shown, it is on this tile, and a second 1d6 picks which of its six squares it is in. A dot of its color shows where, and the oracle says what it is.</p>
     <button type="button" class="btn sm" data-dungeoncrawl-roll-content="${mapId},${x},${y}">${uiIcon('dices')} ${results.length ? 'Roll content again' : 'Roll content'}</button>
     <div class="dc-content-legend-rows">
       ${DUNGEON_CONTENT_CATEGORIES.map((c) => `
         <div class="dc-content-legend-row">
           <span class="dc-content-legend-swatch" style="background:${c.swatch}" aria-hidden="true"></span>
-          <span class="dc-content-legend-label">${esc(c.label)}</span>
+          <span class="dc-content-legend-label">${esc(c.label)} <span class="dim small">(${odds(c)})</span></span>
           <span class="dim small">${results.length ? esc(outcome(c)) : esc(c.description)}</span>
-        </div>`).join('')}
+        </div>${details(c)}`).join('')}
       <div class="dc-content-legend-row">
         <span class="dc-content-legend-swatch dc-content-legend-secret" aria-hidden="true">S</span>
         <span class="dc-content-legend-label">Secret Door</span>
@@ -7556,7 +7575,10 @@ function dungeoncrawlTileDetail(doc, map, ui) {
     </div>`;
   }
   const arch = findDungeonCrawlArchetype(tile.archetypeKey);
-  const zoom = Math.max(1, Math.min(4, Number(ui.dungeonCrawlDetailZoom) || 1));
+  // 25% to 250% (direct request, 2026-12-06). The window is a square the
+  // size of the tile at 100%; below that it shrinks with the tile, so there
+  // is never empty space around it, and above it the tile scrolls inside.
+  const zoom = Math.max(0.25, Math.min(2.5, Number(ui.dungeonCrawlDetailZoom) || 1));
   // Direct follow-up request: "allow multiple map grids as different
   // floors... create on the fly when selecting yes when promoted after
   // clicking on a tile that has a down staircase" — only a Stairs Down
@@ -7571,8 +7593,8 @@ function dungeoncrawlTileDetail(doc, map, ui) {
     : '';
   return `<div class="settings-group dungeoncrawl-tile-detail">
     <h3>Tile (${sel.x},${sel.y}) — ${esc(arch ? arch.label : 'Unknown')}</h3>
-    <div class="dc-detail-viewport">
-      <div class="dc-detail-art" data-dungeoncrawl-detail-place="${map.id},${sel.x},${sel.y}" style="width:${zoom * 100}%;">
+    <div class="dc-detail-viewport dc-detail-viewport-fit" style="--dc-fit:${Math.min(zoom, 1)};">
+      <div class="dc-detail-art" data-dungeoncrawl-detail-place="${map.id},${sel.x},${sel.y}" style="width:${Math.max(zoom, 1) * 100}%;">
         ${arch ? dungeonTileDetailArtHtml(arch, pack, tile.rotation) : ''}
         ${dungeonContentDotsHtml(tile)}
         ${dungeonDressingOverlayHtml(tile, map.id, sel.x, sel.y)}
@@ -7584,7 +7606,7 @@ function dungeoncrawlTileDetail(doc, map, ui) {
       <button type="button" class="icon-btn" data-dc-detail-zoom="in" title="Zoom in">${uiIcon('plus')}</button>
       <button type="button" class="icon-btn" data-dc-detail-zoom-reset title="Reset zoom">${uiIcon('rotate-ccw')}</button>
     </div>
-    ${dungeonContentLegendHtml(pack, tile, map.id, sel.x, sel.y)}
+    ${dungeonContentLegendHtml(doc, tile, map.id, sel.x, sel.y)}
     <p class="dim small">Rotation: ${tile.rotation}°${arch && arch.stairs ? ' · Stairs Down' : ''}${arch && arch.chamber ? ' · Chamber' : ''}${arch && arch.entrance ? ' · Entrance' : ''}</p>
     <label class="field-label">Notes</label>
     <textarea class="oracle-field-textarea" rows="2" data-dungeoncrawl-tile-notes="${map.id},${sel.x},${sel.y}" placeholder="Secrets, traps, encounters here…">${esc(tile.notes || '')}</textarea>

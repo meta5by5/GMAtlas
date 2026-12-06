@@ -211,20 +211,40 @@ function tile(a, gm) {
   let grid = ''; for (let i = 1; i < 12; i++) grid += `M${i * 10} 0v120M0 ${i * 10}h120`;
   o += `<path d="${grid}" stroke="#fff" stroke-opacity=".13" stroke-width=".35" fill="none"/>`;
   if (gm && !a.entrance) o += markers(a, f, hidden);
-  if (!a.entrance) SPOTS[a.key] = contentSpots(a, f, hidden);
+  if (gm) SPOTS[a.key] = contentSpots(a, f, hidden);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="960" viewBox="0 0 120 120">${o}</svg>\n`;
 }
-// Where each kind of content can go: for each kind, squares numbered 1 to 6
-// as far as there is room. Secrets and rewards go in hidden rooms first.
-// (These were numbered boxes drawn on the GM tile; since 2026-12-04 the app
-// rolls for them and draws a dot instead, so the GM tile shows the room.)
+// Where each kind of content can go: six squares per kind, numbered 1 to 6,
+// on every tile. Secrets and rewards go in hidden rooms first. A small tile
+// has fewer than 42 floor squares, so kinds share squares (the least-used
+// square is taken first), but one kind never uses a square twice. Squares
+// are also on the floor of the plain cave/forest drawing (the app's
+// dungeonProceduralTileSvg), so the same spots work for every tile set.
+// (These were numbered boxes on the GM tile, at most 6 and often 2-3; since
+// 2026-12-04 the app rolls for them and draws a dot, and since 2026-12-06
+// every kind has all six.)
+function plainFloor(a, x, y) {
+  const half = a.chamber ? 34 : 15; const lo = 50 - half; const hi = 50 + half;
+  const cx = ((x + 0.5) / 12) * 100; const cy = ((y + 0.5) / 12) * 100;
+  const inX = cx >= lo && cx <= hi; const inY = cy >= lo && cy <= hi;
+  const edges = a.entrance ? { W: true } : a.edges;
+  return (inX && inY) || (inX && cy < lo && edges.N) || (inX && cy > hi && edges.S) || (inY && cx < lo && edges.W) || (inY && cx > hi && edges.E);
+}
 function contentSpots(a, f, hidden) {
   const r = rng(`marks ${a.key}`);
-  const free = [...f].map((s) => s.split(',').map(Number)).map((c) => [r(), c]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
-  const secret = hidden.flatMap((h) => h.c); const each = Math.min(6, Math.floor((free.length * 0.75 + secret.length) / 7));
+  const free = [...f].map((s) => s.split(',').map(Number)).filter(([x, y]) => plainFloor(a, x, y))
+    .map((c) => [r(), c]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
+  const secret = hidden.flatMap((h) => h.c);
+  const used = new Map(); const uses = (c) => used.get(key(...c)) || 0;
   const out = Object.fromEntries(DUNGEON_CONTENT_CATEGORIES.map((c) => [c.key, []]));
-  let i = 0; const take = (hide) => (hide && secret.length ? secret.shift() : free[i++]);
-  for (let num = 1; num <= each; num++) for (const c of DUNGEON_CONTENT_CATEGORIES) { const at = take(c.key === 'secrets' || c.key === 'rewards'); if (at) out[c.key].push(at); }
+  for (let num = 1; num <= 6; num++) for (const c of DUNGEON_CONTENT_CATEGORIES) {
+    const mine = new Set(out[c.key].map((s) => key(...s)));
+    const hide = (c.key === 'secrets' || c.key === 'rewards') ? secret.filter((s) => !used.has(key(...s))) : [];
+    const pool = hide.length ? hide : free.filter((s) => !mine.has(key(...s)));
+    // Least used first; ties keep the shuffled order (sort is stable).
+    const at = [...pool].sort((p, q) => uses(p) - uses(q))[0];
+    out[c.key].push(at); used.set(key(...at), uses(at) + 1);
+  }
   return out;
 }
 // The GM tile's secret-door marks.

@@ -118,17 +118,20 @@ export function findDungeonCrawlPack(key) {
 // FlexCrawl Toolkit's Table 18 (p.82).
 //
 // Each kind has up to six numbered squares on a tile where it could be
-// (data/dungeonContentSpots.js). The Roll content button rolls for each kind
-// and puts a dot of its swatch color in the square it lands in. Only the
-// `dungeon` pack's tiles have the squares. Our wording.
+// (data/dungeonContentSpots.js). The Roll content button rolls 1d6 for each
+// kind: at `presentOn` or higher it is there (5-6 for obstacles, traps and
+// encounters since 2026-12-06; 6 for the rest), and a second 1d6 picks the
+// square, where a dot of its swatch color goes (and the kind's oracle tables
+// in data/dungeonContentOracles.js say what it is). Every tile has six squares
+// for every kind. Our wording.
 export const DUNGEON_CONTENT_CATEGORIES = [
-  { key: 'secrets', label: 'Secrets', color: 'Pink/Purple', swatch: '#c084fc', description: 'Hidden ways and rooms.' },
-  { key: 'obstacles', label: 'Obstacles', color: 'Orange', swatch: '#fb923c', description: 'Something in the way: a stuck door, a gate, fallen stone.' },
-  { key: 'traps', label: 'Traps', color: 'Yellow', swatch: '#facc15', description: 'A trap waiting to be sprung.' },
-  { key: 'encounters', label: 'Encounters', color: 'Red', swatch: '#f87171', description: 'Someone or something is here.' },
-  { key: 'rewards', label: 'Rewards', color: 'Blue/Cyan', swatch: '#38bdf8', description: 'Treasure, a clue, or something useful.' },
-  { key: 'quests', label: 'Quests', color: 'Green', swatch: '#4ade80', description: 'Something that starts a quest or moves one along.' },
-  { key: 'exits', label: 'Exits', color: 'White', swatch: '#f8fafc', description: 'Another way out, or a way down.' },
+  { key: 'secrets', label: 'Secrets', color: 'Pink/Purple', swatch: '#c084fc', presentOn: 6, description: 'Hidden ways and rooms.' },
+  { key: 'obstacles', label: 'Obstacles', color: 'Orange', swatch: '#fb923c', presentOn: 5, description: 'Something in the way: a stuck door, a gate, fallen stone.' },
+  { key: 'traps', label: 'Traps', color: 'Yellow', swatch: '#facc15', presentOn: 5, description: 'A trap waiting to be sprung.' },
+  { key: 'encounters', label: 'Encounters', color: 'Red', swatch: '#f87171', presentOn: 5, description: 'Someone or something is here.' },
+  { key: 'rewards', label: 'Rewards', color: 'Blue/Cyan', swatch: '#38bdf8', presentOn: 6, description: 'Treasure, a clue, or something useful.' },
+  { key: 'quests', label: 'Quests', color: 'Green', swatch: '#4ade80', presentOn: 6, description: 'Something that starts a quest or moves one along.' },
+  { key: 'exits', label: 'Exits', color: 'White', swatch: '#f8fafc', presentOn: 6, description: 'Another way out, or a way down.' },
 ];
 
 // Fallback floor/wall/decor colors for the one `kind: 'image'` pack

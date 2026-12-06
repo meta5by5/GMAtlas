@@ -11,6 +11,8 @@
 import { DUNGEON_CRAWL_ARCHETYPES, findDungeonCrawlArchetype, DUNGEON_CONTENT_CATEGORIES } from '../data/dungeonCrawlTiles.js';
 import { DUNGEON_CONTENT_SPOTS } from '../data/dungeonContentSpots.js';
 import { DUNGEON_TILE_GRID_SIZE } from '../data/dungeonCrawlDressing.js';
+import { DUNGEON_CONTENT_GROUP, DUNGEON_CONTENT_ORACLE_PATHS, DUNGEON_ENCOUNTER_GUIDANCE } from '../data/dungeonContentOracles.js';
+import { tablesWithOverrides, getTable } from './oracles.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 
@@ -338,16 +340,58 @@ export function removeDungeonTileDressing(campaign, mapId, x, y, dressingId) {
   return next;
 }
 
-// --- Rolled content (direct request, 2026-12-04) ----------------------------
-// For each kind of content (traps, encounters, ...), roll 1d6: on a 6 it is
-// on the tile, and a second 1d6 says which of that kind's numbered squares it
-// is in (data/dungeonContentSpots.js). If that kind has no square with that
-// number, it isn't on this tile after all. The result is stored on the tile
-// (`tile.content`) and can't be edited, only rolled again.
+// --- Rolled content (direct request, 2026-12-04; widened 2026-12-06) --------
+// For each kind of content (traps, encounters, ...), roll 1d6. At the kind's
+// `presentOn` or higher (5 for obstacles, traps and encounters, 6 for the
+// rest) it is on the tile, and a second 1d6 says which of that kind's six
+// squares it is in (data/dungeonContentSpots.js). A kind that is there also
+// rolls its oracle tables (data/dungeonContentOracles.js) for what it is. An
+// encounter picks one of the campaign's NPCs (those at the map's Location
+// first) and adds the active ruleset's encounter rolls. The result is stored
+// on the tile (`tile.content`) and can't be edited, only rolled again.
 
 /** True if this tile has squares to roll content into. */
 export function canRollDungeonContent(archetypeKey) {
   return !!DUNGEON_CONTENT_SPOTS[archetypeKey];
+}
+
+/** The lowest 1d6 roll that puts a kind on the tile. */
+export function dungeonContentPresentOn(categoryKey) {
+  const c = DUNGEON_CONTENT_CATEGORIES.find((k) => k.key === categoryKey);
+  return (c && c.presentOn) || 6;
+}
+
+/** True if a stored result means the kind is on the tile. */
+export function isDungeonContentPresent(result) {
+  return !!result && Number.isInteger(result.gx) && Number.isInteger(result.gy);
+}
+
+/** The NPCs an encounter can be: the campaign's NPCs at the map's Location
+ *  if there are any, otherwise every NPC. */
+export function dungeonEncounterNpcs(campaign, map) {
+  const npcs = ((campaign.entities && campaign.entities.items) || []).filter((e) => e && e.type === 'npc');
+  const here = map && map.locationEntityId
+    ? npcs.filter((e) => (e.relationships || []).some((r) => r.type === 'located_at' && r.to === map.locationEntityId))
+    : [];
+  return here.length ? here : npcs;
+}
+
+function rollDice(dice, rng) {
+  const [count, sides] = dice.split('d').map((n) => Number(n) || 1);
+  let total = 0;
+  for (let i = 0; i < count; i++) total += Math.min(sides, Math.floor(rng() * sides) + 1);
+  return total;
+}
+
+function rollEncounterGuidance(rulesetId, rng) {
+  const g = DUNGEON_ENCOUNTER_GUIDANCE[rulesetId] || DUNGEON_ENCOUNTER_GUIDANCE.default;
+  const lines = g.rolls.map((r) => {
+    const total = rollDice(r.dice, rng);
+    const row = r.table.find(([lo, hi]) => total >= lo && total <= hi);
+    const text = r.times ? `${total * r.times}${r.unit || ''}` : (row ? row[2] : '');
+    return { label: r.label, text: `${total}: ${text}` };
+  });
+  return { rules: g.label, lines, note: g.note };
 }
 
 /** Rolls (or rolls again) the content of one tile. `rng` returns 0 to <1. */
@@ -357,12 +401,37 @@ export function rollDungeonTileContent(campaign, mapId, x, y, { rng = Math.rando
   const tile = m && m.tiles[key(x, y)];
   const spots = tile && DUNGEON_CONTENT_SPOTS[tile.archetypeKey];
   if (!spots) return next;
-  const d6 = () => Math.min(6, Math.floor(rng() * 6) + 1);
+  const settings = next.settings || {};
+  const tables = tablesWithOverrides((next.oracles && next.oracles.overrides) || {}, settings.genrePack);
+  const group = tables[DUNGEON_CONTENT_GROUP] || {};
+  const pickFrom = (list) => list[Math.floor(rng() * list.length)];
+  const d6 = () => rollDice('d6', rng);
   const results = DUNGEON_CONTENT_CATEGORIES.map((c) => {
     const presence = d6();
-    const place = presence === 6 ? d6() : null;
+    const place = presence >= dungeonContentPresentOn(c.key) ? d6() : null;
     const at = place ? (spots[c.key] || [])[place - 1] : null;
-    return { category: c.key, presence, place, gx: at ? at[0] : null, gy: at ? at[1] : null };
+    const out = { category: c.key, presence, place, gx: at ? at[0] : null, gy: at ? at[1] : null };
+    if (!at) return out;
+    const details = [];
+    if (c.key === 'encounters') {
+      const npc = pickFrom(dungeonEncounterNpcs(next, m));
+      if (npc) { out.npcId = npc.id; details.push({ label: 'Who', text: npc.name || 'Unnamed NPC' }); }
+      else {
+        const who = getTable(group, 'Encounters', 'Who');
+        if (Array.isArray(who) && who.length) details.push({ label: 'Who', text: pickFrom(who) });
+      }
+    }
+    for (const path of DUNGEON_CONTENT_ORACLE_PATHS[c.key] || []) {
+      const list = getTable(group, ...path);
+      if (Array.isArray(list) && list.length) details.push({ label: path[path.length - 1], text: pickFrom(list) });
+    }
+    if (c.key === 'encounters') {
+      const g = rollEncounterGuidance(settings.statRuleset, rng);
+      details.push(...g.lines);
+      out.rules = g.rules; out.note = g.note;
+    }
+    out.details = details;
+    return out;
   });
   tile.content = { rolledAt: now, results };
   return next;

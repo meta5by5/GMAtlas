@@ -4306,7 +4306,8 @@ function onClick(ev) {
   const dcDetailZoom = hit('[data-dc-detail-zoom]');
   if (dcDetailZoom) {
     const dir = dcDetailZoom.dataset.dcDetailZoom;
-    dungeonCrawlDetailZoom = Math.max(1, Math.min(4, (Number(dungeonCrawlDetailZoom) || 1) + (dir === 'in' ? 0.5 : -0.5)));
+    // 25% to 250%, in steps of 25%.
+    dungeonCrawlDetailZoom = Math.max(0.25, Math.min(2.5, (Number(dungeonCrawlDetailZoom) || 1) + (dir === 'in' ? 0.25 : -0.25)));
     return renderDrawerBody();
   }
   const dcDetailZoomReset = hit('[data-dc-detail-zoom-reset]');

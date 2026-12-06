@@ -5329,11 +5329,12 @@ function everyArrayNonEmpty(tables) {
 test('the "fantasy" pack (direct follow-up request: "make a fantasy equivalent duplicate of all oracles," THEN a follow-up report: "the fantasy oracles are not connected to the fantasy genre as seen in... the Five Leagues profile that is tied to the Fantasy genre" — the full set now backs this pack directly, not a separate never-selected one) structurally mirrors SCENE_TABLES\'s full breadth — same number of categories and tables, every table non-empty', () => {
   const fantasyPack = findGenrePack('fantasy');
   assert.equal(fantasyPack.id, 'fantasy');
-  // The pack is the full set plus its own "Quests" category (data/questOracles.js).
+  // The pack is the full set plus its own "Quests" category (data/questOracles.js)
+  // and the shared "Dungeon Content" tables (data/dungeonContentOracles.js).
   for (const [cat, tables] of Object.entries(FANTASY_FULL_TABLES)) {
     assert.equal(fantasyPack.tables[cat], tables, `the fantasy pack's own tables ARE the full set — ${cat} comes straight from it`);
   }
-  assert.deepEqual(Object.keys(fantasyPack.tables).filter((k) => !(k in FANTASY_FULL_TABLES)), ['Quests']);
+  assert.deepEqual(Object.keys(fantasyPack.tables).filter((k) => !(k in FANTASY_FULL_TABLES)), ['Quests', 'Dungeon Content']);
   // Direct follow-up request ("create corresponding oracles that match all
   // the oracles for Ironsworn") deliberately broke exact 1:1 parity with
   // SCENE_TABLES on purpose — "Ironsworn Oracles"/"Ironsworn Delve Oracles"
@@ -16283,23 +16284,37 @@ function dccTile(archetypeKey = 'four-way-chamber', rotation = 0) {
   return { c, mapId: made.id };
 }
 
-test('Dungeon content: every tile but the Entrance has squares for every kind of content', () => {
+test('Dungeon content: every tile, the Entrance too, has six different squares for every kind', () => {
   for (const a of DCC_ARCHES) {
-    if (a.entrance) { assert.equal(DCC.canRollDungeonContent(a.key), false); continue; }
     assert.ok(DCC.canRollDungeonContent(a.key), a.key);
-    for (const k of DCC_KINDS) assert.ok(DUNGEON_CONTENT_SPOTS[a.key][k.key].length >= 1, `${a.key} ${k.key}`);
+    for (const k of DCC_KINDS) {
+      const spots = DUNGEON_CONTENT_SPOTS[a.key][k.key];
+      assert.equal(spots.length, 6, `${a.key} ${k.key}`);
+      assert.equal(new Set(spots.map((s) => s.join(','))).size, 6, `${a.key} ${k.key} squares differ`);
+      for (const [gx, gy] of spots) assert.ok(gx >= 0 && gx < 12 && gy >= 0 && gy < 12);
+    }
   }
 });
 
-test('Dungeon content: a 6 places the kind in the square with the second roll\'s number; anything else leaves it off', () => {
+test('Dungeon content: obstacles, traps and encounters are there on 5-6, the rest on 6 only', () => {
+  assert.deepEqual(DCC_KINDS.filter((k) => DCC.dungeonContentPresentOn(k.key) === 5).map((k) => k.key).sort(), ['encounters', 'obstacles', 'traps']);
+  const { c, mapId } = dccTile();
+  // 0.7 rolls a 5 on every die.
+  const t = DCC.getDungeonTile(DCC.rollDungeonTileContent(c, mapId, 2, 2, { rng: () => 0.7 }), mapId, 2, 2);
+  for (const r of t.content.results) {
+    assert.equal(r.presence, 5);
+    assert.equal(DCC.isDungeonContentPresent(r), ['encounters', 'obstacles', 'traps'].includes(r.category), r.category);
+  }
+});
+
+test('Dungeon content: a 6 places the kind in the square with the second roll\'s number; a low roll leaves it off', () => {
   const { c, mapId } = dccTile();
   const all6 = DCC.rollDungeonTileContent(c, mapId, 2, 2, { rng: () => 0.99 });
   const t = DCC.getDungeonTile(all6, mapId, 2, 2);
   assert.equal(t.content.results.length, DCC_KINDS.length);
   for (const r of t.content.results) {
     assert.equal(r.presence, 6); assert.equal(r.place, 6);
-    const spot = DUNGEON_CONTENT_SPOTS['four-way-chamber'][r.category][5];
-    assert.deepEqual([r.gx, r.gy], spot ? spot : [null, null], 'no sixth square means it is not on the tile');
+    assert.deepEqual([r.gx, r.gy], DUNGEON_CONTENT_SPOTS['four-way-chamber'][r.category][5]);
   }
   const none = DCC.getDungeonTile(DCC.rollDungeonTileContent(c, mapId, 2, 2, { rng: () => 0 }), mapId, 2, 2);
   assert.ok(none.content.results.every((r) => r.presence === 1 && r.place === null && r.gx === null));
@@ -16317,4 +16332,62 @@ test('Dungeon content: dots turn with the tile; a different tile drops the old r
   assert.deepEqual(dots, flat.map((d) => ({ category: d.category, gx: 11 - d.gy, gy: d.gx })), 'a quarter turn clockwise');
   const other = DCC.placeDungeonTile(rolled, mapId, 2, 2, 'straight-hall', 0);
   assert.equal(DCC.getDungeonTile(other, mapId, 2, 2).content, null);
+});
+
+test('Dungeon content: each kind that is there gets its oracle lines', () => {
+  const { c, mapId } = dccTile();
+  const t = DCC.getDungeonTile(DCC.rollDungeonTileContent(c, mapId, 2, 2, { rng: () => 0.99 }), mapId, 2, 2);
+  for (const r of t.content.results) {
+    assert.ok(Array.isArray(r.details) && r.details.length >= 2, r.category);
+    for (const d of r.details) assert.ok(d.label && d.text, `${r.category} ${d.label}`);
+  }
+  const traps = t.content.results.find((r) => r.category === 'traps');
+  assert.deepEqual(traps.details.map((d) => d.label), ['Trigger', 'Effect']);
+  // No NPCs in a new campaign: the Who table stands in.
+  const enc = t.content.results.find((r) => r.category === 'encounters');
+  assert.equal(enc.details[0].label, 'Who'); assert.equal(enc.npcId, undefined);
+});
+
+test('Dungeon content: an encounter is one of the NPCs, those at the map\'s Location first', () => {
+  let { c, mapId } = dccTile();
+  c = structuredClone(c);
+  c.entities.items.push(
+    { id: 'n1', type: 'npc', name: 'Away', relationships: [] },
+    { id: 'n2', type: 'npc', name: 'Here', relationships: [{ type: 'located_at', to: 'loc1' }] },
+    { id: 'l1', type: 'location', name: 'Not an NPC', relationships: [] },
+  );
+  const map = c.dungeonCrawls.maps.find((m) => m.id === mapId);
+  assert.deepEqual(DCC.dungeonEncounterNpcs(c, map).map((e) => e.id), ['n1', 'n2'], 'no Location: every NPC');
+  map.locationEntityId = 'loc1';
+  assert.deepEqual(DCC.dungeonEncounterNpcs(c, map).map((e) => e.id), ['n2']);
+  const t = DCC.getDungeonTile(DCC.rollDungeonTileContent(c, mapId, 2, 2, { rng: () => 0.99 }), mapId, 2, 2);
+  const enc = t.content.results.find((r) => r.category === 'encounters');
+  assert.equal(enc.npcId, 'n2');
+  assert.deepEqual(enc.details[0], { label: 'Who', text: 'Here' });
+});
+
+test('Dungeon content: an encounter follows the ruleset\'s encounter rolls', () => {
+  let { c, mapId } = dccTile();
+  c = structuredClone(c);
+  c.settings.statRuleset = 'shadowdark';
+  const t = DCC.getDungeonTile(DCC.rollDungeonTileContent(c, mapId, 2, 2, { rng: () => 0.99 }), mapId, 2, 2);
+  const enc = t.content.results.find((r) => r.category === 'encounters');
+  assert.equal(enc.rules, 'Shadowdark');
+  assert.ok(enc.details.some((d) => d.label.startsWith('Reaction') && d.text === '12: Friendly'));
+  assert.ok(enc.details.some((d) => d.label.startsWith('Distance') && d.text === '6: Far'));
+  c.settings.statRuleset = 'no-such-ruleset';
+  const t2 = DCC.getDungeonTile(DCC.rollDungeonTileContent(c, mapId, 2, 2, { rng: () => 0.99 }), mapId, 2, 2);
+  assert.equal(t2.content.results.find((r) => r.category === 'encounters').rules, 'Any game');
+});
+
+test('Dungeon content: every genre pack has the Dungeon Content oracle tables', async () => {
+  const { GENRE_PACKS } = await import('../src/data/genrePacks.js');
+  const { DUNGEON_CONTENT_ORACLE_PATHS } = await import('../src/data/dungeonContentOracles.js');
+  for (const p of GENRE_PACKS) {
+    const group = p.tables['Dungeon Content'];
+    assert.ok(group, p.id);
+    for (const paths of Object.values(DUNGEON_CONTENT_ORACLE_PATHS)) {
+      for (const path of paths) assert.ok(getTable(group, ...path).length >= 12, `${p.id} ${path.join('>')}`);
+    }
+  }
 });
