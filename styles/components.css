@@ -27,9 +27,11 @@
 .btn {
   background: var(--tier2-bg); color: var(--text);
   border: 1px solid var(--border-control); border-radius: var(--radius-sm);
-  padding: 0.45rem 0.8rem; font-size: var(--fs-sm);
+  /* 32px tall: less padding above and below the label (2026-12-06). */
+  padding: 0.25rem 0.8rem; font-size: var(--fs-sm);
   transition: background var(--t-fast), border-color var(--t-fast);
 }
+.btn:not(.sm) { min-height: 2rem; }
 .btn:hover:where(:not(:disabled)) { border-color: var(--accent); background: var(--bg-hover); }
 .btn:active:where(:not(:disabled)) { border-color: var(--accent); background: var(--bg-active); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
@@ -186,7 +188,7 @@ input[type="range"] { width: 100%; }
 .help-tip:hover { color: var(--accent); }
 .help-tip:active { color: var(--accent-strong); }
 
-/* --- Touch: 35px tall targets ------------------------------------------------ */
+/* --- Touch: 32px tall targets ------------------------------------------------ */
 @media (max-width: 480px), (pointer: coarse) {
   .btn, .settings-menu button, .hexcrawl-menu button, .mention-suggest-item, .entity-picker-row, .catalog-item-row, .search-result-row { min-height: var(--touch-h); }
   :where(.drawer-head, .card-head, .copilot-head, .search-head, .mc-about-card, .new-campaign-card, .inline-prompt) .icon-btn:where(:not(.photo-edit-btn)) { min-width: 2.75rem; min-height: var(--touch-h); }

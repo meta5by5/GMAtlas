@@ -383,15 +383,48 @@ function rollDice(dice, rng) {
   return total;
 }
 
-function rollEncounterGuidance(rulesetId, rng) {
-  const g = DUNGEON_ENCOUNTER_GUIDANCE[rulesetId] || DUNGEON_ENCOUNTER_GUIDANCE.default;
-  const lines = g.rolls.map((r) => {
-    const total = rollDice(r.dice, rng);
-    const row = r.table.find(([lo, hi]) => total >= lo && total <= hi);
-    const text = r.times ? `${total * r.times}${r.unit || ''}` : (row ? row[2] : '');
-    return { label: r.label, text: `${total}: ${text}` };
-  });
-  return { rules: g.label, lines, note: g.note };
+// Each oracle line of a kind is its own little roll, so the GM can roll any
+// one of them again on its own (rerollDungeonContentLine). The lines, in order:
+// an encounter's Who, then the kind's tables, then an encounter's ruleset rolls.
+function contentLineLabels(categoryKey, rulesetId) {
+  const labels = [];
+  if (categoryKey === 'encounters') labels.push('Who');
+  for (const path of DUNGEON_CONTENT_ORACLE_PATHS[categoryKey] || []) labels.push(path[path.length - 1]);
+  if (categoryKey === 'encounters') {
+    const g = DUNGEON_ENCOUNTER_GUIDANCE[rulesetId] || DUNGEON_ENCOUNTER_GUIDANCE.default;
+    for (const r of g.rolls) labels.push(r.label);
+  }
+  return labels;
+}
+
+// Rolls one oracle line. Returns {label, text} (plus npcId for an NPC), or
+// null if there is nothing to roll it from.
+function rollContentLine(campaign, map, categoryKey, label, rng) {
+  const settings = campaign.settings || {};
+  const pickFrom = (list) => list[Math.floor(rng() * list.length)];
+  const tables = tablesWithOverrides((campaign.oracles && campaign.oracles.overrides) || {}, settings.genrePack);
+  const group = tables[DUNGEON_CONTENT_GROUP] || {};
+  if (categoryKey === 'encounters' && label === 'Who') {
+    const npc = pickFrom(dungeonEncounterNpcs(campaign, map));
+    if (npc) return { label, text: npc.name || 'Unnamed NPC', npcId: npc.id };
+    const who = getTable(group, 'Encounters', 'Who');
+    return Array.isArray(who) && who.length ? { label, text: pickFrom(who) } : null;
+  }
+  const path = (DUNGEON_CONTENT_ORACLE_PATHS[categoryKey] || []).find((p) => p[p.length - 1] === label);
+  if (path) {
+    const list = getTable(group, ...path);
+    return Array.isArray(list) && list.length ? { label, text: pickFrom(list) } : null;
+  }
+  if (categoryKey === 'encounters') {
+    const g = DUNGEON_ENCOUNTER_GUIDANCE[settings.statRuleset] || DUNGEON_ENCOUNTER_GUIDANCE.default;
+    const r = g.rolls.find((rr) => rr.label === label);
+    if (r) {
+      const total = rollDice(r.dice, rng);
+      const row = r.table.find(([lo, hi]) => total >= lo && total <= hi);
+      return { label, text: `${total}: ${r.times ? `${total * r.times}${r.unit || ''}` : (row ? row[2] : '')}` };
+    }
+  }
+  return null;
 }
 
 /** Rolls (or rolls again) the content of one tile. `rng` returns 0 to <1. */
@@ -402,9 +435,6 @@ export function rollDungeonTileContent(campaign, mapId, x, y, { rng = Math.rando
   const spots = tile && DUNGEON_CONTENT_SPOTS[tile.archetypeKey];
   if (!spots) return next;
   const settings = next.settings || {};
-  const tables = tablesWithOverrides((next.oracles && next.oracles.overrides) || {}, settings.genrePack);
-  const group = tables[DUNGEON_CONTENT_GROUP] || {};
-  const pickFrom = (list) => list[Math.floor(rng() * list.length)];
   const d6 = () => rollDice('d6', rng);
   const results = DUNGEON_CONTENT_CATEGORIES.map((c) => {
     const presence = d6();
@@ -412,29 +442,53 @@ export function rollDungeonTileContent(campaign, mapId, x, y, { rng = Math.rando
     const at = place ? (spots[c.key] || [])[place - 1] : null;
     const out = { category: c.key, presence, place, gx: at ? at[0] : null, gy: at ? at[1] : null };
     if (!at) return out;
-    const details = [];
-    if (c.key === 'encounters') {
-      const npc = pickFrom(dungeonEncounterNpcs(next, m));
-      if (npc) { out.npcId = npc.id; details.push({ label: 'Who', text: npc.name || 'Unnamed NPC' }); }
-      else {
-        const who = getTable(group, 'Encounters', 'Who');
-        if (Array.isArray(who) && who.length) details.push({ label: 'Who', text: pickFrom(who) });
-      }
-    }
-    for (const path of DUNGEON_CONTENT_ORACLE_PATHS[c.key] || []) {
-      const list = getTable(group, ...path);
-      if (Array.isArray(list) && list.length) details.push({ label: path[path.length - 1], text: pickFrom(list) });
+    out.details = [];
+    for (const label of contentLineLabels(c.key, settings.statRuleset)) {
+      const line = rollContentLine(next, m, c.key, label, rng);
+      if (!line) continue;
+      if (line.npcId) out.npcId = line.npcId;
+      out.details.push({ label: line.label, text: line.text });
     }
     if (c.key === 'encounters') {
-      const g = rollEncounterGuidance(settings.statRuleset, rng);
-      details.push(...g.lines);
-      out.rules = g.rules; out.note = g.note;
+      const g = DUNGEON_ENCOUNTER_GUIDANCE[settings.statRuleset] || DUNGEON_ENCOUNTER_GUIDANCE.default;
+      out.rules = g.label; out.note = g.note;
     }
-    out.details = details;
     return out;
   });
   tile.content = { rolledAt: now, results };
   return next;
+}
+
+/** Rolls one oracle line of a kind on a tile again (the line called `label`),
+ *  leaving the rest of the roll alone. No-op if that kind isn't on the tile
+ *  or the line can't be rolled. */
+export function rerollDungeonContentLine(campaign, mapId, x, y, categoryKey, label, { rng = Math.random } = {}) {
+  const next = clone(campaign);
+  const m = ensure(next).maps.find((mm) => mm.id === mapId);
+  const tile = m && m.tiles[key(x, y)];
+  const results = tile && tile.content && Array.isArray(tile.content.results) ? tile.content.results : [];
+  const r = results.find((rr) => rr.category === categoryKey);
+  if (!isDungeonContentPresent(r) || !Array.isArray(r.details)) return next;
+  const i = r.details.findIndex((d) => d.label === label);
+  if (i < 0) return next;
+  const line = rollContentLine(next, m, categoryKey, label, rng);
+  if (!line) return next;
+  r.details[i] = { label: line.label, text: line.text };
+  if (label === 'Who') { if (line.npcId) r.npcId = line.npcId; else delete r.npcId; }
+  return next;
+}
+
+/** The Journal text for one kind on a tile: where it is and its oracle lines. */
+export function dungeonContentJournalText(campaign, mapId, x, y, categoryKey) {
+  const m = ((campaign.dungeonCrawls && campaign.dungeonCrawls.maps) || []).find((mm) => mm.id === mapId);
+  const tile = m && m.tiles[key(x, y)];
+  const results = tile && tile.content && Array.isArray(tile.content.results) ? tile.content.results : [];
+  const r = results.find((rr) => rr.category === categoryKey);
+  if (!isDungeonContentPresent(r)) return '';
+  const c = DUNGEON_CONTENT_CATEGORIES.find((k) => k.key === categoryKey);
+  const lines = (r.details || []).map((d) => `${d.label}: ${d.text}`);
+  if (r.rules) lines.push(`${r.rules}: ${r.note || ''}`.trim());
+  return [`${m.name || 'Dungeon'}, tile (${x},${y}): ${c ? c.label : categoryKey}`, ...lines].join('\n');
 }
 
 /** Where a tile's rolled content shows, turned with the tile: one entry per

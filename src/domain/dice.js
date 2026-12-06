@@ -404,6 +404,17 @@ export function rollFiveLeaguesRangedAttack(combatSkill = 0, targetNumber = 3, {
   return { die, skill, adds: bonusAdds, total, targetNumber, naturalOne, hit };
 }
 
+/** The same shot against every range/cover case (direct request,
+ *  2026-12-06: show the results where cover and distance matter). One die,
+ *  so the GM sees at a glance whether the shot hits up close, at range in
+ *  the open, or at range behind cover. A natural 1 misses everywhere. */
+export function fiveLeaguesRangedOutcomes(r) {
+  return FIVE_LEAGUES_RANGED_BANDS.map((b) => ({
+    key: b.key, label: b.label, targetNumber: b.targetNumber,
+    hit: !r.naturalOne && r.total >= b.targetNumber,
+  }));
+}
+
 /** Render a Ranged Attack result as one journal/toast-friendly line. */
 export function formatFiveLeaguesRangedAttackText(attackerLabel, r) {
   const addsPart = r.adds ? ` + ${r.adds}` : '';
