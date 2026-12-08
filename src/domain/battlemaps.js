@@ -55,6 +55,61 @@ export function createBattlemap(campaign, name) {
   return { campaign: next, id };
 }
 
+// --- Buildings and floors (design/WIKI-ROADMAP.md W3) -----------------------
+// A map can stand for a building with floors. The floors of one building are
+// separate maps sharing a `floorGroupId` (a map made before this is its own
+// group). `locationEntityId` is the building's page, shared by every floor;
+// `floorEntityId` is one floor's own page. `floorIndex` 0 is the ground floor.
+
+const groupOf = (m) => m.floorGroupId || m.id;
+
+/** Every floor of the building this map belongs to, lowest first. */
+export function listBattlemapFloors(campaign, mapId) {
+  const m = getBattlemap(campaign, mapId);
+  if (!m) return [];
+  return listBattlemaps(campaign).filter((x) => groupOf(x) === groupOf(m)).sort((a, b) => (a.floorIndex || 0) - (b.floorIndex || 0));
+}
+
+/** Links the building's page to every floor of this map's building (or
+ *  unlinks it, given a falsy id). */
+export function setBattlemapLocation(campaign, mapId, entityId) {
+  const next = clone(campaign);
+  const maps = ensure(next).maps;
+  const m = maps.find((x) => x.id === mapId);
+  if (!m) return next;
+  for (const x of maps) if (groupOf(x) === groupOf(m)) x.locationEntityId = entityId || null;
+  return next;
+}
+
+/** Sets one floor's own page. */
+export function setBattlemapFloorPage(campaign, mapId, entityId) {
+  const next = clone(campaign);
+  const m = ensure(next).maps.find((x) => x.id === mapId);
+  if (m) m.floorEntityId = entityId || null;
+  return next;
+}
+
+/** Adds a floor above the building's top floor, as a new map, and makes it
+ *  the active map. Returns {campaign, id}. */
+export function addBattlemapFloor(campaign, mapId, name) {
+  const next = clone(campaign);
+  const battlemaps = ensure(next);
+  const m = battlemaps.maps.find((x) => x.id === mapId);
+  if (!m) return { campaign: next, id: null };
+  const group = groupOf(m);
+  m.floorGroupId = group;
+  const floors = battlemaps.maps.filter((x) => groupOf(x) === group);
+  const floorIndex = Math.max(...floors.map((x) => x.floorIndex || 0)) + 1;
+  const id = newId('bm');
+  battlemaps.maps.push({
+    id, name: (name || '').trim() || `${m.name} — Floor ${floorIndex}`,
+    createdAt: new Date().toISOString(), backgroundImageId: null, gridEnabled: m.gridEnabled, gridSize: m.gridSize, icons: [],
+    floorGroupId: group, floorIndex, locationEntityId: m.locationEntityId || null, floorEntityId: null,
+  });
+  battlemaps.activeId = id;
+  return { campaign: next, id };
+}
+
 export function renameBattlemap(campaign, id, name) {
   const next = clone(campaign);
   const m = ensure(next).maps.find((x) => x.id === id);

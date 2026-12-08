@@ -74,6 +74,9 @@
 .portal .portal-card p { margin: 0 0 var(--sp-3); font-size: 0.9rem; }
 .portal .portal-link-list { list-style: none; margin: 0; padding: 0; }
 .portal .portal-link-list li { padding: 0.3rem 0; }
+.portal .portal-wiki-topic { border-top: 1px solid var(--border); }
+.portal .portal-wiki-topic > summary { cursor: pointer; padding: 0.4rem 0; font-weight: 600; }
+.portal .portal-wiki-topic > .portal-link-list { padding: 0 0 0.4rem 1rem; }
 .portal .portal-result-list { list-style: none; margin: 0 auto; padding: 0; max-width: 40rem; }
 .portal .portal-result-list a {
   display: flex;

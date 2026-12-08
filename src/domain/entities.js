@@ -1540,6 +1540,36 @@ export function groupLocationLinks(campaign, locationId, { scheme } = {}) {
   return { groups, rest };
 }
 
+/** A list of Locations sorted into groups (direct request, 2026-12-07):
+ *  Zone, System, Planet (named per genre, data/locationGroups.js), then the
+ *  ones linked to a Planet (either direction, or inside one), then the rest.
+ *  Each group is `{ id, label, items }`, empty groups left out, items kept
+ *  in their given order. Used by the Entities panel and the wiki index. */
+export function groupLocationList(campaign, locations, { scheme } = {}) {
+  const sch = scheme || locationGroupScheme(campaign && campaign.settings);
+  const all = listEntities(campaign).filter((e) => e.type === 'location');
+  const planetIds = new Set(all.filter((e) => locationLinkGroup(e, sch) === 'planet').map((e) => e.id));
+  const linkedToPlanet = (loc) => {
+    if ((loc.relationships || []).some((r) => planetIds.has(r.to))) return true;
+    if (all.some((p) => planetIds.has(p.id) && (p.relationships || []).some((r) => r.to === loc.id))) return true;
+    const seen = new Set([loc.id]);
+    let p = getContainingLocation(campaign, loc.id);
+    while (p && !seen.has(p.id)) { if (planetIds.has(p.id)) return true; seen.add(p.id); p = getContainingLocation(campaign, p.id); }
+    return false;
+  };
+  const buckets = new Map([...LOCATION_LEVEL_IDS, 'linked', 'other'].map((id) => [id, []]));
+  for (const loc of locations || []) {
+    const level = locationLinkGroup(loc, sch);
+    if (level !== 'linked') buckets.get(level).push(loc);
+    else buckets.get(linkedToPlanet(loc) ? 'linked' : 'other').push(loc);
+  }
+  return [
+    ...sch.levels.map((l) => ({ id: l.id, label: l.label, items: buckets.get(l.id) })),
+    { id: 'linked', label: sch.linkedLabel, items: buckets.get('linked') },
+    { id: 'other', label: 'Other locations', items: buckets.get('other') },
+  ].filter((g) => g.items.length);
+}
+
 /** "What Star does this Location's system orbit?" — same idea as
  *  getSystemForLocation, chained one hop further: a Location IS its own
  *  Star if tagged #star; otherwise resolve its System (above) and read

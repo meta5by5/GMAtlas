@@ -89,7 +89,8 @@ import { isSciFiPlaces } from '../data/locationGroups.js';
 import {
   listDungeonMaps, getDungeonMap, getActiveDungeonMap, createDungeonMap, renameDungeonMap, deleteDungeonMap,
   setActiveDungeonMap, getDungeonTile, placeDungeonTile, removeDungeonTile, setDungeonTileNotes,
-  computeDungeonAppendCells, pickRandomDungeonArchetype, pickRandomDungeonRotation,
+  computeDungeonAppendCells, pickRandomDungeonRotation,
+  pickDungeonArchetypeForMap, rollDungeonTileSecrets, setDungeonTileSecrets, setDungeonMapTheme, rollDungeonFloorPlan,
   mergeDungeonTilesIntoRoom, unmergeDungeonRoom, removeDungeonRoom,
   setDungeonMapLocation, clearDungeonMapLocation, createDungeonFloorBelowStairs,
   addDungeonTileDressing, removeDungeonTileDressing,
@@ -97,6 +98,35 @@ import {
 } from '../domain/dungeonCrawls.js';
 import { DUNGEON_CRAWL_ARCHETYPES, DUNGEON_CRAWL_ENTRANCE_ARCHETYPE, DUNGEON_CRAWL_PACKS, ALL_DUNGEON_CRAWL_ARCHETYPES } from '../data/dungeonCrawlTiles.js';
 import { DUNGEON_TILE_GRID_SIZE } from '../data/dungeonCrawlDressing.js';
+import { DUNGEON_THEMES } from '../data/dungeonThemes.js';
+import { placeDungeonInHex, hexDungeons, makeHexPage, linkDungeonPage, makeDungeonFloorPage, makeDungeonRoomPage, linkDungeonRoom, linkBattlemapBuilding, makeBattlemapFloorPage, addBuildingFloor } from '../domain/mapPlaces.js';
+import { setDungeonRoomLocation } from '../domain/dungeonCrawls.js';
+import { setBattlemapLocation } from '../domain/battlemaps.js';
+
+// The New Map form: name, tile set and theme. A theme gives each floor a
+// purpose, its rooms and its creatures (data/dungeonThemes.js).
+function dungeonMapPromptFields() {
+  return [
+    { key: 'name', label: 'Map name', placeholder: 'e.g. The Sunken Crypt', value: '' },
+    { key: 'pack', label: 'Tile format', type: 'select', value: 'dungeon', options: DUNGEON_CRAWL_PACKS.map((p) => ({ value: p.key, label: p.label })) },
+    { key: 'theme', label: 'Theme', type: 'select', value: '', options: [{ value: '', label: 'No theme' }, ...DUNGEON_THEMES.map((t) => ({ value: t.key, label: `${t.label} (suits ${(DUNGEON_CRAWL_PACKS.find((p) => p.key === t.pack) || {}).label || t.pack})` }))] },
+  ];
+}
+
+// A newly dealt Dungeon Crawl tile, waiting to be turned and placed: the
+// Entrance on an empty map, otherwise a tile picked to suit the floor's theme
+// (domain/dungeonCrawls.js pickDungeonArchetypeForMap). Secret doors and
+// hidden rooms come with it 1 time in 3.
+function newDungeonPending(mapId, x, y) {
+  const map = getDungeonMap(store.get(), mapId);
+  const isFirstTile = map && Object.keys(map.tiles).length === 0;
+  return {
+    mapId, x: Number(x), y: Number(y),
+    archetypeKey: isFirstTile ? DUNGEON_CRAWL_ENTRANCE_ARCHETYPE.key : pickDungeonArchetypeForMap(map),
+    rotation: pickRandomDungeonRotation(),
+    secrets: isFirstTile ? false : rollDungeonTileSecrets(),
+  };
+}
 import { findHexcrawlThreat, HEXCRAWL_THREAT_ICONS } from '../data/hexcrawlIcons.js';
 import { generateCreatureConcept, formatCreatureConcept, hasCreatureConcept, generateSiteConcept, formatSiteConcept, generateAdventureSeed, formatAdventureSeed } from '../domain/worldbuilding.js';
 import {
@@ -235,7 +265,7 @@ function isPhoneWidth() { return window.innerWidth <= PHONE_BREAKPOINT; }
 // avoid) meaning "toggle the .mc-copilot aside open/closed"; its button's
 // own glyph/label follow whatever content the Advisor position currently
 // holds (see computeVisibleEdgeOrder's render loop).
-const EDGE_ORDER = ['guide', 'oracle', 'cast', 'wiki', 'faction-events', 'trade', 'documents', 'gallery', 'battlemap', 'hexcrawl', 'dungeoncrawl', 'graph', 'advisor-toggle'];
+const EDGE_ORDER = ['guide', 'oracle', 'cast', 'faction-events', 'trade', 'documents', 'gallery', 'battlemap', 'hexcrawl', 'dungeoncrawl', 'wiki', 'graph', 'advisor-toggle'];
 // The header's own small drawer-tab group, right-aligned in .header-actions
 // — same data-drawer-open routing as the edge nav (onClick's [data-drawer-
 // open] branch has no idea which container a button lives in), rendered by
@@ -304,11 +334,13 @@ function computeVisibleHeaderOrder(profile) {
   // FOCUS_ON_REOPEN_DRAWERS ids (Party) keep their button even while filling a
   // position — clicking it goes to that position (focusDrawerPanel).
   const shown = (id) => isModuleVisible(profile, id) && (!positioned.has(id) || FOCUS_ON_REOPEN_DRAWERS.has(id));
-  const base = HEADER_ORDER.filter((id) => id !== 'colony' && shown(id));
+  // Timeline and Planetfall swapped places (direct request, 2026-12-07):
+  // Timeline sits right after Party; Planetfall goes to the end of the row.
+  const base = HEADER_ORDER.filter((id) => id !== 'world-tracker' && shown(id));
   // Freed Composer/Navigator follow; the Advisor lives in the right nav
-  // instead, and Timeline takes its old place at the end of the row.
+  // instead.
   const freedBuiltins = BUILTIN_CONTENT_IDS.filter((id) => id !== 'copilot' && !positioned.has(id));
-  return [...base, ...freedBuiltins, ...(shown('colony') ? ['colony'] : [])];
+  return [...base, ...freedBuiltins, ...(shown('world-tracker') ? ['world-tracker'] : [])];
 }
 // Resolve a content id (built-in dashboard/narrative/copilot, or any real
 // DRAWERS id) into real HTML. Lives here (not workspace/index.js or
@@ -730,6 +762,7 @@ let weaponPick = null;
 let entityNameEditing = null;
 const wikiSettingsOpen = new Set();
 let wikiSearch = '';
+let wikiTopicsOpen = new Set(); // ephemeral — Wiki panel topic groups the GM has opened ("type|topic")
 let wikiType = '';
 // The Guide drop target under a drag, and since when: hovering one entry for
 // GUIDE_NEST_MS turns a "move above it" drop into "put it inside".
@@ -754,6 +787,11 @@ let galleryTagListOpen = false; // ephemeral — collapses the Gallery drawer's 
 // icon onto the canvas is a separate path (native HTML5 DnD, below) that
 // never touches this flag at all.
 let battlemapPlacingIcon = null;
+// The Battlemap's "From Gallery" picker: open or not, its search text and
+// its tag filters (ephemeral).
+let battlemapGalleryPickOpen = false;
+let battlemapGallerySearch = '';
+let battlemapGalleryTags = new Set();
 // Pan/zoom camera (UX batch) — ephemeral, mirrors graphView's own shape/
 // reset-on-open convention exactly (no schema change; a GM re-orients in
 // one scroll/drag). scale is a multiplier, x/y are CSS pixels the world
@@ -1140,6 +1178,8 @@ const CAST_LONG_PRESS_MS = 450;
 let entityTypeFilter = 'npc'; // ephemeral — Entities panel type filter (direct follow-up request: NPC is the default on open, '' = all)
 let entityTagFilters = new Set(); // ephemeral — Entities panel cumulative tag sub-filter (ADR 0012), AND semantics, mirrors docTagFilters
 let entityTagListOpen = false; // ephemeral — collapses the tag sub-filter chip row, mirrors docTagListOpen
+let entityGenerateOpen = false; // ephemeral — the Entities head's ＋ shows/hides its Generate… dropdown
+let entityFiltersOpen = false; // ephemeral — the Entities head's search icon shows/hides search, type chips and tags
 let catalogPickerOpen = false; // ephemeral — the Entities drawer's "+ Item from catalog" (ADR 0012) inline picker, open or not
 let enhancementDraft = {}; // ephemeral — entityId -> name text rolled into the Enhancements add-form's name field, overwritten by each 🎲 roll until "Install" commits it (docs/adr/next-request.md, 2026-07-06)
 let expandedEnhancements = new Set(); // ephemeral — entity ids whose Enhancements section is expanded (collapsed by default)
@@ -1840,18 +1880,38 @@ export function openEntityInCampaign(id, { read = false } = {}) {
 /** The portal's way to open where a backlink lives: a panel ('journal'),
  *  a Guide doc ({guideId}), or a map ({mapKey: 'map:<type>:<id>'}). */
 export function openPanelInCampaign(drawerId, { guideId, mapKey } = {}) {
-  if (mapKey) {
-    const [, mapType, mapId] = mapKey.split(':');
-    if (mapType === 'battlemap') store.update((d) => setActiveBattlemap(d, mapId));
-    else if (mapType === 'hexcrawl') store.update((d) => setActiveHexMap(d, mapId));
-    else if (mapType === 'dungeoncrawl') store.update((d) => setActiveDungeonMap(d, mapId));
-    else return;
-    openDrawerTab(mapType);
-    return render();
-  }
+  if (mapKey) return openMapKey(mapKey);
   openDrawerTab(drawerId);
   if (guideId) return store.update((d) => setActiveGuideId(d, guideId));
   return render();
+}
+
+/** Opens a map from a key 'map:<type>:<id>', or 'map:<type>:<id>:<a>,<b>'
+ *  to also select a hex (q,r) or a dungeon tile (x,y) on it — the wiki's
+ *  "Show on map" (design/WIKI-ROADMAP.md W3). */
+function openMapKey(mapKey) {
+  const [, mapType, mapId, at] = String(mapKey || '').split(':');
+  const [a, b] = (at || '').split(',').map(Number);
+  const spot = at && Number.isInteger(a) && Number.isInteger(b);
+  if (mapType === 'battlemap') store.update((d) => setActiveBattlemap(d, mapId));
+  else if (mapType === 'hexcrawl') { store.update((d) => setActiveHexMap(d, mapId)); if (spot) hexcrawlSelectedHex = { q: a, r: b }; }
+  else if (mapType === 'dungeoncrawl') { store.update((d) => setActiveDungeonMap(d, mapId)); if (spot) { dungeonCrawlPending = null; dungeonCrawlSelected = { mapId, x: a, y: b }; } }
+  else return;
+  openDrawerTab(mapType);
+  render();
+  if (spot && mapType === 'hexcrawl') revealHexDetailPanel();
+}
+
+/** Puts a dungeon in a hex (its main Location, or the next open corner) and
+ *  says where it went. */
+function placeDungeonInHexAndSay(dungeonMapId, hexMapId, q, r) {
+  let where = null;
+  store.update((d) => { const res = placeDungeonInHex(d, dungeonMapId, hexMapId, q, r); where = res.where; return res.campaign; });
+  toast(where === 'center' ? "The dungeon is now this hex's Location."
+    : where === 'corner' ? "The dungeon took the hex's next open corner."
+    : where === 'already' ? 'That dungeon is already in this hex.'
+    : 'All six corners of this hex are full. Clear one first.');
+  render();
 }
 
 // The Composer is the Encounter entity form (direct request, 2026-11-12;
@@ -2651,7 +2711,8 @@ function onClick(ev) {
     store.update((d) => { const res = saveComposerEncounter(d); made = res.id; created = res.created; return res.campaign; });
     if (!made) return toast('Nothing in the Encounter yet: add who, where or what first.');
     if (hit('[data-composer-wizard-finish]')) composerWizardStep = null;
-    toast(`Encounter ${created ? 'saved' : 'updated'}: ${(getEntity(store.get(), made) || {}).name || 'Unnamed'}`);
+    const savedName = (getEntity(store.get(), made) || {}).name || 'Unnamed';
+    toast(created ? `Encounter saved: ${savedName}. It's in Entities now; the folder button just opens it.` : `Encounter updated: ${savedName}`);
     return render();
   }
   // The Navigator's Story card and step card (design/adr/story-structure.md).
@@ -3060,8 +3121,8 @@ function onClick(ev) {
     const id = startupCampaignBtn.dataset.startupCampaignSelect;
     const target = store.listCampaigns().find((c) => c.id === id);
     startupScreenOpen = false;
-    if (target && !target.active) return store.switchCampaign(id).then(() => render());
-    return render();
+    if (target && !target.active) return store.switchCampaign(id).then(() => showCampaignDefaultPanel());
+    return showCampaignDefaultPanel();
   }
   if (hit('[data-startup-open-settings]')) {
     startupScreenOpen = false;
@@ -3090,7 +3151,7 @@ function onClick(ev) {
     campaignSwitcherOpen = false;
     if (!target || target.active) return render();
     if (!window.confirm(`Switch to campaign "${target.title}"? Each campaign is fully independent — nothing in the current one is lost, you're just changing which one is active.`)) return render();
-    return store.switchCampaign(id).then(() => toast('Switched campaign'));
+    return store.switchCampaign(id).then(() => { showCampaignDefaultPanel(); toast('Switched campaign'); });
   }
   // New campaign (2026-11-08): the switcher's "New" and the startup screen's
   // "＋ New campaign" both open the wizard (renderNewCampaignWizard), which
@@ -3110,7 +3171,7 @@ function onClick(ev) {
     return store.newCampaign({ title, profileId }).then(() => {
       newCampaignWizardOpen = false;
       startupScreenOpen = false;
-      render();
+      showCampaignDefaultPanel();
       toast(`Campaign “${title}” created`);
     });
   }
@@ -3563,6 +3624,19 @@ function onClick(ev) {
     return renderDrawerBody();
   }
   if (hit('[data-entity-tag-list-toggle]')) { entityTagListOpen = !entityTagListOpen; return renderDrawerBody(); }
+  const wikiTopic = hit('[data-wiki-topic-toggle]');
+  if (wikiTopic) {
+    const key = wikiTopic.dataset.wikiTopicToggle;
+    if (wikiTopicsOpen.has(key)) wikiTopicsOpen.delete(key); else wikiTopicsOpen.add(key);
+    return renderDrawerBody();
+  }
+  if (hit('[data-entity-generate-toggle]')) { entityGenerateOpen = !entityGenerateOpen; return render(); }
+  if (hit('[data-entity-filters-toggle]')) {
+    entityFiltersOpen = !entityFiltersOpen;
+    render();
+    if (entityFiltersOpen) { const s = root.querySelector('[data-entity-search]'); if (s) s.focus(); }
+    return;
+  }
 
   // Gear/weapon/armor catalog picker (ADR 0012) — search/select a
   // pre-authored item; clicking one creates an Item entity with one `gear`
@@ -3670,6 +3744,30 @@ function onClick(ev) {
   if (bmSelect) { battlemapCamera = { scale: 1, x: 0, y: 0 }; return store.update((d) => setActiveBattlemap(d, bmSelect.dataset.battlemapSelect)); }
   const bmCameraReset = hit('[data-battlemap-camera-reset]');
   if (bmCameraReset) { battlemapCamera = { scale: 1, x: 0, y: 0 }; updateBattlemapWorldTransform(); return; }
+  // "From Gallery" background picker (direct request, 2026-12-07).
+  if (hit('[data-battlemap-gallery-pick-toggle]')) {
+    battlemapGalleryPickOpen = !battlemapGalleryPickOpen;
+    renderDrawerBody();
+    if (battlemapGalleryPickOpen) restoreFocus('[data-battlemap-gallery-search]');
+    return;
+  }
+  if (hit('[data-battlemap-gallery-pick-close]')) { battlemapGalleryPickOpen = false; return renderDrawerBody(); }
+  const bmGalleryTag = hit('[data-battlemap-gallery-tag]');
+  if (bmGalleryTag) {
+    const tag = bmGalleryTag.dataset.battlemapGalleryTag;
+    battlemapGalleryTags = new Set(battlemapGalleryTags);
+    if (battlemapGalleryTags.has(tag)) battlemapGalleryTags.delete(tag); else battlemapGalleryTags.add(tag);
+    return renderDrawerBody();
+  }
+  const bmGalleryPick = hit('[data-battlemap-gallery-pick]');
+  if (bmGalleryPick) {
+    const [mapId, imageId] = bmGalleryPick.dataset.battlemapGalleryPick.split('::');
+    battlemapGalleryPickOpen = false;
+    store.update((d) => setBattlemapBackground(d, mapId, imageId));
+    return toast('Background set');
+  }
+  const bmBgClear = hit('[data-battlemap-bg-clear]');
+  if (bmBgClear) return store.update((d) => setBattlemapBackground(d, bmBgClear.dataset.battlemapBgClear, null));
   const bmCameraZoom = hit('[data-battlemap-camera-zoom]');
   if (bmCameraZoom) {
     const world = root.querySelector('.battlemap-world');
@@ -3837,6 +3935,10 @@ function onClick(ev) {
       if (!window.confirm('Remove this encounter icon and unlink its Encounter entity?')) return;
       return store.update((d) => clearHexVertexConflict(clearHexThreat(d, mapId, qn, rn, vi), mapId, qn, rn, vi));
     }
+    // A dungeon corner opens the dungeon's map.
+    const placeId = !picking && hex.vertexPlaces ? hex.vertexPlaces[vi] : null;
+    const placeDungeon = placeId ? hexDungeons(store.get(), mapId, qn, rn).find((d) => d.corner === vi) : null;
+    if (placeDungeon) return openMapKey(`map:dungeoncrawl:${placeDungeon.mapId}`);
     const linkedId = hex.vertexConflicts[vi];
     if (!picking && linkedId && getEntity(store.get(), linkedId)) {
       openDrawerTab('entity-detail');
@@ -4029,10 +4131,7 @@ function onClick(ev) {
     // <select> is gone).
     openInlinePrompt('dungeoncrawl-add', {
       anchorRect: dcAdd.getBoundingClientRect(),
-      fields: [
-        { key: 'name', label: 'Map name', placeholder: 'e.g. The Sunken Crypt', value: '' },
-        { key: 'pack', label: 'Tile format', type: 'select', value: 'dungeon', options: DUNGEON_CRAWL_PACKS.map((p) => ({ value: p.key, label: p.label })) },
-      ],
+      fields: dungeonMapPromptFields(),
     });
     return;
   }
@@ -4094,6 +4193,10 @@ function onClick(ev) {
     store.update((d) => {
       const r = createDungeonFloorBelowStairs(d, mapId, Number(x), Number(y));
       newFloorId = r.id;
+      // A floor with its own wiki page gives the new floor one too, linked
+      // to it by the stairs (design/WIKI-ROADMAP.md W3).
+      const parent = getDungeonMap(r.campaign, mapId);
+      if (r.id && parent && parent.levelEntityId) return makeDungeonFloorPage(r.campaign, r.id).campaign;
       return r.campaign;
     });
     if (newFloorId) {
@@ -4204,13 +4307,7 @@ function onClick(ev) {
   const dcAppend = hit('[data-dungeoncrawl-append]');
   if (dcAppend) {
     const [mapId, x, y] = dcAppend.dataset.dungeoncrawlAppend.split(',');
-    const map = getDungeonMap(store.get(), mapId);
-    const isFirstTile = map && Object.keys(map.tiles).length === 0;
-    dungeonCrawlPending = {
-      mapId, x: Number(x), y: Number(y),
-      archetypeKey: isFirstTile ? DUNGEON_CRAWL_ENTRANCE_ARCHETYPE.key : pickRandomDungeonArchetype(DUNGEON_CRAWL_ARCHETYPES),
-      rotation: pickRandomDungeonRotation(),
-    };
+    dungeonCrawlPending = newDungeonPending(mapId, x, y);
     dungeonCrawlSelected = null;
     return renderDrawerBody();
   }
@@ -4233,7 +4330,8 @@ function onClick(ev) {
   if (dcReroll) {
     const [mapId, x, y] = dcReroll.dataset.dungeoncrawlReroll.split(',');
     if (dungeonCrawlPending && dungeonCrawlPending.mapId === mapId && dungeonCrawlPending.x === Number(x) && dungeonCrawlPending.y === Number(y)) {
-      dungeonCrawlPending = { ...dungeonCrawlPending, archetypeKey: pickRandomDungeonArchetype(DUNGEON_CRAWL_ARCHETYPES), rotation: pickRandomDungeonRotation() };
+      const map = getDungeonMap(store.get(), mapId);
+      dungeonCrawlPending = { ...dungeonCrawlPending, archetypeKey: pickDungeonArchetypeForMap(map), rotation: pickRandomDungeonRotation(), secrets: rollDungeonTileSecrets() };
       return renderDrawerBody();
     }
     return;
@@ -4244,9 +4342,9 @@ function onClick(ev) {
   if (dcCommit) {
     const [mapId, x, y] = dcCommit.dataset.dungeoncrawlCommit.split(',');
     if (dungeonCrawlPending && dungeonCrawlPending.mapId === mapId && dungeonCrawlPending.x === Number(x) && dungeonCrawlPending.y === Number(y)) {
-      const { archetypeKey, rotation } = dungeonCrawlPending;
+      const { archetypeKey, rotation, secrets } = dungeonCrawlPending;
       dungeonCrawlPending = null;
-      return store.update((d) => placeDungeonTile(d, mapId, Number(x), Number(y), archetypeKey, rotation));
+      return store.update((d) => placeDungeonTile(d, mapId, Number(x), Number(y), archetypeKey, rotation, { secrets }));
     }
     return;
   }
@@ -4288,6 +4386,16 @@ function onClick(ev) {
     dungeonCrawlPending = { mapId, x: Number(x), y: Number(y), archetypeKey: tile.archetypeKey, rotation: tile.rotation };
     dungeonCrawlSelected = null;
     return renderDrawerBody();
+  }
+  const dcPlanReroll = hit('[data-dungeoncrawl-plan-reroll]');
+  if (dcPlanReroll) {
+    store.update((d) => rollDungeonFloorPlan(d, dcPlanReroll.dataset.dungeoncrawlPlanReroll));
+    return toast('New floor plan rolled');
+  }
+  const dcSecrets = hit('[data-dungeoncrawl-secrets]');
+  if (dcSecrets) {
+    const [mapId, x, y, on] = dcSecrets.dataset.dungeoncrawlSecrets.split(',');
+    return store.update((d) => setDungeonTileSecrets(d, mapId, Number(x), Number(y), on === '1'));
   }
   const dcRollContent = hit('[data-dungeoncrawl-roll-content]');
   if (dcRollContent) {
@@ -4373,13 +4481,7 @@ function onClick(ev) {
       dungeonCrawlLastClickKey = isDoubleClick ? null : raw;
       dungeonCrawlLastClickAt = now;
       if (isDoubleClick) {
-        const map = getDungeonMap(store.get(), mapId);
-        const isFirstTile = map && Object.keys(map.tiles).length === 0;
-        dungeonCrawlPending = {
-          mapId, x: Number(x), y: Number(y),
-          archetypeKey: isFirstTile ? DUNGEON_CRAWL_ENTRANCE_ARCHETYPE.key : pickRandomDungeonArchetype(DUNGEON_CRAWL_ARCHETYPES),
-          rotation: pickRandomDungeonRotation(),
-        };
+        dungeonCrawlPending = newDungeonPending(mapId, x, y);
         dungeonCrawlSelected = null;
         return renderDrawerBody();
       }
@@ -4474,6 +4576,57 @@ function onClick(ev) {
     const id = wikiSettingsToggle.dataset.wikiSettingsToggle;
     if (wikiSettingsOpen.has(id)) wikiSettingsOpen.delete(id); else wikiSettingsOpen.add(id);
     return renderDrawerBody();
+  }
+  // --- Wiki pages for map places (design/WIKI-ROADMAP.md W3) ---
+  const hexMakePage = hit('[data-hex-make-page]');
+  if (hexMakePage) {
+    const [mapId, q, r] = hexMakePage.dataset.hexMakePage.split('::');
+    store.update((d) => makeHexPage(d, mapId, Number(q), Number(r)).campaign);
+    return toast('Page made for this hex');
+  }
+  const dcFloorPage = hit('[data-dungeoncrawl-floor-page]');
+  if (dcFloorPage) {
+    store.update((d) => makeDungeonFloorPage(d, dcFloorPage.dataset.dungeoncrawlFloorPage).campaign);
+    return toast('Page made for this floor');
+  }
+  const dcRoomPage = hit('[data-dungeoncrawl-room-page]');
+  if (dcRoomPage) {
+    const [mapId, x, y] = dcRoomPage.dataset.dungeoncrawlRoomPage.split(',');
+    store.update((d) => makeDungeonRoomPage(d, mapId, Number(x), Number(y)).campaign);
+    return toast('Page made for this room');
+  }
+  const dcRoomLink = hit('[data-dungeoncrawl-room-link]');
+  if (dcRoomLink) {
+    const [mapId, x, y] = dcRoomLink.dataset.dungeoncrawlRoomLink.split(',');
+    entityPicker = { entityType: 'dungeoncrawl-room', mode: 'dungeoncrawl-room', scope: { mapId, x: Number(x), y: Number(y) }, query: '' };
+    renderEntityPickerOverlay();
+    const inp = root.querySelector('[data-entity-picker-query]'); if (inp) { inp.value = ''; inp.focus(); }
+    return;
+  }
+  const dcRoomUnlink = hit('[data-dungeoncrawl-room-unlink]');
+  if (dcRoomUnlink) {
+    const [mapId, x, y] = dcRoomUnlink.dataset.dungeoncrawlRoomUnlink.split(',');
+    return store.update((d) => setDungeonRoomLocation(d, mapId, Number(x), Number(y), null));
+  }
+  const bmBuildingLink = hit('[data-battlemap-building-link]');
+  if (bmBuildingLink) {
+    entityPicker = { entityType: 'battlemap-building', mode: 'battlemap-building', scope: { mapId: bmBuildingLink.dataset.battlemapBuildingLink }, query: '' };
+    renderEntityPickerOverlay();
+    const inp = root.querySelector('[data-entity-picker-query]'); if (inp) { inp.value = ''; inp.focus(); }
+    return;
+  }
+  const bmBuildingUnlink = hit('[data-battlemap-building-unlink]');
+  if (bmBuildingUnlink) return store.update((d) => setBattlemapLocation(d, bmBuildingUnlink.dataset.battlemapBuildingUnlink, null));
+  const bmFloorAdd = hit('[data-battlemap-floor-add]');
+  if (bmFloorAdd) {
+    battlemapCamera = { scale: 1, x: 0, y: 0 };
+    store.update((d) => addBuildingFloor(d, bmFloorAdd.dataset.battlemapFloorAdd).campaign);
+    return toast('Floor added: it is a new map, rename it with the pencil');
+  }
+  const bmFloorPage = hit('[data-battlemap-floor-page]');
+  if (bmFloorPage) {
+    store.update((d) => makeBattlemapFloorPage(d, bmFloorPage.dataset.battlemapFloorPage).campaign);
+    return toast('Page made for this floor');
   }
   const wikiOpen = hit('[data-wiki-open]');
   if (wikiOpen) {
@@ -5081,15 +5234,7 @@ function onClick(ev) {
   // data-open-entity's own "resolve then open" shape for the third
   // mention-resolution branch.
   const mapOpen = hit('[data-map-open]');
-  if (mapOpen) {
-    const [, mapType, mapId] = mapOpen.dataset.mapOpen.split(':');
-    if (mapType === 'battlemap') store.update((d) => setActiveBattlemap(d, mapId));
-    else if (mapType === 'hexcrawl') store.update((d) => setActiveHexMap(d, mapId));
-    else if (mapType === 'dungeoncrawl') store.update((d) => setActiveDungeonMap(d, mapId));
-    else return;
-    openDrawerTab(mapType);
-    return render();
-  }
+  if (mapOpen) return openMapKey(mapOpen.dataset.mapOpen);
   // Navigator workflow manager's own "🗺️ Pick or create a map" / "change"
   // button — opens the generic entityPicker overlay with a new
   // 'turnstep-map' kind (see renderEntityPickerOverlay/commitEntityPickerPick).
@@ -5129,10 +5274,7 @@ function onClick(ev) {
     openInlinePrompt('dungeoncrawl-add', {
       anchorRect: tsMapCreateDun.getBoundingClientRect(),
       meta: { turnStepLink },
-      fields: [
-        { key: 'name', label: 'Map name', placeholder: 'e.g. The Sunken Crypt', value: '' },
-        { key: 'pack', label: 'Tile format', type: 'select', value: 'dungeon', options: DUNGEON_CRAWL_PACKS.map((p) => ({ value: p.key, label: p.label })) },
-      ],
+      fields: dungeonMapPromptFields(),
     });
     return;
   }
@@ -6899,7 +7041,10 @@ function onClick(ev) {
       newId = created.id;
       // A new Location on a star chart is a system, so the chart takes it.
       const map = getHexMap(created.campaign, mapId);
-      if (map && map.mode === 'starchart') { const e = created.campaign.entities.items.find((x) => x.id === newId); if (e) e.tags = [...new Set([...(e.tags || []), 'system'])]; }
+      const e = created.campaign.entities.items.find((x) => x.id === newId);
+      if (map && map.mode === 'starchart' && e) e.tags = [...new Set([...(e.tags || []), 'system'])];
+      // It is this hex's wiki page (design/WIKI-ROADMAP.md W3).
+      if (e) e.placeKind = 'hex';
       return setHexLocation(created.campaign, mapId, q, r, newId);
     });
     if (newId) {
@@ -8129,6 +8274,17 @@ function onChange(ev) {
     const [mapId, q, r] = hexDetailGeo.dataset.hexDetailGeography.split('::');
     return store.update((d) => setHexGeography(d, mapId, Number(q), Number(r), t.value || null));
   }
+  // Put a dungeon in a hex: an existing one, or a new one named first.
+  const hexDungeonPlace = t.closest('[data-hex-dungeon-place]');
+  if (hexDungeonPlace) {
+    const [mapId, q, r] = hexDungeonPlace.dataset.hexDungeonPlace.split('::');
+    const value = t.value;
+    if (!value) return;
+    if (value === '__new') {
+      return openInlinePrompt('dungeoncrawl-add', { anchorRect: hexDungeonPlace.getBoundingClientRect(), meta: { hexPlace: { mapId, q: Number(q), r: Number(r) } }, fields: dungeonMapPromptFields() });
+    }
+    return placeDungeonInHexAndSay(value, mapId, Number(q), Number(r));
+  }
   const hexDetailTurf = t.closest('[data-hex-detail-turf]');
   if (hexDetailTurf) {
     const [mapId, q, r] = hexDetailTurf.dataset.hexDetailTurf.split('::');
@@ -8153,6 +8309,12 @@ function onChange(ev) {
     if (refused) { toast(refused); return render(); }
     return toast(t.value === 'starchart' ? 'Now a star chart of its sector' : 'Now a planetary surface');
   }
+  // A map's theme (direct request, 2026-12-07): picking one rolls this
+  // floor's plan; "No theme" clears it.
+  // A building's floor switcher (design/WIKI-ROADMAP.md W3).
+  if (t.closest('[data-battlemap-floor-select]')) { battlemapCamera = { scale: 1, x: 0, y: 0 }; return store.update((d) => setActiveBattlemap(d, t.value)); }
+  const dcTheme = t.closest('[data-dungeoncrawl-theme]');
+  if (dcTheme) return store.update((d) => setDungeonMapTheme(d, dcTheme.dataset.dungeoncrawlTheme, t.value || null));
   const dcMapSelect = t.closest('[data-dungeoncrawl-select]');
   if (dcMapSelect) {
     dungeonCrawlPending = null; dungeonCrawlSelected = null; dungeonCrawlMergeMode = false; dungeonCrawlMergeSelection = new Set(); dungeonCrawlDetailZoom = 1; dungeonCrawlArmedDressing = ''; dungeonCrawlConvertEntrance = false;
@@ -9716,6 +9878,9 @@ function onInput(ev) {
   const gaf = t.closest('[data-gallery-filter]');
   if (gaf) { galleryFilter = t.value; renderDrawerBody(); restoreFocus('[data-gallery-filter]'); return; }
 
+  const bmgs = t.closest('[data-battlemap-gallery-search]');
+  if (bmgs) { battlemapGallerySearch = t.value; renderDrawerBody(); restoreFocus('[data-battlemap-gallery-search]'); return; }
+
   const gf = t.closest('[data-graph-filter]');
   if (gf) { graphFilter = t.value; renderDrawerBody(); restoreFocus('[data-graph-filter]'); return; }
 
@@ -9865,6 +10030,29 @@ function flashFocus(el) {
   void el.offsetWidth;
   el.classList.add('panel-focus-flash');
   setTimeout(() => el.classList.remove('panel-focus-flash'), 900);
+}
+
+// The panel shown when a campaign is opened (direct request, 2026-12-07):
+// the Timeline, whenever the campaign's Rules Profile has it turned on —
+// wherever it lives (a drawer tab or a Storyboard position). Otherwise the
+// layout stays as it was. It's done by the next render, not here: right
+// after a campaign is made or switched to, the render is what first sees
+// the new campaign's profile, and it would drop a tab opened any earlier.
+let showTimelineOnRender = false;
+function showCampaignDefaultPanel() {
+  showTimelineOnRender = true;
+  render();
+}
+function applyCampaignDefaultPanel(profile) {
+  if (!showTimelineOnRender) return;
+  showTimelineOnRender = false;
+  if (!isModuleVisible(profile, 'colony')) return;
+  const slot = BUILTIN_POSITION_IDS.find((sl) => resolvePositionContentId(profile, sl) === 'colony');
+  // In a Storyboard position it's already on screen on desktop; on phone and
+  // tablet that position is a tab, so make it the active one.
+  if (slot) { if (isCompactTab()) { activeDrawer = slot; drawerCollapsed = false; } return; }
+  drawerCollapsed = false;
+  openDrawerTab('colony');
 }
 
 function toggleDrawer(id) {
@@ -10109,6 +10297,13 @@ function onMouseDown(ev) {
   // listbox race (the suggestion would already be gone by the time the
   // click tried to use it).
   if (ev.target.closest('[data-mention-suggest-item]')) { ev.preventDefault(); return; }
+  // The Encounter's Save button (direct request, 2026-12-07: one click on
+  // Save must be enough). Without this, pressing it moves focus off the text
+  // box being typed in; that box saves on focus loss and redraws the panel,
+  // so the button under the pointer is replaced and the click never lands.
+  // Keeping focus put lets the click arrive; its handler commits the box
+  // (blurActiveField) before it saves.
+  if (ev.target.closest('[data-composer-add-encounter]')) { ev.preventDefault(); return; }
 
   // Rich-text toolbar (ADR 0018) — same mousedown-not-click reasoning as
   // above: preventDefault() here stops the button from ever stealing focus
@@ -11408,13 +11603,7 @@ function onTouchStart(ev) {
         // add another tile where an entrance is not automatically
         // apparent..." — long-pressing a genuinely empty cell starts a
         // fresh Tile placement there, same as the "+" append handle.
-        const map = getDungeonMap(store.get(), mapId);
-        const isFirstTile = map && Object.keys(map.tiles).length === 0;
-        dungeonCrawlPending = {
-          mapId, x: Number(x), y: Number(y),
-          archetypeKey: isFirstTile ? DUNGEON_CRAWL_ENTRANCE_ARCHETYPE.key : pickRandomDungeonArchetype(DUNGEON_CRAWL_ARCHETYPES),
-          rotation: pickRandomDungeonRotation(),
-        };
+        dungeonCrawlPending = newDungeonPending(mapId, x, y);
       }
       dungeonCrawlSelected = null;
       renderDrawerBody();
@@ -12001,7 +12190,7 @@ function commitInlinePrompt() {
     dungeonCrawlPending = null; dungeonCrawlSelected = null; dungeonCrawlMergeMode = false; dungeonCrawlMergeSelection = new Set(); dungeonCrawlArmedDressing = '';
     let newMapId = null;
     store.update((d) => {
-      const r = createDungeonMap(d, values.name, values.pack || 'dungeon');
+      const r = createDungeonMap(d, values.name, values.pack || 'dungeon', { theme: values.theme || null });
       newMapId = r.id;
       return r.campaign;
     });
@@ -12014,7 +12203,10 @@ function commitInlinePrompt() {
     // in one continuous flow. entityPicker's own Cancel/✕ lets a GM leave
     // it unlinked (same as skipping Hexcrawl's own hex-center Location
     // picker) — this is an offer, not a requirement.
-    if (newMapId) {
+    // Made from a hex's "Put a dungeon here": it goes straight into that hex.
+    if (newMapId && meta && meta.hexPlace) {
+      placeDungeonInHexAndSay(newMapId, meta.hexPlace.mapId, meta.hexPlace.q, meta.hexPlace.r);
+    } else if (newMapId) {
       entityPicker = { entityType: 'dungeoncrawl-location', mode: 'dungeoncrawl-location', scope: { mapId: newMapId }, query: '' };
       renderEntityPickerOverlay();
     }
@@ -12390,6 +12582,7 @@ function render() {
   if (activeDrawer && !BUILTIN_POSITION_IDS.includes(activeDrawer) && activeDrawer !== 'faction-events' && !isModuleVisible(profile, activeDrawer)) {
     activeDrawer = openDrawers[openDrawers.length - 1] || null;
   }
+  applyCampaignDefaultPanel(profile);
 
   const workspaceUi = buildDrawerUi();
   // Compact widths — phone AND tablet (design/UX-ROADMAP.md Steps 4/5):
@@ -12905,7 +13098,16 @@ function commitEntityPickerPick(picker, id) {
   }
   if (picker.entityType === 'dungeoncrawl-location') {
     const { mapId } = picker.scope || {};
-    return store.update((d) => setDungeonMapLocation(d, mapId, id));
+    // Every floor of the dungeon shares its page, marked a 'dungeon' place.
+    return store.update((d) => linkDungeonPage(d, mapId, id));
+  }
+  if (picker.entityType === 'dungeoncrawl-room') {
+    const { mapId, x, y } = picker.scope || {};
+    return store.update((d) => linkDungeonRoom(d, mapId, x, y, id));
+  }
+  if (picker.entityType === 'battlemap-building') {
+    const { mapId } = picker.scope || {};
+    return store.update((d) => linkBattlemapBuilding(d, mapId, id));
   }
   if (picker.entityType === 'hexcrawl-vertex-conflict') {
     // Linking an EXISTING Encounter — unlike data-hexcrawl-vertex-conflict-
@@ -13065,6 +13267,8 @@ const ENTITY_PICKER_CREATE_TYPE = {
   'location-current': 'location',
   system: 'location',
   'dungeoncrawl-location': 'location',
+  'dungeoncrawl-room': 'location',
+  'battlemap-building': 'location',
 };
 function entityPickerCreateType(picker) {
   if (!picker) return null;
@@ -13247,6 +13451,10 @@ function renderEntityPickerOverlay() {
     // EXPECTED to share the exact same Location (createDungeonFloorBelow
     // Stairs, domain/dungeonCrawls.js, copies the parent's own
     // locationEntityId onto every new floor automatically).
+    candidates = listEntities(doc, ['location']);
+    emptyMessage = 'No Location entities yet — create one below.';
+  } else if (entityPicker.entityType === 'dungeoncrawl-room' || entityPicker.entityType === 'battlemap-building') {
+    // A room's or a building's page (design/WIKI-ROADMAP.md W3): any Location.
     candidates = listEntities(doc, ['location']);
     emptyMessage = 'No Location entities yet — create one below.';
   } else if (entityPicker.entityType === 'hexcrawl-vertex-conflict') {
@@ -14136,14 +14344,21 @@ function finishEntityNameEdit(cancel) {
 // drawer's own controls (Party's "+ Tracker", Trade's "+ Contract", ...)
 // stay inside their own body content, but Cast's search/filter/list
 // already fills that space. A no-op ('') for every other drawer id.
+// Both are tucked behind an icon (direct request, 2026-12-07): ＋ shows the
+// Generate… dropdown; the magnifying glass shows the search box, type chips
+// and tag filter in the body. The glass stays highlighted while any filter
+// is still narrowing the list, so a hidden filter is never a mystery.
 function castGenerateSelectHtml() {
   const genrePack = store.get().settings.genrePack;
-  return `<select class="entity-generate-select" data-entity-generate title="Create a new entity of this type">
+  const filtering = !!(entitySearch || entityTypeFilter || (entityTagFilters && entityTagFilters.size));
+  const select = entityGenerateOpen ? `<select class="entity-generate-select" data-entity-generate title="Create a new entity of this type">
     <option value="" selected>Generate…</option>
     ${ENTITY_TYPES.map((t) => `<option value="${t}">${entityTypeLabel(t, genrePack)}</option>`).join('')}
     <option value="generate-npc">🎲 NPC (rolled)</option>
     <option value="catalog-item">📦 Item (from catalog)</option>
-  </select>`;
+  </select>` : '';
+  return `${select}<button type="button" class="icon-btn${entityGenerateOpen ? ' active' : ''}" data-entity-generate-toggle aria-pressed="${entityGenerateOpen}" title="${entityGenerateOpen ? 'Hide Generate' : 'Generate a new entity'}" aria-label="Generate a new entity">${uiIcon(entityGenerateOpen ? 'minus' : 'plus')}</button>`
+    + `<button type="button" class="icon-btn${entityFiltersOpen || filtering ? ' active' : ''}" data-entity-filters-toggle aria-pressed="${entityFiltersOpen}" title="${entityFiltersOpen ? 'Hide search and filters' : (filtering ? 'Search and filters (a filter is on)' : 'Search and filters')}" aria-label="Search and filters">${uiIcon('search')}</button>`;
 }
 function headExtraForDrawer(id) {
   if (id === 'cast') return castGenerateSelectHtml();
@@ -14175,18 +14390,18 @@ function buildDrawerUi() {
     encounterFormHtml, timelineKinds, timelineEntityId, timelineCollapsed, timelineEditing,
     oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleResult, oracleRouteToNavigator: oracleRoutingActive(), navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView,
     fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen,
-    entitySearch, entityTypeFilter, entityTagFilters, entityTagListOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),
+    entitySearch, entityTypeFilter, entityTagFilters, entityTagListOpen, entityFiltersOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),
     enhancementDraft, expandedEnhancements, basesOfInfluenceToggled, expandedConflictDepth, expandedSceneFields, collapsedToolbars, expandedPartyMembers, expandedPartyStatField, collapsedOverview, expandedRelationships, collapsedEntityTags, expandedContracts, tradeLocationTagFilter, mechanicsScanning, tocScanning, tocOfferOpen, tocLibrary: store.getAppConfig().tocLibrary || {}, canScanToc: canScanToc(), lensPickerOpen, lensDraw, whyLensPickerOpen, whyLensDraw, suggestedOracleEntries, dismissedStoryOptionIds, selectedStoryOptionIds, expandedDashboardSections, expandedSceneNpcs, expandedLocationDetails, expandedFactionsNearby, collapsedActorGroups, inspirationDrafts, refDocBlobKeys, refDocBlobKeysLoaded, expandedWhatConflicts,
     factionsActive: isModuleVisible(store.getActiveProfile(), 'faction-events'),
     composerWizardStep, composerTab, composerWizardResults, composerWizardOffset, composerWizardTargets, composerWizardOffer: composerWizardOffer(), guideReorderMode, shadowdarkImportResult,
-    wikiReadIds, wikiPlayerView, wikiRedLinkPick, wikiSettingsOpen, wikiSearch, wikiType, weaponPick,
+    wikiReadIds, wikiPlayerView, wikiRedLinkPick, wikiSettingsOpen, wikiSearch, wikiType, wikiTopicsOpen, weaponPick,
     advisorOracleResults, advisorDrafts, advisorConsequenceDraw, sceneSummaryOverride,
     expandedGuideNodes, guideRenameOpen,
     partyTrackerAddOpen, partyTrackerDraftKind, partyTrackerDraftName, partyTrackersEditOpen, collapsedPartySections,
     tradeLocationId, tradeContractAddOpen,
     journalEditOpen, graphFilter, graphLens, helpOpen, settingsMenuOpen, settingsTab, rulesetsSubTab, aboutOpen,
     galleryFilter, galleryTagFilters, galleryTagListOpen, galleryUploadDraft, linkFetchState, drive: driveUi(),
-    battlemapPlacingIcon, battlemapCamera,
+    battlemapPlacingIcon, battlemapCamera, battlemapGalleryPickOpen, battlemapGallerySearch, battlemapGalleryTags,
     hexcrawlPlacingIcon, hexcrawlPaletteMenu, hexcrawlCamera, hexcrawlSelectedHex, hexcrawlRange, hexcrawlRiverStart, hexcrawlRoadStart,
     dungeonCrawlPending, dungeonCrawlSelected, dungeonCrawlDetailZoom, dungeonCrawlMergeMode, dungeonCrawlMergeSelection, dungeonCrawlArmedDressing, dungeonCrawlConvertEntrance,
     contentPackFlags, contentPackImporting, dataPackImporting, licenseDocLoading, canLoadReference: canLoadRulesetReference(),

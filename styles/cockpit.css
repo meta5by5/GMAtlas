@@ -1460,6 +1460,17 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .hexcrawl-map-name { flex: 1 1 12rem; min-width: 8rem; font-weight: 600; }
 .battlemap-toolbar select, .battlemap-grid-size-input { width: auto; }
 .battlemap-palette { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-bottom: var(--sp-2); }
+.dc-floor-plan { margin: var(--sp-1) 0 var(--sp-2); }
+.dc-floor-plan-body > summary { cursor: pointer; margin: var(--sp-1) 0; }
+.dc-plan-list { margin: 0 0 var(--sp-2); padding-left: 18px; font-size: var(--fs-sm); }
+.dc-plan-list li { margin: 2px 0; }
+.dc-room-role { margin: var(--sp-1) 0; }
+.battlemap-gallery-picker { margin-bottom: var(--sp-2); }
+.battlemap-gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--sp-1); max-height: 260px; overflow-y: auto; }
+.battlemap-gallery-item { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 2px; background: none; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); cursor: pointer; font: inherit; }
+.battlemap-gallery-item.sel { border-color: var(--accent); }
+.battlemap-gallery-item img, .battlemap-gallery-video { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: flex; align-items: center; justify-content: center; }
+.battlemap-gallery-title { font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Battlemap's collapsible "Maps" / "Map Objectives" groups; the zoom
    controls ride on the Map Objectives header row (right-aligned), so they
    stay reachable while it's collapsed. */
@@ -4012,6 +4023,18 @@ input[type="number"] { -moz-appearance: textfield; }
 .wiki-index-bar { display: flex; flex-wrap: wrap; gap: var(--sp-1, 4px); align-items: center; margin-bottom: var(--sp-2, 8px); }
 .wiki-index-bar .drawer-search { flex: 1 1 12rem; }
 .wiki-index-group { margin-bottom: var(--sp-2, 8px); }
+.wiki-map-spots { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.wiki-map-spot { display: flex; gap: var(--sp-2); align-items: flex-start; }
+.wiki-minihex-map { width: 96px; height: 96px; flex: none; }
+.wiki-minihex-map polygon { stroke: var(--border); stroke-width: 1; fill: var(--bg-inset); }
+.wiki-minihex-map .wiki-minihex-page { fill: var(--accent); fill-opacity: .25; }
+.wiki-minihex-map .wiki-minihex-here { fill: var(--accent); stroke: var(--accent-strong); stroke-width: 1.6; }
+.wiki-minihex-link { cursor: pointer; }
+.map-here-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin: var(--sp-1) 0; }
+.hex-dungeon-item { display: inline-flex; align-items: center; gap: var(--sp-1); margin-right: var(--sp-3); text-transform: none; }
+.wiki-topic-toggle { display: flex; align-items: center; gap: 4px; width: 100%; background: none; border: 0; border-top: 1px solid var(--border); color: var(--text); padding: 4px 0; cursor: pointer; text-align: left; font: inherit; }
+.wiki-topic > .wiki-list { padding-left: 18px; }
+.entity-list-group-head { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--text-dim); margin: 8px 0 2px; }
 .wiki-page-actions .btn.active, .wiki-index-bar .btn.active { border-color: var(--accent); color: var(--accent); }
 /* The full record: a card per section, every field shown, unset ones {none}. */
 .wiki-section { scroll-margin-top: 5rem; }

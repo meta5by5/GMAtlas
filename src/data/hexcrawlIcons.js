@@ -81,6 +81,9 @@ export const HEXCRAWL_THREAT_ICONS = [
   { key: 'town', label: 'Town', glyph: '🏘️' },
   { key: 'city', label: 'City', glyph: '🏙️' },
   { key: 'keep', label: 'Keep', glyph: '🏰' },
+  // A dungeon in the hex: Hex Detail's "Put a dungeon here" fills one when
+  // the hex's center is taken, linked to the dungeon's page (vertexPlaces).
+  { key: 'dungeon', label: 'Dungeon', glyph: '🕳️' },
   { key: 'unknown', label: 'Unknown', glyph: '❓' },
 ];
 

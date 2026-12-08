@@ -8,8 +8,9 @@
 // has no Tile placed there yet; there is no synthesized default the way
 // hexcrawls.js's getHex has one (getDungeonTile below returns null).
 
-import { DUNGEON_CRAWL_ARCHETYPES, findDungeonCrawlArchetype, DUNGEON_CONTENT_CATEGORIES } from '../data/dungeonCrawlTiles.js';
-import { DUNGEON_CONTENT_SPOTS } from '../data/dungeonContentSpots.js';
+import { DUNGEON_CRAWL_ARCHETYPES, DUNGEON_ROOM_ARCHETYPES, findDungeonCrawlArchetype, DUNGEON_CONTENT_CATEGORIES } from '../data/dungeonCrawlTiles.js';
+import { DUNGEON_CONTENT_SPOTS, DUNGEON_CONTENT_SPOTS_OPEN } from '../data/dungeonContentSpots.js';
+import { findDungeonTheme } from '../data/dungeonThemes.js';
 import { DUNGEON_TILE_GRID_SIZE } from '../data/dungeonCrawlDressing.js';
 import { DUNGEON_CONTENT_GROUP, DUNGEON_CONTENT_ORACLE_PATHS, DUNGEON_ENCOUNTER_GUIDANCE } from '../data/dungeonContentOracles.js';
 import { tablesWithOverrides, getTable } from './oracles.js';
@@ -55,7 +56,13 @@ export function getActiveDungeonMap(campaign) {
   return maps.find((m) => m.id === active) || maps[0];
 }
 
-export function createDungeonMap(campaign, name, pack) {
+export function createDungeonMap(campaign, name, pack, { theme = null, rng = Math.random } = {}) {
+  const made = createPlainDungeonMap(campaign, name, pack);
+  if (!findDungeonTheme(theme)) return made;
+  return { campaign: setDungeonMapTheme(made.campaign, made.id, theme, { rng }), id: made.id };
+}
+
+function createPlainDungeonMap(campaign, name, pack) {
   const next = clone(campaign);
   const d = ensure(next);
   const id = newId('dun');
@@ -77,6 +84,8 @@ export function createDungeonMap(campaign, name, pack) {
     locationEntityId: null,
     floorGroupId: id,
     floorIndex: 0,
+    theme: null,
+    floorPlan: null,
   });
   d.activeId = id;
   return { campaign: next, id };
@@ -176,7 +185,7 @@ export function floorLabel(floorIndex) {
  *  shares the parent's `floorGroupId` so listDungeonFloors finds it
  *  immediately. No-op (a null `id`) if the map or that exact Tile doesn't
  *  exist. */
-export function createDungeonFloorBelowStairs(campaign, mapId, x, y) {
+export function createDungeonFloorBelowStairs(campaign, mapId, x, y, { rng = Math.random } = {}) {
   const next = clone(campaign);
   const d = ensure(next);
   const parent = d.maps.find((m) => m.id === mapId);
@@ -196,9 +205,167 @@ export function createDungeonFloorBelowStairs(campaign, mapId, x, y) {
     locationEntityId: parent.locationEntityId,
     floorGroupId: parent.floorGroupId,
     floorIndex: newIndex,
+    // A themed dungeon stays themed all the way down; the new floor rolls
+    // its own purpose (a different one from the floors above, if it can).
+    theme: parent.theme || null,
+    floorPlan: null,
   });
   tile.linkedFloorMapId = id;
+  if (parent.theme) return { campaign: rollDungeonFloorPlan(next, id, { rng }), id };
   return { campaign: next, id };
+}
+
+// --- Wiki pages for floors and rooms (design/WIKI-ROADMAP.md W3) ------------
+// A floor's own page is `map.levelEntityId` (a 'level' Location). It is kept
+// apart from `map.locationEntityId`, the dungeon's page, which every floor
+// shares. A room's or tile's page is `tile.locationEntityId`; a merged Room
+// keeps it on its top-left (anchor) tile.
+
+/** The tile that holds a cell's data: the cell itself, or its Room's anchor. */
+function anchorTile(m, x, y) {
+  const t = m && m.tiles[key(x, y)];
+  if (!t) return null;
+  return t.room ? m.tiles[key(t.room.x, t.room.y)] || t : t;
+}
+
+/** Sets this floor's own page. */
+export function setDungeonFloorPage(campaign, mapId, entityId) {
+  const next = clone(campaign);
+  const m = ensure(next).maps.find((x) => x.id === mapId);
+  if (m) m.levelEntityId = entityId || null;
+  return next;
+}
+
+/** Links a room or tile to its page, or with a falsy entityId unlinks it. */
+export function setDungeonRoomLocation(campaign, mapId, x, y, entityId) {
+  const next = clone(campaign);
+  const m = ensure(next).maps.find((mm) => mm.id === mapId);
+  const t = anchorTile(m, x, y);
+  if (!t) return next;
+  if (entityId) t.locationEntityId = entityId; else delete t.locationEntityId;
+  return next;
+}
+
+/** The page a room or tile is linked to (an id), or null. */
+export function dungeonRoomLocationId(map, x, y) {
+  const t = anchorTile(map, x, y);
+  return (t && t.locationEntityId) || null;
+}
+
+// --- Themes and floor plans (direct request, 2026-12-07) --------------------
+// A map can follow a theme (data/dungeonThemes.js). Each floor then has a
+// plan, `map.floorPlan`: its main purpose, the rooms that purpose needs, a
+// few rules that follow from it, one major denizen and three supporting
+// denizens that live off it. The plan steers which tiles get dealt
+// (pickDungeonArchetypeForMap) and who turns up in an encounter.
+
+const pickOne = (list, rng) => list[Math.floor(rng() * list.length) % list.length];
+function pickSome(list, count, rng) {
+  const pool = [...list];
+  const out = [];
+  while (pool.length && out.length < count) out.push(pool.splice(Math.floor(rng() * pool.length) % pool.length, 1)[0]);
+  return out;
+}
+
+/** Rolls a new plan for one floor of a themed map: a floor purpose not used
+ *  on its other floors (when the theme has another), one major denizen and
+ *  three supporting ones. No-op if the map has no theme. */
+export function rollDungeonFloorPlan(campaign, mapId, { rng = Math.random } = {}) {
+  const next = clone(campaign);
+  const d = ensure(next);
+  const m = d.maps.find((x) => x.id === mapId);
+  const theme = m && findDungeonTheme(m.theme);
+  if (!theme) return next;
+  const usedElsewhere = new Set(d.maps.filter((x) => x.floorGroupId === m.floorGroupId && x.id !== m.id && x.floorPlan).map((x) => x.floorPlan.floorKey));
+  const fresh = theme.floors.filter((f) => !usedElsewhere.has(f.key));
+  const floor = pickOne(fresh.length ? fresh : theme.floors, rng);
+  const [majorName, majorWants] = pickOne(floor.major, rng);
+  m.floorPlan = {
+    theme: theme.key,
+    floorKey: floor.key,
+    label: floor.label,
+    purpose: floor.purpose,
+    rooms: floor.rooms.map(([tileKey, name, role]) => ({ tileKey, name, role })),
+    rules: [...floor.rules],
+    major: { name: majorName, role: majorWants },
+    supporting: pickSome(floor.supporting, 3, rng).map(([name, role]) => ({ name, role })),
+  };
+  return next;
+}
+
+/** Sets (or, with '' or null, clears) a map's theme and rolls its floor
+ *  plan. Tiles already placed stay as they are. */
+export function setDungeonMapTheme(campaign, mapId, themeKey, { rng = Math.random } = {}) {
+  const next = clone(campaign);
+  const m = ensure(next).maps.find((x) => x.id === mapId);
+  if (!m) return next;
+  const theme = findDungeonTheme(themeKey);
+  m.theme = theme ? theme.key : null;
+  m.floorPlan = null;
+  return theme ? rollDungeonFloorPlan(next, mapId, { rng }) : next;
+}
+
+/** The room a floor plan gives a room tile on this map ({name, role}), or
+ *  null when the tile isn't one of the floor's rooms. */
+export function dungeonTileRoomRole(map, archetypeKey) {
+  const rooms = (map && map.floorPlan && map.floorPlan.rooms) || [];
+  return rooms.find((r) => r.tileKey === archetypeKey) || null;
+}
+
+/** How likely each tile is to be dealt next on this map. With no theme: the
+ *  twelve FlexCrawl layouts as before, plus the room tiles now and then.
+ *  On a themed floor: the floor's own rooms come up often until each is on
+ *  the map, the theme's room shapes come up like any layout, and rooms the
+ *  floor has no use for never come up. Returns [{key, weight}]. */
+export function dungeonTileWeights(map) {
+  const plan = map && map.floorPlan;
+  const theme = map && findDungeonTheme(map.theme);
+  const placed = new Set(Object.values((map && map.tiles) || {}).map((t) => t && t.archetypeKey));
+  const out = DUNGEON_CRAWL_ARCHETYPES.map((a) => ({ key: a.key, weight: 1 }));
+  for (const a of DUNGEON_ROOM_ARCHETYPES) {
+    let weight;
+    if (!plan || !theme) weight = a.room.kind === 'shape' ? 0.4 : 0.15;
+    else if (plan.rooms.some((r) => r.tileKey === a.key)) weight = placed.has(a.key) ? 0.3 : 2.5;
+    else weight = theme.shapes.includes(a.key) ? 1 : 0;
+    if (weight > 0) out.push({ key: a.key, weight });
+  }
+  return out;
+}
+
+/** Deals the next tile for this map, weighted by dungeonTileWeights. */
+export function pickDungeonArchetypeForMap(map, rng = Math.random) {
+  const weights = dungeonTileWeights(map);
+  const total = weights.reduce((s, w) => s + w.weight, 0);
+  let roll = rng() * total;
+  for (const w of weights) { roll -= w.weight; if (roll < 0) return w.key; }
+  return weights[weights.length - 1].key;
+}
+
+// --- Secret doors and rooms, on or off (direct request, 2026-12-07) ---------
+// Every tile has two GM versions: one with secret doors and hidden rooms, one
+// without. `tile.secrets` says which; a tile placed before this existed
+// (no `secrets` field) keeps its secrets, since its GM picture always had them.
+
+/** Whether this tile has secret doors and hidden rooms. */
+export function dungeonTileHasSecrets(tile) {
+  return !!tile && tile.secrets !== false;
+}
+
+/** Turns a tile's secret doors and rooms on or off. Its rolled content is
+ *  cleared, since the squares content can go in change with it. */
+export function setDungeonTileSecrets(campaign, mapId, x, y, on) {
+  const next = clone(campaign);
+  const m = ensure(next).maps.find((mm) => mm.id === mapId);
+  const t = m && m.tiles[key(x, y)];
+  if (!t || t.room || !!on === dungeonTileHasSecrets(t)) return next;
+  t.secrets = !!on;
+  t.content = null;
+  return next;
+}
+
+/** How often a newly dealt tile has secrets: 1 in 3. */
+export function rollDungeonTileSecrets(rng = Math.random) {
+  return rng() < 1 / 3;
 }
 
 // --- Per-cell read/write ----------------------------------------------------
@@ -235,20 +402,24 @@ function normalizeRotation(rotation) {
  *  orphaned, so it's dropped rather than silently kept pointing at a floor
  *  this cell no longer represents. No-op if the archetype key is unknown,
  *  or the cell is out of bounds. */
-export function placeDungeonTile(campaign, mapId, x, y, archetypeKey, rotation) {
+export function placeDungeonTile(campaign, mapId, x, y, archetypeKey, rotation, { secrets } = {}) {
   const next = clone(campaign);
   const m = ensure(next).maps.find((mm) => mm.id === mapId);
   const arch = findDungeonCrawlArchetype(archetypeKey);
   if (!m || !inDungeonBounds(x, y) || !arch) return next;
   const existing = m.tiles[key(x, y)];
+  // Secrets on or off: as asked, else as the tile already was, else on.
+  const hasSecrets = secrets !== undefined ? !!secrets : (existing ? dungeonTileHasSecrets(existing) : true);
+  const sameSecrets = !existing || dungeonTileHasSecrets(existing) === hasSecrets;
   m.tiles[key(x, y)] = {
     archetypeKey,
     rotation: normalizeRotation(rotation),
     notes: (existing && existing.notes) || '',
     dressing: (existing && Array.isArray(existing.dressing)) ? existing.dressing : [],
     linkedFloorMapId: (existing && arch.stairs) ? (existing.linkedFloorMapId || null) : null,
-    // Rolled content only fits the tile it was rolled for.
-    content: (existing && existing.archetypeKey === archetypeKey && existing.content) || null,
+    secrets: hasSecrets,
+    // Rolled content only fits the tile (and secrets) it was rolled for.
+    content: (existing && existing.archetypeKey === archetypeKey && sameSecrets && existing.content) || null,
   };
   return next;
 }
@@ -355,6 +526,14 @@ export function canRollDungeonContent(archetypeKey) {
   return !!DUNGEON_CONTENT_SPOTS[archetypeKey];
 }
 
+/** The squares content can go in on this tile: with its hidden rooms when it
+ *  has secrets, on its open floor when it doesn't. */
+function dungeonContentSpots(tile) {
+  if (!tile) return null;
+  if (!dungeonTileHasSecrets(tile)) return DUNGEON_CONTENT_SPOTS_OPEN[tile.archetypeKey] || DUNGEON_CONTENT_SPOTS[tile.archetypeKey] || null;
+  return DUNGEON_CONTENT_SPOTS[tile.archetypeKey] || null;
+}
+
 /** The lowest 1d6 roll that puts a kind on the tile. */
 export function dungeonContentPresentOn(categoryKey) {
   const c = DUNGEON_CONTENT_CATEGORIES.find((k) => k.key === categoryKey);
@@ -386,9 +565,12 @@ function rollDice(dice, rng) {
 // Each oracle line of a kind is its own little roll, so the GM can roll any
 // one of them again on its own (rerollDungeonContentLine). The lines, in order:
 // an encounter's Who, then the kind's tables, then an encounter's ruleset rolls.
-function contentLineLabels(categoryKey, rulesetId) {
+// On a themed floor, traps and obstacles also roll one of the floor's rules.
+const FLOOR_RULE = 'Floor rule';
+function contentLineLabels(categoryKey, rulesetId, themed = false) {
   const labels = [];
   if (categoryKey === 'encounters') labels.push('Who');
+  if (themed && (categoryKey === 'traps' || categoryKey === 'obstacles')) labels.push(FLOOR_RULE);
   for (const path of DUNGEON_CONTENT_ORACLE_PATHS[categoryKey] || []) labels.push(path[path.length - 1]);
   if (categoryKey === 'encounters') {
     const g = DUNGEON_ENCOUNTER_GUIDANCE[rulesetId] || DUNGEON_ENCOUNTER_GUIDANCE.default;
@@ -399,11 +581,20 @@ function contentLineLabels(categoryKey, rulesetId) {
 
 // Rolls one oracle line. Returns {label, text} (plus npcId for an NPC), or
 // null if there is nothing to roll it from.
-function rollContentLine(campaign, map, categoryKey, label, rng) {
+function rollContentLine(campaign, map, categoryKey, label, rng, tileKey = '') {
   const settings = campaign.settings || {};
   const pickFrom = (list) => list[Math.floor(rng() * list.length)];
   const tables = tablesWithOverrides((campaign.oracles && campaign.oracles.overrides) || {}, settings.genrePack);
   const group = tables[DUNGEON_CONTENT_GROUP] || {};
+  const plan = map && map.floorPlan;
+  if (label === FLOOR_RULE) return plan && plan.rules.length ? { label, text: pickFrom(plan.rules) } : null;
+  // A themed floor's encounters are its own denizens: the major one on a 1
+  // in 3 (always in its own lair or throne room), otherwise a supporting one.
+  if (categoryKey === 'encounters' && label === 'Who' && plan && plan.major) {
+    const majorHome = tileKey && ['lair', 'throne-room'].includes(tileKey);
+    const d = (majorHome || rng() < 1 / 3 || !plan.supporting.length) ? { ...plan.major, major: true } : pickFrom(plan.supporting);
+    return { label, text: `${d.name}${d.major ? ' (rules this floor)' : ''}: ${d.role}` };
+  }
   if (categoryKey === 'encounters' && label === 'Who') {
     const npc = pickFrom(dungeonEncounterNpcs(campaign, map));
     if (npc) return { label, text: npc.name || 'Unnamed NPC', npcId: npc.id };
@@ -432,19 +623,22 @@ export function rollDungeonTileContent(campaign, mapId, x, y, { rng = Math.rando
   const next = clone(campaign);
   const m = ensure(next).maps.find((mm) => mm.id === mapId);
   const tile = m && m.tiles[key(x, y)];
-  const spots = tile && DUNGEON_CONTENT_SPOTS[tile.archetypeKey];
+  const spots = tile && dungeonContentSpots(tile);
   if (!spots) return next;
   const settings = next.settings || {};
+  const themed = !!m.floorPlan;
   const d6 = () => rollDice('d6', rng);
   const results = DUNGEON_CONTENT_CATEGORIES.map((c) => {
     const presence = d6();
-    const place = presence >= dungeonContentPresentOn(c.key) ? d6() : null;
+    // A tile with no secret doors or rooms has no secrets to find.
+    const can = c.key !== 'secrets' || dungeonTileHasSecrets(tile);
+    const place = can && presence >= dungeonContentPresentOn(c.key) ? d6() : null;
     const at = place ? (spots[c.key] || [])[place - 1] : null;
     const out = { category: c.key, presence, place, gx: at ? at[0] : null, gy: at ? at[1] : null };
     if (!at) return out;
     out.details = [];
-    for (const label of contentLineLabels(c.key, settings.statRuleset)) {
-      const line = rollContentLine(next, m, c.key, label, rng);
+    for (const label of contentLineLabels(c.key, settings.statRuleset, themed)) {
+      const line = rollContentLine(next, m, c.key, label, rng, tile.archetypeKey);
       if (!line) continue;
       if (line.npcId) out.npcId = line.npcId;
       out.details.push({ label: line.label, text: line.text });
@@ -471,7 +665,7 @@ export function rerollDungeonContentLine(campaign, mapId, x, y, categoryKey, lab
   if (!isDungeonContentPresent(r) || !Array.isArray(r.details)) return next;
   const i = r.details.findIndex((d) => d.label === label);
   if (i < 0) return next;
-  const line = rollContentLine(next, m, categoryKey, label, rng);
+  const line = rollContentLine(next, m, categoryKey, label, rng, tile.archetypeKey);
   if (!line) return next;
   r.details[i] = { label: line.label, text: line.text };
   if (label === 'Who') { if (line.npcId) r.npcId = line.npcId; else delete r.npcId; }

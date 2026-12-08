@@ -7083,12 +7083,24 @@ test('every Archetype in the catalog has a complete N/E/S/W edges object', () =>
   assert.equal(findDungeonCrawlArchetype('not-a-real-key'), null);
 });
 
-test('findDungeonCrawlPack falls back to the first pack (dungeon) for an unknown key; dungeon pack is image-kind, cave/forest are procedural', () => {
+test('findDungeonCrawlPack falls back to the first pack (dungeon) for an unknown key; dungeon and cavern are drawn, cave/forest are procedural', () => {
   assert.equal(findDungeonCrawlPack('not-a-real-pack').key, 'dungeon');
   assert.equal(findDungeonCrawlPack('dungeon').kind, 'image');
+  assert.equal(findDungeonCrawlPack('cavern').kind, 'image');
   assert.equal(findDungeonCrawlPack('cave').kind, 'procedural');
   assert.equal(findDungeonCrawlPack('forest').kind, 'procedural');
-  assert.equal(DUNGEON_CRAWL_PACKS.length, 3);
+  assert.equal(DUNGEON_CRAWL_PACKS.length, 4);
+});
+
+test('every tile, room tiles too, is drawn in both drawn sets, plain and GM copy', () => {
+  for (const key of ['dungeon', 'cavern']) {
+    const pack = findDungeonCrawlPack(key);
+    for (const a of ALL_DUNGEON_CRAWL_ARCHETYPES) {
+      for (const dir of [pack.imageDir, pack.imageFullDir]) assert.ok(fs.existsSync(path.join(__dirname, '..', dir, `${a.key}.svg`)), `${dir}/${a.key}`);
+      const plain = fs.readFileSync(path.join(__dirname, '..', pack.imageDir, `${a.key}.svg`), 'utf8');
+      assert.equal(/<text/.test(plain), false, `${key} ${a.key}: no secret marks on the players' copy`);
+    }
+  }
 });
 
 test('every dungeon tile is drawn, plain and with the GM markers, and opens exactly where its Archetype says', () => {
@@ -16429,4 +16441,223 @@ test('Dungeon content: every genre pack has the Dungeon Content oracle tables', 
       for (const path of paths) assert.ok(getTable(group, ...path).length >= 12, `${p.id} ${path.join('>')}`);
     }
   }
+});
+
+// --- Dungeon themes, floor plans, room tiles, secrets on/off (2026-12-07) ----
+import { DUNGEON_THEMES } from '../src/data/dungeonThemes.js';
+import { DUNGEON_ROOM_ARCHETYPES } from '../src/data/dungeonCrawlTiles.js';
+import { DUNGEON_CONTENT_SPOTS_OPEN } from '../src/data/dungeonContentSpots.js';
+import { groupLocationList } from '../src/domain/entities.js';
+import { wikiIndex as wikiIndexT, wikiTopicGroups } from '../src/domain/wiki.js';
+
+test('Dungeon themes: every floor names real room tiles, has rules, a major denizen and at least three supporting ones', () => {
+  const roomKeys = new Set(DUNGEON_ROOM_ARCHETYPES.map((a) => a.key));
+  for (const t of DUNGEON_THEMES) {
+    assert.ok(DCC_ARCHES.length && t.floors.length, t.key);
+    for (const s of t.shapes) assert.ok(roomKeys.has(s), `${t.key} shape ${s}`);
+    for (const f of t.floors) {
+      for (const [k] of f.rooms) assert.ok(roomKeys.has(k), `${t.key}/${f.key} room ${k}`);
+      assert.ok(f.rules.length >= 2 && f.major.length >= 1 && f.supporting.length >= 3, `${t.key}/${f.key}`);
+    }
+  }
+});
+
+test('Dungeon themes: a themed map rolls a floor plan; the floor below keeps the theme and gets a different purpose', () => {
+  let c = defaultCampaign();
+  const made = DCC.createDungeonMap(c, 'Old Mine', 'cavern', { theme: 'mine', rng: () => 0 }); c = made.campaign;
+  const map = DCC.getDungeonMap(c, made.id);
+  assert.equal(map.theme, 'mine');
+  assert.equal(map.floorPlan.floorKey, 'ore-works');
+  assert.equal(map.floorPlan.supporting.length, 3);
+  assert.ok(map.floorPlan.major.name);
+  c = DCC.placeDungeonTile(c, made.id, 2, 2, 'stairs-down', 0);
+  const below = DCC.createDungeonFloorBelowStairs(c, made.id, 2, 2, { rng: () => 0 });
+  const lower = DCC.getDungeonMap(below.campaign, below.id);
+  assert.equal(lower.theme, 'mine');
+  assert.equal(lower.floorPlan.floorKey, 'smelting', 'the other purpose, since ore-works is used above');
+  const cleared = DCC.setDungeonMapTheme(c, made.id, '');
+  assert.equal(DCC.getDungeonMap(cleared, made.id).floorPlan, null);
+});
+
+test('Dungeon themes: a themed floor deals its own rooms, never rooms it has no use for', () => {
+  let c = defaultCampaign();
+  const made = DCC.createDungeonMap(c, 'Crypt', 'dungeon', { theme: 'crypt', rng: () => 0 }); c = made.campaign;
+  const map = DCC.getDungeonMap(c, made.id);
+  const weights = new Map(DCC.dungeonTileWeights(map).map((w) => [w.key, w.weight]));
+  assert.ok(weights.get('tomb-vault') > weights.get('four-way'), 'a needed room comes up more than a plain layout');
+  assert.equal(weights.has('forge'), false, 'a crypt has no forge');
+  const plainMade = DCC.createDungeonMap(defaultCampaign(), 'Plain', 'dungeon');
+  const plain = DCC.dungeonTileWeights(DCC.getDungeonMap(plainMade.campaign, plainMade.id));
+  assert.ok(plain.some((w) => w.key === 'forge'), 'with no theme any room can come up');
+  for (const v of [0, 0.5, 0.999]) assert.ok(weights.get(DCC.pickDungeonArchetypeForMap(map, () => v)) > 0, `pick at ${v} is a tile this floor uses`);
+  assert.deepEqual(DCC.dungeonTileRoomRole(map, 'tomb-vault').name, "Founder's Tomb");
+});
+
+test('Dungeon themes: encounters on a themed floor are its denizens, and traps add a floor rule', () => {
+  let c = defaultCampaign();
+  const made = DCC.createDungeonMap(c, 'Mine', 'cavern', { theme: 'mine', rng: () => 0 }); c = made.campaign;
+  c = DCC.placeDungeonTile(c, made.id, 2, 2, 'four-way-chamber', 0);
+  const t = DCC.getDungeonTile(DCC.rollDungeonTileContent(c, made.id, 2, 2, { rng: () => 0.99 }), made.id, 2, 2);
+  const enc = t.content.results.find((r) => r.category === 'encounters');
+  const plan = DCC.getDungeonMap(c, made.id).floorPlan;
+  const names = [plan.major.name, ...plan.supporting.map((s) => s.name)];
+  assert.ok(names.some((nm) => enc.details[0].text.startsWith(nm)), enc.details[0].text);
+  const trap = t.content.results.find((r) => r.category === 'traps');
+  assert.ok(trap.details.some((d) => d.label === 'Floor rule' && plan.rules.includes(d.text)));
+});
+
+test('Dungeon secrets: a tile can have its secret doors and rooms on or off; off means no secrets and open-floor squares', () => {
+  for (const a of DCC_ARCHES) for (const k of DCC_KINDS) assert.equal(DUNGEON_CONTENT_SPOTS_OPEN[a.key][k.key].length, 6, `${a.key} ${k.key}`);
+  let c = defaultCampaign();
+  const made = DCC.createDungeonMap(c, 'Deep', 'dungeon'); c = made.campaign;
+  c = DCC.placeDungeonTile(c, made.id, 2, 2, 'four-way-chamber', 0);
+  assert.equal(DCC.dungeonTileHasSecrets(DCC.getDungeonTile(c, made.id, 2, 2)), true, 'on unless asked otherwise');
+  assert.equal(DCC.dungeonTileHasSecrets({ archetypeKey: 'four-way' }), true, 'an older tile keeps its secrets');
+  const off = DCC.setDungeonTileSecrets(DCC.rollDungeonTileContent(c, made.id, 2, 2, { rng: () => 0.99 }), made.id, 2, 2, false);
+  const tile = DCC.getDungeonTile(off, made.id, 2, 2);
+  assert.equal(tile.secrets, false);
+  assert.equal(tile.content, null, 'turning secrets off clears the old roll');
+  const rolled = DCC.getDungeonTile(DCC.rollDungeonTileContent(off, made.id, 2, 2, { rng: () => 0.99 }), made.id, 2, 2);
+  assert.equal(DCC.isDungeonContentPresent(rolled.content.results.find((r) => r.category === 'secrets')), false);
+  const reward = rolled.content.results.find((r) => r.category === 'rewards');
+  assert.deepEqual([reward.gx, reward.gy], DUNGEON_CONTENT_SPOTS_OPEN['four-way-chamber'].rewards[5]);
+  const placedOff = DCC.placeDungeonTile(c, made.id, 3, 2, 'four-way', 0, { secrets: false });
+  assert.equal(DCC.getDungeonTile(placedOff, made.id, 3, 2).secrets, false);
+});
+
+test('Locations list: grouped by Zone, System, Planet, then those linked to a planet, then the rest', () => {
+  let c = defaultCampaign();
+  const mk = (name, tags) => { const r = createEntity(c, { type: 'location', name }); c = updateEntity(r.campaign, r.id, { tags }); return r.id; };
+  const zone = mk('Rim', ['zone']); const sys = mk('Tau', ['system']); const planet = mk('Tau IV', ['planet']);
+  const port = mk('Spaceport', []); const ruin = mk('Lost Ruin', []);
+  c = addRelationship(c, port, planet, 'located on', 'located_at');
+  const locs = listEntities(c).filter((e) => e.type === 'location');
+  const groups = groupLocationList(c, locs);
+  assert.deepEqual(groups.map((g) => g.id), ['zone', 'system', 'planet', 'linked', 'other']);
+  assert.deepEqual(groups.find((g) => g.id === 'linked').items.map((e) => e.id), [port]);
+  assert.deepEqual(groups.find((g) => g.id === 'other').items.map((e) => e.id), [ruin]);
+  assert.ok(zone && sys);
+});
+
+test('Wiki front page: one section per type, grouped by tag (No tag last); locations by Zone/System/Planet', () => {
+  let c = defaultCampaign();
+  const mk = (type, name, tags) => { const r = createEntity(c, { type, name }); c = updateEntity(r.campaign, r.id, { tags }); };
+  mk('npc', 'Ana', ['crew', 'pilot']); mk('npc', 'Bo', ['crew']); mk('npc', 'Cy', []); mk('location', 'Tau IV', ['planet']);
+  const secs = wikiTopicGroups(c, wikiIndexT(c));
+  const npc = secs.find((s) => s.type === 'npc');
+  assert.deepEqual(npc.topics.map((t) => t.label), ['#crew', '#pilot', 'No tag']);
+  assert.deepEqual(npc.topics[0].items.map((r) => r.name), ['Ana', 'Bo']);
+  assert.equal(npc.count, 3);
+  const loc = secs.find((s) => s.type === 'location');
+  assert.deepEqual(loc.topics.map((t) => t.id), ['place:planet']);
+});
+
+// --- Wiki W3: map binding (design/WIKI-ROADMAP.md) -----------------------------
+import * as MP from '../src/domain/mapPlaces.js';
+import { createHexMap as createHexMapW3 } from '../src/domain/hexcrawls.js';
+import { createBattlemap as createBattlemapW3, listBattlemapFloors as listBmFloorsW3, getBattlemap as getBmW3 } from '../src/domain/battlemaps.js';
+import { getEntity as getEntityW3, getContainingLocation as containerW3 } from '../src/domain/entities.js';
+
+test('W3 hex: Make a page creates a hex place and binds it; it is listed on the map', () => {
+  let c = defaultCampaign();
+  const hm = createHexMapW3(c, 'Vale'); c = hm.campaign;
+  const made = MP.makeHexPage(c, hm.id, 2, -1); c = made.campaign;
+  const page = getEntityW3(c, made.id);
+  assert.equal(page.placeKind, 'hex');
+  assert.equal(page.name, 'Vale 2,-1');
+  assert.equal(MP.makeHexPage(c, hm.id, 2, -1).id, made.id, 'a bound hex keeps its page');
+  const spots = MP.mapPlacesFor(c, made.id);
+  assert.deepEqual(spots.map((s) => [s.kind, s.mapId, s.focus]), [['hex', hm.id, '2,-1']]);
+});
+
+test('W3 dungeon: floor pages sit inside the dungeon, stairs join them, rooms sit inside their floor', () => {
+  let c = defaultCampaign();
+  const d = DCC.createDungeonMap(c, 'Keep', 'dungeon'); c = d.campaign;
+  c = DCC.placeDungeonTile(c, d.id, 2, 2, 'stairs-down', 0);
+  c = DCC.placeDungeonTile(c, d.id, 3, 2, 'tomb-vault', 0);
+  const below = DCC.createDungeonFloorBelowStairs(c, d.id, 2, 2); c = below.campaign;
+  const dungeonPage = createEntity(c, { type: 'location', name: 'The Keep' }); c = dungeonPage.campaign;
+  c = MP.linkDungeonPage(c, d.id, dungeonPage.id);
+  assert.equal(getEntityW3(c, dungeonPage.id).placeKind, 'dungeon');
+  assert.equal(DCC.getDungeonMap(c, below.id).locationEntityId, dungeonPage.id, 'every floor shares the dungeon page');
+  const top = MP.makeDungeonFloorPage(c, d.id); c = top.campaign;
+  const low = MP.makeDungeonFloorPage(c, below.id); c = low.campaign;
+  assert.equal(getEntityW3(c, top.id).placeKind, 'level');
+  assert.equal(containerW3(c, low.id).id, dungeonPage.id);
+  assert.ok(getEntityW3(c, top.id).relationships.some((r) => r.to === low.id && r.type === 'connects_to'), 'stairs join the floors');
+  const room = MP.makeDungeonRoomPage(c, d.id, 3, 2); c = room.campaign;
+  assert.equal(getEntityW3(c, room.id).placeKind, 'room');
+  assert.equal(containerW3(c, room.id).id, top.id);
+  assert.equal(DCC.dungeonRoomLocationId(DCC.getDungeonMap(c, d.id), 3, 2), room.id);
+  assert.deepEqual(MP.mapPlacesFor(c, room.id).map((s) => [s.kind, s.focus]), [['room', '3,2']]);
+  assert.deepEqual(MP.mapPlacesFor(c, dungeonPage.id).map((s) => s.kind), ['dungeon'], 'one entry for a dungeon, however many floors');
+});
+
+test('W3 building: a Battlemap links a building; each new floor gets a floor page inside it', () => {
+  let c = defaultCampaign();
+  const bm = createBattlemapW3(c, 'Inn'); c = bm.campaign;
+  const inn = createEntity(c, { type: 'location', name: 'The Inn' }); c = inn.campaign;
+  c = MP.linkBattlemapBuilding(c, bm.id, inn.id);
+  assert.equal(getEntityW3(c, inn.id).placeKind, 'building');
+  const up = MP.addBuildingFloor(c, bm.id); c = up.campaign;
+  const floors = listBmFloorsW3(c, bm.id);
+  assert.deepEqual(floors.map((f) => f.id), [bm.id, up.id]);
+  const floorPage = getBmW3(c, up.id).floorEntityId;
+  assert.equal(getEntityW3(c, floorPage).placeKind, 'floor');
+  assert.equal(containerW3(c, floorPage).id, inn.id);
+  const ground = MP.makeBattlemapFloorPage(c, bm.id); c = ground.campaign;
+  assert.equal(containerW3(c, ground.id).id, inn.id);
+});
+
+test('W3: entitiesHere lists who and what is located in a place, not other places', () => {
+  let c = defaultCampaign();
+  const room = createEntity(c, { type: 'location', name: 'Vault' }); c = room.campaign;
+  const npc = createEntity(c, { type: 'npc', name: 'Warden' }); c = npc.campaign;
+  const cell = createEntity(c, { type: 'location', name: 'Cell' }); c = cell.campaign;
+  c = addRelationship(c, npc.id, room.id, 'located at', 'located_at');
+  c = addRelationship(c, cell.id, room.id, 'located at', 'located_at');
+  assert.deepEqual(MP.entitiesHere(c, room.id).map((e) => e.name), ['Warden']);
+});
+
+test('Dungeon in a hex: the hex center when free, else the next open corner, linked both ways', async () => {
+  const HC = await import('../src/domain/hexcrawls.js');
+  let c = defaultCampaign();
+  const hm = createHexMapW3(c, 'Vale'); c = hm.campaign;
+  const a = DCC.createDungeonMap(c, 'Barrow', 'dungeon'); c = a.campaign;
+  const b = DCC.createDungeonMap(c, 'Mine', 'cavern'); c = b.campaign;
+  // An empty hex: the dungeon becomes its main Location, with a page made for it.
+  let res = MP.placeDungeonInHex(c, a.id, hm.id, 1, 1); c = res.campaign;
+  assert.equal(res.where, 'center');
+  const barrowPage = DCC.getDungeonMap(c, a.id).locationEntityId;
+  assert.equal(getEntityW3(c, barrowPage).placeKind, 'dungeon');
+  assert.equal(HC.getHex(c, hm.id, 1, 1).locationEntityId, barrowPage);
+  assert.equal(MP.placeDungeonInHex(c, a.id, hm.id, 1, 1).where, 'already');
+  // The center is taken: the next one takes the first open corner (top right).
+  res = MP.placeDungeonInHex(c, b.id, hm.id, 1, 1); c = res.campaign;
+  assert.equal(res.where, 'corner');
+  assert.equal(res.corner, HC.ENCOUNTER_VERTEX_ORDER[0]);
+  const hex = HC.getHex(c, hm.id, 1, 1);
+  const minePage = DCC.getDungeonMap(c, b.id).locationEntityId;
+  assert.equal(hex.threats[res.corner], 'dungeon');
+  assert.equal(hex.vertexPlaces[res.corner], minePage);
+  assert.equal(containerW3(c, minePage).id, barrowPage, "its page sits inside the hex's Location");
+  assert.deepEqual(MP.hexDungeons(c, hm.id, 1, 1).map((d) => [d.name, d.where]), [['Barrow', 'center'], ['Mine', 'corner']]);
+  assert.deepEqual(MP.dungeonHexes(c, b.id).map((h) => [h.q, h.r, h.where]), [[1, 1, 'corner']]);
+  assert.ok(MP.mapPlacesFor(c, minePage).some((s) => s.kind === 'hex-corner' && s.focus === '1,1'));
+  // Clearing the corner lets the dungeon go.
+  c = HC.clearHexThreat(c, hm.id, 1, 1, res.corner);
+  assert.equal(HC.getHex(c, hm.id, 1, 1).vertexPlaces[res.corner], null);
+  assert.equal(MP.dungeonHexes(c, b.id).filter((h) => h.where === 'corner').length, 0);
+});
+
+test('Dungeon in a hex: a full hex refuses, unchanged', async () => {
+  const HC = await import('../src/domain/hexcrawls.js');
+  let c = defaultCampaign();
+  const hm = createHexMapW3(c, 'Vale'); c = hm.campaign;
+  c = MP.makeHexPage(c, hm.id, 0, 0).campaign;
+  for (let i = 0; i < 6; i++) c = HC.setHexThreat(c, hm.id, 0, 0, i, 'ruins');
+  const d = DCC.createDungeonMap(c, 'Pit', 'dungeon'); c = d.campaign;
+  const res = MP.placeDungeonInHex(c, d.id, hm.id, 0, 0);
+  assert.equal(res.where, null);
+  assert.equal(res.campaign, c);
 });

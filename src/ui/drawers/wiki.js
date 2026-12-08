@@ -8,11 +8,13 @@ import { recordLabel, recordStatus } from '../recordLabel.js';
 import { helpTip } from '../helpTip.js';
 import { ENTITY_TYPES, entityTypeLabel } from '../../domain/entities.js';
 import {
-  pageFor, playerSafe, recordSections, wikiIndex, unresolvedLinks, splitGmBlocks, wikiLinksToMentions,
+  pageFor, playerSafe, recordSections, wikiIndex, wikiTopicGroups, unresolvedLinks, splitGmBlocks, wikiLinksToMentions,
   PLACE_KINDS, PLACE_KIND_LABEL, entityVisibility,
 } from '../../domain/wiki.js';
 import { buildMentionEditorHTML } from '../mentionEditor.js';
 import { listEntities, getEntity } from '../../domain/entities.js';
+import { getHex } from '../../domain/hexcrawls.js';
+import { mapPlacesFor } from '../../domain/mapPlaces.js';
 import { standing, stanceLabel } from '../../domain/factionProfile.js';
 import { factionEventList } from '../../domain/factionChanges.js';
 import { territoryEdges } from '../../domain/territory.js';
@@ -203,6 +205,38 @@ function knowledgeWikiHtml(doc, e, playerView) {
 }
 const secId = (id) => `wiki-sec-${id}`;
 
+// "On the map" (design/WIKI-ROADMAP.md W3): every spot on the maps this page
+// is bound to, each with Show on map. A hex also gets a small map of it and
+// its six neighbours (a neighbour with a page links to it) and its notes.
+const MAP_ICON = { hexcrawl: 'hexagon', dungeoncrawl: 'brick-wall', battlemap: 'map' };
+function miniHexMapHtml(doc, spot) {
+  const size = 14; const w = Math.sqrt(3) * size;
+  const cells = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]];
+  const corners = (cx, cy) => Array.from({ length: 6 }, (_, i) => { const t = Math.PI / 180 * (60 * i - 30); return `${(cx + size * Math.cos(t)).toFixed(1)},${(cy + size * Math.sin(t)).toFixed(1)}`; }).join(' ');
+  const hexes = cells.map(([dq, dr]) => {
+    const q = spot.q + dq; const r = spot.r + dr;
+    const cx = 50 + w * (dq + dr / 2); const cy = 50 + size * 1.5 * dr;
+    const h = getHex(doc, spot.mapId, q, r);
+    const loc = h.locationEntityId ? getEntity(doc, h.locationEntityId) : null;
+    const cls = dq === 0 && dr === 0 ? 'wiki-minihex-here' : loc ? 'wiki-minihex-page' : 'wiki-minihex';
+    const poly = `<polygon class="${cls}" points="${corners(cx, cy)}"><title>${esc(loc ? loc.name || 'Unnamed' : `Hex ${q},${r}`)}</title></polygon>`;
+    return loc && !(dq === 0 && dr === 0) ? `<g class="wiki-minihex-link" data-open-entity="${esc(loc.id)}">${poly}</g>` : poly;
+  }).join('');
+  return `<svg class="wiki-minihex-map" viewBox="0 0 100 100" role="img" aria-label="Hex ${spot.q},${spot.r} and its neighbours">${hexes}</svg>`;
+}
+function mapSpotsHtml(doc, e) {
+  const spots = mapPlacesFor(doc, e.id);
+  if (!spots.length) return '';
+  return `<ul class="wiki-map-spots">${spots.map((s) => `<li class="wiki-map-spot">
+      ${s.kind === 'hex' || s.kind === 'hex-corner' ? miniHexMapHtml(doc, s) : ''}
+      <div>
+        <div>${uiIcon(MAP_ICON[s.mapType] || 'map')} <b>${esc(s.mapName || 'Map')}</b> <span class="dim small">${esc(s.label)}</span></div>
+        <button type="button" class="btn ghost sm" data-map-open="map:${esc(s.mapType)}:${esc(s.mapId)}${s.focus ? `:${esc(s.focus)}` : ''}">${uiIcon('map-pin')} Show on map</button>
+        ${s.notes ? `<div class="wiki-snippet">${esc(plainSnippet(s.notes, 280))}</div>` : ''}
+      </div>
+    </li>`).join('')}</ul>`;
+}
+
 function refHtml(r) {
   return r.id ? entityLink(r.id, r.name) : esc(r.name);
 }
@@ -261,6 +295,7 @@ function gmParts(doc, e, ui) {
     part('details', 'Details', recordHtml(doc, record), record.map((s) => ({ id: s.id, title: s.title }))),
     part('contains', 'Contains', linkList(page.children, (c) => (c.placeKind ? ` <span class="dim small">${esc(PLACE_KIND_LABEL[c.placeKind])}</span>` : ''))),
     part('here', 'Here', linkList(page.here)),
+    part('on-the-map', 'On the map', mapSpotsHtml(doc, e)),
     part('relationships', 'Relationships', relationsHtml(page, true)),
     part('standing', 'Standing', factionStandingHtml(doc, e, false)),
     part('territory', 'Territory', territoryWikiHtml(doc, e, false)),
@@ -351,20 +386,28 @@ export function wikiPanel(doc, ui = {}) {
   const genre = doc.settings && doc.settings.genrePack;
   const player = !!ui.wikiPlayerView;
   const rows = wikiIndex(doc, { search: ui.wikiSearch || '', type: ui.wikiType || '' }).filter((r) => !player || r.visibility === 'players');
-  const byType = new Map();
-  for (const r of rows) {
-    if (!byType.has(r.type)) byType.set(r.type, []);
-    byType.get(r.type).push(r);
-  }
-  const groupsHtml = [...byType].sort((a, b) => entityTypeLabel(a[0], genre).localeCompare(entityTypeLabel(b[0], genre))).map(([type, list]) => `
-    <div class="wiki-index-group">
-      <h4>${esc(entityTypeLabel(type, genre))} <span class="dim small">${list.length}</span></h4>
-      <ul class="wiki-list">${list.map((r) => `<li>
+  // Each type lists its topics — tags, or Zone/System/Planet for Locations
+  // (wikiTopicGroups) — closed until clicked. ui.wikiTopicsOpen remembers
+  // the open ones ("type|topic") across redraws; a search opens them all.
+  const openTopics = ui.wikiTopicsOpen || new Set();
+  const openAll = !!(ui.wikiSearch || '').trim();
+  const rowHtml = (r) => `<li>
         <button type="button" class="wiki-link" data-wiki-open="${esc(r.id)}">${esc(r.name)}</button>
         ${r.placeKind ? `<span class="dim small">${esc(PLACE_KIND_LABEL[r.placeKind])}</span>` : ''}
         ${!player && r.visibility === 'players' ? `<span class="wiki-badge wiki-badge-shared" title="Shared with players">${uiIcon('eye')}</span>` : ''}
         ${!player && r.linkCount ? `<span class="dim small" title="Places that link here">${uiIcon('undo-2')} ${r.linkCount}</span>` : ''}
-      </li>`).join('')}</ul>
+      </li>`;
+  const groupsHtml = wikiTopicGroups(doc, rows).map((sec) => `
+    <div class="wiki-index-group">
+      <h4>${esc(sec.label)} <span class="dim small">${sec.count}</span></h4>
+      ${sec.topics.map((t) => {
+        const key = `${sec.type}|${t.id}`;
+        const open = openAll || openTopics.has(key);
+        return `<div class="wiki-topic">
+          <button type="button" class="wiki-topic-toggle" data-wiki-topic-toggle="${esc(key)}" aria-expanded="${open}">${uiIcon(open ? 'chevron-down' : 'chevron-right')} ${esc(t.label)} <span class="dim small">${t.items.length}</span></button>
+          ${open ? `<ul class="wiki-list">${t.items.map(rowHtml).join('')}</ul>` : ''}
+        </div>`;
+      }).join('')}
     </div>`).join('');
   const red = player ? [] : unresolvedLinks(doc);
   const redHtml = red.length ? `<div class="wiki-index-group wiki-redlinks">

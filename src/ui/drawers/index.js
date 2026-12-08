@@ -29,7 +29,7 @@ import { lightState, lightRemaining, isLit, formatLight } from '../../domain/tor
 import {
   listEntities, filterEntities, getEntity, ENTITY_TYPES, TYPE_LABEL, entityTypeLabel, listTagVocabulary, listEntityTagVocabulary,
   RELATIONSHIP_TYPES, RELATIONSHIP_TYPE_LABEL, isRelationshipFlagged, computeFactionMaxHp,
-  getSystemForLocation, getStarForLocation, getHexZoneForLocation, LOCATION_FANTASY_FIELD_ORACLE_PATH, weaponItems, groupLocationLinks,
+  getSystemForLocation, getStarForLocation, getHexZoneForLocation, LOCATION_FANTASY_FIELD_ORACLE_PATH, weaponItems, groupLocationLinks, groupLocationList,
   listMovingFactions,
 } from '../../domain/entities.js';
 import { factionTurfColors, hexTurf } from '../../domain/territory.js';
@@ -68,7 +68,7 @@ import { CSS_TEMPLATES } from '../../data/cssTemplates.js';
 import { SOURCEBOOK_INVENTORY } from '../../data/sourcebookInventory.js';
 import { listGalleryImages, listGalleryTagVocabulary, getGalleryImage, isGalleryVideo } from '../../domain/gallery.js';
 import { listTocSources, findReferenceToc, isTocDeclined } from '../../domain/toc.js';
-import { listBattlemaps, getActiveBattlemap } from '../../domain/battlemaps.js';
+import { listBattlemaps, getActiveBattlemap, listBattlemapFloors } from '../../domain/battlemaps.js';
 import { BATTLEMAP_ICONS, findBattlemapIcon } from '../../data/battlemapIcons.js';
 import { listHexMaps, getActiveHexMap, getHex, axialToPixel, hexVertexPoints, HEX_SIZE, ENCOUNTER_VERTEX_ORDER, hexEdgeMidpoints, edgeNeighbor, hexMapMode, hexMapHasLocation, hexBodyArt } from '../../domain/hexcrawls.js';
 import { STARCHART_BODIES } from '../../data/starchartArt.js';
@@ -77,7 +77,10 @@ import { HEXCRAWL_GEOGRAPHY_ICONS, findHexcrawlGeography, HEXCRAWL_THREAT_ICONS,
 import {
   listDungeonMaps, getActiveDungeonMap, getDungeonTile, computeDungeonAppendCells, computeMergeRectangle, dungeonNeedsEntrance,
   listDungeonFloors, floorLabel, DUNGEON_GRID_SIZE, canRollDungeonContent, dungeonContentDots, dungeonContentPresentOn, isDungeonContentPresent,
+  dungeonTileHasSecrets, dungeonTileRoomRole, dungeonRoomLocationId,
 } from '../../domain/dungeonCrawls.js';
+import { entitiesHere, hexDungeons, dungeonHexes } from '../../domain/mapPlaces.js';
+import { DUNGEON_THEMES } from '../../data/dungeonThemes.js';
 import { DUNGEON_CRAWL_ARCHETYPES, ALL_DUNGEON_CRAWL_ARCHETYPES, findDungeonCrawlArchetype, findDungeonCrawlPack, DUNGEON_ROOM_FALLBACK_PALETTE, DUNGEON_CONTENT_CATEGORIES } from '../../data/dungeonCrawlTiles.js';
 import { DUNGEON_DRESSING_ICONS, findDungeonDressingIcon, DUNGEON_TILE_GRID_SIZE } from '../../data/dungeonCrawlDressing.js';
 import { FIVE_LEAGUES_ORIGINS, FIVE_LEAGUES_COMPENDIUM_ORIGINS, findFiveLeaguesOrigin } from '../../data/fiveLeaguesOrigins.js';
@@ -224,18 +227,10 @@ export function entities(doc, ui) {
   // highlights it. Until then a touch scrolls the list and a click opens.
   const armedId = ui.entityLinkArmedId || '';
   const armed = armedId ? getEntity(doc, armedId) : null;
-  return `
-    <input class="drawer-search" data-entity-search value="${esc(ui.entitySearch || '')}" placeholder="Search Entities by name or tag…">
-    <div class="entity-type-filter-row">${typeChips}</div>
-    ${entityTagFilterRow(doc, ui, typeFilter, search)}
-    ${catalogPickerBlock(ui)}
-    ${armed ? `<div class="entity-link-banner" role="status">${uiIcon('link')} Linking <b>${esc(armed.name || 'Unnamed')}</b>: drag it onto another entity to link them, or onto the Journal or a field to mention it. <button type="button" class="btn ghost sm" data-entity-link-cancel>Cancel</button></div>`
-      : helpTip('Double-click or long-press an entity to link it, then drag.')}
-    <div class="entity-list">
-      ${items.length ? items.map((e) => {
-        const isArmed = armed && armed.id === e.id;
-        const line = plainSnippet(plainText(e.overview), 90);
-        return `
+  const rowHtml = (e) => {
+    const isArmed = armed && armed.id === e.id;
+    const line = plainSnippet(plainText(e.overview), 90);
+    return `
         <button class="entity-list-row ${active && active.id === e.id ? 'sel' : ''}${isArmed ? ' link-armed' : ''}" data-entity-list-row="${esc(e.id)}"${isArmed ? ` draggable="true" data-drag-entity="${esc(e.id)}"` : ''} data-drop-entity="${esc(e.id)}" data-open-entity="${esc(e.id)}" title="${isArmed ? 'Drag onto another entity to link, or onto the Journal or a field to mention · double-click to cancel' : 'Click to open · double-click or long-press to link'}">
           ${isArmed ? '<span class="entity-drag-handle" aria-hidden="true">⠿</span>' : ''}
           ${recordThumb(doc, e)}
@@ -246,7 +241,25 @@ export function entities(doc, ui) {
           </span>
           ${e.relationships && e.relationships.length ? `<span class="entity-list-links" title="${e.relationships.length} link${e.relationships.length === 1 ? '' : 's'}">${uiIcon('link')}${e.relationships.length}</span>` : ''}
         </button>`;
-      }).join('')
+  };
+  // Showing only Locations: grouped under Zone, System, Planet, then the
+  // ones linked to a Planet, then the rest (groupLocationList).
+  const listBody = typeFilter === 'location'
+    ? groupLocationList(doc, items).map((g) => `<h4 class="entity-list-group-head">${esc(g.label)} <span class="dim small">${g.items.length}</span></h4>${g.items.map(rowHtml).join('')}`).join('')
+    : items.map(rowHtml).join('');
+  // Search, type chips and tags are hidden behind the head's magnifying
+  // glass (ui.entityFiltersOpen) until the GM asks for them.
+  return `
+    ${ui.entityFiltersOpen ? `<div class="entity-filter-group">
+      <input class="drawer-search" data-entity-search value="${esc(ui.entitySearch || '')}" placeholder="Search Entities by name or tag…">
+      <div class="entity-type-filter-row">${typeChips}</div>
+      ${entityTagFilterRow(doc, ui, typeFilter, search)}
+    </div>` : ''}
+    ${catalogPickerBlock(ui)}
+    ${armed ? `<div class="entity-link-banner" role="status">${uiIcon('link')} Linking <b>${esc(armed.name || 'Unnamed')}</b>: drag it onto another entity to link them, or onto the Journal or a field to mention it. <button type="button" class="btn ghost sm" data-entity-link-cancel>Cancel</button></div>`
+      : helpTip('Double-click or long-press an entity to link it, then drag.')}
+    <div class="entity-list">
+      ${items.length ? listBody
         : (allItems.length ? '<p class="empty-state">No entities match that search or filter.</p>' : '<p class="empty-state">No entities yet. Add one above, or type @Name in a note or situation to create one automatically.</p>')}
     </div>`;
 }
@@ -6368,7 +6381,7 @@ function battlemap(doc, ui = {}) {
       <input class="battlemap-name-input" data-battlemap-rename="${esc(active.id)}" value="${esc(active.name)}" placeholder="Map name">
       <button type="button" class="icon-btn" data-battlemap-remove="${esc(active.id)}" title="Delete this map" aria-label="Delete map">${uiIcon('x')}</button>
     </div>` : '';
-  const mapsBody = mapsCollapsed ? '' : mapTabs + nameRow;
+  const mapsBody = mapsCollapsed ? '' : mapTabs + nameRow + (active ? battlemapBuildingHtml(doc, active) : '');
   // No panel title (the drawer/card title already says Battlemap): "Maps"
   // and "Map Objectives" sit side by side as two collapsible columns of one
   // row; the help "?" rides on the Maps header.
@@ -6385,12 +6398,31 @@ function battlemap(doc, ui = {}) {
   // An MP4 background is an empty <video> placeholder here — shell.js's
   // syncBattlemapVideos() sets its src and keeps it playing across renders.
   const bgVideo = isGalleryVideo(bg);
-  // Only Gallery images tagged "battlemap" are offered as a pickable
-  // background — an upload made through THIS drawer (below) is
-  // auto-tagged with it, the same "auto-tag + lock" convention an entity
-  // photo upload already uses for its own type tag, so the picker never
-  // gets cluttered with unrelated entity portraits.
-  const pickableImages = listGalleryImages(doc, { tags: ['battlemap'] }).filter((img) => img.kind === 'thumbnail');
+  // The map shows the full, original file (direct request, 2026-12-07: no
+  // part of an imported file may be cut). A big picture is stored as a small
+  // copy for the Gallery plus the untouched original, paired by pairId; the
+  // map draws the original whenever there is one.
+  const bgFull = bg && !bgVideo && bg.pairId ? (getGalleryImage(doc, bg.pairId) || bg) : bg;
+  // "From Gallery" opens a picker over the whole Gallery with a search box
+  // and tag filters (direct request, 2026-12-07). Uploads made here are
+  // still tagged "battlemap", so that tag makes a quick filter.
+  const pickTags = ui.battlemapGalleryTags || new Set();
+  const pickerOpen = !!ui.battlemapGalleryPickOpen;
+  const pickable = pickerOpen ? listGalleryImages(doc, { search: ui.battlemapGallerySearch || '', tags: [...pickTags] }).filter((img) => img.kind !== 'original') : [];
+  const pickTagChips = pickerOpen ? listGalleryTagVocabulary(doc).map((tg) => `<button type="button" class="chip sm ${pickTags.has(tg) ? 'active' : ''}" data-battlemap-gallery-tag="${esc(tg)}">#${esc(tg)}</button>`).join('') : '';
+  const galleryPicker = !pickerOpen ? '' : `<div class="catalog-picker battlemap-gallery-picker">
+      <div class="catalog-picker-head">
+        <input class="drawer-search" data-battlemap-gallery-search="${esc(active.id)}" value="${esc(ui.battlemapGallerySearch || '')}" placeholder="Search the Gallery by title or tag…">
+        <button type="button" class="icon-btn" data-battlemap-gallery-pick-close title="Close" aria-label="Close">${uiIcon('x')}</button>
+      </div>
+      ${pickTagChips ? `<div class="entity-tag-filter-row">${pickTagChips}</div>` : ''}
+      <div class="battlemap-gallery-grid">
+        ${pickable.length ? pickable.map((img) => `<button type="button" class="battlemap-gallery-item ${active.backgroundImageId === img.id ? 'sel' : ''}" data-battlemap-gallery-pick="${esc(active.id)}::${esc(img.id)}" title="Use ${esc(img.title || 'this image')} as the background">
+          ${isGalleryVideo(img) ? `<span class="battlemap-gallery-video">${uiIcon('play')}</span>` : `<img src="${esc(imageSrc(img))}" alt="" loading="lazy">`}
+          <span class="battlemap-gallery-title">${esc(img.title || 'Untitled')}</span>
+        </button>`).join('') : '<p class="ws-placeholder">No Gallery images match.</p>'}
+      </div>
+    </div>`;
 
   const palette = BATTLEMAP_ICONS.map((i) => `
     <button type="button" class="chip sm ${ui.battlemapPlacingIcon === i.key ? 'active' : ''}" data-battlemap-palette-pick="${esc(i.key)}" title="${esc(i.label)}">${markHtml(doc, i)} ${esc(i.label)}</button>`).join('');
@@ -6432,13 +6464,12 @@ function battlemap(doc, ui = {}) {
   const objectivesBody = objectivesCollapsed ? '' : `
     <div class="battlemap-toolbar">
       <label class="chip sm" title="An image, or an MP4 video for an animated background">${uiIcon('image')} Background<input type="file" accept="image/*,video/mp4" data-battlemap-bg-upload="${esc(active.id)}" hidden></label>
-      ${pickableImages.length ? `<select data-battlemap-bg-select="${esc(active.id)}">
-        <option value="">— pick existing background —</option>
-        ${pickableImages.map((img) => `<option value="${esc(img.id)}" ${active.backgroundImageId === img.id ? 'selected' : ''}>${isGalleryVideo(img) ? '🎞 ' : ''}${esc(img.title || img.id)}</option>`).join('')}
-      </select>` : ''}
+      <button type="button" class="chip sm ${pickerOpen ? 'active' : ''}" data-battlemap-gallery-pick-toggle title="Pick a background from the Gallery">${uiIcon('image')} From Gallery</button>
+      ${bg ? `<button type="button" class="chip sm" data-battlemap-bg-clear="${esc(active.id)}" title="Remove the background (it stays in the Gallery)">${uiIcon('x')} Clear</button>` : ''}
       <label class="chip sm"><input type="checkbox" data-battlemap-grid-toggle="${esc(active.id)}" ${active.gridEnabled ? 'checked' : ''}> Grid</label>
       ${active.gridEnabled ? numStepper(`<input type="number" class="battlemap-grid-size-input" min="10" max="200" value="${active.gridSize}" data-battlemap-grid-size="${esc(active.id)}" title="Grid cell size (px)">`) : ''}
     </div>
+    ${galleryPicker}
     <div class="battlemap-palette">${palette}</div>`;
   return `<div class="battlemap-panel">
     <div class="battlemap-sections-row">${mapsColumn}
@@ -6449,7 +6480,7 @@ function battlemap(doc, ui = {}) {
     </div>
     ${help}
     <div class="battlemap-viewport ${ui.battlemapPlacingIcon ? 'placing' : ''}" data-battlemap-canvas="${esc(active.id)}" data-drop-battlemap="${esc(active.id)}">
-      <div class="battlemap-world" style="transform:translate(${cam.x}px,${cam.y}px) scale(${cam.scale});${bg && !bgVideo ? `background-image:url('${esc(imageSrc(bg))}');` : ''}${active.gridEnabled ? `--battlemap-grid-size:${active.gridSize}px;` : ''}">
+      <div class="battlemap-world" style="transform:translate(${cam.x}px,${cam.y}px) scale(${cam.scale});${bg && !bgVideo ? `background-image:url('${esc(imageSrc(bgFull) || imageSrc(bg))}');` : ''}${active.gridEnabled ? `--battlemap-grid-size:${active.gridSize}px;` : ''}">
         ${!bg ? '<p class="ws-placeholder battlemap-placeholder">No background set — upload or pick an image or MP4 above.</p>' : ''}
         ${bgVideo ? `<video class="battlemap-bg-video" data-battlemap-video="${esc(bg.id)}" muted loop autoplay playsinline disablepictureinpicture></video>` : ''}
         ${active.gridEnabled ? '<div class="battlemap-grid-overlay"></div>' : ''}
@@ -6899,7 +6930,10 @@ function hexcrawlGrid(doc, mapId, ui) {
         // links, Hex Detail is where you remove).
         const linkedConflictId = t ? hex.vertexConflicts[i] : null;
         const linkedConflict = linkedConflictId ? getEntity(doc, linkedConflictId) : null;
+        const placeId = t && hex.vertexPlaces ? hex.vertexPlaces[i] : null;
+        const cornerDungeon = placeId ? listDungeonMaps(doc).find((m) => m.locationEntityId === placeId) : null;
         const title = !t ? '' : threatToolArmed ? `${esc(t.label)} — click to remove`
+          : cornerDungeon ? `${esc(t.label)} — ${esc((getEntity(doc, placeId) || {}).name || cornerDungeon.name || 'Dungeon')} (click to open)`
           : linkedConflict ? `${esc(t.label)} — ${esc(linkedConflict.name || 'Unnamed')} (click to open)` : `${esc(t.label)} — click to link an Encounter`;
         return `<button type="button" class="hex-vertex ${t ? 'hex-vertex-filled' : ''}" data-hex-vertex="${esc(mapId)}::${q}::${r}::${i}" style="left:${vx}px;top:${vy}px" title="${title}"${t ? ` aria-label="${title}"` : ' tabindex="-1" aria-hidden="true"'}>${!t ? '' : chart && HEXCRAWL_STARCHART_THREAT_ICONS.some((i) => i.key === t.key) ? `<img class="hex-poi" draggable="false" src="./assets/starchart/poi-${esc(t.key)}.svg" alt="">` : markHtml(doc, t)}</button>`;
       }).join('');
@@ -6995,11 +7029,67 @@ function hexcrawlGrid(doc, mapId, ui) {
   return cells.join('');
 }
 
+// A Battlemap as a building with floors (design/WIKI-ROADMAP.md W3): the
+// building's page, a floor switcher once there are two floors, + Floor, this
+// floor's own page, and who and what is on this floor.
+function battlemapBuildingHtml(doc, map) {
+  const building = map.locationEntityId ? getEntity(doc, map.locationEntityId) : null;
+  const floors = listBattlemapFloors(doc, map.id);
+  const floorPage = map.floorEntityId ? getEntity(doc, map.floorEntityId) : null;
+  const switcher = floors.length > 1
+    ? `<label class="field-label sm">Floor <select data-battlemap-floor-select title="Switch floor">${floors.map((f) => `<option value="${esc(f.id)}" ${f.id === map.id ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>`
+    : '';
+  return `<div class="entity-chip-row battlemap-building-row">
+      ${building
+        ? `<button type="button" class="entity-chip" data-wiki-open="${esc(building.id)}" title="Read the building's wiki page">${uiIcon('book-open')} ${esc(building.name || 'Building')}</button>
+           <button type="button" class="icon-btn" data-battlemap-building-unlink="${esc(map.id)}" title="Unlink the building (its page stays)" aria-label="Unlink building">${uiIcon('x')}</button>`
+        : `<button type="button" class="chip sm" data-battlemap-building-link="${esc(map.id)}" title="Make this map a building: link it to a Location (or create one)">${uiIcon('map-pin')} Link building</button>`}
+      ${switcher}
+      <button type="button" class="chip sm" data-battlemap-floor-add="${esc(map.id)}" title="Add a floor above, as a new map">${uiIcon('plus')} Floor</button>
+      ${building ? (floorPage
+        ? `<button type="button" class="entity-chip" data-wiki-open="${esc(floorPage.id)}" title="Read this floor's wiki page">${uiIcon('book-open')} ${esc(floorPage.name || 'Floor')}</button>`
+        : `<button type="button" class="chip sm" data-battlemap-floor-page="${esc(map.id)}" title="Make a wiki page for this floor, inside the building's page">${uiIcon('book-open')} Make a floor page</button>`) : ''}
+    </div>${placeHereHtml(doc, map.floorEntityId || map.locationEntityId)}`;
+}
+
+// Who and what is in a place on a map (design/WIKI-ROADMAP.md W3): every
+// NPC, item and so on located at its page, as chips that open them.
+function placeHereHtml(doc, locationId) {
+  const here = entitiesHere(doc, locationId);
+  if (!here.length) return '';
+  return `<div class="map-here-row"><span class="dim small">Here:</span>${here.map((e) => `<button type="button" class="chip sm" data-open-entity="${esc(e.id)}">${esc(e.name || 'Unnamed')}</button>`).join('')}</div>`;
+}
+
+// The dungeons in a hex, and a menu to put one there: it becomes the hex's
+// main Location if the hex has none, otherwise it takes the next open corner
+// (domain/mapPlaces.js placeDungeonInHex).
+const DUNGEON_WHERE = { center: 'main Location', corner: 'corner', inside: 'inside the Location' };
+function hexDungeonsHtml(doc, mapId, sel, here) {
+  const hereGroups = new Set(here.map((d) => (listDungeonMaps(doc).find((m) => m.id === d.mapId) || {}).floorGroupId));
+  const tops = new Map();
+  for (const m of listDungeonMaps(doc)) {
+    if (hereGroups.has(m.floorGroupId)) continue;
+    const t = tops.get(m.floorGroupId);
+    if (!t || (m.floorIndex || 0) > (t.floorIndex || 0)) tops.set(m.floorGroupId, m);
+  }
+  const chips = here.map((d) => `<span class="hex-dungeon-item"><button type="button" class="chip sm" data-map-open="map:dungeoncrawl:${esc(d.mapId)}" title="Open this dungeon's map">${uiIcon('brick-wall')} ${esc(d.name || 'Dungeon')}</button> <span class="dim small">${esc(DUNGEON_WHERE[d.where] || '')}</span></span>`).join('');
+  return `<div class="field-label">Dungeons
+      ${chips ? `<div class="entity-chip-row">${chips}</div>` : ''}
+      <select data-hex-dungeon-place="${esc(mapId)}::${sel.q}::${sel.r}" title="Put a dungeon in this hex: it becomes the hex's Location, or takes the next open corner">
+        <option value="">Put a dungeon here…</option>
+        ${[...tops.values()].map((m) => `<option value="${esc(m.id)}">${esc(m.name || 'Dungeon')}</option>`).join('')}
+        <option value="__new">＋ New dungeon</option>
+      </select>
+    </div>`;
+}
+
 function hexDetailPanel(doc, mapId, ui) {
   const sel = ui.hexcrawlSelectedHex;
   if (!sel) return '';
   const hex = getHex(doc, mapId, sel.q, sel.r);
   const loc = hex.locationEntityId ? getEntity(doc, hex.locationEntityId) : null;
+  const surface = hexMapMode(listHexMaps(doc).find((m) => m.id === mapId)) !== 'starchart';
+  const dungeonsHere = surface ? hexDungeons(doc, mapId, sel.q, sel.r) : [];
   // Rows shown in ENCOUNTER_VERTEX_ORDER's own narrative sequence (top-right,
   // clockwise — "the sequence the encounters are experienced in the hex,"
   // direct follow-up request), not raw array index order, even though the
@@ -7013,9 +7103,11 @@ function hexDetailPanel(doc, mapId, ui) {
     const threatKey = hex.threats[i];
     const t = threatKey ? findHexcrawlThreat(threatKey) : null;
     const linkedConflict = t && hex.vertexConflicts[i] ? getEntity(doc, hex.vertexConflicts[i]) : null;
+    const cornerDungeon = t ? dungeonsHere.find((d) => d.where === 'corner' && d.corner === i) : null;
     return `<div class="hex-detail-threat-row">
       <span class="dim small">Location ${seq + 1}</span>
       <span>${t ? `${markHtml(doc, t)} ${esc(t.label)}` : '—'}</span>
+      ${cornerDungeon ? `<button type="button" class="chip sm" data-map-open="map:dungeoncrawl:${esc(cornerDungeon.mapId)}" title="Open this dungeon's map">${uiIcon('brick-wall')} ${esc(cornerDungeon.name || 'Dungeon')}</button>` : ''}
       ${linkedConflict ? `<button type="button" class="chip sm" data-open-entity="${esc(linkedConflict.id)}">${esc(linkedConflict.name || 'Unnamed')}</button>` : ''}
       ${t ? `<button type="button" class="icon-btn" data-hex-vertex-pick="${esc(mapId)}::${sel.q}::${sel.r}::${i}" title="${linkedConflict ? 'Change encounter' : 'Link an encounter'}" aria-label="${linkedConflict ? 'Change encounter' : 'Link an encounter'}">${uiIcon('pencil')}</button>` : ''}
       ${t ? `<button type="button" class="icon-btn" data-hex-detail-threat-clear="${esc(mapId)}::${sel.q}::${sel.r}::${i}" title="Clear">${uiIcon('x')}</button>` : ''}
@@ -7042,10 +7134,14 @@ function hexDetailPanel(doc, mapId, ui) {
       <div class="field-label">Location
         ${loc
           ? `<div class="entity-chip-row"><button type="button" class="chip" data-open-entity="${esc(loc.id)}">${esc(loc.name || 'Unnamed')}</button>
-              <button type="button" class="icon-btn" data-hex-detail-location-clear="${esc(mapId)}::${sel.q}::${sel.r}" title="Unlink">${uiIcon('x')}</button></div>`
-          : `<button type="button" class="btn ghost sm" data-hex-detail-location-pick="${esc(mapId)}::${sel.q}::${sel.r}">${uiIcon('plus')} Link Location</button>`}
+              <button type="button" class="btn ghost sm" data-wiki-open="${esc(loc.id)}" title="Read this hex's wiki page">${uiIcon('book-open')} Open page</button>
+              <button type="button" class="icon-btn" data-hex-detail-location-clear="${esc(mapId)}::${sel.q}::${sel.r}" title="Unlink">${uiIcon('x')}</button></div>
+             ${placeHereHtml(doc, loc.id)}`
+          : `<div class="entity-chip-row"><button type="button" class="btn ghost sm" data-hex-make-page="${esc(mapId)}::${sel.q}::${sel.r}" title="Make a wiki page for this hex and link it">${uiIcon('book-open')} Make a page</button>
+             <button type="button" class="btn ghost sm" data-hex-detail-location-pick="${esc(mapId)}::${sel.q}::${sel.r}">${uiIcon('plus')} Link Location</button></div>`}
       </div>
       <div class="field-label">Locations (6 corners)${threatRows}</div>
+      ${surface ? hexDungeonsHtml(doc, mapId, sel, dungeonsHere) : ''}
       <div class="field-label">Lake
         ${hex.lake
           ? `<button type="button" class="btn ghost sm" data-hex-detail-lake-clear="${esc(mapId)}::${sel.q}::${sel.r}">Remove Lake</button>`
@@ -7231,6 +7327,14 @@ function dungeoncrawl(doc, ui = {}) {
         ? `<button type="button" class="entity-chip" data-open-entity="${esc(linkedLocation.id)}" title="Open ${esc(linkedLocation.name || 'Unnamed')}">${uiIcon('map-pin')} ${esc(linkedLocation.name || 'Unnamed')}</button>
            <button type="button" class="icon-btn" data-dungeoncrawl-location-unlink="${esc(active.id)}" title="Unlink Location">${uiIcon('x')}</button>`
         : `<button type="button" class="chip sm" data-dungeoncrawl-location-link="${esc(active.id)}" title="Link this map to a Location (or create one)">${uiIcon('map-pin')} Link Location</button>`}
+      ${(() => {
+        // This floor's own wiki page (design/WIKI-ROADMAP.md W3).
+        const level = active.levelEntityId ? getEntity(doc, active.levelEntityId) : null;
+        return level
+          ? `<button type="button" class="entity-chip" data-wiki-open="${esc(level.id)}" title="Read this floor's wiki page">${uiIcon('book-open')} ${esc(level.name || 'Floor')}</button>`
+          : `<button type="button" class="chip sm" data-dungeoncrawl-floor-page="${esc(active.id)}" title="Make a wiki page for this floor${linkedLocation ? ', inside the dungeon’s page' : ''}">${uiIcon('book-open')} Make a floor page</button>`;
+      })()}
+      ${dungeonHexes(doc, active.id).map((h) => `<button type="button" class="chip sm" data-map-open="map:hexcrawl:${esc(h.hexMapId)}:${h.q},${h.r}" title="Show this dungeon's hex on ${esc(h.mapName || 'the hex map')}">${uiIcon('hexagon')} Hex ${h.q},${h.r}</button>`).join('')}
     </div>
     ${mergeMode ? `<p class="dim small">${mergeSelection.size === 0 ? 'Click two or more adjacent, already-placed Tiles to select them.' : mergeRect ? `${mergeSelection.size} Tiles selected — forms a valid ${mergeRect.w}×${mergeRect.h} rectangle.` : `${mergeSelection.size} Tiles selected — must form a solid rectangle with no gaps before they can be merged.`}</p>` : ''}
     ${armedDressing ? `<p class="dim small">Click anywhere on a placed Tile (small grid or the big view below) to drop a ${esc((findDungeonDressingIcon(armedDressing) || {}).label || armedDressing)} there — it snaps to the nearest 5' square. Double-click (then confirm) a placed dressing icon to remove it.</p>` : ''}
@@ -7241,8 +7345,40 @@ function dungeoncrawl(doc, ui = {}) {
              <button type="button" class="btn sm" data-dungeoncrawl-entrance-place="${esc(active.id)}">${uiIcon('door-open')} Place a new entrance</button>
              <button type="button" class="btn ghost sm" data-dungeoncrawl-entrance-convert>Make a Tile the entrance</button>`}</div>`
       : ''}
+    ${dungeonFloorPlanHtml(active)}
     <div class="dungeoncrawl-grid">${dungeoncrawlCells(doc, active, ui)}</div>
     ${dungeoncrawlTileDetail(doc, active, ui)}`;
+}
+
+// The floor's theme and plan (direct request, 2026-12-07): what this floor
+// is for, the rooms that job needs (ticked once one is on the map), its
+// rules, and who lives here. Folded away until opened.
+function dungeonFloorPlanHtml(map) {
+  const plan = map.floorPlan;
+  const themeSelect = `<label class="field-label sm dc-theme-pick">Theme
+      <select data-dungeoncrawl-theme="${esc(map.id)}">
+        <option value="">No theme</option>
+        ${DUNGEON_THEMES.map((t) => `<option value="${esc(t.key)}" ${map.theme === t.key ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}
+      </select>
+    </label>`;
+  if (!plan) return `<div class="dc-floor-plan">${themeSelect}</div>`;
+  const placed = new Set(Object.values(map.tiles || {}).map((t) => t && t.archetypeKey));
+  return `<div class="dc-floor-plan">
+    ${themeSelect}
+    <details class="dc-floor-plan-body">
+      <summary><b>${esc(plan.label)}</b>: ${esc(plan.purpose)}</summary>
+      <button type="button" class="btn ghost sm" data-dungeoncrawl-plan-reroll="${esc(map.id)}" title="Roll a new purpose and new denizens for this floor">${uiIcon('dices')} Roll a new plan</button>
+      <p class="field-label sm">Rooms this floor needs</p>
+      <ul class="dc-plan-list">${plan.rooms.map((r) => `<li>${placed.has(r.tileKey) ? uiIcon('check') : uiIcon('circle')} <b>${esc(r.name)}</b>: ${esc(r.role)}</li>`).join('')}</ul>
+      <p class="field-label sm">Rules on this floor</p>
+      <ul class="dc-plan-list">${plan.rules.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+      <p class="field-label sm">Who lives here</p>
+      <ul class="dc-plan-list">
+        <li><b>${esc(plan.major.name)}</b> (rules this floor): ${esc(plan.major.role)}</li>
+        ${plan.supporting.map((s) => `<li><b>${esc(s.name)}</b>: ${esc(s.role)}</li>`).join('')}
+      </ul>
+    </details>
+  </div>`;
 }
 
 function dungeoncrawlCells(doc, map, ui) {
@@ -7355,14 +7491,16 @@ function dungeonTileArtHtml(archetype, pack, rotation) {
  *  whatever box the caller gives it (no absolute positioning, unlike
  *  dungeonTileArtHtml above) since the Tile Detail panel controls its own
  *  zoom level via a plain CSS width percentage on the PARENT element. */
-function dungeonTileDetailArtHtml(archetype, pack, rotation) {
+function dungeonTileDetailArtHtml(archetype, pack, rotation, secrets = true) {
   if (!archetype) return '';
   const rot = Number(rotation) || 0;
   if (archetype.entrance && pack.kind !== 'image') {
     return `<div class="dc-detail-art-inner" style="transform:rotate(${rot}deg)">${dungeonEntranceSvg(pack)}</div>`;
   }
   if (pack.kind === 'image') {
-    const dir = pack.imageFullDir || pack.imageDir;
+    // The GM picture shows the secret doors and hidden rooms; a tile with
+    // them turned off shows the plain picture here too.
+    const dir = (secrets && pack.imageFullDir) || pack.imageDir;
     return `<img class="dc-detail-art-inner" src="./${dir}/${esc(archetype.key)}.svg" alt="${esc(archetype.label)}" style="transform:rotate(${rot}deg)">`;
   }
   return `<div class="dc-detail-art-inner" style="transform:rotate(${rot}deg)">${dungeonProceduralTileSvg(archetype, pack)}</div>`;
@@ -7558,6 +7696,24 @@ function dungeonContentLegendHtml(doc, tile, mapId, x, y) {
   </div>`;
 }
 
+// A room's or tile's wiki page (design/WIKI-ROADMAP.md W3): open it, unlink
+// it, or make or link one; and who and what is in it.
+function dungeonRoomPageHtml(doc, map, x, y) {
+  const id = dungeonRoomLocationId(map, x, y);
+  const page = id ? getEntity(doc, id) : null;
+  const ref = `${map.id},${x},${y}`;
+  if (!page) {
+    return `<div class="entity-chip-row">
+      <button type="button" class="btn ghost sm" data-dungeoncrawl-room-page="${ref}" title="Make a wiki page for this room${map.levelEntityId ? ', inside this floor’s page' : ''}">${uiIcon('book-open')} Make a room page</button>
+      <button type="button" class="btn ghost sm" data-dungeoncrawl-room-link="${ref}" title="Link this room to a Location you already have">${uiIcon('map-pin')} Link a Location</button>
+    </div>`;
+  }
+  return `<div class="entity-chip-row">
+      <button type="button" class="entity-chip" data-wiki-open="${esc(page.id)}" title="Read this room's wiki page">${uiIcon('book-open')} ${esc(page.name || 'Room')}</button>
+      <button type="button" class="icon-btn" data-dungeoncrawl-room-unlink="${ref}" title="Unlink this room's page (the page stays)" aria-label="Unlink room page">${uiIcon('x')}</button>
+    </div>${placeHereHtml(doc, page.id)}`;
+}
+
 function dungeoncrawlTileDetail(doc, map, ui) {
   const sel = ui.dungeonCrawlSelected && ui.dungeonCrawlSelected.mapId === map.id ? ui.dungeonCrawlSelected : null;
   if (!sel) return '';
@@ -7572,6 +7728,7 @@ function dungeoncrawlTileDetail(doc, map, ui) {
     return `<div class="settings-group dungeoncrawl-tile-detail">
       <h3>Room (${tile.room.w}×${tile.room.h}) at (${sel.x},${sel.y})</h3>
       <div class="dc-detail-viewport"><div class="dc-detail-art" style="width:100%;">${dungeonBigRoomArtHtml(pack)}</div></div>
+      ${dungeonRoomPageHtml(doc, map, sel.x, sel.y)}
       <label class="field-label">Notes</label>
       <textarea class="oracle-field-textarea" rows="2" data-dungeoncrawl-tile-notes="${map.id},${sel.x},${sel.y}" placeholder="Secrets, traps, encounters here…">${esc(tile.notes || '')}</textarea>
       <div class="btn-col">
@@ -7581,6 +7738,8 @@ function dungeoncrawlTileDetail(doc, map, ui) {
     </div>`;
   }
   const arch = findDungeonCrawlArchetype(tile.archetypeKey);
+  const hasSecrets = dungeonTileHasSecrets(tile);
+  const roomRole = dungeonTileRoomRole(map, tile.archetypeKey);
   // 25% to 250% (direct requests, 2026-12-06). The frame grows and shrinks
   // with the picture, up to 1080px wide or the space there is. Only past that
   // is the picture bigger than its frame, and then you drag it to move it
@@ -7602,7 +7761,7 @@ function dungeoncrawlTileDetail(doc, map, ui) {
     <h3>Tile (${sel.x},${sel.y}) — ${esc(arch ? arch.label : 'Unknown')}</h3>
     <div class="dc-detail-viewport dc-detail-viewport-fit" style="--dc-zoom:${zoom};">
       <div class="dc-detail-art" data-dungeoncrawl-detail-place="${map.id},${sel.x},${sel.y}">
-        ${arch ? dungeonTileDetailArtHtml(arch, pack, tile.rotation) : ''}
+        ${arch ? dungeonTileDetailArtHtml(arch, pack, tile.rotation, dungeonTileHasSecrets(tile)) : ''}
         ${dungeonContentDotsHtml(tile)}
         ${dungeonDressingOverlayHtml(tile, map.id, sel.x, sel.y)}
       </div>
@@ -7613,6 +7772,9 @@ function dungeoncrawlTileDetail(doc, map, ui) {
       <button type="button" class="icon-btn" data-dc-detail-zoom="in" title="Zoom in">${uiIcon('plus')}</button>
       <button type="button" class="icon-btn" data-dc-detail-zoom-reset title="Reset zoom">${uiIcon('rotate-ccw')}</button>
     </div>
+    ${roomRole ? `<p class="dc-room-role"><b>${esc(roomRole.name)}</b>: ${esc(roomRole.role)}</p>` : (arch && arch.room ? `<p class="dim small">${esc(arch.room.note)}</p>` : '')}
+    ${dungeonRoomPageHtml(doc, map, sel.x, sel.y)}
+    ${arch && !arch.entrance ? `<button type="button" class="btn ghost sm ${hasSecrets ? 'active' : ''}" data-dungeoncrawl-secrets="${map.id},${sel.x},${sel.y},${hasSecrets ? '0' : '1'}" aria-pressed="${hasSecrets}" title="${hasSecrets ? 'This tile has secret doors and hidden rooms. Turn them off (clears its rolled content)' : 'This tile has no secret doors. Add secret doors and hidden rooms (clears its rolled content)'}">${uiIcon(hasSecrets ? 'eye' : 'eye-off')} Secret doors and rooms: ${hasSecrets ? 'on' : 'off'}</button>` : ''}
     ${dungeonContentLegendHtml(doc, tile, map.id, sel.x, sel.y)}
     <p class="dim small">Rotation: ${tile.rotation}°${arch && arch.stairs ? ' · Stairs Down' : ''}${arch && arch.chamber ? ' · Chamber' : ''}${arch && arch.entrance ? ' · Entrance' : ''}</p>
     <label class="field-label">Notes</label>

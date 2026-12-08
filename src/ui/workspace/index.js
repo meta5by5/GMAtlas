@@ -916,7 +916,7 @@ function composerToolbarHtml(ui, doc) {
     <label class="field-label sm composer-encounter-name">${editing ? 'Encounter' : 'Encounter Composer'}
       <input data-composer-encounter-field="name" value="${esc(enc.name)}" placeholder="${editing ? 'Unnamed' : 'Named from the situation if left blank'}">
     </label>
-    ${editing ? `<button type="button" class="icon-btn" data-open-entity="${esc(enc.id)}" title="Open the Encounter record in Entities" aria-label="Open the Encounter record">${uiIcon('folder-open')}</button>` : ''}
+    ${editing ? `<button type="button" class="icon-btn" data-open-entity="${esc(enc.id)}" title="Open the saved Encounter record in Entities (it's already saved; this only opens it)" aria-label="Open the Encounter record">${uiIcon('folder-open')}</button>` : ''}
   </div>`;
   const castNote = !inCast ? ''
     : form.current

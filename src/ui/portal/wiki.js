@@ -9,7 +9,7 @@
 import { uiIcon } from '../uiIcon.js';
 import { store } from '../../core/store.js';
 import { getEntity, createEntity, entityTypeLabel, ENTITY_TYPES } from '../../domain/entities.js';
-import { wikiIndex, unresolvedLinks, setEntityAliases, setEntityVisibility, setPlaceKind, PLACE_KIND_LABEL } from '../../domain/wiki.js';
+import { wikiIndex, wikiTopicGroups, unresolvedLinks, setEntityAliases, setEntityVisibility, setPlaceKind, PLACE_KIND_LABEL } from '../../domain/wiki.js';
 import { isModuleVisible } from '../../domain/rulesProfiles.js';
 import { wikiPageWithOutline, isRedLinkSpan } from '../drawers/wiki.js';
 import { openEntityInCampaign, openPanelInCampaign } from '../shell.js';
@@ -84,17 +84,17 @@ function listHtml(section = '') {
   const doc = store.get();
   const rows = visibleRows(doc, state.search).filter((r) => !section || r.type === section);
   if (section === RED) rows.length = 0;
-  const genre = doc.settings && doc.settings.genrePack;
-  const byType = new Map();
-  for (const r of rows) {
-    if (!byType.has(r.type)) byType.set(r.type, []);
-    byType.get(r.type).push(r);
-  }
-  const cards = [...byType]
-    .sort((a, b) => entityTypeLabel(a[0], genre).localeCompare(entityTypeLabel(b[0], genre)))
-    .map(([type, list]) => `<section class="portal-card">
-      <h2>${esc(entityTypeLabel(type, genre))} <span class="portal-dim">${list.length}</span></h2>
-      <ul class="portal-link-list">${list.map((r) => `<li><a href="#/wiki/${esc(r.id)}">${esc(r.name)}</a>${r.placeKind ? ` <span class="portal-dim">${esc(PLACE_KIND_LABEL[r.placeKind])}</span>` : ''}${!state.playerView && r.visibility === 'players' ? ` <span class="portal-dim" title="Shared with players">${uiIcon('eye')}</span>` : ''}</li>`).join('')}</ul>
+  // Each type is a card of topics — its tags, or for Locations its Zones,
+  // Systems and Planets — that open to show their pages (wikiTopicGroups).
+  // Closed by default; a search opens them all so every match shows.
+  const openAll = !!state.search.trim();
+  const rowHtml = (r) => `<li><a href="#/wiki/${esc(r.id)}">${esc(r.name)}</a>${r.placeKind ? ` <span class="portal-dim">${esc(PLACE_KIND_LABEL[r.placeKind])}</span>` : ''}${!state.playerView && r.visibility === 'players' ? ` <span class="portal-dim" title="Shared with players">${uiIcon('eye')}</span>` : ''}</li>`;
+  const cards = wikiTopicGroups(doc, rows).map((sec) => `<section class="portal-card">
+      <h2>${esc(sec.label)} <span class="portal-dim">${sec.count}</span></h2>
+      ${sec.topics.map((t) => `<details class="portal-wiki-topic"${openAll ? ' open' : ''}>
+        <summary>${esc(t.label)} <span class="portal-dim">${t.items.length}</span></summary>
+        <ul class="portal-link-list">${t.items.map(rowHtml).join('')}</ul>
+      </details>`).join('')}
     </section>`).join('');
   const red = state.playerView || (section && section !== RED) ? [] : unresolvedLinks(doc);
   const redCard = red.length ? `<section class="portal-card">

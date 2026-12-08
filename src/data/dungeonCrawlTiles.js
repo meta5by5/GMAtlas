@@ -63,6 +63,43 @@ export const DUNGEON_CRAWL_ENTRANCE_ARCHETYPE = {
   key: 'entrance', label: 'Entrance', edges: { N: false, E: false, S: false, W: true }, chamber: false, stairs: false, entrance: true,
 };
 
+// Room tiles (direct request, 2026-12-07): rooms of different sizes and
+// styles, adjoining rooms, terraced and balcony halls, and rooms with a clear
+// job (a forge, an altar, a tomb). Kept apart from the twelve FlexCrawl
+// layouts above so a map with no theme still deals those as before; a themed
+// floor (data/dungeonThemes.js) deals the rooms its purpose needs as well.
+// `room.kind` is 'shape' (any theme can use it) or 'purpose' (a theme names
+// it in a floor's room list). Our own layouts and drawings
+// (scripts/fantasy-art.mjs draws each one in both drawn tile sets).
+export const DUNGEON_ROOM_ARCHETYPES = [
+  // Sizes and styles
+  { key: 'small-room', label: 'Small Room', edges: { N: false, E: false, S: false, W: true }, chamber: true, stairs: false, room: { kind: 'shape', note: 'A small room, about 20 feet across.' } },
+  { key: 'long-gallery', label: 'Long Gallery', edges: { N: false, E: true, S: false, W: true }, chamber: true, stairs: false, room: { kind: 'shape', note: 'A long, narrow room with alcoves down both sides.' } },
+  { key: 'great-hall', label: 'Great Hall', edges: { N: true, E: true, S: true, W: true }, chamber: true, stairs: false, room: { kind: 'shape', note: 'A huge pillared hall, open on all four sides.' } },
+  { key: 'round-chamber', label: 'Round Chamber', edges: { N: true, E: true, S: false, W: true }, chamber: true, stairs: false, room: { kind: 'shape', note: 'A round room under a domed roof.' } },
+  { key: 'adjoining-rooms', label: 'Adjoining Rooms', edges: { N: false, E: true, S: false, W: true }, chamber: true, stairs: false, room: { kind: 'shape', note: 'Two rooms side by side, joined by a door.' } },
+  { key: 'room-suite', label: 'Suite of Rooms', edges: { N: true, E: false, S: false, W: true }, chamber: true, stairs: false, room: { kind: 'shape', note: 'Three small rooms that open into each other.' } },
+  { key: 'terraced-hall', label: 'Terraced Hall', edges: { N: false, E: true, S: false, W: true }, chamber: true, stairs: false, room: { kind: 'shape', note: 'A hall that climbs in two broad terraces, with steps between them.' } },
+  { key: 'balcony-hall', label: 'Balcony Hall', edges: { N: true, E: false, S: false, W: true }, chamber: true, stairs: false, room: { kind: 'shape', note: 'A sunken hall with a balcony running around it, 10 feet up.' } },
+  // Rooms with a job
+  { key: 'forge', label: 'Forge and Smelter', edges: { N: false, E: true, S: false, W: true }, chamber: true, stairs: false, room: { kind: 'purpose', note: 'Furnaces, an anvil and a slag pit.' } },
+  { key: 'mine-works', label: 'Mine Works', edges: { N: true, E: true, S: false, W: true }, chamber: true, stairs: false, room: { kind: 'purpose', note: 'An ore face, cart rails and a shaft.' } },
+  { key: 'altar-room', label: 'Sacrifice Altar', edges: { N: false, E: false, S: false, W: true }, chamber: true, stairs: false, room: { kind: 'purpose', note: 'An altar on a raised step, with blood channels cut in the floor.' } },
+  { key: 'prep-room', label: 'Preparation Room', edges: { N: false, E: true, S: false, W: true }, chamber: true, stairs: false, room: { kind: 'purpose', note: 'Basins, benches and robes, for getting ready for a rite.' } },
+  { key: 'tomb-vault', label: 'Tomb Vault', edges: { N: false, E: false, S: false, W: true }, chamber: true, stairs: false, room: { kind: 'purpose', note: 'Stone coffins in wall niches around a central tomb.' } },
+  { key: 'ossuary', label: 'Ossuary', edges: { N: false, E: true, S: false, W: true }, chamber: true, stairs: false, room: { kind: 'purpose', note: 'Walls stacked with bones and skulls.' } },
+  { key: 'barracks', label: 'Barracks', edges: { N: true, E: false, S: false, W: true }, chamber: true, stairs: false, room: { kind: 'purpose', note: 'Rows of bunks and a weapon rack.' } },
+  { key: 'storeroom', label: 'Storeroom', edges: { N: false, E: false, S: false, W: true }, chamber: true, stairs: false, room: { kind: 'purpose', note: 'Crates, barrels and sacks.' } },
+  { key: 'prison', label: 'Prison Cells', edges: { N: false, E: true, S: false, W: true }, chamber: true, stairs: false, room: { kind: 'purpose', note: 'A corridor lined with barred cells.' } },
+  { key: 'library', label: 'Library', edges: { N: true, E: false, S: false, W: true }, chamber: true, stairs: false, room: { kind: 'purpose', note: 'Bookshelves and a reading desk.' } },
+  { key: 'laboratory', label: 'Laboratory', edges: { N: false, E: true, S: false, W: true }, chamber: true, stairs: false, room: { kind: 'purpose', note: 'Work benches, bubbling vats and a summoning circle.' } },
+  { key: 'cistern', label: 'Cistern', edges: { N: true, E: true, S: true, W: true }, chamber: true, stairs: false, room: { kind: 'purpose', note: 'A deep pool with a walkway around it.' } },
+  { key: 'throne-room', label: 'Throne Room', edges: { N: false, E: false, S: false, W: true }, chamber: true, stairs: false, room: { kind: 'purpose', note: 'A throne on a dais at the end of a pillared hall.' } },
+  { key: 'kitchen', label: 'Kitchen and Mess', edges: { N: false, E: true, S: false, W: true }, chamber: true, stairs: false, room: { kind: 'purpose', note: 'A hearth, a cooking pot and long tables.' } },
+  { key: 'fungus-farm', label: 'Fungus Farm', edges: { N: false, E: true, S: true, W: true }, chamber: true, stairs: false, room: { kind: 'purpose', note: 'Raised beds of mushrooms and mould.' } },
+  { key: 'lair', label: 'Lair', edges: { N: false, E: false, S: false, W: true }, chamber: true, stairs: false, room: { kind: 'purpose', note: 'A nest of bones, hide and treasure.' } },
+];
+
 // Every real connector-bearing Archetype, Entrance included — for anything
 // that needs to resolve a PLACED Tile's own edges (domain/dungeonCrawls.js's
 // computeDungeonAppendCells) rather than offer a random pick (which must
@@ -70,11 +107,11 @@ export const DUNGEON_CRAWL_ENTRANCE_ARCHETYPE = {
 // constant's own doc comment). Using this one shared list instead of each
 // call site re-concatenating its own copy keeps the two lists from ever
 // drifting apart.
-export const ALL_DUNGEON_CRAWL_ARCHETYPES = [DUNGEON_CRAWL_ENTRANCE_ARCHETYPE, ...DUNGEON_CRAWL_ARCHETYPES];
+export const ALL_DUNGEON_CRAWL_ARCHETYPES = [DUNGEON_CRAWL_ENTRANCE_ARCHETYPE, ...DUNGEON_CRAWL_ARCHETYPES, ...DUNGEON_ROOM_ARCHETYPES];
 
 export function findDungeonCrawlArchetype(key) {
   if (key === DUNGEON_CRAWL_ENTRANCE_ARCHETYPE.key) return DUNGEON_CRAWL_ENTRANCE_ARCHETYPE;
-  return DUNGEON_CRAWL_ARCHETYPES.find((a) => a.key === key) || null;
+  return DUNGEON_CRAWL_ARCHETYPES.find((a) => a.key === key) || DUNGEON_ROOM_ARCHETYPES.find((a) => a.key === key) || null;
 }
 
 // Three Theme Pack skins of the identical 12 layouts above — direct
@@ -98,8 +135,17 @@ export const DUNGEON_CRAWL_PACKS = [
     imageDir: 'assets/dungeoncrawl-tiles/dungeon',
     imageFullDir: 'assets/dungeoncrawl-tiles/dungeon-full',
   },
+  // Our drawn cavern set (direct request, 2026-12-07): the same layouts as
+  // natural rock, made to the same standard as the stone set, with the
+  // same two copies (players' and GM's). `palette` colors a merged Room.
   {
-    key: 'cave', label: 'Cave', kind: 'procedural',
+    key: 'cavern', label: 'Cavern (Natural Rock)', kind: 'image',
+    imageDir: 'assets/dungeoncrawl-tiles/cavern',
+    imageFullDir: 'assets/dungeoncrawl-tiles/cavern-full',
+    palette: { floor: '#5a5045', wall: '#1a1612', decor: '#8b7a5c' },
+  },
+  {
+    key: 'cave', label: 'Cave (simple)', kind: 'procedural',
     palette: { floor: '#3a3733', wall: '#15120d', decor: '#a9792e' },
   },
   {

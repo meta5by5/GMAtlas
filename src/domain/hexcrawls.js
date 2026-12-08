@@ -68,6 +68,10 @@ function defaultHex() {
     // that slot, so re-picking a different encounter icon there doesn't
     // disturb an existing Conflict link.
     vertexConflicts: [null, null, null, null, null, null],
+    // A place in a corner: one Location id per corner (or null). A dungeon
+    // put in a hex whose center is taken sits in a 'dungeon' corner, linked
+    // to the dungeon's page (domain/mapPlaces.js placeDungeonInHex).
+    vertexPlaces: [null, null, null, null, null, null],
   };
 }
 
@@ -279,7 +283,7 @@ export function getHex(campaign, mapId, q, r) {
   // have been created — backfilled defensively here (same additive-lazy
   // posture as the rest of this file) so an old hex record reads with
   // both fields present rather than undefined.
-  return rec ? { rivers: [], lake: null, vertexConflicts: [null, null, null, null, null, null], roads: [], ...rec, q, r } : { ...defaultHex(), q, r };
+  return rec ? { rivers: [], lake: null, vertexConflicts: [null, null, null, null, null, null], vertexPlaces: [null, null, null, null, null, null], roads: [], ...rec, q, r } : { ...defaultHex(), q, r };
 }
 
 /** Every hex actually touched (present in the sparse map) so far, each
@@ -303,6 +307,7 @@ function touchHex(map, q, r) {
     if (map.hexes[k].lake === undefined) map.hexes[k].lake = null;
     if (!Array.isArray(map.hexes[k].vertexConflicts)) map.hexes[k].vertexConflicts = [null, null, null, null, null, null];
     if (!Array.isArray(map.hexes[k].roads)) map.hexes[k].roads = [];
+    if (!Array.isArray(map.hexes[k].vertexPlaces)) map.hexes[k].vertexPlaces = [null, null, null, null, null, null];
   }
   return map.hexes[k];
 }
@@ -368,7 +373,21 @@ export function setHexThreat(campaign, mapId, q, r, vertexIndex, threatKey) {
   const next = clone(campaign);
   const m = ensure(next).maps.find((x) => x.id === mapId);
   if (!m || vertexIndex < 0 || vertexIndex > 5) return next;
-  touchHex(m, q, r).threats[vertexIndex] = threatKey || null;
+  const hex = touchHex(m, q, r);
+  hex.threats[vertexIndex] = threatKey || null;
+  // A cleared corner lets go of the place in it (a dungeon), so the dungeon
+  // isn't still in the hex with nothing on the map to show it.
+  if (!threatKey) hex.vertexPlaces[vertexIndex] = null;
+  return next;
+}
+
+/** Links (or, given a falsy entityId, unlinks) a Location to one of a hex's
+ *  corners, such as a dungeon's page in a 'dungeon' corner. */
+export function setHexVertexPlace(campaign, mapId, q, r, vertexIndex, entityId) {
+  const next = clone(campaign);
+  const m = ensure(next).maps.find((x) => x.id === mapId);
+  if (!m || vertexIndex < 0 || vertexIndex > 5) return next;
+  touchHex(m, q, r).vertexPlaces[vertexIndex] = entityId || null;
   return next;
 }
 

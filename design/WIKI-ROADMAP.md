@@ -2,7 +2,8 @@
 
 **Status:** In progress. W0 was signed off, and W1 and W2 were built on
 2026-11-08. D1 (connect Google Drive) was built on 2026-11-24
-(design/adr/google-drive.md). W3–W6 and D2–D4 are still a proposal.
+(design/adr/google-drive.md). W3 was built on 2026-12-07. W4–W6 and D2–D4
+are still a proposal.
 
 **Source:** `design/onetimecmd.md`. That file holds the requested scope and a
 Claude chat's recommendations and build prompt.
@@ -157,7 +158,7 @@ The text sources scanned are:
 - text documents;
 - hex, tile and battlemap notes.
 
-Not done yet: `setDungeonRoomLocation` (W3).
+`setDungeonRoomLocation` came later, with W3.
 
 - `entity.aliases[]`, `entity.visibility` (`'gm'` default),
   `entity.placeKind` (locations only). All are optional; old documents are
@@ -254,7 +255,47 @@ The original plan:
     appear in its "Linked from";
   - rename it, and every link still resolves and shows the new name.
 
-### W3 — Map binding
+### W3 — Map binding — built 2026-12-07
+Built as written below. The pure logic is in `domain/mapPlaces.js`. Specifics:
+- **Pages.** "Make a page" on a hex, a dungeon floor, a room or tile, or a
+  Battlemap floor creates a Location with the right place kind and puts it
+  inside its parent (the dungeon, the floor, the building). "Link a
+  Location" uses an existing one instead.
+- **What holds the link.** The map holds it:
+  - a hex: `hex.locationEntityId`;
+  - a dungeon: `map.locationEntityId` on every floor;
+  - a dungeon floor: `map.levelEntityId`;
+  - a dungeon room or tile: `tile.locationEntityId` (a merged Room keeps it
+    on its top-left tile);
+  - a building: `map.locationEntityId` on every floor;
+  - a building floor: `map.floorEntityId`.
+- **On the map.** A page's "On the map" section is worked out from the maps
+  (`mapPlacesFor`), never stored on the page. Each spot has Show on map,
+  which opens the map with the hex or tile selected. A hex also shows a
+  small map of itself and its six neighbours, and its notes. This section is
+  GM only.
+- **Here.** The hex, room and Battlemap floor panels list who and what is
+  located there (`entitiesHere`).
+- **Stairs.** When two dungeon floors joined by stairs both have pages,
+  their pages get a `connects_to` link. A floor made below the stairs of a
+  floor with a page gets a page too.
+- **Buildings.** A Battlemap floor is its own map. "+ Floor" adds one above
+  the top floor; a floor switcher appears once there are two.
+- **Dungeons in hexes** (added 2026-12-08). Hex Detail's "Put a dungeon
+  here" puts an existing or new dungeon in the hex (`placeDungeonInHex`).
+  The dungeon becomes the hex's main Location if the hex has none.
+  Otherwise it takes the next open corner as a Dungeon corner, linked by
+  `hex.vertexPlaces[i]`, and its page goes inside the hex's Location.
+  Clearing the corner unlinks it. A dungeon whose page sits inside the hex's
+  Location also counts as in the hex. Hex Detail lists the hex's dungeons
+  (`hexDungeons`), the Dungeon Crawl panel shows a Hex chip
+  (`dungeonHexes`), and clicking a Dungeon corner on the map opens the
+  dungeon.
+- **The acceptance path.** Hex → its page → the dungeon in it → a room →
+  "Show on map". Each room's breadcrumb leads back up through its floor and
+  dungeon.
+
+The original plan:
 - **Hexcrawl.** A bound hex opens its page; an unbound hex offers "Make a
   page", which creates a `placeKind: hex` location and binds it. The page
   shows a mini hex map with that hex highlighted, plus "Show on map". A

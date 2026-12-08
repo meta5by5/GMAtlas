@@ -10,7 +10,7 @@
 
 import {
   getEntity, findByName, listEntities, parseMentions, getContainingLocation, getContainedLocations,
-  RELATIONSHIP_TYPES, RELATIONSHIP_TYPE_LABEL, entityTypeLabel, groupLocationLinks,
+  RELATIONSHIP_TYPES, RELATIONSHIP_TYPE_LABEL, entityTypeLabel, groupLocationLinks, groupLocationList,
 } from './entities.js';
 import { findDocumentTabByTitle } from './documents.js';
 import { findMapByName } from './mapMentions.js';
@@ -606,8 +606,50 @@ export function wikiIndex(campaign, { search = '', type = '' } = {}) {
       name: e.name || 'Unnamed',
       type: e.type,
       placeKind: e.type === 'location' ? (e.placeKind || null) : null,
+      tags: Array.isArray(e.tags) ? [...e.tags] : [],
       visibility: entityVisibility(e),
       linkCount: (index.get(e.id) || []).length,
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The wiki front page's topics (direct request, 2026-12-07): one section
+ *  per entity type, and inside it one group per tag, each listing the pages
+ *  that carry it (a page with two tags is in both). Pages with no tag go in
+ *  "No tag", last. Locations are grouped by Zone, System, Planet and "linked
+ *  to the planet" instead (entities.js groupLocationList). `rows` come from
+ *  wikiIndex. Returns `[{ type, label, count, topics: [{ id, label, items }] }]`,
+ *  sections sorted by label. */
+export function wikiTopicGroups(campaign, rows) {
+  const genre = campaign.settings && campaign.settings.genrePack;
+  const byType = new Map();
+  for (const r of rows || []) {
+    if (!byType.has(r.type)) byType.set(r.type, []);
+    byType.get(r.type).push(r);
+  }
+  const sections = [];
+  for (const [type, list] of byType) {
+    let topics;
+    if (type === 'location') {
+      const rowById = new Map(list.map((r) => [r.id, r]));
+      const locs = list.map((r) => getEntity(campaign, r.id)).filter(Boolean);
+      topics = groupLocationList(campaign, locs).map((g) => ({ id: `place:${g.id}`, label: g.label, items: g.items.map((e) => rowById.get(e.id)) }));
+    } else {
+      const tagged = new Map();
+      const untagged = [];
+      for (const r of list) {
+        const tags = [...new Set((r.tags || []).map((t) => String(t).trim()).filter(Boolean))];
+        if (!tags.length) { untagged.push(r); continue; }
+        for (const t of tags) {
+          const key = t.toLowerCase();
+          if (!tagged.has(key)) tagged.set(key, { id: `tag:${key}`, label: `#${t}`, items: [] });
+          tagged.get(key).items.push(r);
+        }
+      }
+      topics = [...tagged.values()].sort((a, b) => a.label.localeCompare(b.label));
+      if (untagged.length) topics.push({ id: 'tag:', label: 'No tag', items: untagged });
+    }
+    sections.push({ type, label: entityTypeLabel(type, genre), count: list.length, topics });
+  }
+  return sections.sort((a, b) => a.label.localeCompare(b.label));
 }
