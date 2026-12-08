@@ -15,6 +15,7 @@ import { buildMentionEditorHTML } from '../mentionEditor.js';
 import { listEntities, getEntity } from '../../domain/entities.js';
 import { getHex } from '../../domain/hexcrawls.js';
 import { mapPlacesFor } from '../../domain/mapPlaces.js';
+import { entitySessions } from '../../domain/journal.js';
 import { standing, stanceLabel } from '../../domain/factionProfile.js';
 import { factionEventList } from '../../domain/factionChanges.js';
 import { territoryEdges } from '../../domain/territory.js';
@@ -273,18 +274,20 @@ function part(id, title, body, sub) {
 
 function gmParts(doc, e, ui) {
   const page = pageFor(doc, e.id);
-  const journalById = new Map((doc.journal || []).map((j) => [j.id, j]));
   const groups = new Map();
   for (const src of page.linkedFrom) {
     if (!groups.has(src.kind)) groups.set(src.kind, []);
     groups.get(src.kind).push(src);
   }
   const linkedFromHtml = [...groups].map(([kind, list]) => `<div class="wiki-rel-group"><h4>${esc(SOURCE_GROUP_LABEL[kind] || kind)}</h4><ul class="wiki-list">${list.map((s) => `<li>${sourceHtml(s)}</li>`).join('')}</ul></div>`).join('');
-  const sessionsHtml = page.sessions.length
-    ? `<ol class="wiki-sessions">${page.sessions.map((s) => {
-      const j = journalById.get(s.id);
-      return `<li><button type="button" class="wiki-link" data-wiki-source-journal="${esc(s.id)}">${esc(String(s.createdAt || '').slice(0, 10))}</button> <span class="dim small">${esc(j ? j.source || '' : '')}</span><div class="wiki-snippet">${esc(plainSnippet(j && j.text))}</div></li>`;
-    }).join('')}</ol>`
+  // By session (W4): each session it's mentioned in, or that it came to
+  // (a Party member), with that session's in-world date and the entries.
+  const bySession = entitySessions(doc, e.id);
+  const sessionsHtml = bySession.length
+    ? `<ol class="wiki-sessions">${bySession.map((s) => `<li>
+        <b>${s.number ? `Session ${s.number}` : 'Before the first session'}</b>${s.inWorldDate ? ` <span class="dim small">· ${esc(s.inWorldDate)}</span>` : ''}${s.attended ? ' <span class="chip sm">Came</span>' : ''}
+        ${s.entries.map((j) => `<div><button type="button" class="wiki-link" data-wiki-source-journal="${esc(j.id)}">${esc(j.inWorldDate || String(j.createdAt || '').slice(0, 10))}</button> <span class="dim small">${esc(j.source || '')}</span><div class="wiki-snippet">${esc(plainSnippet(j.text))}</div></div>`).join('')}
+      </li>`).join('')}</ol>`
     : '';
   const record = recordSections(doc, e.id) || [];
   const parts = [

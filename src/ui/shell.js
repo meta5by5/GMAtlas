@@ -99,7 +99,8 @@ import {
 import { DUNGEON_CRAWL_ARCHETYPES, DUNGEON_CRAWL_ENTRANCE_ARCHETYPE, DUNGEON_CRAWL_PACKS, ALL_DUNGEON_CRAWL_ARCHETYPES } from '../data/dungeonCrawlTiles.js';
 import { DUNGEON_TILE_GRID_SIZE } from '../data/dungeonCrawlDressing.js';
 import { DUNGEON_THEMES } from '../data/dungeonThemes.js';
-import { placeDungeonInHex, hexDungeons, makeHexPage, linkDungeonPage, makeDungeonFloorPage, makeDungeonRoomPage, linkDungeonRoom, linkBattlemapBuilding, makeBattlemapFloorPage, addBuildingFloor } from '../domain/mapPlaces.js';
+import { startSession, addEvent, setJournalEntryMeta, toggleSessionAttendee, currentSessionNumber } from '../domain/journal.js';
+import { placeDungeonInHex, hexDungeons,makeHexPage, linkDungeonPage, makeDungeonFloorPage, makeDungeonRoomPage, linkDungeonRoom, linkBattlemapBuilding, makeBattlemapFloorPage, addBuildingFloor } from '../domain/mapPlaces.js';
 import { setDungeonRoomLocation } from '../domain/dungeonCrawls.js';
 import { setBattlemapLocation } from '../domain/battlemaps.js';
 
@@ -769,6 +770,7 @@ let wikiType = '';
 const GUIDE_NEST_MS = 2000;
 let guideHover = { id: null, since: 0, timer: null, el: null };
 const composerOfferDismissed = new Set();
+let journalEventDate = ''; // the quick event line's in-world date, kept between events (W4)
 let journalEditOpen = new Set(); // ephemeral — which journal entries are showing an editable mention-editor instead of their static rendered text
 let galleryFilter = ''; // ephemeral — Gallery drawer search box
 // Gallery's own "+ Upload" flow (as opposed to an entity's "+ Photo"): the
@@ -1902,6 +1904,22 @@ function openMapKey(mapKey) {
   if (spot && mapType === 'hexcrawl') revealHexDetailPanel();
 }
 
+/** Adds the Journal's quick event line as an Event entry, then empties it. */
+function addQuickEvent() {
+  const input = root.querySelector('[data-journal-event]');
+  const dateInput = root.querySelector('[data-journal-event-date]');
+  const text = input ? input.value.trim() : '';
+  if (!text) { if (input) input.focus(); return; }
+  const inWorldDate = dateInput ? dateInput.value.trim() : '';
+  // The date stays for the next event; the event line empties.
+  journalEventDate = inWorldDate;
+  store.update((d) => addEvent(d, text, { inWorldDate }));
+  // The panel redraws; put the cursor back for the next one.
+  const again = root.querySelector('[data-journal-event]');
+  if (again) { again.value = ''; again.focus(); }
+  toast('Event added');
+}
+
 /** Puts a dungeon in a hex (its main Location, or the next open corner) and
  *  says where it went. */
 function placeDungeonInHexAndSay(dungeonMapId, hexMapId, q, r) {
@@ -1960,6 +1978,7 @@ let storyEncounterSlot = '';
 let timelineCollapsed = new Set();
 // The Timeline's edit mode (rename, move, delete), this session.
 let timelineEditing = false;
+let timelineByDate = false; // the Timeline shows Journal entries by in-world date (W4)
 function hookEncounterStore() {
   if (encounterStoreHooked) return;
   encounterStoreHooked = true;
@@ -2724,6 +2743,11 @@ function onClick(ev) {
   if (hit('[data-tl-edit]')) {
     blurActiveField();
     timelineEditing = !timelineEditing;
+    return renderDrawerBody();
+  }
+  // In-world dates view on/off (W4).
+  if (hit('[data-tl-by-date]')) {
+    timelineByDate = !timelineByDate;
     return renderDrawerBody();
   }
   // A Complete or Inactive Encounter's status on the Timeline reopens it,
@@ -3578,6 +3602,17 @@ function onClick(ev) {
     if (ta) ta.innerHTML = '';
     store.update((d) => setJournalDraft(d, ''));
     return;
+  }
+  // Sessions, quick events and who came (design/WIKI-ROADMAP.md W4).
+  const startSessionBtn = hit('[data-journal-start-session]');
+  if (startSessionBtn) {
+    return openInlinePrompt('journal-start-session', { label: `Session ${currentSessionNumber(store.get()) + 1}: in-world date (optional)`, placeholder: 'Day 12, 105-1105…', anchorRect: startSessionBtn.getBoundingClientRect() });
+  }
+  if (hit('[data-journal-event-add]')) return addQuickEvent();
+  const attendeeBtn = hit('[data-journal-attendee]');
+  if (attendeeBtn) {
+    const [entryId, memberId] = attendeeBtn.dataset.journalAttendee.split('::');
+    return store.update((d) => toggleSessionAttendee(d, entryId, memberId));
   }
   const del = hit('[data-journal-del]');
   if (del) return store.update((d) => { d.journal = d.journal.filter((j) => j.id !== del.dataset.journalDel); return d; });
@@ -7694,6 +7729,11 @@ function onKeydown(ev) {
   }
   // Tabs, the Graph, maps, links in text (a11y.js).
   if (handleKey(ev, { closeTab: closeDrawerTab, anchorTab: toggleAnchorPanel })) { ev.preventDefault(); return; }
+  // The Journal's quick event line: Enter adds it (W4).
+  if (ev.key === 'Enter' && ev.target.closest && ev.target.closest('[data-journal-event], [data-journal-event-date]')) {
+    ev.preventDefault();
+    return addQuickEvent();
+  }
   // The title row's name input: Enter saves, Escape cancels.
   if (entityNameEditing && ev.target.matches && ev.target.matches('input.drawer-title-name') && (ev.key === 'Enter' || ev.key === 'Escape')) {
     ev.preventDefault();
@@ -8274,6 +8314,11 @@ function onChange(ev) {
     const [mapId, q, r] = hexDetailGeo.dataset.hexDetailGeography.split('::');
     return store.update((d) => setHexGeography(d, mapId, Number(q), Number(r), t.value || null));
   }
+  // A journal entry's session number and in-world date (W4).
+  const journalSessionInput = t.closest('[data-journal-session]');
+  if (journalSessionInput) return store.update((d) => setJournalEntryMeta(d, journalSessionInput.dataset.journalSession, { sessionNumber: t.value }));
+  const journalDateInput = t.closest('[data-journal-date]');
+  if (journalDateInput) return store.update((d) => setJournalEntryMeta(d, journalDateInput.dataset.journalDate, { inWorldDate: t.value }));
   // Put a dungeon in a hex: an existing one, or a new one named first.
   const hexDungeonPlace = t.closest('[data-hex-dungeon-place]');
   if (hexDungeonPlace) {
@@ -12210,6 +12255,10 @@ function commitInlinePrompt() {
       entityPicker = { entityType: 'dungeoncrawl-location', mode: 'dungeoncrawl-location', scope: { mapId: newMapId }, query: '' };
       renderEntityPickerOverlay();
     }
+  } else if (kind === 'journal-start-session') {
+    let number = 0;
+    store.update((d) => { const r = startSession(d, { inWorldDate: value }); number = r.number; return r.campaign; });
+    toast(`Session ${number} started. New entries belong to it.`);
   } else if (kind === 'dungeoncrawl-rename') {
     store.update((d) => renameDungeonMap(d, meta.id, value));
   } else if (kind === 'battlemap-icon-note') {
@@ -14387,7 +14436,7 @@ function headExtraForDrawer(id) {
 // Every ephemeral UI flag a drawer template might read, in one place.
 function buildDrawerUi() {
   return {
-    encounterFormHtml, timelineKinds, timelineEntityId, timelineCollapsed, timelineEditing,
+    encounterFormHtml, timelineKinds, timelineEntityId, timelineCollapsed, timelineEditing, timelineByDate,
     oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleResult, oracleRouteToNavigator: oracleRoutingActive(), navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView,
     fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen,
     entitySearch, entityTypeFilter, entityTagFilters, entityTagListOpen, entityFiltersOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),
@@ -14399,7 +14448,7 @@ function buildDrawerUi() {
     expandedGuideNodes, guideRenameOpen,
     partyTrackerAddOpen, partyTrackerDraftKind, partyTrackerDraftName, partyTrackersEditOpen, collapsedPartySections,
     tradeLocationId, tradeContractAddOpen,
-    journalEditOpen, graphFilter, graphLens, helpOpen, settingsMenuOpen, settingsTab, rulesetsSubTab, aboutOpen,
+    journalEditOpen, journalEventDate, graphFilter, graphLens, helpOpen, settingsMenuOpen, settingsTab, rulesetsSubTab, aboutOpen,
     galleryFilter, galleryTagFilters, galleryTagListOpen, galleryUploadDraft, linkFetchState, drive: driveUi(),
     battlemapPlacingIcon, battlemapCamera, battlemapGalleryPickOpen, battlemapGallerySearch, battlemapGalleryTags,
     hexcrawlPlacingIcon, hexcrawlPaletteMenu, hexcrawlCamera, hexcrawlSelectedHex, hexcrawlRange, hexcrawlRiverStart, hexcrawlRoadStart,

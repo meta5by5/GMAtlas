@@ -1258,6 +1258,22 @@ button.actor-group-toggle { background: none; border: none; padding: 0; cursor: 
 /* The Journal compose box's ➜📖 submit (an icon button, like a chat
    "send") and Clear, left-aligned under the text box. */
 .journal-submit-row { display: flex; justify-content: flex-start; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
+/* Sessions, quick events and in-world dates (design/WIKI-ROADMAP.md W4). */
+.journal-session-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin: var(--sp-2) 0; }
+.journal-session-now { font-weight: 600; }
+.journal-event-row { display: flex; gap: var(--sp-2); align-items: center; margin-bottom: var(--sp-2); }
+.journal-event-input { flex: 1 1 auto; min-width: 0; }
+.journal-event-date { flex: 0 0 8rem; min-width: 0; }
+.journal-event-row .btn { flex: none; white-space: nowrap; }
+.journal-session-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin: var(--sp-4) 0 var(--sp-1); padding-bottom: var(--sp-1); border-bottom: 1px solid var(--border); }
+.journal-attendees { display: inline-flex; flex-wrap: wrap; gap: var(--sp-1); }
+.journal-entry-session { border-left: 3px solid var(--accent); }
+.journal-date { white-space: nowrap; }
+.journal-entry-fields { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+.journal-session-input { width: 5rem; }
+.timeline-inworld { list-style: none; margin: var(--sp-2) 0; padding: 0; }
+.timeline-inworld-row { padding: var(--sp-2) 0; border-bottom: 1px solid var(--border); }
+.timeline-inworld-date { font-weight: 600; margin-right: var(--sp-1); }
 .journal-submit { min-width: 2.75rem; min-height: 2.25rem; padding: 0.3rem 0.7rem; font-size: var(--fs-xl); line-height: 1; letter-spacing: -0.05em; }
 .doc-card {
   

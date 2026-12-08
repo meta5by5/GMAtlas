@@ -80,6 +80,7 @@ import {
   dungeonTileHasSecrets, dungeonTileRoomRole, dungeonRoomLocationId,
 } from '../../domain/dungeonCrawls.js';
 import { entitiesHere, hexDungeons, dungeonHexes } from '../../domain/mapPlaces.js';
+import { currentSessionNumber, journalSessions, journalSessionNumbers, sessionAttendeeChoices, inWorldTimeline } from '../../domain/journal.js';
 import { DUNGEON_THEMES } from '../../data/dungeonThemes.js';
 import { DUNGEON_CRAWL_ARCHETYPES, ALL_DUNGEON_CRAWL_ARCHETYPES, findDungeonCrawlArchetype, findDungeonCrawlPack, DUNGEON_ROOM_FALLBACK_PALETTE, DUNGEON_CONTENT_CATEGORIES } from '../../data/dungeonCrawlTiles.js';
 import { DUNGEON_DRESSING_ICONS, findDungeonDressingIcon, DUNGEON_TILE_GRID_SIZE } from '../../data/dungeonCrawlDressing.js';
@@ -2769,8 +2770,36 @@ function recapPanel(doc) {
 
 function plainText(s) { return String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); }
 
+// The session bar (design/WIKI-ROADMAP.md W4): the current session, and a
+// button to start the next one. Then the quick event line: one line, Enter
+// or the button adds it as an Event entry, with an optional in-world date.
+function journalSessionBar(doc, ui = {}) {
+  const n = currentSessionNumber(doc);
+  const marker = n ? (doc.journal || []).find((j) => j.sessionMarker && Number(j.sessionNumber) === n) : null;
+  return `<div class="journal-session-bar">
+      <span class="journal-session-now">${n ? `Session ${n}${marker && marker.inWorldDate ? ` <span class="dim small">· ${esc(marker.inWorldDate)}</span>` : ''}` : '<span class="dim small">No session started</span>'}</span>
+      <button type="button" class="btn ghost sm" data-journal-start-session title="Start session ${n + 1}: entries added after this belong to it">${uiIcon('play')} Start session ${n + 1}</button>
+    </div>
+    <div class="journal-event-row">
+      <input type="text" class="journal-event-input" data-journal-event placeholder="Quick event: what happened?" aria-label="Quick event" autocomplete="off">
+      <input type="text" class="journal-event-date" data-journal-event-date value="${esc(ui.journalEventDate || '')}" placeholder="In-world date" aria-label="In-world date (optional)" autocomplete="off">
+      <button type="button" class="btn sm" data-journal-event-add title="Add this line to the Journal as an event">${uiIcon('plus')} Event</button>
+    </div>`;
+}
+
+// One session's heading in the list: its number, in-world date and who came.
+function journalSessionHead(doc, s) {
+  if (!s.number) return '<h4 class="journal-session-head dim">Before the first session</h4>';
+  const date = s.marker && s.marker.inWorldDate ? ` <span class="dim small">· ${esc(s.marker.inWorldDate)}</span>` : '';
+  const who = (s.marker && s.marker.attendees || []).map((id) => getEntity(doc, id)).filter(Boolean);
+  return `<h4 class="journal-session-head">Session ${s.number}${date}${who.length ? ` <span class="journal-attendees">${who.map((e) => `<button type="button" class="chip sm" data-open-entity="${esc(e.id)}">${esc(e.name || 'Unnamed')}</button>`).join('')}</span>` : ''}</h4>`;
+}
+
 function journal(doc, ui = {}) {
-  const entries = (doc.journal || []).slice().reverse();
+  // Newest session first, newest entry first within it.
+  const sessions = journalSessions(doc).slice().reverse();
+  const numbers = journalSessionNumbers(doc);
+  const entries = (doc.journal || []);
   const recapOpen = !!ui.recapOpen;
   // The compose box's unsent text is campaign.journalDraft (saved on blur,
   // shell.js's onFocusOut), so it's still here after a closed window. The
@@ -2780,6 +2809,7 @@ function journal(doc, ui = {}) {
   return `
     <button class="btn ghost recap-toggle" data-recap-toggle>${recapOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')} Previously on…</button>
     ${recapOpen ? recapPanel(doc) : ''}
+    ${journalSessionBar(doc, ui)}
     <div class="drawer-note">
       <span class="field-label-row">${richToolbarToggleHTML('journal:new', toolbarCollapsed(doc, ui, 'journal:new'))}</span>
       <div class="rich-field">${richToolbarHTML('journal:new', toolbarCollapsed(doc, ui, 'journal:new'), { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-journal-input data-placeholder="Add a note, ruling, or clue… (drag an entity here, or type @, to mention it)">${buildMentionEditorHTML(doc, doc.journalDraft || '')}</div></div>
@@ -2789,7 +2819,7 @@ function journal(doc, ui = {}) {
       </div>
     </div>
     <div class="journal-list">
-      ${entries.length ? entries.map((e) => journalEntryRow(doc, e, ui)).join('')
+      ${entries.length ? sessions.map((s) => `${sessions.length > 1 || s.number ? journalSessionHead(doc, s) : ''}${s.entries.slice().reverse().map((e) => journalEntryRow(doc, e, ui, numbers)).join('')}`).join('')
         : '<p class="empty-state">No entries yet. Write one above; scenes and oracle rolls also land here.</p>'}
     </div>`;
 }
@@ -2823,15 +2853,34 @@ export function generatorsSection(ui, doc) {
 // @mention capability every other field in this app has — it auto-saves on
 // blur (onFocusOut's data-journal-edit branch), so "✓ Done" just closes edit
 // mode rather than being a separate save step.
-function journalEntryRow(doc, e, ui) {
+// While editing, an entry also shows its session number and in-world date
+// (saved on change), and a session's marker shows who came, as toggle chips.
+function journalEntryMetaEdit(doc, e, numbers) {
+  const n = (numbers && numbers.get(e.id)) || 0;
+  const members = e.sessionMarker ? sessionAttendeeChoices(doc) : [];
+  const came = new Set(e.attendees || []);
+  return `<div class="journal-entry-fields">
+      <label class="field-label sm">Session
+        <input type="number" min="0" step="1" class="journal-session-input" data-journal-session="${esc(e.id)}" value="${n || ''}" ${e.sessionMarker ? 'disabled title="A session’s first entry keeps its number"' : 'title="Leave blank to follow the session before it"'}>
+      </label>
+      <label class="field-label sm">In-world date
+        <input type="text" data-journal-date="${esc(e.id)}" value="${esc(e.inWorldDate || '')}" placeholder="Day 12, 105-1105…" autocomplete="off">
+      </label>
+      ${e.sessionMarker ? `<div class="field-label sm">Who came
+        <div class="entity-chip-row">${members.length ? members.map((m) => `<button type="button" class="chip sm${came.has(m.id) ? ' active' : ''}" data-journal-attendee="${esc(e.id)}::${esc(m.id)}" aria-pressed="${came.has(m.id)}">${esc(m.name || 'Unnamed')}</button>`).join('') : '<span class="dim small">No Party members yet (NPCs tagged #character).</span>'}</div>
+      </div>` : ''}
+    </div>`;
+}
+
+function journalEntryRow(doc, e, ui, numbers) {
   const editing = (ui.journalEditOpen || new Set()).has(e.id);
   const body = editing
     ? `<div class="rich-field">${richToolbarHTML(`journal:${e.id}`, toolbarCollapsed(doc, ui, `journal:${e.id}`), { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-journal-edit="${esc(e.id)}">${buildMentionEditorHTML(doc, e.text)}</div></div>`
     : `<div class="journal-text mention-text${plainText(e.text).length > 140 ? ' is-long' : ''}">${e.isHtml ? e.text : buildMentionEditorHTML(doc, e.text)}</div>`;
   return `
-        <div class="journal-entry">
+        <div class="journal-entry${e.sessionMarker ? ' journal-entry-session' : ''}">
           <div class="journal-meta">
-                <span>${new Date(e.createdAt).toLocaleString()} · ${esc(e.source || 'Journal')}</span>
+                <span>${new Date(e.createdAt).toLocaleString()} · ${esc(e.source || 'Journal')}${e.inWorldDate ? ` · <span class="journal-date" title="In-world date">${uiIcon('hourglass')} ${esc(e.inWorldDate)}</span>` : ''}</span>
                 <span class="journal-meta-actions">
                   ${editing ? richToolbarToggleHTML(`journal:${e.id}`, toolbarCollapsed(doc, ui, `journal:${e.id}`)) : ''}
                   <button class="icon-btn" data-journal-edit-toggle="${esc(e.id)}" title="${editing ? 'Done editing' : 'Edit'}" aria-label="Edit">${editing ? uiIcon('check') : uiIcon('pencil')}</button>
@@ -2839,6 +2888,7 @@ function journalEntryRow(doc, e, ui) {
                 </span>
               </div>
               ${body}
+              ${editing ? journalEntryMetaEdit(doc, e, numbers) : ''}
         </div>`;
 }
 
@@ -5309,6 +5359,19 @@ function partyPanelTabs(doc) {
 // scene is a node on one vertical line; the Encounters made from it branch
 // off it, and an Encounter not made from a scene sits on the line at the
 // time it was made. Every Encounter opens its entity record.
+// The Timeline's in-world view: every Journal entry with an in-world date,
+// earliest first. Dates the app can't read come last, in the order written.
+function inWorldDatesList(doc) {
+  const rows = inWorldTimeline(doc);
+  if (!rows.length) return '<p class="ws-placeholder">No Journal entries have an in-world date yet. Give one a date (the pencil on an entry), start a session with a date, or add a quick event with one.</p>';
+  return `<ol class="timeline-inworld">${rows.map((r) => `<li class="timeline-inworld-row${r.dateKey ? '' : ' dim'}">
+      <span class="timeline-inworld-date">${uiIcon('hourglass')} ${esc(r.entry.inWorldDate)}</span>
+      ${r.session ? `<span class="chip sm">Session ${r.session}</span>` : ''}
+      <span class="dim small">${esc(r.entry.source || '')}</span>
+      <div class="mention-text">${r.entry.isHtml ? r.entry.text : buildMentionEditorHTML(doc, r.entry.text)}</div>
+    </li>`).join('')}</ol>`;
+}
+
 function colony(doc, ui = {}) {
   // The Timeline (design/adr/timeline-scope.md): only Encounters, campaign
   // steps (scenes and Campaign Turn changes) and turn steps, filtered by
@@ -5334,7 +5397,11 @@ function colony(doc, ui = {}) {
       <select data-tl-entity aria-label="Only items involving"><option value="">Anyone, anywhere</option>${filterOpts.map((e) => `<option value="${esc(e.id)}" ${e.id === entityId ? 'selected' : ''}>${esc(entityTypeLabel(e.type, doc.settings.genrePack))}: ${esc(e.name || 'Unnamed')}</option>`).join('')}</select>
       <button type="button" class="chip sm${ui.timelineEditing ? ' active' : ''}" data-tl-edit aria-pressed="${!!ui.timelineEditing}" title="${ui.timelineEditing ? 'Leave edit mode' : 'Rename, move or delete anything on the Timeline'}">${ui.timelineEditing ? `${uiIcon('check')} Done` : `${uiIcon('pencil')} Edit`}</button>${tips}
     </div>`;
-  const filters = filterRow();
+  // In-world order (W4): the Journal entries that have an in-world date,
+  // sorted by that date, instead of the story's own order.
+  const byDateChip = `<button type="button" class="chip sm${ui.timelineByDate ? ' active' : ''}" data-tl-by-date aria-pressed="${!!ui.timelineByDate}" title="${ui.timelineByDate ? 'Back to the story’s own order' : 'Show Journal entries by their in-world date'}">${uiIcon('hourglass')} In-world dates</button>`;
+  if (ui.timelineByDate) return `<div class="timeline-filters">${byDateChip}</div>${inWorldDatesList(doc)}`;
+  const filters = filterRow(byDateChip);
   // Turns draw their records; acts draw their acts even before anything is
   // played in them, so they can be edited.
   if (!items.length && (kinds.length || entityId || (storyMode(doc) !== 'turns' && !listActs(doc).length))) {

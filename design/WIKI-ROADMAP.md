@@ -2,7 +2,7 @@
 
 **Status:** In progress. W0 was signed off, and W1 and W2 were built on
 2026-11-08. D1 (connect Google Drive) was built on 2026-11-24
-(design/adr/google-drive.md). W3 was built on 2026-12-07. W4–W6 and D2–D4
+(design/adr/google-drive.md). W3 was built on 2026-12-07 and W4 on 2026-12-08. W5–W6 and D2–D4
 are still a proposal.
 
 **Source:** `design/onetimecmd.md`. That file holds the requested scope and a
@@ -313,7 +313,33 @@ The original plan:
 - Acceptance: hex → its page → the dungeon inside → a room → "Show on map"
   back to the hex.
 
-### W4 — Journal
+### W4 — Journal — built 2026-12-08
+Built as written below. The pure logic is in `domain/journal.js`. Specifics:
+- **Sessions.** "Start session N" in the Journal adds a `Session` entry with
+  `sessionMarker: true`, its number and an optional in-world date. An entry
+  with no `sessionNumber` of its own belongs to the session whose marker
+  comes before it. That is worked out when read (`journalSessionNumbers`),
+  not stored, so entries from scenes, oracle rolls, trade and factions all
+  get it. The Journal lists entries under a heading per session, newest
+  first.
+- **Editing an entry** (the pencil) shows its session number and in-world
+  date. Blanking the number makes it follow the session before it again. A
+  session's first entry keeps its number and also shows "Who came": the
+  Party members (NPCs tagged #character), as on/off chips (`attendees`).
+- **In-world dates** are free text. `inWorldDateKey` reads "3021-04-05",
+  Traveller's "105-1105" (day-year), and labelled numbers like "Year 3,
+  Day 40", "Week 2" or "Day 12". Any other text is kept but can't be sorted.
+- **Quick events.** One line under the session bar. Enter, or the Event
+  button, adds it as an `Event` entry. The in-world date box keeps its date
+  for the next event.
+- **Appears in sessions** on a wiki page now groups by session
+  (`entitySessions`): each session the entity is mentioned in, or came to,
+  with its in-world date and the entries.
+- **The Timeline** has an "In-world dates" switch. It lists every Journal
+  entry with an in-world date, earliest first (`inWorldTimeline`). Dates
+  that can't be read come last.
+
+The original plan:
 - Optional fields on a journal entry: `sessionNumber`, `inWorldDate` (free
   text, plus a sortable key when it parses), `attendees[]` (Party member
   ids).

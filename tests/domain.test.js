@@ -16661,3 +16661,73 @@ test('Dungeon in a hex: a full hex refuses, unchanged', async () => {
   assert.equal(res.where, null);
   assert.equal(res.campaign, c);
 });
+
+// --- Wiki W4: the Journal (design/WIKI-ROADMAP.md) ------------------------------
+import * as JR from '../src/domain/journal.js';
+
+test('W4 in-world dates: readable dates sort; other text does not', () => {
+  assert.ok(JR.inWorldDateKey('Day 3') < JR.inWorldDateKey('Day 12'));
+  assert.ok(JR.inWorldDateKey('Year 1, Day 300') < JR.inWorldDateKey('Year 2, Day 1'));
+  assert.ok(JR.inWorldDateKey('3021-04-05') < JR.inWorldDateKey('3021-11-01'));
+  assert.ok(JR.inWorldDateKey('360-1105') < JR.inWorldDateKey('001-1106'), 'Traveller day-year');
+  assert.equal(JR.inWorldDateKey('the night of the storm'), null);
+  assert.equal(JR.inWorldDateKey(''), null);
+});
+
+test('W4 sessions: a marker numbers the entries after it; an entry can set its own', () => {
+  let c = defaultCampaign();
+  c = addNote(c, 'Before anything', 'Note');
+  const s1 = JR.startSession(c, { inWorldDate: 'Day 1' }); c = s1.campaign;
+  assert.equal(s1.number, 1);
+  c = addNote(c, 'In session one', 'Note');
+  const s2 = JR.startSession(c); c = s2.campaign;
+  assert.equal(s2.number, 2);
+  c = addNote(c, 'In session two', 'Note');
+  const late = c.journal[c.journal.length - 1].id;
+  const nums = JR.journalSessionNumbers(c);
+  assert.deepEqual(c.journal.map((j) => nums.get(j.id)), [0, 1, 1, 2, 2]);
+  c = JR.setJournalEntryMeta(c, late, { sessionNumber: 1 });
+  assert.equal(JR.journalSessionNumbers(c).get(late), 1, 'an entry filed under an earlier session');
+  c = JR.setJournalEntryMeta(c, late, { sessionNumber: 0 });
+  assert.equal(JR.journalSessionNumbers(c).get(late), 2, 'clearing it goes back to the session before it');
+  assert.deepEqual(JR.journalSessions(c).map((s) => [s.number, s.entries.length, !!s.marker]), [[0, 1, false], [1, 2, true], [2, 2, true]]);
+  assert.equal(JR.currentSessionNumber(c), 2);
+  // A marker always keeps its number.
+  c = JR.setJournalEntryMeta(c, s2.id, { sessionNumber: 0 });
+  assert.equal(c.journal.find((j) => j.id === s2.id).sessionNumber, 2);
+});
+
+test('W4 quick event: one line, source Event, mentions link, optional date', () => {
+  let c = defaultCampaign();
+  c = JR.addEvent(c, '  The   bridge   to @Varn  falls ', { inWorldDate: 'Day 4' });
+  const e = c.journal[c.journal.length - 1];
+  assert.equal(e.source, 'Event');
+  assert.equal(e.text, 'The bridge to @Varn falls');
+  assert.equal(e.inWorldDate, 'Day 4');
+  assert.ok(listEntities(c).some((x) => x.name === 'Varn'), 'the mention made an entity');
+  assert.equal(JR.addEvent(c, '   '), c, 'blank text changes nothing');
+});
+
+test('W4 entity sessions: mentions and attendance, by session', () => {
+  let c = defaultCampaign();
+  const hero = createEntity(c, { type: 'npc', name: 'Ada' }); c = hero.campaign;
+  c = updateEntity(c, hero.id, { tags: ['character'] });
+  const villain = createEntity(c, { type: 'npc', name: 'Morr' }); c = villain.campaign;
+  const s1 = JR.startSession(c, { inWorldDate: 'Day 1', attendees: [hero.id] }); c = s1.campaign;
+  c = addNote(c, 'We met @Morr at the gate.', 'Note');
+  c = JR.startSession(c, { inWorldDate: 'Day 9' }).campaign;
+  c = addNote(c, '@Morr fled.', 'Note');
+  c = JR.toggleSessionAttendee(c, c.journal.find((j) => j.sessionNumber === 2).id, hero.id);
+  assert.deepEqual(JR.sessionAttendeeChoices(c).map((e) => e.name), ['Ada']);
+  assert.deepEqual(JR.entitySessions(c, villain.id).map((s) => [s.number, s.inWorldDate, s.entries.length]), [[1, 'Day 1', 1], [2, 'Day 9', 1]]);
+  assert.deepEqual(JR.entitySessions(c, hero.id).map((s) => [s.number, s.attended]), [[1, true], [2, true]]);
+});
+
+test('W4 in-world timeline: by date, then unreadable dates, undated left out', () => {
+  let c = defaultCampaign();
+  c = JR.addEvent(c, 'Late', { inWorldDate: 'Day 20' });
+  c = JR.addEvent(c, 'Undated');
+  c = JR.addEvent(c, 'Odd', { inWorldDate: 'the long night' });
+  c = JR.addEvent(c, 'Early', { inWorldDate: 'Day 2' });
+  assert.deepEqual(JR.inWorldTimeline(c).map((r) => r.entry.text), ['Early', 'Late', 'Odd']);
+});
