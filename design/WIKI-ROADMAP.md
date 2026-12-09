@@ -214,14 +214,23 @@ Built as written below, with these specifics:
     Red links (GM only). On a page it adds "On this page", listing the
     page's sections and each record card. On a phone the menu becomes a
     scrolling strip of chips.
-  - A page shows the entity's whole record as cards: Basics, the type's own
-    sections, each statblock (with its weapons, items and attacks), and
-    "Other fields" for anything the catalog doesn't name. Unset fields read
-    `{none}`.
-  - Which fields each type shows is data: `data/wikiRecordFields.js`. A
-    genre-gated section (UWP outside fantasy, settlement fields in fantasy)
-    still shows if it holds data. `domain/wiki.js recordSections()` builds
-    it; Player View gets the same cards cut to the player whitelist.
+  - A page shows the entity's record as cards: Basics, the type's own
+    sections, and each active statblock (with its weapons, items and
+    attacks).
+  - Revised 2026-12-08 (direct request): a page shows only what the entity
+    record shows. Only fields that are filled in appear, and a section with
+    none is left out. A field or section that doesn't fit the genre stays
+    hidden even when it holds data. The data is kept, just not shown.
+    Fields the record doesn't show never appear: there is no "Other fields"
+    section and no `{none}` placeholder.
+  - Which fields each type shows is data: `data/wikiRecordFields.js`. Each
+    section or field can carry the same rules the record's cards use:
+    `genres`, `notGenres`, `tags` (e.g. World) and `notTags` (e.g. system,
+    star). `domain/wiki.js recordSections()` builds it; the infobox uses
+    the same filter; Player View gets the same cards cut to the player
+    whitelist.
+  - Who can see a page is a GM only / Players switch, shown both on the
+    entity record (beside a Wiki page button) and under the page's title.
   - **VitePress was considered and not adopted.** It builds a static site
     from Markdown files at build time with Vue and Vite. Wiki content lives
     in each browser's campaign document (encrypted when synced), so there

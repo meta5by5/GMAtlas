@@ -50,10 +50,12 @@ export function plainSnippet(text, max = 160) {
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 }
 
-function visibilityBadge(v) {
-  return v === 'players'
-    ? `<span class="wiki-badge wiki-badge-shared" title="Players can see this page">${uiIcon('eye')} Shared</span>`
-    : '<span class="wiki-badge" title="Only the GM sees this page">GM only</span>';
+/** Who can see this entity's page: a two-button switch, GM only or
+ *  Players, used on the entity record and on its wiki page alike. */
+export function visibilitySwitch(e) {
+  const v = entityVisibility(e);
+  const btn = (value, icon, label, title) => `<button type="button" class="vis-switch-btn${v === value ? ' active' : ''}" data-entity-visibility="${esc(e.id)}::${value}" aria-pressed="${v === value}" title="${title}">${uiIcon(icon)} ${label}</button>`;
+  return `<span class="vis-switch" role="group" aria-label="Who can see this page">${btn('gm', 'lock', 'GM only', 'Only the GM sees this page')}${btn('players', 'eye', 'Players', 'Players can see this page (GM-only text stays hidden)')}</span>`;
 }
 
 function playerViewToggle(ui) {
@@ -117,7 +119,6 @@ function relationsHtml(page, withNotes) {
 
 function pageSettingsHtml(doc, e, ui) {
   const open = ui.wikiSettingsOpen && ui.wikiSettingsOpen.has(e.id);
-  const vis = entityVisibility(e);
   const placeSelect = e.type === 'location'
     ? `<label class="field-label">Place kind
         <select data-wiki-place-kind="${esc(e.id)}">
@@ -130,11 +131,6 @@ function pageSettingsHtml(doc, e, ui) {
     ${open ? `<div class="wiki-settings-body">
       <label class="field-label">Also known as <span class="field-label-hint">(comma-separated)</span>
         <input data-wiki-aliases="${esc(e.id)}" value="${esc((e.aliases || []).join(', '))}" placeholder="Other names this page answers to"></label>
-      <label class="field-label">Who can see this page
-        <select data-wiki-visibility="${esc(e.id)}">
-          <option value="gm" ${vis === 'gm' ? 'selected' : ''}>GM only</option>
-          <option value="players" ${vis === 'players' ? 'selected' : ''}>Shared with players</option>
-        </select></label>
       ${placeSelect}
       ${helpTip(`Link pages by typing <code>[[Name]]</code>, <code>[[Name|shown text]]</code> or <code>@Name</code>. Put GM-only text between a line <code>:::gm</code> and a line <code>:::</code>.`)}
     </div>` : ''}
@@ -148,7 +144,6 @@ function pageBar(e, ui, crumbs) {
   </div>`;
 }
 
-const NONE = '<span class="wiki-none">{none}</span>';
 
 // Engine-derived sections on faction and Conflict pages (design/FACTION-
 // ROADMAP.md U12). Player View shows only public and player-known events
@@ -243,9 +238,8 @@ function refHtml(r) {
 }
 
 function fieldValueHtml(doc, f) {
-  if (f.empty) return NONE;
   switch (f.kind) {
-    case 'long': return textHtml(doc, f.value) || NONE;
+    case 'long': return textHtml(doc, f.value);
     case 'ref': return refHtml(f.value);
     case 'refs': return f.value.map(refHtml).join(', ');
     case 'list': return `<span class="wiki-chips">${f.value.map((v) => `<span class="wiki-chip">${esc(v)}</span>`).join('')}</span>`;
@@ -257,12 +251,14 @@ function fieldValueHtml(doc, f) {
 
 const WIDE_KINDS = new Set(['long', 'items', 'object']);
 
-/** The full record as cards, one per section, every field shown and unset
- *  ones as {none}. */
+/** The record as cards, one per section. recordSections already keeps only
+ *  the set fields the entity record shows, so nothing here is empty. */
 function recordHtml(doc, sections) {
-  return `<div class="wiki-record">${sections.map((s) => `<section class="wiki-record-card" id="${secId(s.id)}">
+  const cards = sections.map((s) => ({ s, fields: s.fields.map((f) => ({ f, html: fieldValueHtml(doc, f) })).filter((x) => x.html) })).filter((c) => c.fields.length);
+  if (!cards.length) return '';
+  return `<div class="wiki-record">${cards.map(({ s, fields }) => `<section class="wiki-record-card" id="${secId(s.id)}">
       <h4>${esc(s.title)}</h4>
-      ${s.fields.length ? `<dl class="wiki-fields">${s.fields.map((f) => `<div class="wiki-field${WIDE_KINDS.has(f.kind) ? ' wide' : ''}${f.empty ? ' is-empty' : ''}"><dt>${esc(f.label)}</dt><dd>${fieldValueHtml(doc, f)}</dd></div>`).join('')}</dl>` : `<p>${NONE}</p>`}
+      <dl class="wiki-fields">${fields.map(({ f, html }) => `<div class="wiki-field${WIDE_KINDS.has(f.kind) ? ' wide' : ''}"><dt>${esc(f.label)}</dt><dd>${html}</dd></div>`).join('')}</dl>
     </section>`).join('')}</div>`;
 }
 
@@ -291,10 +287,10 @@ function gmParts(doc, e, ui) {
     : '';
   const record = recordSections(doc, e.id) || [];
   const parts = [
-    part('overview', 'Overview', leadHtml(textHtml(doc, e.overview || ''), e.overview) || `<p>${NONE}</p>`),
-    part('gm-notes', 'GM notes', (e.revealed || '').trim()
+    part('overview', 'Overview', leadHtml(textHtml(doc, e.overview || ''), e.overview)),
+    part('gm-notes', 'GM notes', plainSnippet(e.revealed || '').replace(/<[^>]*>|&nbsp;/g, '').trim()
       ? `<div class="wiki-text wiki-gm-block"><span class="wiki-gm-tag">GM only</span>${buildMentionEditorHTML(doc, wikiLinksToMentions(e.revealed))}</div>`
-      : `<p>${NONE}</p>`),
+      : ''),
     part('details', 'Details', recordHtml(doc, record), record.map((s) => ({ id: s.id, title: s.title }))),
     part('contains', 'Contains', linkList(page.children, (c) => (c.placeKind ? ` <span class="dim small">${esc(PLACE_KIND_LABEL[c.placeKind])}</span>` : ''))),
     part('here', 'Here', linkList(page.here)),
@@ -313,7 +309,7 @@ function gmParts(doc, e, ui) {
     <header class="wiki-title">
       <div class="class-label">${esc(recordLabel(doc, e))}</div>
       <h2>${esc(page.name)}</h2>
-      <div class="wiki-sub">${recordStatus(e)} ${visibilityBadge(page.visibility)}</div>
+      <div class="wiki-sub">${recordStatus(e)} ${visibilitySwitch(e)}</div>
       ${page.aliases.length ? `<div class="wiki-aka dim small">Also known as ${page.aliases.map(esc).join(', ')}</div>` : ''}
     </header>
     ${redLinkChooser(doc, ui.wikiRedLinkPick)}
@@ -333,13 +329,13 @@ function playerParts(doc, e, ui) {
       parts: [],
       html: `<article class="wiki-page wiki-player" data-wiki-page="${esc(e.id)}">
       ${pageBar(e, ui, '')}
-      <p class="wiki-hidden-note">${uiIcon('lock')} Players can’t see this page. Share it in Edit's page settings, or turn Player View off.</p>
+      <p class="wiki-hidden-note">${uiIcon('lock')} Players can’t see this page. Turn Player View off and set it to Players to share it.</p>
     </article>`,
     };
   }
   const crumbs = safe.breadcrumb.length ? breadcrumbHtml({ ...safe }) : '';
   const parts = [
-    part('overview', 'Overview', safe.overview ? leadHtml(`<div class="wiki-text">${buildMentionEditorHTML(doc, wikiLinksToMentions(safe.overview))}</div>`, safe.overview) : `<p>${NONE}</p>`),
+    part('overview', 'Overview', safe.overview ? leadHtml(`<div class="wiki-text">${buildMentionEditorHTML(doc, wikiLinksToMentions(safe.overview))}</div>`, safe.overview) : ''),
     part('details', 'Details', safe.record.length ? recordHtml(doc, safe.record) : '', safe.record.map((s) => ({ id: s.id, title: s.title }))),
     part('contains', 'Contains', linkList(safe.children)),
     part('here', 'Here', linkList(safe.here)),

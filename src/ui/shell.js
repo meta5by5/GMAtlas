@@ -4603,6 +4603,12 @@ function onClick(ev) {
     if (wikiReadIds.has(id)) wikiReadIds.delete(id); else wikiReadIds.add(id);
     return render();
   }
+  // GM only / Players switch, on the entity record and its wiki page.
+  const entityVis = hit('[data-entity-visibility]');
+  if (entityVis) {
+    const [id, value] = entityVis.dataset.entityVisibility.split('::');
+    return store.update((d) => setEntityVisibility(d, id, value));
+  }
   const wikiEdit = hit('[data-wiki-edit]');
   if (wikiEdit) { wikiReadIds.delete(wikiEdit.dataset.wikiEdit); wikiRedLinkPick = null; return render(); }
   if (hit('[data-wiki-player-view]')) { wikiPlayerView = !wikiPlayerView; wikiRedLinkPick = null; return renderDrawerBody(); }
@@ -8734,8 +8740,6 @@ function onChange(ev) {
   if (t.closest('[data-wiki-type]')) { wikiType = t.value; return renderDrawerBody(); }
   const wikiAliases = t.closest('[data-wiki-aliases]');
   if (wikiAliases) return store.update((d) => setEntityAliases(d, wikiAliases.dataset.wikiAliases, t.value));
-  const wikiVis = t.closest('[data-wiki-visibility]');
-  if (wikiVis) return store.update((d) => setEntityVisibility(d, wikiVis.dataset.wikiVisibility, t.value));
   const wikiPlace = t.closest('[data-wiki-place-kind]');
   if (wikiPlace) return store.update((d) => setPlaceKind(d, wikiPlace.dataset.wikiPlaceKind, t.value));
   // The Factions panel's profile fields, methods, flags, pins and search.

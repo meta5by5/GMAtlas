@@ -14,7 +14,7 @@ import {
 } from './entities.js';
 import { findDocumentTabByTitle } from './documents.js';
 import { findMapByName } from './mapMentions.js';
-import { WIKI_COMMON_SECTION, WIKI_RECORD_SECTIONS, WIKI_RECORD_SKIP } from '../data/wikiRecordFields.js';
+import { WIKI_COMMON_SECTION, WIKI_RECORD_SECTIONS } from '../data/wikiRecordFields.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 const lower = (s) => String(s || '').trim().toLowerCase();
@@ -295,7 +295,7 @@ export function setPlaceKind(campaign, id, kind) {
 const INFOBOX_FIELDS = {
   npc: [['currentGoal', 'Current goal']],
   faction: [['agenda', 'Agenda'], ['leadership', 'Leadership'], ['hq', 'HQ'], ['force', 'Force'], ['cunning', 'Cunning'], ['wealth', 'Wealth']],
-  location: [['objectType', 'Kind of world'], ['biome', 'Biome'], ['developmentLevel', 'Development'], ['population', 'Population'], ['techLevel', 'Tech level'], ['starport', 'Starport']],
+  location: [['objectType', 'Location type'], ['biome', 'Biome'], ['developmentLevel', 'Economy'], ['population', 'Population'], ['techLevel', 'Tech level'], ['starport', 'Starport']],
   conflict: [['status', 'Status'], ['statedCause', 'Stated cause']],
   'faction-conflict': [['stage', 'Stage'], ['conflictStatus', 'Status'], ['stakesKind', 'Stakes'], ['stakes', 'At stake']],
 };
@@ -308,9 +308,11 @@ export function pageFor(campaign, id, { index } = {}) {
   const genre = campaign.settings && campaign.settings.genrePack;
   const infobox = [];
   if (e.type === 'location' && e.placeKind) infobox.push({ key: 'placeKind', label: 'Place', value: PLACE_KIND_LABEL[e.placeKind] || e.placeKind });
+  // Only facts the page's record shows: set, and right for this genre and tags.
+  const shown = new Set(recordSections(campaign, id).flatMap((s) => s.fields.map((f) => f.key)));
   for (const [key, label] of INFOBOX_FIELDS[e.type] || []) {
     const v = e[key];
-    if (v !== undefined && v !== null && String(v).trim() !== '') infobox.push({ key, label, value: String(v) });
+    if (shown.has(key) && v !== undefined && v !== null && String(v).trim() !== '') infobox.push({ key, label, value: String(v) });
   }
 
   const breadcrumb = [];
@@ -439,7 +441,7 @@ const PLAYER_INFOBOX_KEYS = new Set(['placeKind', 'objectType', 'biome', 'develo
  *  whitelist, so a GM field added later stays hidden until listed here:
  *  name, type, place kind, the player-known `overview` without its GM
  *  blocks or links to hidden pages, public infobox facts (also as `record`
- *  sections, unset ones included), and only those
+ *  sections, set ones only), and only those
  *  places, occupants and relations that are themselves shared. Relationship
  *  notes, `revealed`, GM notes, aliases and backlinks are never included. */
 export function playerSafe(campaign, id) {
@@ -541,55 +543,64 @@ function fieldOf(campaign, e, key, label, kind) {
   return f;
 }
 
-const STATBLOCK_META = new Set(['fields', 'kind', 'ruleset', 'name', 'templateId', 'id']);
+const STATBLOCK_META = new Set(['fields', 'kind', 'ruleset', 'name', 'templateId', 'id', 'archived']);
 
 function statblockTitle(g) {
   const bits = [g.name, g.ruleset, g.kind].filter((x) => typeof x === 'string' && x.trim()).map(humanizeKey);
   return `Statblock${bits.length ? ` · ${bits.join(' ')}` : ''}`;
 }
 
-/** Every field of an entity's record, in the page's sections: Basics, the
- *  type's own sections (data/wikiRecordFields.js), each statblock, and an
- *  "Other fields" section for anything the record carries that the catalog
- *  doesn't name. Unset fields are included with `empty: true` so a page can
- *  show them as unset. Each section is `{id, title, fields: [{key, label,
- *  kind, empty, value}]}`; values are display-ready (entity ids resolved to
- *  `{id, name}`). Null for an unknown id. */
+// Does a catalog section or field apply to this entity in this genre? The
+// same rules the entity record's cards use (data/wikiRecordFields.js).
+function ruleApplies(rule, genre, tags) {
+  if (!rule) return true;
+  if (rule.genres && !rule.genres.includes(genre)) return false;
+  if (rule.notGenres && rule.notGenres.includes(genre)) return false;
+  if (rule.tags && !rule.tags.some((t) => tags.has(t))) return false;
+  if (rule.notTags && rule.notTags.some((t) => tags.has(t))) return false;
+  return true;
+}
+
+/** The fields a wiki page shows for an entity, in the page's sections:
+ *  Basics, the type's own sections (data/wikiRecordFields.js), and each
+ *  active statblock. Only fields that are set, and only those the entity
+ *  record shows for this genre and these tags; a section left with nothing
+ *  is dropped (direct request, 2026-12-08). Each section is `{id, title,
+ *  fields: [{key, label, kind, empty, value}]}`; values are display-ready
+ *  (entity ids resolved to `{id, name}`). Null for an unknown id. */
 export function recordSections(campaign, id) {
   const e = getEntity(campaign, id);
   if (!e) return null;
-  const genre = (campaign.settings && campaign.settings.genrePack) || '';
+  const genre = (campaign.settings && campaign.settings.genrePack) || 'sci-fi-generic';
+  const tags = new Set((Array.isArray(e.tags) ? e.tags : []).map((t) => lower(String(t).trim())));
   const out = [];
+  const add = (sid, title, fields) => {
+    const set = fields.filter((f) => !f.empty);
+    if (set.length) out.push({ id: sid, title, fields: set });
+  };
 
-  const basics = { id: WIKI_COMMON_SECTION.id, title: WIKI_COMMON_SECTION.title, fields: WIKI_COMMON_SECTION.fields.map(([k, l, kind]) => fieldOf(campaign, e, k, l, kind)) };
-  const vis = basics.fields.find((f) => f.key === 'visibility');
-  if (vis) Object.assign(vis, { empty: false, value: entityVisibility(e) === 'players' ? 'Shared with players' : 'GM only' });
-  out.push(basics);
+  add(WIKI_COMMON_SECTION.id, WIKI_COMMON_SECTION.title, WIKI_COMMON_SECTION.fields.map(([k, l, kind]) => fieldOf(campaign, e, k, l, kind)));
 
-  const named = new Set([...WIKI_RECORD_SKIP, ...WIKI_COMMON_SECTION.fields.map((f) => f[0])]);
   for (const s of WIKI_RECORD_SECTIONS[e.type] || []) {
-    for (const [k] of s.fields) named.add(k);
-    const fields = s.fields.map(([k, l, kind]) => fieldOf(campaign, e, k, l, kind));
-    const inGenre = (!s.genres || s.genres.includes(genre)) && (!s.notGenres || !s.notGenres.includes(genre));
-    if (inGenre || fields.some((f) => !f.empty)) out.push({ id: s.id, title: s.title, fields });
+    if (!ruleApplies(s, genre, tags)) continue;
+    add(s.id, s.title, s.fields.filter((f) => ruleApplies(f[3], genre, tags)).map(([k, l, kind]) => fieldOf(campaign, e, k, l, kind)));
   }
 
+  // Statblocks the record shows as live sheets; an inactive (archived) one
+  // is only a "kept" note there, so the page leaves it out.
   (Array.isArray(e.statblocks) ? e.statblocks : []).forEach((g, i) => {
-    const fields = (g && Array.isArray(g.fields) ? g.fields : []).map((sf) => {
+    if (!g || g.archived) return;
+    const fields = (Array.isArray(g.fields) ? g.fields : []).map((sf) => {
       const blank = isBlank(sf.value);
       const value = blank ? null : sf.track && sf.max !== undefined && sf.max !== null ? `${sf.value} / ${sf.max}` : String(sf.value);
       return { key: String(sf.key || ''), label: String(sf.key || 'Field'), kind: 'text', empty: blank, value };
     });
     // Whatever else the sheet carries (weapons, items, attacks, gear, skills).
-    for (const k of Object.keys(g || {}).filter((x) => !STATBLOCK_META.has(x)).sort()) {
+    for (const k of Object.keys(g).filter((x) => !STATBLOCK_META.has(x)).sort()) {
       fields.push(fieldOf(campaign, g, k, humanizeKey(k), guessKind(k, g[k])));
     }
-    out.push({ id: `statblock-${i}`, title: statblockTitle(g || {}), fields });
+    add(`statblock-${i}`, statblockTitle(g), fields);
   });
-
-  const other = Object.keys(e).filter((k) => !named.has(k)).sort()
-    .map((k) => fieldOf(campaign, e, k, humanizeKey(k), guessKind(k, e[k])));
-  if (other.length) out.push({ id: 'other', title: 'Other fields', fields: other });
   return out;
 }
 

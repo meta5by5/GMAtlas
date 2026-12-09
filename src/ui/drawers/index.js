@@ -24,13 +24,13 @@ import { stanceLabel } from '../../domain/factionProfile.js';
 import { FACTION_MODES, FACTION_PRESSURES, RESOLUTION_STYLES, FACTION_TURN_TRIGGERS, APPROVAL_POLICIES } from '../../data/factionActions.js';
 import { IMPACT_LEVELS } from '../../data/factionEventKinds.js';
 import { CONFLICT_STAGES, CONFLICT_STATUSES, CONFLICT_STAKES, CONFLICT_RESOLUTION_PATHS, CONFLICT_SIDE_ROLES, CONFLICT_PRESSURES, CONFLICT_PRESSURE_MAX } from '../../data/conflictLadder.js';
-import { plainSnippet, wikiPanel, wikiPage, wikiReadButton } from './wiki.js';
+import { plainSnippet, wikiPanel, wikiPage, wikiReadButton, visibilitySwitch } from './wiki.js';
 import { lightState, lightRemaining, isLit, formatLight } from '../../domain/torchTimer.js';
 import {
   listEntities, filterEntities, getEntity, ENTITY_TYPES, TYPE_LABEL, entityTypeLabel, listTagVocabulary, listEntityTagVocabulary,
   RELATIONSHIP_TYPES, RELATIONSHIP_TYPE_LABEL, isRelationshipFlagged, computeFactionMaxHp,
   getSystemForLocation, getStarForLocation, getHexZoneForLocation, LOCATION_FANTASY_FIELD_ORACLE_PATH, weaponItems, groupLocationLinks, groupLocationList,
-  listMovingFactions,
+  listMovingFactions, LOCATION_OBJECT_TYPES,
 } from '../../domain/entities.js';
 import { factionTurfColors, hexTurf } from '../../domain/territory.js';
 import { sortStatblockGroups, getStatblockTemplates, isNumberTextfield } from '../../domain/statblocks.js';
@@ -554,7 +554,11 @@ function inspector(doc, e, ui) {
       ${inTitle || e.id === 'party' ? '' : `<button class="icon-btn" data-entity-del="${esc(e.id)}" title="Delete entity">${uiIcon('trash-2')}</button>`}
     </div>`;
     })()}
-    ${isFiveLeaguesAberrationEntity(e) ? '<p class="fiveleagues-enemy-subtitle">Aberration</p>' : ''}
+    <div class="entity-wiki-row">
+      ${visibilitySwitch(e)}
+      <button type="button" class="btn ghost sm" data-wiki-read="${esc(e.id)}" title="Open this entity's wiki page">${uiIcon('book-open')} Wiki page</button>
+    </div>
+    ${isFiveLeaguesAberrationEntity(e) ?'<p class="fiveleagues-enemy-subtitle">Aberration</p>' : ''}
     ${(() => {
       const overviewHtml = `<div class="field-label">
           <span class="field-label-row">
@@ -583,6 +587,7 @@ function inspector(doc, e, ui) {
     ${factionSection(doc, e, ui)}
     ${conflictSection(doc, e, ui)}
     ${factionConflictSection(doc, e)}
+    ${locationStorySection(doc, e, ui)}
     ${fantasyLocationFieldsSection(doc, e, ui)}
     ${worldProfileSection(doc, e, ui)}
     ${worldDemographicsSection(doc, e, ui)}
@@ -1100,6 +1105,40 @@ function fantasyOracleFieldRow(label, value, locId, field) {
     ${value ? `<button type="button" class="icon-btn" data-location-fantasy-clear="${esc(locId)}::${field}" title="Clear ${esc(label)}">${uiIcon('x')}</button>` : ''}
   </div>`;
 }
+// A Location's story and senses (direct request, 2026-12-08: the entity
+// record shows every field its wiki page can show). The same fields WHERE's
+// Location details edit, through the same data-location-* handlers, so a
+// value rolled or typed in either place shows in both. Location type is
+// sci-fi only, matching its list (Planet, Moon, Station...).
+function locationStorySection(doc, e, ui = {}) {
+  if (e.type !== 'location') return '';
+  const key = `entityLocationStory:${e.id}`;
+  const open = !isPartySectionCollapsed(ui, key, true);
+  const sense = (field, label) => `<div class="oracle-field-row">
+    <span class="field-label-static">${esc(label)}</span>
+    <button type="button" class="icon-btn" data-location-sensory-roll="${esc(e.id)}::${field}" title="Roll ${esc(label)}">${uiIcon('dices')}</button>
+    <textarea class="thread-name-input oracle-field-textarea" rows="1" data-location-field="${esc(e.id)}::${field}" placeholder="—">${esc(e[field] || '')}</textarea>
+    ${e[field] ? `<button type="button" class="icon-btn" data-location-sensory-clear="${esc(e.id)}::${field}" title="Clear ${esc(label)}">${uiIcon('x')}</button>` : ''}
+  </div>`;
+  const storyKey = `location:${e.id}:story`;
+  return `
+    <div class="faction-card">
+      ${partySectionHeaderHtml(key, 'Story and senses', !open)}
+      ${open ? `
+      ${isScifiGenrePack(doc) ? `<label class="field-label">Location type
+        <select data-location-field="${esc(e.id)}::objectType">
+          <option value="">— unset —</option>
+          ${LOCATION_OBJECT_TYPES.map((t) => `<option value="${esc(t)}" ${t === e.objectType ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+        </select></label>` : ''}
+      ${sense('sights', 'Sights')}
+      ${sense('smells', 'Smells')}
+      ${sense('sounds', 'Sounds')}
+      <div class="field-label">${fieldLabelRow('Regional faction activity', 'location', 'locationStory', null, richToolbarToggleHTML(storyKey, toolbarCollapsed(doc, ui, storyKey)))}
+        <div class="rich-field">${richToolbarHTML(storyKey, toolbarCollapsed(doc, ui, storyKey), { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-location-story="${esc(e.id)}" data-placeholder="How are factions operating here? What's brewing?">${buildMentionEditorHTML(doc, e.locationStory)}</div></div>
+      </div>` : ''}
+    </div>`;
+}
+
 function fantasyLocationFieldsSection(doc, e, ui = {}) {
   if (e.type !== 'location') return '';
   if ((doc.settings && doc.settings.genrePack) !== 'fantasy') return '';

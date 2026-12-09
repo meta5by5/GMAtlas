@@ -194,6 +194,13 @@ export function onWikiClick(e) {
     if (id) backToCampaign(() => openEntityInCampaign(id, { read: false }));
     return true;
   }
+  const vis = t.closest('[data-entity-visibility]');
+  if (vis) {
+    const [id, value] = vis.dataset.entityVisibility.split('::');
+    store.update((d) => setEntityVisibility(d, id, value));
+    repaint(false);
+    return true;
+  }
   const edit = t.closest('[data-wiki-edit]');
   if (edit) { backToCampaign(() => openEntityInCampaign(edit.dataset.wikiEdit, { read: false })); return true; }
   const settings = t.closest('[data-wiki-settings-toggle]');
@@ -224,8 +231,6 @@ export function onWikiChange(e) {
   const t = e.target;
   const aliases = t.closest('[data-wiki-aliases]');
   if (aliases) { store.update((d) => setEntityAliases(d, aliases.dataset.wikiAliases, t.value)); return true; }
-  const vis = t.closest('[data-wiki-visibility]');
-  if (vis) { store.update((d) => setEntityVisibility(d, vis.dataset.wikiVisibility, t.value)); return true; }
   const place = t.closest('[data-wiki-place-kind]');
   if (place) { store.update((d) => setPlaceKind(d, place.dataset.wikiPlaceKind, t.value)); return true; }
   return false;

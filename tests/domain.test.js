@@ -13127,7 +13127,7 @@ test('wiki W2: playerSafe hides private infobox facts and unshared places', () =
   let { c, keep, hall, cellar } = wkCampaign();
   c = addRelationship(c, hall, keep, 'floor of', 'located_at');
   c = addRelationship(c, cellar, hall, 'below', 'located_at');
-  c = updateEntity(c, hall, { biome: 'Stone', developmentLevel: 'Ruined' });
+  c = updateEntity(c, hall, { tags: ['World'], biome: 'Stone', developmentLevel: 'Ruined' });
   for (const id of [hall, cellar]) c = wkSetVisibility(c, id, 'players');
   c = wkSetPlaceKind(c, hall, 'floor');
   const safe = wkPlayerSafe(c, cellar);
@@ -13176,39 +13176,52 @@ test('wiki plugin: gateable, on for a new profile and for one saved before it ex
 
 // --- Wiki: the full record on a page ------------------------------------------
 import { recordSections as wkRecord, humanizeKey as wkHumanize } from '../src/domain/wiki.js';
-import { WIKI_RECORD_SECTIONS as WK_RECORD_CATALOG } from '../src/data/wikiRecordFields.js';
 
 const wkField = (sections, key) => sections.flatMap((s) => s.fields).find((f) => f.key === key);
 
-test('wiki record: every catalogued field shows, unset ones flagged empty', () => {
+function wkWikiRecordKeys(rec) { return rec.flatMap((s) => s.fields.map((f) => f.key)); }
+
+test('wiki record: only set fields show, and no empty sections', () => {
   let { c, keep } = wkCampaign();
-  c = updateEntity(c, keep, { biome: 'Tundra', tags: ['ruin'] });
+  c = updateEntity(c, keep, { sights: 'Smoke', tags: ['ruin'] });
   const rec = wkRecord(c, keep);
   assert.equal(rec[0].id, 'basics');
   assert.deepEqual(wkField(rec, 'tags'), { key: 'tags', label: 'Tags', kind: 'list', empty: false, value: ['ruin'] });
-  assert.equal(wkField(rec, 'aliases').empty, true);
-  assert.equal(wkField(rec, 'visibility').value, 'GM only');
-  assert.equal(wkField(rec, 'biome').value, 'Tundra');
-  assert.equal(wkField(rec, 'sights').empty, true, 'an unset field is still listed');
-  for (const s of WK_RECORD_CATALOG.location.filter((x) => !x.genres)) {
-    for (const [k] of s.fields) assert.ok(wkField(rec, k), `${k} is on the page`);
-  }
-  assert.ok(!rec.some((s) => s.id === 'location-settlement'), 'fantasy-only section stays out of a sci-fi campaign');
-  assert.equal(wkField(rec, 'gasGiant').value, 'No', 'false is a value, not unset');
+  assert.equal(wkField(rec, 'sights').value, 'Smoke');
+  assert.ok(!wkField(rec, 'smells'), 'an unset field is left out');
+  assert.ok(!wkField(rec, 'aliases') && !wkField(rec, 'visibility'), 'aliases and visibility are not record fields');
+  assert.ok(rec.every((s) => s.fields.length && s.fields.every((f) => !f.empty)), 'nothing empty is listed');
   assert.equal(wkWikiRecordKeys(rec).includes('sensorySource'), false, 'oracle side-channels never show');
 });
 
-function wkWikiRecordKeys(rec) { return rec.flatMap((s) => s.fields.map((f) => f.key)); }
-
-test('wiki record: genre-gated sections still show when they hold data', () => {
+test('wiki record: the World sections need sci-fi and the World tag, like the record', () => {
   let { c, keep } = wkCampaign();
-  c = updateEntity(c, keep, { danger: 'Wolves' });
-  const rec = wkRecord(c, keep);
-  assert.equal(wkField(rec, 'danger').value, 'Wolves');
-  assert.equal(wkField(rec, 'authority').empty, true);
+  c = updateEntity(c, keep, { biome: 'Tundra', gasGiant: false, starport: 'A' });
+  assert.ok(!wkField(wkRecord(c, keep), 'biome'), 'no World tag: the record has no World Profile card');
+  c = updateEntity(c, keep, { tags: ['World'] });
+  let rec = wkRecord(c, keep);
+  assert.equal(wkField(rec, 'biome').value, 'Tundra');
+  assert.equal(wkField(rec, 'gasGiant').value, 'No', 'false is a value, not unset');
+  assert.equal(wkField(rec, 'starport').value, 'A');
+  c = updateEntity(c, keep, { tags: ['World', 'system'], hex: '0704' });
+  rec = wkRecord(c, keep);
+  assert.equal(wkField(rec, 'hex').value, '0704', 'a system shows its hex');
+  assert.ok(!wkField(rec, 'biome') && !wkField(rec, 'starport'), 'a system has no surface or demographics');
+  c = { ...c, settings: { ...c.settings, genrePack: 'fantasy' } };
+  assert.ok(!wkField(wkRecord(c, keep), 'hex'), 'not shown outside sci-fi');
 });
 
-test('wiki record: refs resolve to names, records to lines, unknown keys to Other fields', () => {
+test('wiki record: fields from another genre stay hidden even when set', () => {
+  let { c, keep } = wkCampaign();
+  c = updateEntity(c, keep, { danger: 'Wolves', objectType: 'Moon' });
+  assert.ok(!wkField(wkRecord(c, keep), 'danger'), 'a fantasy field in a sci-fi campaign');
+  assert.equal(wkField(wkRecord(c, keep), 'objectType').value, 'Moon');
+  c = { ...c, settings: { ...c.settings, genrePack: 'fantasy' } };
+  assert.equal(wkField(wkRecord(c, keep), 'danger').value, 'Wolves');
+  assert.ok(!wkField(wkRecord(c, keep), 'objectType'), 'the sci-fi Location type list');
+});
+
+test('wiki record: refs resolve to names, records to lines, unknown keys stay off the page', () => {
   let { c, kade, keep } = wkCampaign();
   let f;
   ({ campaign: c, id: f } = createEntity(c, { type: 'conflict', name: 'Border dispute' }));
@@ -13221,9 +13234,8 @@ test('wiki record: refs resolve to names, records to lines, unknown keys to Othe
   const rec = wkRecord(c, f);
   assert.deepEqual(wkField(rec, 'locationId').value, { id: keep, name: 'Black Keep' });
   assert.deepEqual(wkField(rec, 'sessionHooks').value, ['A courier vanishes · Used: no']);
-  assert.deepEqual(wkField(rec, 'informationAsymmetry').value, ['Holder faction: Kade', 'What they know: The map is fake', 'Revealed: no']);
-  const other = rec.find((s) => s.id === 'other');
-  assert.deepEqual(other.fields.map((x) => x.key), ['customNote']);
+  assert.ok(!wkField(rec, 'informationAsymmetry') && !wkField(rec, 'customNote'), 'fields the record does not show');
+  assert.ok(!rec.some((s) => s.id === 'other'));
   assert.equal(wkHumanize('thirdPartyCasualty'), 'Third party casualty');
   assert.equal(wkHumanize('homeworldId'), 'Homeworld');
 });
@@ -13233,13 +13245,14 @@ test('wiki record: statblocks are their own sections; unknown id is null', () =>
   const e = wkGet(c, kade);
   const rec = wkRecord(c, kade);
   const blocks = rec.filter((s) => s.id.startsWith('statblock-'));
-  assert.equal(blocks.length, (e.statblocks || []).length);
+  assert.ok(blocks.length <= (e.statblocks || []).filter((g) => !g.archived).length, 'only live statblocks');
+  assert.ok(blocks.every((s) => s.fields.length && s.fields.every((f) => !f.empty)), 'only set fields');
   assert.equal(wkRecord(c, 'ent_nope'), null);
 });
 
 test('wiki record: the player copy keeps only whitelisted fields', () => {
   let { c, keep } = wkCampaign();
-  c = updateEntity(c, keep, { biome: 'Tundra', sights: 'Smoke', locationStory: 'GM plans' });
+  c = updateEntity(c, keep, { tags: ['World'], biome: 'Tundra', population: '5', sights: 'Smoke', locationStory: 'GM plans' });
   c = wkSetVisibility(c, keep, 'players');
   const safe = wkPlayerSafe(c, keep);
   const keys = safe.record.flatMap((s) => s.fields.map((x) => x.key));
