@@ -359,3 +359,9 @@
   .portal .portal-wiki-sections a[aria-current="page"] { box-shadow: none; border-color: var(--accent); }
   .portal .portal-wiki-page { padding: var(--sp-3); }
 }
+
+/* W5: the wiki's page switcher, at the top of its left nav. */
+.portal .portal-wiki-switch { display: grid; gap: var(--sp-2); }
+.portal .portal-wiki-switch .portal-search { width: 100%; }
+.portal .portal-wiki-switch h2 { margin-top: var(--sp-2); }
+.portal .portal-switch-list { margin: 0; }

@@ -56,6 +56,51 @@ export function buildGraph(campaign) {
   return { nodes, edges };
 }
 
+/** One page's neighbourhood (design/WIKI-ROADMAP.md W5): the entity, what
+ *  it links to (depth 1), and what those link to (depth 2). Each node gets
+ *  `depth` (0 for the page itself). `keep(entity)` can hide entities (the
+ *  players' view); a hidden one is not crossed either. At most `max` nodes:
+ *  the closest first, then the most linked. Edges are the ones between the
+ *  nodes kept. Returns {nodes, edges}, or null for an unknown id. */
+export function neighbourhood(campaign, id, { depth = 1, max = 24, keep = () => true } = {}) {
+  const items = (campaign.entities && campaign.entities.items) || [];
+  const byId = new Map(items.map((e) => [e.id, e]));
+  const self = byId.get(id);
+  if (!self) return null;
+  const full = buildGraph(campaign);
+  const near = new Map();
+  for (const e of full.edges) {
+    if (!near.has(e.a)) near.set(e.a, []);
+    if (!near.has(e.b)) near.set(e.b, []);
+    near.get(e.a).push(e.b);
+    near.get(e.b).push(e.a);
+  }
+  const dist = new Map([[id, 0]]);
+  let ring = [id];
+  for (let d = 1; d <= Math.max(1, Math.min(2, depth)); d++) {
+    const nextRing = [];
+    for (const from of ring) {
+      for (const to of near.get(from) || []) {
+        if (dist.has(to) || !keep(byId.get(to))) continue;
+        dist.set(to, d);
+        nextRing.push(to);
+      }
+    }
+    ring = nextRing;
+  }
+  const degree = new Map(full.nodes.map((n) => [n.id, n.degree]));
+  const ids = [...dist.keys()]
+    .sort((a, b) => dist.get(a) - dist.get(b) || degree.get(b) - degree.get(a) || String(byId.get(a).name || '').localeCompare(String(byId.get(b).name || '')))
+    .slice(0, Math.max(1, max));
+  const kept = new Set(ids);
+  const edges = full.edges.filter((e) => kept.has(e.a) && kept.has(e.b));
+  const nodes = ids.map((nid) => {
+    const n = full.nodes.find((x) => x.id === nid);
+    return { ...n, depth: dist.get(nid), degree: edges.filter((e) => e.a === nid || e.b === nid).length };
+  });
+  return { nodes, edges };
+}
+
 // Stable integer seed from the node id set so layout is deterministic AND
 // unchanged as long as the cast is unchanged.
 function seedFrom(nodes) {

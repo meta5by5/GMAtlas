@@ -15,6 +15,7 @@ import { buildMentionEditorHTML } from '../mentionEditor.js';
 import { listEntities, getEntity } from '../../domain/entities.js';
 import { getHex } from '../../domain/hexcrawls.js';
 import { mapPlacesFor } from '../../domain/mapPlaces.js';
+import { neighbourhood, computeLayout, labelsAbove } from '../../domain/graph.js';
 import { entitySessions } from '../../domain/journal.js';
 import { standing, stanceLabel } from '../../domain/factionProfile.js';
 import { factionEventList } from '../../domain/factionChanges.js';
@@ -240,6 +241,42 @@ function mapSpotsHtml(doc, e) {
     </li>`).join('')}</ul>`;
 }
 
+// Connections (W5): a small map of the page and what it links to, one or two
+// steps out. Click a circle to go to that page. In Player View only shared
+// pages show.
+function connectionsHtml(doc, e, ui, player) {
+  const depth = ui.wikiGraphDepth === 2 ? 2 : 1;
+  const g = neighbourhood(doc, e.id, { depth, keep: player ? (x) => x && x.visibility === 'players' : () => true });
+  if (!g || g.nodes.length < 2) return '';
+  const W = 520; const H = g.nodes.length > 10 ? 360 : 280;
+  const pos = computeLayout(g, { width: W, height: H, pad: 36 });
+  const above = labelsAbove(g.nodes, pos, { height: H, textSize: 14 });
+  const clip = (s) => (String(s).length > 22 ? `${String(s).slice(0, 21)}…` : String(s));
+  const genre = doc.settings && doc.settings.genrePack;
+  const edges = g.edges.map((x) => {
+    const a = pos.get(x.a); const b = pos.get(x.b);
+    return a && b ? `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" class="graph-edge"/>` : '';
+  }).join('');
+  const nodes = g.nodes.map((n) => {
+    const p = pos.get(n.id); if (!p) return '';
+    const r = n.depth === 0 ? 11 : n.depth === 1 ? 8 : 6;
+    const up = above.has(n.id);
+    const shape = n.type === 'faction'
+      ? `<rect x="${(p.x - r).toFixed(1)}" y="${(p.y - r).toFixed(1)}" width="${2 * r}" height="${2 * r}" class="node-faction"/>`
+      : `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" class="node-${esc(n.type)}"/>`;
+    const label = `<text x="${p.x.toFixed(1)}" y="${(up ? p.y - r : p.y + r).toFixed(1)}" dy="${up ? '-0.35em' : '1.1em'}" class="graph-node-label">${esc(clip(n.name))}</text>`;
+    const open = n.depth === 0 ? '' : ` data-wiki-open="${esc(n.id)}" tabindex="0" role="link" aria-label="${esc(n.name)}"`;
+    return `<g class="graph-node${n.depth === 0 ? ' sel' : ''}"${open}><title>${esc(n.name)} · ${esc(entityTypeLabel(n.type, genre))}</title>${shape}${label}</g>`;
+  }).join('');
+  const btn = (d, text) => `<button type="button" class="chip sm${depth === d ? ' active' : ''}" data-wiki-graph-depth="${d}" aria-pressed="${depth === d}">${text}</button>`;
+  return `<div class="wiki-connections">
+    <div class="wiki-connections-bar">${btn(1, 'Direct links')}${btn(2, 'Two steps out')} ${helpTip('The pages this one links to (and, two steps out, what they link to). Click a circle to go to that page.')}</div>
+    <svg class="graph-svg wiki-connections-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Connections of ${esc(e.name || 'this page')}">
+      <g class="graph-edges">${edges}</g><g class="graph-nodes">${nodes}</g>
+    </svg>
+  </div>`;
+}
+
 function refHtml(r) {
   return r.id ? entityLink(r.id, r.name) : esc(r.name);
 }
@@ -303,6 +340,7 @@ function gmParts(doc, e, ui) {
     part('here', 'Here', linkList(page.here)),
     part('on-the-map', 'On the map', mapSpotsHtml(doc, e)),
     part('relationships', 'Relationships', relationsHtml(page, true)),
+    part('connections', 'Connections', connectionsHtml(doc, e, ui, false)),
     part('standing', 'Standing', factionStandingHtml(doc, e, false)),
     part('territory', 'Territory', territoryWikiHtml(doc, e, false)),
     part('hooks', 'Hooks', hooksWikiHtml(doc, e, false)),
@@ -347,6 +385,7 @@ function playerParts(doc, e, ui) {
     part('contains', 'Contains', linkList(safe.children)),
     part('here', 'Here', linkList(safe.here)),
     part('relationships', 'Relationships', relationsHtml(safe, false)),
+    part('connections', 'Connections', connectionsHtml(doc, e, ui, true)),
     part('standing', 'Standing', factionStandingHtml(doc, e, true)),
     part('territory', 'Territory', territoryWikiHtml(doc, e, true)),
     part('knowledge', 'What is known', knowledgeWikiHtml(doc, e, true)),

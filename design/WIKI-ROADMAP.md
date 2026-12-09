@@ -2,8 +2,8 @@
 
 **Status:** In progress. W0 was signed off, and W1 and W2 were built on
 2026-11-08. D1 (connect Google Drive) was built on 2026-11-24
-(design/adr/google-drive.md). W3 was built on 2026-12-07 and W4 on 2026-12-08. W5–W6 and D2–D4
-are still a proposal.
+(design/adr/google-drive.md). W3 was built on 2026-12-07, W4 on 2026-12-08
+and W5 on 2026-12-09. W6 and D2–D4 are still a proposal.
 
 **Source:** `design/onetimecmd.md`. That file holds the requested scope and a
 Claude chat's recommendations and build prompt.
@@ -368,6 +368,37 @@ The original plan:
   ordering beside scene order.
 
 ### W5 — Navigation
+**Built (2026-12-09).** What was built:
+- **The quick switcher is the app's existing search box** (Ctrl/Cmd+K), not
+  a second box.
+  - Pages come first, best match first: the exact name, names that start
+    with the text, names that contain it, other names (aliases), tags, then
+    the page's text (`searchPages` in `domain/search.js`).
+  - When a page matched on something other than its name, the result says
+    why, e.g. "also known as The Grey Lady".
+  - Three filters sit under the box: kind of page, tag, and who can see it.
+    With a filter set and nothing typed, it lists every page that passes.
+  - Enter opens the first result. The Down and Up arrows move through the
+    list.
+- **The wiki's own view** (`#/wiki`) has a "Go to a page" box at the top of
+  its left list.
+  - Ctrl/Cmd+K jumps to that box, and Enter opens the first page.
+  - In Player View it lists only shared pages. It never matches other names
+    or GM notes, so nothing hidden leaks into the results.
+- **Recently viewed** (`ui/recentPages.js`) lists the last eight pages
+  opened in this window, newest first. It shows when nothing has been typed,
+  in both boxes. It lives only in memory and starts again for another
+  campaign.
+- **Connections** is a new section on every wiki page (`neighbourhood` in
+  `domain/graph.js`).
+  - A small graph of the page and the pages it links to. "Two steps out"
+    adds what those pages link to.
+  - Closest pages are kept first, up to 24. Clicking a circle opens that
+    page.
+  - In Player View, hidden pages are left out, and the graph doesn't pass
+    through them to reach pages beyond.
+
+The original plan:
 - A **Ctrl/Cmd+K quick switcher** over `universalSearch`, plus aliases and
   bodies (decision 3.7), with type, tag and visibility filters.
 - Recently viewed (an ephemeral UI list, not in the document).

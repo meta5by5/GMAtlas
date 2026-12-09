@@ -26,21 +26,18 @@ function matches(haystack, q) { return String(haystack || '').toLowerCase().incl
  * docTabKey? } — describing where clicking it should navigate; this module
  * never touches the DOM itself.
  */
-export function universalSearch(campaign, query, { limit = 40, loadedDocKeys = new Set() } = {}) {
+export function universalSearch(campaign, query, { limit = 40, loadedDocKeys = new Set(), filters = {} } = {}) {
   const q = String(query || '').trim().toLowerCase();
-  if (!q) return [];
-  const out = [];
-
-  for (const e of listEntities(campaign)) {
-    const haystack = [e.name, ...(e.tags || []), e.overview, e.revealed].join(' ');
-    if (matches(haystack, q)) {
-      out.push({
-        category: 'Entities', id: e.id, label: e.name || 'Unnamed',
-        sublabel: (e.tags || []).join(', ') || e.type,
-        target: { drawer: 'entity-detail', entityId: e.id },
-      });
-    }
-  }
+  const filtering = !!(filters.type || filters.tag || filters.visibility);
+  // With a filter set, only pages (entities) are listed, and an empty
+  // query lists every page that passes the filter.
+  if (!q && !filtering) return [];
+  const out = searchPages(campaign, q, filters).map((r) => ({
+    category: 'Entities', id: r.id, label: r.name,
+    sublabel: r.why || r.tags.join(', ') || r.type,
+    target: { drawer: 'entity-detail', entityId: r.id },
+  }));
+  if (filtering || !q) return out.slice(0, limit);
 
   for (const j of (campaign.journal || [])) {
     const text = stripHtml(j.text);
@@ -109,4 +106,72 @@ export function universalSearch(campaign, query, { limit = 40, loadedDocKeys = n
   }
 
   return out.slice(0, limit);
+}
+
+// --- Pages: the quick switcher (design/WIKI-ROADMAP.md W5) -----------------
+
+const lower = (s) => String(s == null ? '' : s).toLowerCase();
+const visibilityOf = (e) => (e.visibility === 'players' ? 'players' : 'gm');
+
+/** Every page (entity) matching `q`, best match first: the name exactly,
+ *  then names that start with it, then names that contain it, then other
+ *  names (aliases), then tags, then the page's text. `filters` narrows by
+ *  `type`, `tag` (any case, with or without #) and `visibility` ('gm' or
+ *  'players'). `playerSafe` skips other names and GM notes. Each row says
+ *  `why` it matched when it wasn't the name. */
+export function searchPages(campaign, q, filters = {}) {
+  const query = lower(q).trim();
+  const tag = lower(filters.tag).replace(/^#/, '').trim();
+  const rows = [];
+  for (const e of listEntities(campaign)) {
+    if (filters.type && e.type !== filters.type) continue;
+    if (filters.visibility && visibilityOf(e) !== filters.visibility) continue;
+    const tags = (e.tags || []).map((t) => String(t));
+    if (tag && !tags.some((t) => lower(t).replace(/^#/, '') === tag)) continue;
+    const name = lower(e.name);
+    let rank = 0; let why = '';
+    if (!query) rank = 3;
+    else if (name === query) rank = 0;
+    else if (name.startsWith(query)) rank = 1;
+    else if (name.includes(query)) rank = 2;
+    else {
+      // Players never see a page's other names or its GM notes.
+      const alias = filters.playerSafe ? null : (e.aliases || []).find((a) => lower(a).includes(query));
+      const tagHit = tags.find((t) => lower(t).includes(query));
+      const body = stripHtml((filters.playerSafe ? [e.overview] : [e.overview, e.revealed]).filter(Boolean).join(' '));
+      if (alias) { rank = 3; why = `also known as ${alias}`; }
+      else if (tagHit) { rank = 4; why = `#${tagHit.replace(/^#/, '')}`; }
+      else if (lower(body).includes(query)) { rank = 5; why = snippetAround(body, query); }
+      else continue;
+    }
+    rows.push({ id: e.id, name: e.name || 'Unnamed', type: e.type, tags, visibility: visibilityOf(e), rank, why });
+  }
+  return rows.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
+}
+
+// A few words either side of where the text matched.
+function snippetAround(text, q, n = 70) {
+  const i = lower(text).indexOf(q);
+  if (i < 0) return snippet(text, n);
+  const start = Math.max(0, i - 25);
+  return `${start ? '…' : ''}${snippet(text.slice(start), n)}`;
+}
+
+/** Every tag used on a page, once each (first spelling kept), sorted. */
+export function pageTags(campaign) {
+  const seen = new Map();
+  for (const e of listEntities(campaign)) {
+    for (const t of e.tags || []) {
+      const clean = String(t).replace(/^#/, '').trim();
+      if (clean && !seen.has(lower(clean))) seen.set(lower(clean), clean);
+    }
+  }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b));
+}
+
+/** The recently viewed list with `id` moved to the front, at most `max`
+ *  long. Pure; the list itself lives in the page, not the campaign. */
+export function pushRecent(list, id, max = 8) {
+  if (!id) return list || [];
+  return [id, ...(list || []).filter((x) => x !== id)].slice(0, max);
 }

@@ -4486,3 +4486,11 @@ html.popout-dungeoncrawl .dungeoncrawl-grid { max-width: min(100%, max(480px, ca
 .encounter-checklist { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin: var(--sp-1) 0; }
 .encounter-checklist .chip.done { color: var(--ok); }
 .encounter-checklist .chip.missing { color: var(--warn); border-style: dashed; cursor: pointer; }
+
+/* W5: the search box's filter row, and a wiki page's Connections graph. */
+.search-filters { display: flex; flex-wrap: wrap; gap: var(--sp-1); padding: 0 var(--sp-2) var(--sp-2); }
+.search-filters select { flex: 1 1 8rem; min-width: 0; }
+.wiki-connections { display: grid; gap: var(--sp-2); }
+.wiki-connections-bar { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; }
+.wiki-connections-svg { max-width: 560px; cursor: default; }
+.wiki-connections-svg .graph-node-label { font-size: var(--fs-xs); }

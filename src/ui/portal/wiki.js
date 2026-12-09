@@ -12,12 +12,14 @@ import { getEntity, createEntity, entityTypeLabel, ENTITY_TYPES } from '../../do
 import { wikiIndex, wikiTopicGroups, unresolvedLinks, setEntityAliases, setEntityVisibility, setPlaceKind, PLACE_KIND_LABEL } from '../../domain/wiki.js';
 import { isModuleVisible } from '../../domain/rulesProfiles.js';
 import { wikiPageWithOutline, isRedLinkSpan } from '../drawers/wiki.js';
+import { searchPages } from '../../domain/search.js';
+import { noteViewed, recentIds } from '../recentPages.js';
 import { openEntityInCampaign, openPanelInCampaign } from '../shell.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // Portal-only reading state; the campaign's own Read mode keeps its own.
-const state = { playerView: false, search: '', redPick: null, settingsOpen: new Set() };
+const state = { playerView: false, search: '', redPick: null, settingsOpen: new Set(), jump: '', graphDepth: 1 };
 let repaint = () => {};
 
 /** `paint(fresh)` from portal/index.js, called when the campaign changes
@@ -64,6 +66,10 @@ function navHtml(doc, { section = '', outline = [] } = {}) {
   const red = state.playerView ? 0 : unresolvedLinks(doc).length;
   const outlineHtml = outline.length ? `<h2>On this page</h2><ul class="portal-toc">${outline.map((o) => `<li><button type="button" data-help-jump="${esc(o.id)}">${esc(o.title)}</button>${o.sub.length ? `<ul>${o.sub.map((s) => `<li><button type="button" data-help-jump="${esc(s.id)}">${esc(s.title)}</button></li>`).join('')}</ul>` : ''}</li>`).join('')}</ul>` : '';
   return `<nav class="portal-wiki-nav" aria-label="Wiki sections">
+    <div class="portal-wiki-switch">
+      <input class="portal-search" type="search" data-portal-wiki-switch value="${esc(state.jump)}" placeholder="Go to a page (Ctrl+K)" aria-label="Go to a page" autocomplete="off">
+      <div data-portal-wiki-switch-results>${switchResultsHtml(doc)}</div>
+    </div>
     <ul class="portal-wiki-sections">
       ${item('#/wiki', 'All pages', [...counts.values()].reduce((a, b) => a + b, 0), !section && !outline.length)}
     </ul>
@@ -74,6 +80,26 @@ function navHtml(doc, { section = '', outline = [] } = {}) {
     </ul>
     ${outlineHtml}
   </nav>`;
+}
+
+// The quick switcher (W5): with text, the best-matching pages; without,
+// the pages viewed recently. Player View lists only shared pages.
+function switchRows(doc) {
+  const shown = (e) => !state.playerView || (e && e.visibility === 'players');
+  const q = state.jump.trim();
+  if (!q) {
+    return recentIds(doc.meta && doc.meta.id).filter((id) => id !== state.viewing).map((id) => getEntity(doc, id)).filter((e) => e && shown(e))
+      .map((e) => ({ id: e.id, name: e.name || 'Unnamed', why: '' }));
+  }
+  return searchPages(doc, q, state.playerView ? { visibility: 'players', playerSafe: true } : {}).slice(0, 8)
+    .map((r) => ({ id: r.id, name: r.name, why: r.why }));
+}
+
+function switchResultsHtml(doc) {
+  const rows = switchRows(doc);
+  const q = state.jump.trim();
+  if (!rows.length) return q ? `<p class="portal-dim small">No page matches “${esc(q)}”.</p>` : '';
+  return `${q ? '' : '<h2>Recently viewed</h2>'}<ul class="portal-link-list portal-switch-list">${rows.map((r) => `<li><a href="#/wiki/${esc(r.id)}">${esc(r.name)}</a>${r.why ? ` <span class="portal-dim small">${esc(r.why)}</span>` : ''}</li>`).join('')}</ul>`;
 }
 
 function withNav(doc, nav, content) {
@@ -132,6 +158,7 @@ function indexView(section) {
   const doc = store.get();
   const s = validSection(section) && !(section === RED && state.playerView) ? section : '';
   currentSection = s;
+  state.viewing = '';
   return withNav(doc, { section: s }, `
     <section class="portal-hero portal-wiki-hero">
       <h1>${s ? `${esc(sectionLabel(doc, s))} <span class="portal-dim">· ${esc(campaignTitle(doc))} wiki</span>` : `${esc(campaignTitle(doc))} wiki`}</h1>
@@ -150,7 +177,8 @@ function pageView(id) {
   if (!e) {
     return withNav(doc, {}, `<article class="portal-article"><h1>Page not found</h1><p>No page with that link in ${esc(campaignTitle(doc))}. <a href="#/wiki">Browse the wiki</a>.</p></article>`);
   }
-  const ui = { wikiPlayerView: state.playerView, wikiRedLinkPick: state.redPick, wikiSettingsOpen: state.settingsOpen };
+  if (state.viewing !== id) { state.viewing = id; state.jump = ''; noteViewed(id, doc.meta && doc.meta.id); }
+  const ui = { wikiPlayerView: state.playerView, wikiRedLinkPick: state.redPick, wikiSettingsOpen: state.settingsOpen, wikiGraphDepth: state.graphDepth };
   const { html, outline } = wikiPageWithOutline(doc, e, ui);
   const hidden = state.playerView && e.visibility !== 'players';
   return withNav(doc, { section: hidden ? '' : e.type, outline }, `
@@ -181,6 +209,8 @@ export function onWikiClick(e) {
   if (span && isRedLinkSpan(span) && !state.playerView) { state.redPick = span.dataset.mentionName || null; repaint(false); return true; }
   const go = t.closest('[data-open-entity], [data-wiki-open]');
   if (go) { e.preventDefault(); location.hash = `#/wiki/${go.dataset.openEntity || go.dataset.wikiOpen}`; return true; }
+  const depth = t.closest('[data-wiki-graph-depth]');
+  if (depth) { state.graphDepth = Number(depth.dataset.wikiGraphDepth) === 2 ? 2 : 1; repaint(false); return true; }
   if (t.closest('[data-portal-wiki-player], [data-wiki-player-view]')) { state.playerView = !state.playerView; state.redPick = null; repaint(false); return true; }
   const red = t.closest('[data-wiki-redlink]');
   if (red) { state.redPick = red.dataset.wikiRedlink; repaint(false); return true; }
@@ -219,12 +249,33 @@ export function onWikiClick(e) {
 }
 
 export function onWikiInput(e, resultsRoot) {
+  const jump = e.target.closest('[data-portal-wiki-switch]');
+  if (jump) {
+    state.jump = jump.value;
+    const box = resultsRoot.querySelector('[data-portal-wiki-switch-results]');
+    if (box) box.innerHTML = switchResultsHtml(store.get());
+    return true;
+  }
   const search = e.target.closest('[data-portal-wiki-search]');
   if (!search) return false;
   state.search = search.value;
   const results = resultsRoot.querySelector('[data-portal-wiki-results]');
   if (results) results.innerHTML = listHtml(currentSection);
   return true;
+}
+
+/** The portal root's keydown listener hands keys here. In the page
+ *  switcher, Enter opens the first page listed and Escape clears it. */
+export function onWikiKeydown(e) {
+  const jump = e.target.closest && e.target.closest('[data-portal-wiki-switch]');
+  if (!jump) return false;
+  if (e.key === 'Enter') {
+    const first = jump.closest('.portal-wiki-switch').querySelector('[data-portal-wiki-switch-results] a');
+    if (first) { e.preventDefault(); location.hash = first.getAttribute('href'); }
+    return true;
+  }
+  if (e.key === 'Escape') { state.jump = ''; jump.value = ''; jump.blur(); repaint(false); return true; }
+  return false;
 }
 
 export function onWikiChange(e) {

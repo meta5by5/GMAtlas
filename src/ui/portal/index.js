@@ -27,7 +27,7 @@ import {
 } from './account.js';
 import { store } from '../../core/store.js';
 import { BUILD } from '../../core/buildInfo.js';
-import { wikiPortalView, bindWikiPortal, onWikiClick, onWikiInput, onWikiChange, wikiEnabled } from './wiki.js';
+import { wikiPortalView, bindWikiPortal, onWikiClick, onWikiInput, onWikiChange, onWikiKeydown, wikiEnabled } from './wiki.js';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -43,6 +43,8 @@ export function mountPortal(portalEl, appEl) {
   portalEl.addEventListener('click', onClick);
   portalEl.addEventListener('submit', onSubmit);
   portalEl.addEventListener('change', onChange);
+  // The wiki's page switcher: Enter opens the first page, Escape clears.
+  portalEl.addEventListener('keydown', (e) => { if (onWikiKeydown(e)) e.stopPropagation(); });
   window.addEventListener('hashchange', route);
   // Account events repaint only the account screens (and the site's
   // header), so a background session refresh never wipes a half-typed

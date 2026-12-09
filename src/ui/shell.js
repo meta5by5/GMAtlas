@@ -218,7 +218,8 @@ import {
 } from '../domain/factionProfile.js';
 import { MEMORY_KINDS } from '../data/factionOracles.js';
 import { roll3d } from './diceBox3d.js';
-import { renderSearchPanel } from './searchPanel.js';
+import { renderSearchPanel, renderSearchFilters } from './searchPanel.js';
+import { noteViewed, recentIds } from './recentPages.js';
 import { serializeMentionEditor, insertMentionNode } from './mentionEditor.js';
 import { isModuleVisible, setModuleEnabled, setStoryboardPosition, updateProfileRuleset, applyProfileDraft, resolvePositionContentId, BUILTIN_SLOT_CONTENT, profileFileSlug, wikiOpenTarget, setWikiOpenTarget } from '../domain/rulesProfiles.js';
 import { TURN_STEP_ORACLE_LINKS, TURN_STEP_LOCATION_STEPS } from '../data/turnStepWorkflowMeta.js';
@@ -772,6 +773,7 @@ let weaponPick = null;
 // The entity whose name is in edit mode in the panel title row (✎ / 💾).
 let entityNameEditing = null;
 const wikiSettingsOpen = new Set();
+let wikiGraphDepth = 1; // a wiki page's Connections: 1 or 2 steps out (W5)
 let wikiSearch = '';
 let wikiTopicsOpen = new Set(); // ephemeral — Wiki panel topic groups the GM has opened ("type|topic")
 let wikiType = '';
@@ -1127,6 +1129,7 @@ let combatOptions = defaultCombatOptions();
 let recapOpen = false; // ephemeral — collapses the "Previously on..." session recap panel
 let searchOpen = false; // ephemeral — Universal Search overlay
 let searchQuery = '';
+let searchFilters = {}; // the quick switcher's { type, tag, visibility } (W5)
 // ephemeral — the shared "+" entity picker overlay, used by both WHO's
 // Actors (Protagonists/Antagonists/Bystanders) and WHERE's Location
 // details rows (workspace/index.js). null when closed; { entityType,
@@ -2105,6 +2108,7 @@ export function mountShell(el) {
             <input type="text" class="search-input" data-search-input placeholder="Search everything…" autocomplete="off">
             <button class="icon-btn" data-search-close aria-label="Close search">${uiIcon('x')}</button>
           </div>
+          <div class="search-filters" data-search-filters></div>
           <div class="search-results" data-search-results></div>
         </div>
       </div>
@@ -2255,6 +2259,13 @@ export function mountShell(el) {
   });
 
   store.subscribe(render);
+  // Recently viewed (W5): each page opened in the entity record.
+  let lastViewed = '';
+  store.subscribe(() => {
+    const d = store.get();
+    const id = d && d.entities && d.entities.activeId;
+    if (id && id !== lastViewed) { lastViewed = id; noteViewed(id, d.meta && d.meta.id); }
+  });
   // A pop-out window of this app (ui/windowLink.js): edits go both ways,
   // and an entity opened in the pop-out opens here.
   startWindowLink({ onOpenEntity: (id) => { if (id) { openEntityRecord(id); render(); } } });
@@ -3480,10 +3491,18 @@ function onClick(ev) {
     diceRollResult = { label: `Hit vs ${loserLabel}`, method: 'fiveleagues-hit', r: hitR, meta };
     return renderDiceRollOverlay();
   }
+  const searchRecent = hit('[data-search-recent]');
+  if (searchRecent) {
+    searchOpen = false; searchQuery = '';
+    const inp = root.querySelector('[data-search-input]'); if (inp) inp.value = '';
+    renderSearchOverlay();
+    openEntityRecord(searchRecent.dataset.searchRecent);
+    return render();
+  }
   const searchResult = hit('[data-search-result]');
   if (searchResult) {
     const idx = Number(searchResult.dataset.searchResult);
-    const item = universalSearch(store.get(), searchQuery, { loadedDocKeys: refDocBlobKeys })[idx];
+    const item = universalSearch(store.get(), searchQuery, { loadedDocKeys: refDocBlobKeys, filters: searchFilters })[idx];
     searchOpen = false; searchQuery = '';
     const inp = root.querySelector('[data-search-input]'); if (inp) inp.value = '';
     if (item && item.target) {
@@ -4646,6 +4665,8 @@ function onClick(ev) {
   const wikiEdit = hit('[data-wiki-edit]');
   if (wikiEdit) { wikiReadIds.delete(wikiEdit.dataset.wikiEdit); wikiRedLinkPick = null; return render(); }
   if (hit('[data-wiki-player-view]')) { wikiPlayerView = !wikiPlayerView; wikiRedLinkPick = null; return renderDrawerBody(); }
+  const graphDepth = hit('[data-wiki-graph-depth]');
+  if (graphDepth) { wikiGraphDepth = Number(graphDepth.dataset.wikiGraphDepth) === 2 ? 2 : 1; return renderDrawerBody(); }
   const wikiSettingsToggle = hit('[data-wiki-settings-toggle]');
   if (wikiSettingsToggle) {
     const id = wikiSettingsToggle.dataset.wikiSettingsToggle;
@@ -7909,8 +7930,29 @@ function onKeydown(ev) {
     if (copilotOpen) { copilotOpen = false; return render(); }
     return;
   }
+  // The quick switcher (W5): Enter opens the first result, Down moves into
+  // the list.
+  if (ev.target.closest && ev.target.closest('[data-search-input]') && (ev.key === 'Enter' || ev.key === 'ArrowDown')) {
+    const first = root.querySelector('[data-search-results] .search-result-row');
+    if (first) { ev.preventDefault(); if (ev.key === 'Enter') first.click(); else first.focus(); }
+    return;
+  }
+  if (ev.target.closest && ev.target.closest('[data-search-results] .search-result-row') && (ev.key === 'ArrowDown' || ev.key === 'ArrowUp')) {
+    const rows = [...root.querySelectorAll('[data-search-results] .search-result-row')];
+    const i = rows.indexOf(ev.target.closest('.search-result-row'));
+    const to = ev.key === 'ArrowDown' ? rows[i + 1] : (rows[i - 1] || root.querySelector('[data-search-input]'));
+    if (to) { ev.preventDefault(); to.focus(); }
+    return;
+  }
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') {
     ev.preventDefault();
+    // On the wiki's own page (the portal), Ctrl+K goes to its page switcher.
+    const portalEl = document.getElementById('portal');
+    if (portalEl && !portalEl.hidden) {
+      const sw = portalEl.querySelector('[data-portal-wiki-switch]');
+      if (sw) { sw.focus(); sw.select(); }
+      return;
+    }
     searchOpen = true;
     renderSearchOverlay();
     const inp = root.querySelector('[data-search-input]'); if (inp) inp.focus();
@@ -9597,6 +9639,13 @@ function onChange(ev) {
     const draft = getProfileDraft(profileId);
     if (draft) setProfileDraft(profileId, setStoryboardPosition(draft, slot, t.value));
     return render();
+  }
+  const searchFilter = t.closest('[data-search-filter]');
+  if (searchFilter) {
+    searchFilters = { ...searchFilters, [searchFilter.dataset.searchFilter]: t.value };
+    renderSearchOverlay();
+    const inp = root.querySelector('[data-search-input]'); if (inp) inp.focus();
+    return;
   }
   if (t.closest('[data-wiki-open-in-select]')) {
     const profileId = currentEditingProfileId();
@@ -13154,8 +13203,11 @@ function renderSearchOverlay() {
   const overlay = root && root.querySelector('[data-search-overlay]');
   if (!overlay) return;
   overlay.hidden = !searchOpen;
+  const doc = store.get();
+  const filtersEl = overlay.querySelector('[data-search-filters]');
+  if (filtersEl) filtersEl.innerHTML = searchOpen ? renderSearchFilters(doc, searchFilters) : '';
   const resultsEl = overlay.querySelector('[data-search-results]');
-  if (resultsEl) resultsEl.innerHTML = searchOpen ? renderSearchPanel(store.get(), searchQuery, refDocBlobKeys) : '';
+  if (resultsEl) resultsEl.innerHTML = searchOpen ? renderSearchPanel(doc, searchQuery, refDocBlobKeys, { filters: searchFilters, recent: recentIds(doc.meta && doc.meta.id) }) : '';
 }
 
 /** What commitEntityPickerPick above actually does once a candidate
@@ -14530,7 +14582,7 @@ function buildDrawerUi() {
     enhancementDraft, expandedEnhancements, basesOfInfluenceToggled, expandedConflictDepth, expandedSceneFields, collapsedToolbars, expandedPartyMembers, expandedPartyStatField, collapsedOverview, expandedRelationships, collapsedEntityTags, expandedContracts, tradeLocationTagFilter, mechanicsScanning, tocScanning, tocOfferOpen, tocLibrary: store.getAppConfig().tocLibrary || {}, canScanToc: canScanToc(), lensPickerOpen, lensDraw, whyLensPickerOpen, whyLensDraw, suggestedOracleEntries, dismissedStoryOptionIds, selectedStoryOptionIds, expandedDashboardSections, expandedSceneNpcs, expandedLocationDetails, expandedFactionsNearby, collapsedActorGroups, inspirationDrafts, refDocBlobKeys, refDocBlobKeysLoaded, expandedWhatConflicts,
     factionsActive: isModuleVisible(store.getActiveProfile(), 'faction-events'),
     composerWizardStep, composerTab, composerWizardResults, composerWizardOffset, composerWizardTargets, composerWizardOffer: composerWizardOffer(), guideReorderMode, shadowdarkImportResult,
-    wikiReadIds, wikiPlayerView, wikiRedLinkPick, wikiSettingsOpen, wikiSearch, wikiType, wikiTopicsOpen, weaponPick,
+    wikiReadIds, wikiPlayerView, wikiRedLinkPick, wikiSettingsOpen, wikiGraphDepth, wikiSearch, wikiType, wikiTopicsOpen, weaponPick,
     advisorOracleResults, advisorDrafts, advisorConsequenceDraw, sceneSummaryOverride,
     expandedGuideNodes, guideRenameOpen,
     partyTrackerAddOpen, partyTrackerDraftKind, partyTrackerDraftName, partyTrackersEditOpen, collapsedPartySections,

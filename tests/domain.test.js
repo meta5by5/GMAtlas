@@ -16936,3 +16936,69 @@ test('next beat: step names drop their rulebook page references', () => {
   assert.equal(NB.plainStepTitle('Story Event/Track if turn without one (@[Core p.66|X#68], @[Core p.153|X#155]).'), 'Story Event/Track if turn without one');
   assert.equal(NB.plainStepTitle('Determine the objective (may use Expanded Missions, @[CBH p.74|X#76])'), 'Determine the objective (may use Expanded Missions)');
 });
+
+// --- W5: quick switcher, recently viewed, Connections ----------------------
+import { searchPages, pageTags, pushRecent, universalSearch as universalSearchW5 } from '../src/domain/search.js';
+import { neighbourhood } from '../src/domain/graph.js';
+
+function w5Campaign() {
+  let c = defaultCampaign(); const id = {};
+  const add = (key, fields) => { const r = createEntity(c, fields); c = r.campaign; id[key] = r.id; };
+  add('mara', { type: 'npc', name: 'Mara Voss', tags: ['Crew'] });
+  add('marsh', { type: 'location', name: 'The Marsh', tags: ['#Wilds'] });
+  add('vel', { type: 'npc', name: 'Velka', tags: ['crew'] });
+  add('guild', { type: 'faction', name: 'Salt Guild' });
+  c = updateEntity(c, id.mara, { tags: ['Crew'] });
+  c = updateEntity(c, id.marsh, { tags: ['#Wilds'] });
+  c = updateEntity(c, id.vel, { tags: ['crew'], aliases: ['The Grey Lady'], overview: 'Runs the dockside mara-root trade.', revealed: 'Secretly a guild spy.' });
+  c = updateEntity(c, id.marsh, { visibility: 'players' });
+  c = addRelationship(c, id.mara, id.vel, 'knows', 'linked');
+  c = addRelationship(c, id.vel, id.guild, 'member', 'linked');
+  return { c, id };
+}
+
+test('W5 search: name first, then other names, tags and text, each saying why', () => {
+  const { c, id } = w5Campaign();
+  const rows = searchPages(c, 'mar');
+  assert.deepEqual(rows.map((r) => r.id).slice(0, 2), [id.mara, id.marsh], 'names starting with it, by name');
+  assert.equal(rows.find((r) => r.id === id.vel).why.includes('mara-root'), true, 'found in the text');
+  assert.equal(searchPages(c, 'grey lady')[0].why, 'also known as The Grey Lady');
+  assert.equal(searchPages(c, 'guild spy')[0].id, id.vel, 'GM notes are searched for the GM');
+  assert.deepEqual(searchPages(c, 'guild spy', { playerSafe: true }), [], 'but not in the players\' view');
+  assert.deepEqual(searchPages(c, 'grey', { playerSafe: true }), [], 'nor other names');
+  assert.equal(searchPages(c, 'mara voss')[0].rank, 0, 'an exact name is first');
+});
+
+test('W5 search: filters by kind, tag (any case, with or without #) and who can see it', () => {
+  const { c, id } = w5Campaign();
+  assert.deepEqual(searchPages(c, '', { tag: '#CREW' }).map((r) => r.id).sort(), [id.mara, id.vel].sort());
+  assert.deepEqual(searchPages(c, '', { type: 'location' }).map((r) => r.id), [id.marsh]);
+  assert.deepEqual(searchPages(c, '', { visibility: 'players' }).map((r) => r.id), [id.marsh]);
+  assert.deepEqual(pageTags(c), ['Crew', 'Wilds'], 'each tag once, without #');
+  const filtered = universalSearchW5(c, '', { filters: { type: 'faction' } });
+  assert.deepEqual(filtered.map((r) => r.id), [id.guild], 'a filter alone lists the pages that pass it');
+  assert.deepEqual(universalSearchW5(c, ''), [], 'no text and no filter: nothing');
+});
+
+test('W5 recently viewed: newest first, no repeats, at most eight', () => {
+  let list = [];
+  for (const x of ['a', 'b', 'c', 'a']) list = pushRecent(list, x);
+  assert.deepEqual(list, ['a', 'c', 'b']);
+  for (let i = 0; i < 12; i++) list = pushRecent(list, `p${i}`);
+  assert.equal(list.length, 8);
+  assert.deepEqual(pushRecent(['a'], ''), ['a']);
+});
+
+test('W5 Connections: one or two steps out, hiding what players can\'t see', () => {
+  const { c, id } = w5Campaign();
+  const one = neighbourhood(c, id.mara, { depth: 1 });
+  assert.deepEqual(one.nodes.map((n) => [n.id, n.depth]), [[id.mara, 0], [id.vel, 1]]);
+  assert.equal(one.edges.length, 1);
+  const two = neighbourhood(c, id.mara, { depth: 2 });
+  assert.deepEqual(two.nodes.map((n) => n.id), [id.mara, id.vel, id.guild]);
+  assert.equal(two.nodes[2].depth, 2);
+  const players = neighbourhood(c, id.mara, { depth: 2, keep: (e) => e.visibility === 'players' });
+  assert.deepEqual(players.nodes.map((n) => n.id), [id.mara], 'a hidden page is not shown or crossed');
+  assert.equal(neighbourhood(c, 'nope'), null);
+  assert.equal(neighbourhood(c, id.mara, { depth: 2, max: 2 }).nodes.length, 2, 'the closest pages are kept');
+});
