@@ -25,11 +25,13 @@ import { FACTION_MODES, FACTION_PRESSURES, RESOLUTION_STYLES, FACTION_TURN_TRIGG
 import { IMPACT_LEVELS } from '../../data/factionEventKinds.js';
 import { CONFLICT_STAGES, CONFLICT_STATUSES, CONFLICT_STAKES, CONFLICT_RESOLUTION_PATHS, CONFLICT_SIDE_ROLES, CONFLICT_PRESSURES, CONFLICT_PRESSURE_MAX } from '../../data/conflictLadder.js';
 import { plainSnippet, wikiPanel, wikiPage, wikiReadButton, visibilitySwitch } from './wiki.js';
+import { PLACE_KINDS, PLACE_KIND_LABEL } from '../../domain/wiki.js';
+import { placeDetailFields, placeTheme, themeLabel, siteThemeChoices } from '../../domain/placeDetails.js';
 import { lightState, lightRemaining, isLit, formatLight } from '../../domain/torchTimer.js';
 import {
   listEntities, filterEntities, getEntity, ENTITY_TYPES, TYPE_LABEL, entityTypeLabel, listTagVocabulary, listEntityTagVocabulary,
   RELATIONSHIP_TYPES, RELATIONSHIP_TYPE_LABEL, isRelationshipFlagged, computeFactionMaxHp,
-  getSystemForLocation, getStarForLocation, getHexZoneForLocation, LOCATION_FANTASY_FIELD_ORACLE_PATH, weaponItems, groupLocationLinks, groupLocationList,
+  getSystemForLocation, getStarForLocation, getHexZoneForLocation, weaponItems, groupLocationLinks, groupLocationList,
   listMovingFactions, LOCATION_OBJECT_TYPES,
 } from '../../domain/entities.js';
 import { factionTurfColors, hexTurf } from '../../domain/territory.js';
@@ -587,8 +589,7 @@ function inspector(doc, e, ui) {
     ${factionSection(doc, e, ui)}
     ${conflictSection(doc, e, ui)}
     ${factionConflictSection(doc, e)}
-    ${locationStorySection(doc, e, ui)}
-    ${fantasyLocationFieldsSection(doc, e, ui)}
+    ${placeDetailsSection(doc, e, ui)}
     ${worldProfileSection(doc, e, ui)}
     ${worldDemographicsSection(doc, e, ui)}
     ${dungeonCrawlLinksSection(doc, e)}
@@ -1067,90 +1068,62 @@ function factionImpactSummary(provider, impact) {
   return `<p class="dim small">Impact of this turn: ${stat || 'no change'}${lines.length ? ` — ${lines.join('; ')}` : ''}</p>`;
 }
 
-// Direct follow-up request: "For all fantasy Location entity types,
-// create a robust list of location-defining fields that map to oracles
-// so they can be autopopulated. Include fields considered popular,
-// helpful and story-building across most internet TTRPG sources." Nine
-// fields (domain/entities.js's LOCATION_FANTASY_FIELD_ORACLE_PATH), each
-// rolled from — or typed over, with the edit written back to — its own
-// real oracle table (session.js's rollLocationFantasyField/
-// editLocationFantasyField; the mechanism is a direct sibling of the
-// existing Sights/Smells/Sounds sensory fields, same "roll icon + text +
-// clear" row, data/tables-fantasy-full.js's real tables underneath).
-// Gated on the fantasy genre pack alone (every fantasy Location gets
-// these, unlike World Profile's #World-tag opt-in above — a settlement/
-// site descriptor set is relevant to essentially any fantasy Location,
-// not just a special subset of them).
-const FANTASY_LOCATION_FIELD_LABELS = {
-  settlementType: 'Settlement Type',
-  notableFeature: 'Notable Feature',
-  authority: 'Ruling Authority',
-  currentTrouble: 'Current Trouble',
-  currentProject: 'Current Project',
-  localColor: 'Local Color',
-  tradeResource: 'Trade & Resources',
-  realmType: 'Realm Type',
-  danger: 'Danger',
-};
-// Same markup/classes as workspace/index.js's own oracleFieldRow (Sights/
-// Smells/Sounds) — not imported from there (private to that module) —
-// so a fantasy Location's new descriptor rows read as visually identical
-// to the sensory rows every Location already has, just scoped to the
-// Entity Editor instead of the WHERE workspace tab.
-function fantasyOracleFieldRow(label, value, locId, field) {
-  return `<div class="oracle-field-row">
-    <span class="field-label-static">${esc(label)}</span>
-    <button type="button" class="icon-btn" data-location-fantasy-roll="${esc(locId)}::${field}" title="Roll ${esc(label)}">${uiIcon('dices')}</button>
-    <textarea class="thread-name-input oracle-field-textarea" rows="1" data-location-fantasy-field="${esc(locId)}::${field}" placeholder="—">${esc(value)}</textarea>
-    ${value ? `<button type="button" class="icon-btn" data-location-fantasy-clear="${esc(locId)}::${field}" title="Clear ${esc(label)}">${uiIcon('x')}</button>` : ''}
-  </div>`;
-}
-// A Location's story and senses (direct request, 2026-12-08: the entity
-// record shows every field its wiki page can show). The same fields WHERE's
-// Location details edit, through the same data-location-* handlers, so a
-// value rolled or typed in either place shows in both. Location type is
-// sci-fi only, matching its list (Planet, Moon, Station...).
-function locationStorySection(doc, e, ui = {}) {
+// A Location's place details (direct request, 2026-12-08;
+// design/adr/place-details-and-site-themes.md). The place kind picks which
+// details show: a room gets room details, a floor gets floor details, a site
+// gets a theme. Each detail rolls from the site's theme when it has one
+// (domain/placeDetails.js), so a room in a crypt gets crypt sights and
+// crypt treasure. The wiki page lists the same details (data/placeDetails.js).
+function placeDetailsSection(doc, e, ui = {}) {
   if (e.type !== 'location') return '';
-  const key = `entityLocationStory:${e.id}`;
+  const key = `entityPlaceDetails:${e.id}`;
   const open = !isPartySectionCollapsed(ui, key, true);
-  const sense = (field, label) => `<div class="oracle-field-row">
-    <span class="field-label-static">${esc(label)}</span>
-    <button type="button" class="icon-btn" data-location-sensory-roll="${esc(e.id)}::${field}" title="Roll ${esc(label)}">${uiIcon('dices')}</button>
-    <textarea class="thread-name-input oracle-field-textarea" rows="1" data-location-field="${esc(e.id)}::${field}" placeholder="—">${esc(e[field] || '')}</textarea>
-    ${e[field] ? `<button type="button" class="icon-btn" data-location-sensory-clear="${esc(e.id)}::${field}" title="Clear ${esc(label)}">${uiIcon('x')}</button>` : ''}
-  </div>`;
+  if (!open) return `<div class="faction-card">${partySectionHeaderHtml(key, 'Place details', true)}</div>`;
+  const id = esc(e.id);
+  const fields = placeDetailFields(doc, e.id);
+  const theme = placeTheme(doc, e.id);
+  const from = theme.from && theme.from !== 'own' && theme.from !== 'map' ? getEntity(doc, theme.from) : null;
+  const kindSelect = `<label class="field-label">Kind of place
+      <select data-wiki-place-kind="${id}">
+        <option value="" ${!e.placeKind ? 'selected' : ''}>—</option>
+        ${PLACE_KINDS.map((k) => `<option value="${k}" ${e.placeKind === k ? 'selected' : ''}>${esc(PLACE_KIND_LABEL[k])}</option>`).join('')}
+      </select></label>`;
+  const themeRow = fields.some((f) => f.key === 'siteTheme')
+    ? `<label class="field-label">Theme ${helpTip('The theme decides what this place is like: its floors, rooms, senses, encounters, treasure and story hooks. A dungeon map linked to this place uses the same theme.')}
+        <select data-place-theme="${id}">
+          <option value="">— none —</option>
+          ${siteThemeChoices().map((t) => `<option value="${esc(t.key)}" ${theme.key === t.key ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}
+        </select></label>`
+    : theme.key ? `<p class="dim small">Theme: <b>${esc(themeLabel(theme.key))}</b>${from ? `, from <button type="button" class="entity-chip" data-open-entity="${esc(from.id)}">${esc(from.name || 'Unnamed')}</button>` : theme.from === 'map' ? ', from its map' : ''}</p>` : '';
+  const row = (f) => {
+    const value = e[f.key] || '';
+    return `<div class="oracle-field-row">
+      <span class="field-label-static">${esc(f.label)}</span>
+      <button type="button" class="icon-btn" data-place-roll="${id}::${f.key}" title="Roll ${esc(f.label)}" aria-label="Roll ${esc(f.label)}">${uiIcon('dices')}</button>
+      <textarea class="thread-name-input oracle-field-textarea" rows="1" data-place-field="${id}::${f.key}" placeholder="—">${esc(value)}</textarea>
+      ${value ? `<button type="button" class="icon-btn" data-place-clear="${id}::${f.key}" title="Clear ${esc(f.label)}" aria-label="Clear ${esc(f.label)}">${uiIcon('x')}</button>` : ''}
+    </div>`;
+  };
   const storyKey = `location:${e.id}:story`;
-  return `
-    <div class="faction-card">
-      ${partySectionHeaderHtml(key, 'Story and senses', !open)}
-      ${open ? `
-      ${isScifiGenrePack(doc) ? `<label class="field-label">Location type
-        <select data-location-field="${esc(e.id)}::objectType">
+  const story = fields.some((f) => f.key === 'locationStory')
+    ? `<div class="field-label">${fieldLabelRow('Regional faction activity', 'location', 'locationStory', null, richToolbarToggleHTML(storyKey, toolbarCollapsed(doc, ui, storyKey)))}
+        <div class="rich-field">${richToolbarHTML(storyKey, toolbarCollapsed(doc, ui, storyKey), { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-location-story="${id}" data-placeholder="How are factions operating here? What's brewing?">${buildMentionEditorHTML(doc, e.locationStory)}</div></div>
+      </div>`
+    : '';
+  const objectType = isScifiGenrePack(doc) && ['', 'region', 'hex', 'site', 'building', 'other'].includes(e.placeKind || '')
+    ? `<label class="field-label">Location type
+        <select data-location-field="${id}::objectType">
           <option value="">— unset —</option>
           ${LOCATION_OBJECT_TYPES.map((t) => `<option value="${esc(t)}" ${t === e.objectType ? 'selected' : ''}>${esc(t)}</option>`).join('')}
-        </select></label>` : ''}
-      ${sense('sights', 'Sights')}
-      ${sense('smells', 'Smells')}
-      ${sense('sounds', 'Sounds')}
-      <div class="field-label">${fieldLabelRow('Regional faction activity', 'location', 'locationStory', null, richToolbarToggleHTML(storyKey, toolbarCollapsed(doc, ui, storyKey)))}
-        <div class="rich-field">${richToolbarHTML(storyKey, toolbarCollapsed(doc, ui, storyKey), { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-location-story="${esc(e.id)}" data-placeholder="How are factions operating here? What's brewing?">${buildMentionEditorHTML(doc, e.locationStory)}</div></div>
-      </div>` : ''}
-    </div>`;
-}
-
-function fantasyLocationFieldsSection(doc, e, ui = {}) {
-  if (e.type !== 'location') return '';
-  if ((doc.settings && doc.settings.genrePack) !== 'fantasy') return '';
-  const key = `entityFantasyLocation:${e.id}`;
-  const open = !isPartySectionCollapsed(ui, key, true);
+        </select></label>`
+    : '';
   return `
     <div class="faction-card">
-      ${partySectionHeaderHtml(key, 'Location Details', !open)}
-      ${open ? `
-      ${helpTip(`Popular fantasy location-generator fields — roll 🎲 any one from its own real oracle table, or type your own.`)}
-      ${Object.keys(LOCATION_FANTASY_FIELD_ORACLE_PATH).map((field) => fantasyOracleFieldRow(FANTASY_LOCATION_FIELD_LABELS[field], e[field] || '', e.id, field)).join('')}
-      ` : ''}
+      ${partySectionHeaderHtml(key, 'Place details', false, `<button type="button" class="btn ghost sm" data-place-fill="${id}" title="Roll every empty detail that fits this place">${uiIcon('dices')} Fill in empty details</button>`)}
+      <div class="place-details-head">${kindSelect}${themeRow}</div>
+      ${objectType}
+      ${fields.filter((f) => f.roll && f.key !== 'siteTheme').map(row).join('')}
+      ${story}
     </div>`;
 }
 

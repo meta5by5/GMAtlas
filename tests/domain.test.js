@@ -16622,6 +16622,95 @@ test('W3 building: a Battlemap links a building; each new floor gets a floor pag
   assert.equal(containerW3(c, ground.id).id, inn.id);
 });
 
+// --- Place details and site themes (direct request, 2026-12-08) -------------
+import * as PD from '../src/domain/placeDetails.js';
+import { makeRng as makeRngPD } from '../src/domain/oracles.js';
+import { SITE_THEME_DETAILS } from '../src/data/placeDetails.js';
+
+test('place details: a room page makes its floor and dungeon pages when they are missing', () => {
+  let c = defaultCampaign();
+  const d = DCC.createDungeonMap(c, 'Keep', 'dungeon'); c = d.campaign;
+  c = DCC.placeDungeonTile(c, d.id, 3, 2, 'tomb-vault', 0);
+  const room = MP.makeDungeonRoomPage(c, d.id, 3, 2, { rng: makeRngPD(1) }); c = room.campaign;
+  const floor = containerW3(c, room.id);
+  assert.equal(floor.placeKind, 'level', 'the room sits in a new floor page');
+  assert.equal(DCC.getDungeonMap(c, d.id).levelEntityId, floor.id);
+  const dungeon = containerW3(c, floor.id);
+  assert.equal(dungeon.placeKind, 'dungeon', 'the floor sits in a new dungeon page');
+  assert.equal(DCC.getDungeonMap(c, d.id).locationEntityId, dungeon.id);
+  // Linking an existing Location as a room does the same.
+  const vault = createEntity(c, { type: 'location', name: 'Vault' }); c = vault.campaign;
+  c = DCC.placeDungeonTile(c, d.id, 4, 2, 'storeroom', 0);
+  c = MP.linkDungeonRoom(c, d.id, 4, 2, vault.id);
+  assert.equal(containerW3(c, vault.id).id, floor.id);
+});
+
+test('place details: a Battlemap floor page makes its building page when missing', () => {
+  let c = defaultCampaign();
+  const bm = createBattlemapW3(c, 'Inn'); c = bm.campaign;
+  const floor = MP.makeBattlemapFloorPage(c, bm.id); c = floor.campaign;
+  const building = containerW3(c, floor.id);
+  assert.equal(building.placeKind, 'building');
+  assert.equal(getBmW3(c, bm.id).locationEntityId, building.id);
+});
+
+test('place details: the place kind picks the details, and genre too', () => {
+  let c = defaultCampaign();
+  c = { ...c, settings: { ...c.settings, genrePack: 'fantasy' } };
+  const p = createEntity(c, { type: 'location', name: 'Hall' }); c = p.campaign;
+  const keys = () => PD.placeDetailFields(c, p.id).map((f) => f.key);
+  assert.ok(keys().includes('settlementType') && !keys().includes('roomTreasure'), 'no kind: settlement details');
+  c = updateEntity(c, p.id, { placeKind: 'room' });
+  assert.ok(keys().includes('roomTreasure') && keys().includes('sights'), 'a room: room details and senses');
+  assert.ok(!keys().includes('settlementType') && !keys().includes('siteTheme'), 'a room: no settlement details, no theme');
+  c = updateEntity(c, p.id, { placeKind: 'site' });
+  assert.ok(keys().includes('siteTheme') && keys().includes('storyHook'));
+  c = { ...c, settings: { ...c.settings, genrePack: 'sci-fi-generic' } };
+  assert.ok(!keys().includes('settlementType'), 'fantasy details stay out of sci-fi');
+});
+
+test('place details: a room inherits its theme and rolls from it', () => {
+  let c = defaultCampaign();
+  const d = DCC.createDungeonMap(c, 'Tomb', 'dungeon', { theme: 'crypt', rng: makeRngPD(2) }); c = d.campaign;
+  c = DCC.placeDungeonTile(c, d.id, 1, 1, 'small-room', 0);
+  const room = MP.makeDungeonRoomPage(c, d.id, 1, 1, { rng: makeRngPD(3) }); c = room.campaign;
+  assert.deepEqual(PD.placeTheme(c, room.id).key, 'crypt');
+  const e = getEntityW3(c, room.id);
+  assert.ok(SITE_THEME_DETAILS.crypt.sights.includes(e.sights), `a crypt sight: ${e.sights}`);
+  assert.ok(SITE_THEME_DETAILS.crypt.roomTreasure.includes(e.roomTreasure), 'crypt treasure');
+  assert.ok(e.roomPurpose, 'the room says what it is for');
+  const floor = getEntityW3(c, containerW3(c, room.id).id);
+  assert.match(floor.floorPurpose, /: /, 'the floor page took its purpose from the floor plan');
+  assert.equal(floor.floorPurpose, `${DCC.getDungeonMap(c, d.id).floorPlan.label}: ${DCC.getDungeonMap(c, d.id).floorPlan.purpose}`);
+});
+
+test('place details: a site theme passes to its dungeon map; filling leaves set details alone', () => {
+  let c = defaultCampaign();
+  const site = createEntity(c, { type: 'location', name: 'Old Mine' }); c = site.campaign;
+  c = updateEntity(c, site.id, { placeKind: 'site', sights: 'Kept as typed' });
+  c = PD.setSiteTheme(c, site.id, 'mine', { rng: makeRngPD(4) });
+  assert.equal(PD.placeTheme(c, site.id).key, 'mine');
+  const d = DCC.createDungeonMap(c, 'Mine', 'cavern'); c = d.campaign;
+  c = MP.linkDungeonPage(c, d.id, site.id, { rng: makeRngPD(5) });
+  assert.equal(DCC.getDungeonMap(c, d.id).theme, 'mine', 'the map takes the site theme');
+  assert.ok(DCC.getDungeonMap(c, d.id).floorPlan, 'and rolls a floor plan for it');
+  c = PD.fillPlaceDetails(c, site.id, { rng: makeRngPD(6) });
+  const e = getEntityW3(c, site.id);
+  assert.equal(e.sights, 'Kept as typed');
+  assert.ok(e.smells && e.storyHook, 'empty details were rolled');
+  c = PD.setSiteTheme(c, site.id, '');
+  assert.equal(DCC.getDungeonMap(c, d.id).theme, null, 'clearing the theme clears it on the map');
+});
+
+test('place details: a story hook ties to an open thread', () => {
+  let c = defaultCampaign();
+  c = { ...c, threads: [{ id: 't1', name: 'The missing heir', filled: 0, segments: 4 }] };
+  const site = createEntity(c, { type: 'location', name: 'Crypt' }); c = site.campaign;
+  c = updateEntity(c, site.id, { placeKind: 'site', siteTheme: 'crypt' });
+  c = PD.rollPlaceDetail(c, site.id, 'storyHook', { rng: makeRngPD(7) });
+  assert.match(getEntityW3(c, site.id).storyHook, /Ties to: The missing heir\.$/);
+});
+
 test('W3: entitiesHere lists who and what is located in a place, not other places', () => {
   let c = defaultCampaign();
   const room = createEntity(c, { type: 'location', name: 'Vault' }); c = room.campaign;

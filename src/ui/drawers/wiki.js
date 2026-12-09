@@ -103,9 +103,16 @@ function linkList(items, extra = () => '') {
   return `<ul class="wiki-list">${items.map((i) => `<li>${entityLink(i.id, i.name)}${extra(i)}</li>`).join('')}</ul>`;
 }
 
-function infoboxHtml(page) {
+// The quick facts box. In the GM view, the Place row links to where the
+// place is on its map (direct request, 2026-12-08), so a page and its map
+// lead to each other.
+function infoboxHtml(page, doc = null) {
   if (!page.infobox.length) return '';
-  return `<aside class="wiki-infobox"><dl>${page.infobox.map((f) => `<dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd>`).join('')}</dl></aside>`;
+  const spot = doc ? mapPlacesFor(doc, page.id)[0] : null;
+  const value = (f) => (f.key === 'placeKind' && spot
+    ? `<button type="button" class="wiki-link" data-map-open="map:${esc(spot.mapType)}:${esc(spot.mapId)}${spot.focus ? `:${esc(spot.focus)}` : ''}" title="Show on the map">${uiIcon('map-pin')} ${esc(f.value)} on ${esc(spot.mapName || 'the map')}${spot.focus ? ` (${esc(spot.focus)})` : ''}</button>`
+    : esc(f.value));
+  return `<aside class="wiki-infobox"><dl>${page.infobox.map((f) => `<dt>${esc(f.label)}</dt><dd>${value(f)}</dd>`).join('')}</dl></aside>`;
 }
 
 function breadcrumbHtml(page) {
@@ -315,7 +322,7 @@ function gmParts(doc, e, ui) {
     ${redLinkChooser(doc, ui.wikiRedLinkPick)}
     <div class="wiki-layout">
       <div class="wiki-main">${parts.map((p) => p.html).join('')}</div>
-      ${infoboxHtml(page)}
+      ${infoboxHtml(page, doc)}
     </div>
     ${pageSettingsHtml(doc, e, ui)}
   </article>`;

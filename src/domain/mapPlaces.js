@@ -18,9 +18,11 @@
 
 import { createEntity, updateEntity, addRelationship, getEntity, getContainingLocation, listEntities } from './entities.js';
 import { getHexMap, getHex, setHexLocation, setHexThreat, setHexVertexPlace, nextOpenThreatVertex } from './hexcrawls.js';
-import { getDungeonMap, listDungeonMaps, setDungeonMapLocation, setDungeonFloorPage, setDungeonRoomLocation, dungeonRoomLocationId, floorLabel } from './dungeonCrawls.js';
+import { getDungeonMap, listDungeonMaps, setDungeonMapLocation, setDungeonMapTheme, setDungeonFloorPage, setDungeonRoomLocation, dungeonRoomLocationId, floorLabel } from './dungeonCrawls.js';
 import { getBattlemap, listBattlemaps, listBattlemapFloors, setBattlemapLocation, setBattlemapFloorPage, addBattlemapFloor } from './battlemaps.js';
 import { findDungeonCrawlArchetype } from '../data/dungeonCrawlTiles.js';
+import { fillPlaceDetails } from './placeDetails.js';
+import { findDungeonTheme } from '../data/dungeonThemes.js';
 
 /** Sets a Location's place kind, unless it already has one. */
 function markPlace(campaign, id, kind) {
@@ -38,6 +40,12 @@ function placeInside(campaign, id, parentId) {
 function newPlace(campaign, name, kind) {
   const made = createEntity(campaign, { type: 'location', name });
   return { campaign: updateEntity(made.campaign, made.id, { placeKind: kind }), id: made.id };
+}
+
+// A new page fills in its own details from its site's theme (direct
+// request, 2026-12-08). Only empty details are rolled.
+function fillNew(campaign, id, rng) {
+  return fillPlaceDetails(campaign, id, { rng, genrePack: campaign.settings && campaign.settings.genrePack });
 }
 
 // --- Hexcrawl ---------------------------------------------------------------
@@ -65,43 +73,52 @@ function dungeonFloors(campaign, mapId) {
 }
 
 /** Links the dungeon's page to every floor of this map's dungeon, and marks
- *  it a 'dungeon' place. Floor pages already made go inside it. */
-export function linkDungeonPage(campaign, mapId, entityId) {
+ *  it a 'dungeon' place. Floor pages already made go inside it. A page with
+ *  a theme gives it to any floor that has none. */
+export function linkDungeonPage(campaign, mapId, entityId, { rng = Math.random } = {}) {
   let next = campaign;
+  const page = getEntity(campaign, entityId);
+  const theme = page && findDungeonTheme(page.siteTheme);
   for (const f of dungeonFloors(campaign, mapId)) {
     next = setDungeonMapLocation(next, f.id, entityId);
     if (f.levelEntityId) next = placeInside(next, f.levelEntityId, entityId);
+    if (theme && !f.theme) next = setDungeonMapTheme(next, f.id, theme.key, { rng });
   }
   return markPlace(next, entityId, 'dungeon');
 }
 
 /** Makes a page for one floor of a dungeon (a 'level' place inside the
- *  dungeon's page) and links its stairs. A floor that has one keeps it.
- *  Returns {campaign, id}. */
-export function makeDungeonFloorPage(campaign, mapId) {
+ *  dungeon's page) and links its stairs. The dungeon gets a page too if it
+ *  has none, so the floor always has a place to sit in. A floor that has a
+ *  page keeps it. Returns {campaign, id}. */
+export function makeDungeonFloorPage(campaign, mapId, { rng = Math.random } = {}) {
   const m = getDungeonMap(campaign, mapId);
   if (!m) return { campaign, id: null };
   if (m.levelEntityId && getEntity(campaign, m.levelEntityId)) return { campaign, id: m.levelEntityId };
-  let { campaign: next, id } = newPlace(campaign, m.name || floorLabel(m.floorIndex), 'level');
+  let { campaign: next, id: dungeonId } = ensureDungeonPage(campaign, mapId, { rng });
+  let id;
+  ({ campaign: next, id } = newPlace(next, m.name || floorLabel(m.floorIndex), 'level'));
   next = setDungeonFloorPage(next, mapId, id);
-  next = placeInside(next, id, m.locationEntityId);
-  return { campaign: linkDungeonStairs(next, mapId), id };
+  next = placeInside(next, id, dungeonId);
+  next = linkDungeonStairs(next, mapId);
+  return { campaign: fillNew(next, id, rng), id };
 }
 
 /** Links a room or tile to a Location page: marks it a 'room' place and puts
- *  it inside the floor's page (or the dungeon's). */
-export function linkDungeonRoom(campaign, mapId, x, y, entityId) {
-  const m = getDungeonMap(campaign, mapId);
-  if (!m || !entityId) return campaign;
-  let next = setDungeonRoomLocation(campaign, mapId, x, y, entityId);
+ *  it inside the floor's page. The floor and the dungeon get pages too if
+ *  they have none (direct request, 2026-12-08). */
+export function linkDungeonRoom(campaign, mapId, x, y, entityId, { rng = Math.random } = {}) {
+  if (!getDungeonMap(campaign, mapId) || !entityId) return campaign;
+  const { campaign: withFloor, id: floorId } = makeDungeonFloorPage(campaign, mapId, { rng });
+  let next = setDungeonRoomLocation(withFloor, mapId, x, y, entityId);
   next = markPlace(next, entityId, 'room');
-  return placeInside(next, entityId, m.levelEntityId || m.locationEntityId);
+  return placeInside(next, entityId, floorId);
 }
 
 /** Makes a page for a room or tile, named after the room the floor plan
- *  gives it, or its tile. A room that has one keeps it. Returns
- *  {campaign, id}. */
-export function makeDungeonRoomPage(campaign, mapId, x, y) {
+ *  gives it, or its tile, and fills in its details. A room that has one
+ *  keeps it. Returns {campaign, id}. */
+export function makeDungeonRoomPage(campaign, mapId, x, y, { rng = Math.random } = {}) {
   const m = getDungeonMap(campaign, mapId);
   const t = m && m.tiles[`${x},${y}`];
   if (!t) return { campaign, id: null };
@@ -111,7 +128,8 @@ export function makeDungeonRoomPage(campaign, mapId, x, y) {
   const planned = m.floorPlan && (m.floorPlan.rooms || []).find((r) => r.tileKey === t.archetypeKey);
   const name = planned ? planned.name : t.room ? `Room ${x},${y}` : `${arch ? arch.label : 'Tile'} ${x},${y}`;
   const made = newPlace(campaign, `${name} (${m.name})`, 'room');
-  return { campaign: linkDungeonRoom(made.campaign, mapId, x, y, made.id), id: made.id };
+  const linked = linkDungeonRoom(made.campaign, mapId, x, y, made.id, { rng });
+  return { campaign: fillNew(linked, made.id, rng), id: made.id };
 }
 
 /** Every pair of floors joined by stairs, where both floors have a page,
@@ -146,13 +164,14 @@ function topFloor(campaign, mapId) {
 
 /** Makes sure the dungeon has a page, named after its map. Returns
  *  {campaign, id}. */
-export function ensureDungeonPage(campaign, mapId) {
+export function ensureDungeonPage(campaign, mapId, { rng = Math.random } = {}) {
   const m = getDungeonMap(campaign, mapId);
   if (!m) return { campaign, id: null };
   if (m.locationEntityId && getEntity(campaign, m.locationEntityId)) return { campaign, id: m.locationEntityId };
   const top = topFloor(campaign, mapId) || m;
   const made = newPlace(campaign, top.name || 'Dungeon', 'dungeon');
-  return { campaign: linkDungeonPage(made.campaign, mapId, made.id), id: made.id };
+  const linked = linkDungeonPage(made.campaign, mapId, made.id, { rng });
+  return { campaign: fillNew(linked, made.id, rng), id: made.id };
 }
 
 /** Puts a dungeon in a hex. It becomes the hex's main Location when the hex
@@ -235,15 +254,30 @@ export function linkBattlemapBuilding(campaign, mapId, entityId) {
   return markPlace(next, entityId, 'building');
 }
 
+/** Makes sure the building has a page, named after its map. Returns
+ *  {campaign, id}. */
+export function ensureBuildingPage(campaign, mapId, { rng = Math.random } = {}) {
+  const m = getBattlemap(campaign, mapId);
+  if (!m) return { campaign, id: null };
+  if (m.locationEntityId && getEntity(campaign, m.locationEntityId)) return { campaign, id: m.locationEntityId };
+  const made = newPlace(campaign, String(m.name || 'Building').replace(/\s*[-–·]\s*floor.*$/i, '') || 'Building', 'building');
+  const linked = linkBattlemapBuilding(made.campaign, mapId, made.id);
+  return { campaign: fillNew(linked, made.id, rng), id: made.id };
+}
+
 /** Makes a page for one floor of a building (a 'floor' place inside the
- *  building's page). A floor that has one keeps it. Returns {campaign, id}. */
-export function makeBattlemapFloorPage(campaign, mapId) {
+ *  building's page). The building gets a page too if it has none. A floor
+ *  that has one keeps it. Returns {campaign, id}. */
+export function makeBattlemapFloorPage(campaign, mapId, { rng = Math.random } = {}) {
   const m = getBattlemap(campaign, mapId);
   if (!m) return { campaign, id: null };
   if (m.floorEntityId && getEntity(campaign, m.floorEntityId)) return { campaign, id: m.floorEntityId };
-  let { campaign: next, id } = newPlace(campaign, m.name, 'floor');
+  let { campaign: next, id: buildingId } = ensureBuildingPage(campaign, mapId, { rng });
+  let id;
+  ({ campaign: next, id } = newPlace(next, m.name, 'floor'));
   next = setBattlemapFloorPage(next, mapId, id);
-  return { campaign: placeInside(next, id, m.locationEntityId), id };
+  next = placeInside(next, id, buildingId);
+  return { campaign: fillNew(next, id, rng), id };
 }
 
 /** Adds a floor to a building; when the building has a page, the new floor

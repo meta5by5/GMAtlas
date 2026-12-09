@@ -11,6 +11,7 @@
 import { DUNGEON_CRAWL_ARCHETYPES, DUNGEON_ROOM_ARCHETYPES, findDungeonCrawlArchetype, DUNGEON_CONTENT_CATEGORIES } from '../data/dungeonCrawlTiles.js';
 import { DUNGEON_CONTENT_SPOTS, DUNGEON_CONTENT_SPOTS_OPEN } from '../data/dungeonContentSpots.js';
 import { findDungeonTheme } from '../data/dungeonThemes.js';
+import { SITE_THEME_DETAILS } from '../data/placeDetails.js';
 import { DUNGEON_TILE_GRID_SIZE } from '../data/dungeonCrawlDressing.js';
 import { DUNGEON_CONTENT_GROUP, DUNGEON_CONTENT_ORACLE_PATHS, DUNGEON_ENCOUNTER_GUIDANCE } from '../data/dungeonContentOracles.js';
 import { tablesWithOverrides, getTable } from './oracles.js';
@@ -588,6 +589,13 @@ function rollContentLine(campaign, map, categoryKey, label, rng, tileKey = '') {
   const group = tables[DUNGEON_CONTENT_GROUP] || {};
   const plan = map && map.floorPlan;
   if (label === FLOOR_RULE) return plan && plan.rules.length ? { label, text: pickFrom(plan.rules) } : null;
+  // A themed floor's treasure and quests come from its theme half the time
+  // (data/placeDetails.js SITE_THEME_DETAILS), so they fit the place.
+  const themeDetails = plan && SITE_THEME_DETAILS[plan.theme];
+  if (themeDetails && rng() < 0.5) {
+    if (categoryKey === 'rewards' && label === 'What is found') return { label, text: pickFrom(themeDetails.roomTreasure) };
+    if (categoryKey === 'quests' && label === 'What starts or moves a quest') return { label, text: pickFrom(themeDetails.storyHook) };
+  }
   // A themed floor's encounters are its own denizens: the major one on a 1
   // in 3 (always in its own lair or throne room), otherwise a supporting one.
   if (categoryKey === 'encounters' && label === 'Who' && plan && plan.major) {

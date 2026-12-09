@@ -15,6 +15,7 @@ import {
 import { findDocumentTabByTitle } from './documents.js';
 import { findMapByName } from './mapMentions.js';
 import { WIKI_COMMON_SECTION, WIKI_RECORD_SECTIONS } from '../data/wikiRecordFields.js';
+import { placeTheme, themeLabel } from './placeDetails.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 const lower = (s) => String(s || '').trim().toLowerCase();
@@ -552,8 +553,9 @@ function statblockTitle(g) {
 
 // Does a catalog section or field apply to this entity in this genre? The
 // same rules the entity record's cards use (data/wikiRecordFields.js).
-function ruleApplies(rule, genre, tags) {
+function ruleApplies(rule, genre, tags, kind = '') {
   if (!rule) return true;
+  if (rule.kinds && !rule.kinds.includes(kind)) return false;
   if (rule.genres && !rule.genres.includes(genre)) return false;
   if (rule.notGenres && rule.notGenres.includes(genre)) return false;
   if (rule.tags && !rule.tags.some((t) => tags.has(t))) return false;
@@ -581,9 +583,13 @@ export function recordSections(campaign, id) {
 
   add(WIKI_COMMON_SECTION.id, WIKI_COMMON_SECTION.title, WIKI_COMMON_SECTION.fields.map(([k, l, kind]) => fieldOf(campaign, e, k, l, kind)));
 
+  // A Location's theme shows by name, and it may come from its map or the
+  // place it sits in (domain/placeDetails.js placeTheme).
+  const placeKind = e.type === 'location' ? (e.placeKind || '') : '';
+  const view = e.type === 'location' ? { ...e, siteTheme: themeLabel(placeTheme(campaign, id).key) } : e;
   for (const s of WIKI_RECORD_SECTIONS[e.type] || []) {
-    if (!ruleApplies(s, genre, tags)) continue;
-    add(s.id, s.title, s.fields.filter((f) => ruleApplies(f[3], genre, tags)).map(([k, l, kind]) => fieldOf(campaign, e, k, l, kind)));
+    if (!ruleApplies(s, genre, tags, placeKind)) continue;
+    add(s.id, s.title, s.fields.filter((f) => ruleApplies(f[3], genre, tags, placeKind)).map(([k, l, kind]) => fieldOf(campaign, view, k, l, kind)));
   }
 
   // Statblocks the record shows as live sheets; an inactive (archived) one

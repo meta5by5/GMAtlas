@@ -100,6 +100,7 @@ import { DUNGEON_CRAWL_ARCHETYPES, DUNGEON_CRAWL_ENTRANCE_ARCHETYPE, DUNGEON_CRA
 import { DUNGEON_TILE_GRID_SIZE } from '../data/dungeonCrawlDressing.js';
 import { DUNGEON_THEMES } from '../data/dungeonThemes.js';
 import { startSession, addEvent, setJournalEntryMeta, toggleSessionAttendee, currentSessionNumber } from '../domain/journal.js';
+import { rollPlaceDetail, editPlaceDetail, fillPlaceDetails, setSiteTheme } from '../domain/placeDetails.js';
 import { placeDungeonInHex, hexDungeons,makeHexPage, linkDungeonPage, makeDungeonFloorPage, makeDungeonRoomPage, linkDungeonRoom, linkBattlemapBuilding, makeBattlemapFloorPage, addBuildingFloor } from '../domain/mapPlaces.js';
 import { setDungeonRoomLocation } from '../domain/dungeonCrawls.js';
 import { setBattlemapLocation } from '../domain/battlemaps.js';
@@ -4603,6 +4604,22 @@ function onClick(ev) {
     if (wikiReadIds.has(id)) wikiReadIds.delete(id); else wikiReadIds.add(id);
     return render();
   }
+  // Place details: roll one, clear one, or fill in every empty one.
+  const placeRoll = hit('[data-place-roll]');
+  if (placeRoll) {
+    const [locId, field] = placeRoll.dataset.placeRoll.split('::');
+    return store.update((d) => rollPlaceDetail(d, locId, field, { genrePack: d.settings.genrePack }));
+  }
+  const placeClear = hit('[data-place-clear]');
+  if (placeClear) {
+    const [locId, field] = placeClear.dataset.placeClear.split('::');
+    return store.update((d) => editPlaceDetail(d, locId, field, ''));
+  }
+  const placeFill = hit('[data-place-fill]');
+  if (placeFill) {
+    const locId = placeFill.dataset.placeFill;
+    return store.update((d) => fillPlaceDetails(d, locId, { genrePack: d.settings.genrePack }));
+  }
   // GM only / Players switch, on the entity record and its wiki page.
   const entityVis = hit('[data-entity-visibility]');
   if (entityVis) {
@@ -7269,7 +7286,8 @@ function onClick(ev) {
     const [locId, field] = locationSensoryRoll.dataset.locationSensoryRoll.split('::');
     return rollFieldsIntoSummary(
       [locationFieldRoll(locId, field, LOCATION_SENSORY_ORACLE_PATH[field])],
-      (d) => rollLocationSensoryField(d, locId, field, { genrePack: store.get().settings.genrePack }),
+      // Uses the place's theme when it has one (domain/placeDetails.js).
+      (d) => rollPlaceDetail(d, locId, field, { genrePack: store.get().settings.genrePack }),
     );
   }
   // "✕" on a Location Details sensory field (Sights/Smells/Sounds, direct
@@ -8742,6 +8760,14 @@ function onChange(ev) {
   if (wikiAliases) return store.update((d) => setEntityAliases(d, wikiAliases.dataset.wikiAliases, t.value));
   const wikiPlace = t.closest('[data-wiki-place-kind]');
   if (wikiPlace) return store.update((d) => setPlaceKind(d, wikiPlace.dataset.wikiPlaceKind, t.value));
+  // Place details on a Location record (domain/placeDetails.js).
+  const placeThemeSel = t.closest('[data-place-theme]');
+  if (placeThemeSel) return store.update((d) => setSiteTheme(d, placeThemeSel.dataset.placeTheme, t.value));
+  const placeField = t.closest('[data-place-field]');
+  if (placeField) {
+    const [locId, field] = placeField.dataset.placeField.split('::');
+    return store.update((d) => editPlaceDetail(d, locId, field, t.value));
+  }
   // The Factions panel's profile fields, methods, flags, pins and search.
   const fxProfile = t.closest('[data-fx-profile]');
   if (fxProfile) {

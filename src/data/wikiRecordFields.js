@@ -10,6 +10,7 @@
 //   notGenres  shows for every other pack
 //   tags       the entity must carry one of these tags (e.g. World)
 //   notTags    hidden when the entity carries any of these tags
+//   kinds      a Location's place kind must be one of these ('' = none set)
 // Fields the record doesn't show (retired or bookkeeping) aren't listed,
 // and the page never invents an "other fields" section for them.
 //
@@ -19,6 +20,8 @@
 //   list    an array of strings      ref     one entity id
 //   refs    an array of entity ids   items   an array of records, one line each
 //   object  one record, one line per field
+
+import { PLACE_DETAIL_FIELDS } from './placeDetails.js';
 
 export const SCIFI_GENRES = ['sci-fi-generic', 'hostile'];
 
@@ -73,14 +76,13 @@ export const WIKI_RECORD_SECTIONS = {
   ],
   location: [
     {
-      id: 'location-story',
-      title: 'Story and senses',
+      // The same details the record's Place details card shows, picked by
+      // place kind and genre (data/placeDetails.js).
+      id: 'location-details',
+      title: 'Place details',
       fields: [
-        ['objectType', 'Location type', 'text', { genres: SCIFI_GENRES }],
-        ['sights', 'Sights', 'text'],
-        ['smells', 'Smells', 'text'],
-        ['sounds', 'Sounds', 'text'],
-        ['locationStory', 'Regional faction activity', 'long'],
+        ['objectType', 'Location type', 'text', { genres: SCIFI_GENRES, kinds: ['', 'region', 'hex', 'site', 'building', 'other'] }],
+        ...PLACE_DETAIL_FIELDS.map((f) => [f.key, f.label, f.key === 'locationStory' ? 'long' : 'text', { kinds: f.kinds, genres: f.genres }]),
       ],
     },
     {
@@ -113,22 +115,6 @@ export const WIKI_RECORD_SECTIONS = {
         ['developmentLevel', 'Economy', 'text'],
         ['population', 'Population', 'text'],
         ['government', 'Government', 'text'],
-      ],
-    },
-    {
-      id: 'location-settlement',
-      title: 'Location Details',
-      genres: ['fantasy'],
-      fields: [
-        ['settlementType', 'Settlement type', 'text'],
-        ['notableFeature', 'First look', 'text'],
-        ['authority', 'Authority', 'text'],
-        ['currentTrouble', 'Current trouble', 'text'],
-        ['currentProject', 'Current project', 'text'],
-        ['localColor', 'Local color', 'text'],
-        ['tradeResource', 'Trade', 'text'],
-        ['realmType', 'Realm', 'text'],
-        ['danger', 'Danger', 'text'],
       ],
     },
   ],

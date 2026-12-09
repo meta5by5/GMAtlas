@@ -300,6 +300,13 @@ Built as written below. The pure logic is in `domain/mapPlaces.js`. Specifics:
   (`hexDungeons`), the Dungeon Crawl panel shows a Hex chip
   (`dungeonHexes`), and clicking a Dungeon corner on the map opens the
   dungeon.
+- **Parent pages, place details and site themes** (added 2026-12-08;
+  `design/adr/place-details-and-site-themes.md`).
+  - Making a room page also makes its floor and dungeon pages if they are
+    missing. A Battlemap floor page also makes its building page.
+  - A Location's details depend on its kind of place (room, floor, site and
+    so on), and they roll from its site's theme.
+  - A page's Place fact links to its spot on the map.
 - **The acceptance path.** Hex → its page → the dungeon in it → a room →
   "Show on map". Each room's breadcrumb leads back up through its floor and
   dungeon.
