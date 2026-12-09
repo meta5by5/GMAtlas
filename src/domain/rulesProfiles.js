@@ -76,6 +76,23 @@ export function resolvePositionContentId(profile, slot) {
   return raw === slot ? BUILTIN_SLOT_CONTENT[slot] : raw;
 }
 
+// Where the Wiki opens: this browser tab, a new tab or a new window. A
+// profile without the setting (made before it existed) opens a new tab,
+// the same as a new profile.
+export const WIKI_OPEN_TARGETS = [
+  { id: 'same', label: 'This tab' },
+  { id: 'tab', label: 'A new tab' },
+  { id: 'window', label: 'A new window' },
+];
+export function wikiOpenTarget(profile) {
+  const v = profile && profile.wikiOpenIn;
+  return WIKI_OPEN_TARGETS.some((t) => t.id === v) ? v : 'tab';
+}
+export function setWikiOpenTarget(profile, value) {
+  if (!WIKI_OPEN_TARGETS.some((t) => t.id === value)) return profile;
+  return { ...profile, wikiOpenIn: value, updatedAt: new Date().toISOString() };
+}
+
 /** A profile's name as a filename segment — "Five Leagues (Storyboard)"
  *  becomes "five-leagues-storyboard" — for Settings' export filenames. */
 export function profileFileSlug(profile) {
@@ -174,6 +191,7 @@ export function applyProfileDraft(profile, draft) {
     moduleEnabled: draft.moduleEnabled,
     ruleset: draft.ruleset,
     crewTasks: draft.crewTasks,
+    wikiOpenIn: wikiOpenTarget(draft),
     updatedAt: new Date().toISOString(),
   };
 }

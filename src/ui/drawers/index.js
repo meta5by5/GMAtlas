@@ -17,6 +17,8 @@ import { oracleLinkTagsFor } from '../../data/entityFieldOracleLinks.js';
 import { campaignHistory, timelineEntityIds, TIMELINE_KINDS } from '../../domain/factionChanges.js';
 import { storyMode, storyTimeline, activeTurnWorkflows, actGuidance, listActs } from '../../domain/storyStructure.js';
 import { STORY_OPENING } from '../../data/storyStructures.js';
+import { STORY_LOOP_LEVELS } from '../../data/storyLoop.js';
+import { nextBeatOptions, encounterReadiness } from '../../domain/nextBeat.js';
 import { imagesAwaitingSource, imagesMissingNoSource } from '../../domain/imageTransfer.js';
 import { factionSettings } from '../../domain/factionTurn.js';
 import { factionLensGraph, factionHealthCheck } from '../../domain/factionLens.js';
@@ -112,7 +114,7 @@ import { DOCS_MANIFEST } from '../../data/docsManifest.js';
 import { REFERENCE_LIBRARY_MANIFEST } from '../../data/referenceLibraryManifest.js';
 import { GATEABLE_MODULES } from '../../core/schema.js';
 import { drawerMeta, POSITION_ASSIGNABLE_IDS } from '../drawerMeta.js';
-import { resolvePositionContentId } from '../../domain/rulesProfiles.js';
+import { resolvePositionContentId, WIKI_OPEN_TARGETS, wikiOpenTarget } from '../../domain/rulesProfiles.js';
 import { getCurrentTurnStep } from '../../domain/turnSteps.js';
 import { crewTaskRows } from '../../domain/crewTasks.js';
 import { canAccessGameSystem } from '../../domain/entitlements.js';
@@ -558,7 +560,7 @@ function inspector(doc, e, ui) {
     })()}
     <div class="entity-wiki-row">
       ${visibilitySwitch(e)}
-      <button type="button" class="btn ghost sm" data-wiki-read="${esc(e.id)}" title="Open this entity's wiki page">${uiIcon('book-open')} Wiki page</button>
+      <button type="button" class="btn ghost sm" data-wiki-portal="${esc(e.id)}" title="Open this entity's wiki page">${uiIcon('book-open')} Wiki page</button>
     </div>
     ${isFiveLeaguesAberrationEntity(e) ?'<p class="fiveleagues-enemy-subtitle">Aberration</p>' : ''}
     ${(() => {
@@ -3483,6 +3485,11 @@ function rulesetProfileEditorSection(doc, ui) {
       ${sectionHeadRow('h3', 'Visible plugins', 'settings-modules')}
       ${helpBody('settings-modules', 'Plugins a campaign on this profile can see. Party and every other plugin not listed here always stays visible.', ui)}
       <div class="module-enable-checks">${moduleChecks}</div>
+      <label class="field-label sm">Open the Wiki in
+        <select data-wiki-open-in-select>
+          ${WIKI_OPEN_TARGETS.map((o) => `<option value="${o.id}" ${wikiOpenTarget(draft) === o.id ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
+        </select>
+      </label>
     </div>`;
 
   return `${saveBar}${genreGroup}${gameSystemRulesetGroup}${positionsGroup}
@@ -5617,17 +5624,46 @@ function colony(doc, ui = {}) {
       ${kids(key, `${guide.purpose ? `<p class="dim small timeline-group-purpose">${esc(guide.purpose)}</p>` : ''}
       <ol class="campaign-timeline">${g.items.length ? g.items.map(node).join('') : '<li class="dim small">Nothing played in this act yet.</li>'}</ol>`)}</li>`;
   };
+  const next = editing ? '' : nextBeatHtml(doc, ui);
   if (mode === 'turns') {
     if (!groups.length) {
-      return `${filters}<p class="ws-placeholder">No Campaign Turns yet. Campaign Turn 1 starts as soon as you log a turn step (＋ Add to Journal), save an Encounter or start a scene, and each new Campaign Turn adds its own node.</p>`;
+      return `${filters}<p class="ws-placeholder">No Campaign Turns yet. Campaign Turn 1 starts as soon as you log a turn step (＋ Add to Journal), save an Encounter or start a scene, and each new Campaign Turn adds its own node.</p>${next}`;
     }
     const nTurns = groups.length;
     const now = flows.map((w) => { const g = groups.find((x) => x.slot === w.slot && x.current); return g ? `${flows.length > 1 ? `${w.label} ` : ''}Turn ${g.turn}` : ''; }).filter(Boolean).join(', ');
     return `${filterRow(helpTip(`Told in Campaign Turns and Turn Steps: ${nTurns} Campaign Turn${nTurns === 1 ? '' : 's'}, oldest first${now ? `, now on ${esc(now)}` : ''}. Each turn holds its steps, each step the scenes played at it, each scene its Encounters.`) + editHelp)}
-    <ol class="campaign-timeline timeline-tree">${groups.map(groupHtml).join('')}</ol>`;
+    <ol class="campaign-timeline timeline-tree">${groups.map(groupHtml).join('')}</ol>${next}`;
   }
   return `${filterRow(helpTip(`${parts.length ? `${parts.join(' · ')}, oldest first, told` : 'Told'} in Acts and Scenes.`) + editHelp)}
-    <ol class="timeline-groups">${groups.map(groupHtml).join('')}</ol>`;
+    <ol class="timeline-groups">${groups.map(groupHtml).join('')}</ol>${next}`;
+}
+
+// "What happens next…" after the Timeline's last entry (domain/nextBeat.js):
+// where the story is now, what the current Encounter still needs, and the
+// ways the story can move on from here.
+function nextBeatHtml(doc, ui) {
+  const btn = `<button type="button" class="btn${ui.nextBeatOpen ? ' active' : ''}" data-next-beat-toggle aria-expanded="${!!ui.nextBeatOpen}">${uiIcon('chevron-right')} What happens next…</button>`;
+  if (!ui.nextBeatOpen) return `<div class="next-beat">${btn}</div>`;
+  const view = nextBeatOptions(doc);
+  const levels = STORY_LOOP_LEVELS.map(([name, what]) => `${name}: ${what}.`).join(' ');
+  const encId = doc.context && doc.context.encounter && doc.context.encounter.id;
+  const enc = encId ? getEntity(doc, encId) : null;
+  const missing = enc ? encounterReadiness(doc, enc.id).filter((r) => !r.ok) : [];
+  const needs = missing.length
+    ? `<p class="small next-beat-needs">${uiIcon('triangle-alert')} “${esc(enc.name || 'This Encounter')}” still needs: ${esc(missing.map((r) => r.need).join(', '))}. <button type="button" class="btn ghost sm" data-next-beat-composer>Fill it in</button></p>`
+    : '';
+  const opts = view.options.map((o) => `
+      <button type="button" class="next-beat-option${o.recommended ? ' recommended' : ''}" data-next-beat="${esc(o.id)}">
+        <span class="next-beat-label">${esc(o.label)}${o.recommended ? ' <span class="chip sm">suggested</span>' : ''}</span>
+        ${o.detail ? `<span class="dim small">${esc(o.detail)}</span>` : ''}
+      </button>`).join('');
+  return `<div class="next-beat">${btn}
+    <div class="next-beat-panel">
+      <p class="small"><b>Now:</b> ${esc(view.where)}${view.style ? ` <span class="dim">(${esc(view.style)})</span>` : ''} ${helpTip(`How play fits together, biggest first. ${levels} Any level can be skipped.`)}</p>
+      ${needs}
+      <div class="next-beat-options">${opts}</div>
+    </div>
+  </div>`;
 }
 
 // --- Trade: Merchant Rules Lens (ADR 0003/0004) -----------------------------

@@ -61,6 +61,7 @@ import { tablesWithOverrides, oraclePathsWithAnyTag, excludeFactionOracleTables 
 import { locationHierarchyTerms } from '../../data/genrePacks.js';
 import { ENCOUNTER_WIZARD_GUIDE } from '../../data/encounterWizardGuide.js';
 import { wizardOracleSuggestions, composerEncounterFields, composerFactionIds, ENCOUNTER_DETAIL_FIELDS } from '../../domain/encounters.js';
+import { encounterReadiness } from '../../domain/nextBeat.js';
 
 const esc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -905,6 +906,20 @@ export const COPY_ICON = '<svg class="copy-icon" viewBox="0 0 16 16" width="15" 
 // Encounter panel it also carries the name, 📂 and ＋ New; in Cast (where the
 // title row holds the name) a record that isn't the current Encounter gets
 // 📌 Make current instead.
+// Every Encounter needs scene details, a place and NPCs (domain/nextBeat.js
+// encounterReadiness). Each item is ticked or, when missing, a link to the
+// Composer tab where it is filled in.
+const CHECK_TAB = { scene: 'what', location: 'where', npcs: 'who' };
+function encounterChecklistHtml(doc, id) {
+  const items = encounterReadiness(doc, id);
+  if (!items.length) return '';
+  return `<div class="encounter-checklist" aria-label="What this Encounter needs">${items.map((r) => {
+    if (r.ok) return `<span class="chip sm done">${uiIcon('check')} ${esc(r.label)}</span>`;
+    const tab = COMPOSER_STEPS.findIndex((s) => s.key === CHECK_TAB[r.key]);
+    return `<button type="button" class="chip sm missing" data-composer-tab="${tab}" title="Add this on the ${esc(CHECK_TAB[r.key].toUpperCase())} tab">${uiIcon('plus')} ${esc(r.label)}</button>`;
+  }).join('')}</div>`;
+}
+
 function composerToolbarHtml(ui, doc) {
   const wizard = Number.isInteger(ui.composerWizardStep);
   const form = ui.encounterForm || null;
@@ -917,7 +932,7 @@ function composerToolbarHtml(ui, doc) {
       <input data-composer-encounter-field="name" value="${esc(enc.name)}" placeholder="${editing ? 'Unnamed' : 'Named from the situation if left blank'}">
     </label>
     ${editing ? `<button type="button" class="icon-btn" data-open-entity="${esc(enc.id)}" title="Open the saved Encounter record in Entities (it's already saved; this only opens it)" aria-label="Open the Encounter record">${uiIcon('folder-open')}</button>` : ''}
-  </div>`;
+  </div>${editing ? encounterChecklistHtml(doc, enc.id) : ''}`;
   const castNote = !inCast ? ''
     : form.current
       ? `<span class="chip sm encounter-current-chip" title="This is the current Encounter: the Encounter panel shows it too">${uiIcon('pin')} Current</span>`

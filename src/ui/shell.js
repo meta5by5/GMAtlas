@@ -7,7 +7,15 @@ import { uiIcon, iconText } from './uiIcon.js';
 import { recordLabel, recordStatus } from './recordLabel.js';
 import { markForKeyboard, handleKey } from './a11y.js';
 import { helpTip } from './helpTip.js';
-import { startWindowLink, popoutKind, openPopout, openEntityInMainWindow } from './windowLink.js';
+import { startWindowLink, popoutKind, openPopout, openEntityInMainWindow, openLinkedPage } from './windowLink.js';
+
+// The Wiki opens where the active Rules Profile says: this tab, a new tab or
+// a new window (Settings › Modules). A blocked pop-up falls back to this tab.
+function openWikiPortal(hash) {
+  const mode = wikiOpenTarget(store.getActiveProfile());
+  if (mode !== 'same' && openLinkedPage(hash, mode)) return;
+  location.hash = hash;
+}
 import { store } from '../core/store.js';
 import { account } from '../core/account.js';
 import { sync } from '../core/sync.js';
@@ -20,6 +28,7 @@ import { moveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, l
 import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor, placeSceneActor, sceneActorCandidates } from '../domain/scenes.js';
 import { buildStoryOptions, gatherSceneContext, composeNarrativeDraft } from '../domain/copilot.js';
 import { applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved, startStepEncounter } from '../domain/encounters.js';
+import { nextBeatOptions, startNextBeat } from '../domain/nextBeat.js';
 import { listEncounters, composerPrompt, wizardResultTarget, applyWizardResult, npcNameFromOracleText, oracleResultBody, saveComposerEncounter, newComposerEncounter, setComposerEncounterField, addComposerSessionHook, removeComposerSessionHook, addComposerFaction, loadEncounterIntoComposer, encounterFieldOraclePaths, composerEncounterFields, composerSnapshot, composerHoldsAnything } from '../domain/encounters.js';
 import { renameEntityEverywhere, setEntityAliases, setEntityVisibility, setPlaceKind } from '../domain/wiki.js';
 import { isRedLinkSpan } from './drawers/wiki.js';
@@ -211,7 +220,7 @@ import { MEMORY_KINDS } from '../data/factionOracles.js';
 import { roll3d } from './diceBox3d.js';
 import { renderSearchPanel } from './searchPanel.js';
 import { serializeMentionEditor, insertMentionNode } from './mentionEditor.js';
-import { isModuleVisible, setModuleEnabled, setStoryboardPosition, updateProfileRuleset, applyProfileDraft, resolvePositionContentId, BUILTIN_SLOT_CONTENT, profileFileSlug } from '../domain/rulesProfiles.js';
+import { isModuleVisible, setModuleEnabled, setStoryboardPosition, updateProfileRuleset, applyProfileDraft, resolvePositionContentId, BUILTIN_SLOT_CONTENT, profileFileSlug, wikiOpenTarget, setWikiOpenTarget } from '../domain/rulesProfiles.js';
 import { TURN_STEP_ORACLE_LINKS, TURN_STEP_LOCATION_STEPS } from '../data/turnStepWorkflowMeta.js';
 import { genrePackIdForRuleset, isPackInUse } from '../data/rulesConstitution.js';
 import { LICENSES } from '../data/licenses.js';
@@ -538,7 +547,7 @@ function isProfileDraftDirty(profileId) {
   if (!draft) return false;
   const stored = store.listProfiles().find((p) => p.id === profileId);
   if (!stored) return false;
-  const shape = (p) => JSON.stringify({ storyboardPositions: p.storyboardPositions, moduleEnabled: p.moduleEnabled, ruleset: p.ruleset, crewTasks: p.crewTasks });
+  const shape = (p) => JSON.stringify({ storyboardPositions: p.storyboardPositions, moduleEnabled: p.moduleEnabled, ruleset: p.ruleset, crewTasks: p.crewTasks, wikiOpenIn: wikiOpenTarget(p) });
   return shape(draft) !== shape(stored);
 }
 function saveProfileDraft(profileId) {
@@ -1979,6 +1988,7 @@ let storyEncounterSlot = '';
 let timelineCollapsed = new Set();
 // The Timeline's edit mode (rename, move, delete), this session.
 let timelineEditing = false;
+let nextBeatOpen = false; // the Timeline's "What happens next…" choices are showing
 let timelineByDate = false; // the Timeline shows Journal entries by in-world date (W4)
 function hookEncounterStore() {
   if (encounterStoreHooked) return;
@@ -2741,6 +2751,11 @@ function onClick(ev) {
     store.update((d) => startAct(d));
     return toast('New act started: scenes and Encounters from now on belong to it');
   }
+  // "What happens next…" at the end of the Timeline (domain/nextBeat.js).
+  if (hit('[data-next-beat-toggle]')) { nextBeatOpen = !nextBeatOpen; return renderDrawerBody(); }
+  const nextBeat = hit('[data-next-beat]');
+  if (nextBeat) return runNextBeat(nextBeat.dataset.nextBeat, nextBeat.getBoundingClientRect());
+  if (hit('[data-next-beat-composer]')) { revealComposerEncounter(); return; }
   if (hit('[data-tl-edit]')) {
     blurActiveField();
     timelineEditing = !timelineEditing;
@@ -2999,7 +3014,7 @@ function onClick(ev) {
     const id = edge.dataset.drawerOpen;
     // The Wiki opens as its own portal page (#/wiki, ui/portal/wiki.js)
     // rather than a drawer tab (direct request, 2026-11-08).
-    if (id === 'wiki') { location.hash = '#/wiki'; return; }
+    if (id === 'wiki') return openWikiPortal('#/wiki');
     // An anchored panel already lives on the Storyboard — go to it rather
     // than opening a placeholder tab for it.
     if (FOCUS_ON_REOPEN_DRAWERS.has(id) || anchoredPanels.includes(id)) return focusDrawerPanel(id);
@@ -4598,6 +4613,8 @@ function onClick(ev) {
     toast(`Created “${name}” — write its page here.`);
     return;
   }
+  const wikiPortal = hit('[data-wiki-portal]');
+  if (wikiPortal) return openWikiPortal(`#/wiki/${wikiPortal.dataset.wikiPortal}`);
   const wikiRead = hit('[data-wiki-read]');
   if (wikiRead) {
     const id = wikiRead.dataset.wikiRead;
@@ -4736,7 +4753,7 @@ function onClick(ev) {
   }
   const openEnt = hit('[data-open-entity]');
   // In the Dungeon Crawl pop-out, an entity opens in the main window.
-  if (openEnt && popoutKind() && openEntityInMainWindow(openEnt.dataset.openEntity)) {
+  if (openEnt && popoutKind() === 'dungeoncrawl' && openEntityInMainWindow(openEnt.dataset.openEntity)) {
     ev.preventDefault();
     return toast('Opened in the main window');
   }
@@ -9581,6 +9598,12 @@ function onChange(ev) {
     if (draft) setProfileDraft(profileId, setStoryboardPosition(draft, slot, t.value));
     return render();
   }
+  if (t.closest('[data-wiki-open-in-select]')) {
+    const profileId = currentEditingProfileId();
+    const draft = getProfileDraft(profileId);
+    if (draft) setProfileDraft(profileId, setWikiOpenTarget(draft, t.value));
+    return render();
+  }
   if (t.closest('[data-profile-select]')) { settingsSelectedProfileId = t.value; return render(); }
   const campaignReassignSelect = t.closest('[data-campaign-reassign-profile]');
   if (campaignReassignSelect) {
@@ -10078,6 +10101,36 @@ function focusDrawerPanel(id, positionSlot) {
 // (direct request, 2026-11-27: a new step Encounter's editor "must come to
 // the top as visible and active to add the details").
 let composerNameFocusUntil = 0;
+// Carries out one "What happens next…" choice. A summed-up scene asks for
+// its one line first; a played scene makes its Encounter and brings the
+// Encounter panel forward to fill it in.
+function runNextBeat(choice, anchorRect, summary = '') {
+  blurActiveField();
+  const d0 = store.get();
+  const { slot } = nextBeatOptions(d0);
+  if (choice === 'summary' && !summary) {
+    openInlinePrompt('next-beat-summary', { label: 'What happened, in one line', placeholder: 'They talk their way past the guards and reach the vault.', anchorRect });
+    return;
+  }
+  if ((choice === 'play' || choice === 'stretch') && composerHoldsUnsaved(d0)
+    && !window.confirm('Start a new scene? This replaces the unsaved Encounter Composer. Save it first if you want to keep it.')) return;
+  if (choice === 'next-turn' && !window.confirm('Do you want to start the next Campaign Turn?')) return;
+  if (slot) storyEncounterSlot = slot;
+  let made = null;
+  store.update((d) => withTurnStepListsOverlay(d, (c) => {
+    const r = startNextBeat(c, choice, { slot, summary, genrePack: d0.settings.genrePack });
+    made = r.encounterId;
+    return r.campaign;
+  }));
+  storyEncounterSlot = '';
+  if (made) {
+    showComposerTab('who');
+    revealComposerEncounter();
+    return toast('New scene. Fill in its Encounter: scene details, a place and NPCs.');
+  }
+  return toast({ summary: 'Scene summed up', 'next-step': 'Moved on to the next step', 'next-turn': 'Next Campaign Turn started', 'next-act': 'Next act started' }[choice] || 'Done');
+}
+
 function revealComposerEncounter() {
   const slot = BUILTIN_POSITION_IDS.find((sl) => resolvePositionContentId(store.getActiveProfile(), sl) === 'dashboard');
   focusDrawerPanel('dashboard', slot);
@@ -12168,6 +12221,10 @@ function commitInlinePrompt() {
   const { kind, meta } = inlinePrompt;
   closeInlinePrompt();
 
+  if (kind === 'next-beat-summary') {
+    if (value) runNextBeat('summary', null, value);
+    return;
+  }
   if (kind === 'image-link') {
     if (value) addImageFromLink(value, meta && meta.entityId);
     return;
@@ -14466,7 +14523,7 @@ function headExtraForDrawer(id) {
 // Every ephemeral UI flag a drawer template might read, in one place.
 function buildDrawerUi() {
   return {
-    encounterFormHtml, timelineKinds, timelineEntityId, timelineCollapsed, timelineEditing, timelineByDate,
+    encounterFormHtml, timelineKinds, timelineEntityId, timelineCollapsed, timelineEditing, timelineByDate, nextBeatOpen,
     oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleResult, oracleRouteToNavigator: oracleRoutingActive(), navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView,
     fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen,
     entitySearch, entityTypeFilter, entityTagFilters, entityTagListOpen, entityFiltersOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),

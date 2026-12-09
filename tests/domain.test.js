@@ -16833,3 +16833,106 @@ test('W4 in-world timeline: by date, then unreadable dates, undated left out', (
   c = JR.addEvent(c, 'Early', { inWorldDate: 'Day 2' });
   assert.deepEqual(JR.inWorldTimeline(c).map((r) => r.entry.text), ['Early', 'Late', 'Odd']);
 });
+
+// --- What happens next… (domain/nextBeat.js) and where the Wiki opens ------
+import * as NB from '../src/domain/nextBeat.js';
+import { STORY_LOOP as STORY_LOOP_NB } from '../src/data/storyLoop.js';
+import { wikiOpenTarget, setWikiOpenTarget, applyProfileDraft as applyDraftNB } from '../src/domain/rulesProfiles.js';
+import { defaultRulesProfile as defaultProfileNB } from '../src/core/schema.js';
+
+function warbandCampaignNB(stepIndex = 0, groupId = null) {
+  const c = { ...defaultCampaign(), ...campaignWithTurnStepList(TURN_STEPS_FIVE_LEAGUES, { slot: 'warband', progress: { groupId, stepIndex, returnStack: [] } }) };
+  c.turnStepSlotAssignments = { ...c.turnStepSlotAssignments, warband: c.turnStepSlotAssignments.warband };
+  return c;
+}
+
+test('next beat: each game says which steps are played, summed up or run together as one long scene', () => {
+  assert.equal(NB.stepStyle('warband', 'fl16'), 'battle');
+  assert.equal(NB.stepStyle('warband', 'fl2'), 'summary');
+  assert.equal(NB.stepStyle('starship', 'ms7'), 'battle');
+  assert.equal(NB.stepStyle('colony', 'anything'), 'scene', 'a game with no data plays every step as a scene');
+  assert.deepEqual(NB.stretchAt('warband', 'fl5').steps, ['fl5', 'fl6', 'fl7'], 'the rest of the stretch from this step');
+  assert.equal(NB.stretchAt('warband', 'fl7'), null, 'one step left is not a long scene');
+  // Every step a stretch or style names is a real step of that game's list.
+  const ids = (list) => new Set(list.flatMap((g) => g.steps.map((s) => s.id)));
+  const real = { starship: ids(TURN_STEPS_5PFH), warband: ids(TURN_STEPS_FIVE_LEAGUES) };
+  for (const [slot, loop] of Object.entries(STORY_LOOP_NB)) {
+    for (const id of Object.keys(loop.styles)) assert.ok(real[slot].has(id), `${slot} style ${id}`);
+    for (const s of loop.stretches) for (const id of s.steps) assert.ok(real[slot].has(id), `${slot} stretch ${id}`);
+  }
+});
+
+test('next beat: playing a scene makes a scene and its Encounter, keeping the last scene\'s place and people', () => {
+  let c = warbandCampaignNB();
+  let loc; ({ campaign: c, id: loc } = createEntity(c, { type: 'location', name: 'Mill' }));
+  let npc; ({ campaign: c, id: npc } = createEntity(c, { type: 'npc', name: 'Old Bren' }));
+  c.scenes = [{ id: 's1', number: 1, createdAt: '2026-01-01', summary: 'Before', protagonistIds: [npc], antagonistIds: [], bystanderIds: [], assetIds: [], locationIds: [loc] }];
+  const r = NB.startNextBeat(c, 'play', { slot: 'warband' });
+  assert.ok(r.encounterId && r.sceneId);
+  const enc = getEntity(r.campaign, r.encounterId);
+  assert.equal(enc.sceneId, r.sceneId, 'the Encounter belongs to the new scene');
+  assert.match(enc.name, /^Local Events/, 'named for the step');
+  assert.deepEqual(NB.encounterReadiness(r.campaign, r.encounterId).map((x) => x.ok), [true, true, true], 'scene details, a place and NPCs');
+  assert.equal(r.campaign.context.encounter.id, r.encounterId, 'the Encounter panel edits it');
+  assert.equal(getCurrentTurnStep(r.campaign, 'warband').step.id, 'fl1', 'a step can take more scenes, so play stays on it');
+});
+
+test('next beat: an Encounter with nothing yet needs scene details, a place and NPCs', () => {
+  let c = defaultCampaign(); let e;
+  ({ campaign: c, id: e } = createEntity(c, { type: 'conflict', name: 'Empty' }));
+  assert.deepEqual(NB.encounterReadiness(c, e).filter((x) => !x.ok).map((x) => x.key), ['scene', 'location', 'npcs']);
+  assert.deepEqual(NB.encounterReadiness(c, 'nope'), []);
+});
+
+test('next beat: summing up adds a one-line scene with no Encounter and moves on a step; empty text does nothing', () => {
+  const c = warbandCampaignNB();
+  const r = NB.startNextBeat(c, 'summary', { slot: 'warband', summary: 'Quiet week in town.' });
+  const sc = r.campaign.scenes.at(-1);
+  assert.equal(sc.summary, 'Quiet week in town.');
+  assert.equal(sc.summarized, true);
+  assert.equal(r.encounterId, null);
+  assert.equal(getCurrentTurnStep(r.campaign, 'warband').step.id, 'fl2');
+  assert.equal(NB.startNextBeat(c, 'summary', { slot: 'warband', summary: '  ' }).campaign, c);
+});
+
+test('next beat: one long scene covers the rest of its stretch and play moves past it', () => {
+  const c = warbandCampaignNB(2, 'preparation-stage'); // fl3, Campaign Activities
+  const r = NB.startNextBeat(c, 'stretch', { slot: 'warband' });
+  const sc = r.campaign.scenes.find((s) => s.id === r.sceneId);
+  assert.deepEqual(sc.spansSteps, ['fl3', 'fl4', 'fl5', 'fl6', 'fl7']);
+  assert.equal(getEntity(r.campaign, r.encounterId).name, 'Getting ready to set out');
+  assert.equal(getCurrentTurnStep(r.campaign, 'warband').step.id, 'fl8', 'on to the step after the stretch');
+});
+
+test('next beat: moving on, the next turn and the next act', () => {
+  const c = warbandCampaignNB();
+  assert.equal(getCurrentTurnStep(NB.startNextBeat(c, 'next-step', { slot: 'warband' }).campaign, 'warband').step.id, 'fl2');
+  const t = NB.startNextBeat(c, 'next-turn', { slot: 'warband' }).campaign;
+  assert.equal(t.party.warbandCampaignTurn, 2);
+  assert.ok(t.journal.some((j) => j.timeline === 'campaign-turn'));
+  const a = NB.startNextBeat(defaultCampaign(), 'next-act').campaign;
+  assert.equal(a.story.acts.length, 1);
+});
+
+test('next beat: with no turn workflow the choices are Acts and Scenes', () => {
+  const v = NB.nextBeatOptions(defaultCampaign());
+  assert.equal(v.mode, 'acts');
+  assert.equal(v.where, 'Opening');
+  assert.deepEqual(v.options.map((o) => o.id), ['play', 'summary', 'next-act']);
+});
+
+test('wiki: a profile opens the Wiki in a new tab unless set otherwise, and Save keeps the choice', () => {
+  const p = defaultProfileNB('P');
+  assert.equal(wikiOpenTarget(p), 'tab', 'a new profile opens a new tab');
+  assert.equal(wikiOpenTarget({}), 'tab', 'an older profile without the setting too');
+  const w = setWikiOpenTarget(p, 'window');
+  assert.equal(wikiOpenTarget(w), 'window');
+  assert.equal(setWikiOpenTarget(p, 'elsewhere'), p, 'an unknown choice is ignored');
+  assert.equal(applyDraftNB(p, setWikiOpenTarget(p, 'same')).wikiOpenIn, 'same');
+});
+
+test('next beat: step names drop their rulebook page references', () => {
+  assert.equal(NB.plainStepTitle('Assign/resolve crew tasks (@[Core p.77|Five Parsecs From Home v3#79]).'), 'Assign/resolve crew tasks');
+  assert.equal(NB.plainStepTitle('Story Event/Track if turn without one (@[Core p.66|X#68], @[Core p.153|X#155]).'), 'Story Event/Track if turn without one');
+  assert.equal(NB.plainStepTitle('Determine the objective (may use Expanded Missions, @[CBH p.74|X#76])'), 'Determine the objective (may use Expanded Missions)');
+});

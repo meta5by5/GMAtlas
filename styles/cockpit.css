@@ -4469,3 +4469,20 @@ html.popout-dungeoncrawl .mc-drawer {
   top: 0; right: 0; left: 0; width: auto; border-left: 0; box-shadow: none;
 }
 html.popout-dungeoncrawl .dungeoncrawl-grid { max-width: min(100%, max(480px, calc(100vh - 12rem))); }
+
+/* "What happens next…" after the Timeline's last entry (domain/nextBeat.js). */
+.next-beat { margin-top: var(--sp-3); display: grid; gap: var(--sp-2); }
+.next-beat > .btn { justify-self: start; }
+.next-beat-panel { display: grid; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-inset); }
+.next-beat-panel p { margin: 0; }
+.next-beat-needs { color: var(--warn); display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.next-beat-options { display: grid; gap: var(--sp-1); }
+.next-beat-option { display: grid; gap: 2px; text-align: left; padding: var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-raised); color: var(--text); cursor: pointer; font: inherit; }
+.next-beat-option:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+.next-beat-option.recommended { border-color: var(--accent); }
+.next-beat-label { font-weight: 600; display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; }
+
+/* What an Encounter needs: scene details, a place, NPCs. */
+.encounter-checklist { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin: var(--sp-1) 0; }
+.encounter-checklist .chip.done { color: var(--ok); }
+.encounter-checklist .chip.missing { color: var(--warn); border-style: dashed; cursor: pointer; }
