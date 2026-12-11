@@ -409,8 +409,11 @@ function renderStoryboardGrid(doc, ui, profile) {
   const titleWithUnanchor = (label, anchoredId) => anchoredId
     ? `${escapeHtml(label)}${MAXIMIZABLE_MAPS.includes(anchoredId) ? ' ' + (anchoredId === 'hexcrawl' ? hexcrawlHeadExtra(mapMaximizeButtonHtml(anchoredId, false), '') : mapMaximizeButtonHtml(anchoredId, false)) : ''}${MAXIMIZABLE_MAPS.includes(anchoredId) ? mapSpanControlsHtml(anchoredId) : ''} <button type="button" class="icon-btn storyboard-unanchor" data-storyboard-unanchor="${escapeHtml(anchoredId)}" title="Return to the tab strip" aria-label="Return to the tab strip">${uiIcon('arrow-left-to-line')}</button>`
     : escapeHtml(label);
-  const composerLabel = titleWithUnanchor((drawerMeta(composerContentId) || DRAWER_META.composer).label, anchoredComposerId);
-  const navigatorLabel = titleWithUnanchor((drawerMeta(navigatorContentId) || DRAWER_META.navigator).label, anchoredNavigatorId);
+  // The Timeline's 🔍 rides in its card's title row wherever it shows, as it
+  // does in the side panel's (right-aligned, beside the card's own controls).
+  const withExtra = (html, id) => (id === 'colony' ? `${html}<span class="card-head-extra">${timelineHeadExtra()}</span>` : html);
+  const composerLabel = withExtra(titleWithUnanchor((drawerMeta(composerContentId) || DRAWER_META.composer).label, anchoredComposerId), composerContentId);
+  const navigatorLabel = withExtra(titleWithUnanchor((drawerMeta(navigatorContentId) || DRAWER_META.navigator).label, anchoredNavigatorId), navigatorContentId);
   // An anchored map widened to 2 or 3 sections takes the whole grid
   // (2 = both Storyboard columns; 3 = also over the right-hand column).
   const wideMap = isCompactTab() ? null
@@ -12843,7 +12846,7 @@ function render() {
   const advisorMeta = drawerMeta(advisorContentId) || DRAWER_META.advisor;
   root.querySelector('[data-copilot-body]').innerHTML = renderPositionContent(advisorContentId, doc, workspaceUi);
   const copilotTitleEl = root.querySelector('[data-copilot-title]');
-  if (copilotTitleEl) copilotTitleEl.textContent = advisorMeta.label;
+  if (copilotTitleEl) copilotTitleEl.innerHTML = escapeHtml(advisorMeta.label) + (advisorContentId === 'colony' ? `<span class="card-head-extra">${timelineHeadExtra()}</span>` : '');
   if (copilotOpen && advisorSlotHidden(profile)) copilotOpen = false;
   if (activeDrawer === 'advisor' && advisorSlotHidden(profile)) activeDrawer = isCompactTab() ? 'composer' : (openDrawers[openDrawers.length - 1] || null);
   root.querySelector('[data-copilot]').dataset.open = String(copilotOpen);

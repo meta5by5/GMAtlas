@@ -462,6 +462,10 @@ h1, h2, h3, .dashboard-section-title, .drawer-title-name, .mc-header .campaign-t
   overflow: auto;
 }
 .mc-copilot h2 { margin: 0 var(--sp-6) 5px 0; font-size: var(--fs-xl); }
+/* A panel's own title-row controls in a Storyboard card or the right-hand
+   column (the Timeline's 🔍), right-aligned as in the side panel's head. */
+:is(.workspace-card, .mc-copilot) h2:has(.card-head-extra) { display: flex; align-items: center; gap: var(--sp-2); }
+.card-head-extra { margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-1); }
 .copilot-card {
   
   
