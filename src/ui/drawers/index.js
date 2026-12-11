@@ -15,10 +15,10 @@ import { ORACLE_TABLE_SOURCES, ORACLE_GROUPS_FANTASY } from '../../data/oracleGr
 import { referenceDocSource } from '../../domain/permissions.js';
 import { oracleLinkTagsFor } from '../../data/entityFieldOracleLinks.js';
 import { campaignHistory, timelineEntityIds, TIMELINE_KINDS } from '../../domain/factionChanges.js';
-import { storyMode, storyTimeline, activeTurnWorkflows, actGuidance, listActs } from '../../domain/storyStructure.js';
+import { storyMode, storyTimeline, activeTurnWorkflows, actGuidance, listActs, stepTitleAndDetails } from '../../domain/storyStructure.js';
 import { STORY_OPENING } from '../../data/storyStructures.js';
 import { STORY_LOOP_LEVELS } from '../../data/storyLoop.js';
-import { nextBeatOptions, encounterReadiness } from '../../domain/nextBeat.js';
+import { nextBeatOptions, encounterReadiness, findTurnStep, plainStepText, plainStepTitle } from '../../domain/nextBeat.js';
 import { imagesAwaitingSource, imagesMissingNoSource } from '../../domain/imageTransfer.js';
 import { factionSettings } from '../../domain/factionTurn.js';
 import { factionLensGraph, factionHealthCheck } from '../../domain/factionLens.js';
@@ -5441,6 +5441,25 @@ function colony(doc, ui = {}) {
   const flows = mode === 'turns' ? activeTurnWorkflows(doc) : [];
   const flowLabel = (slotId) => (flows.length > 1 ? `${(flows.find((w) => w.slot === slotId) || {}).label || ''} · ` : '');
   const stepSrc = (s) => String(s.item.source || '').replace(/^Turn Step — /, '');
+  // A turn step's own description, from its Turn Step List, as an ⓘ tooltip
+  // beside its name.
+  const stepTip = (ref) => {
+    const found = ref && ref.kind === 'turn' && ref.stepId ? findTurnStep(doc, ref.slot, ref.stepId) : null;
+    const said = found ? plainStepText(found.step.text) : '';
+    return said ? helpTip(said) : '';
+  };
+  // A scene played over several steps lists them, each with its tooltip.
+  const coversHtml = (sceneId) => {
+    const sc = (doc.scenes || []).find((x) => x.id === sceneId);
+    const ids = sc && Array.isArray(sc.spansSteps) ? sc.spansSteps : [];
+    if (ids.length < 2) return '';
+    const slot = (sc.storyRef && sc.storyRef.slot) || (flows[0] && flows[0].slot) || '';
+    const items = ids.map((id) => {
+      const f = findTurnStep(doc, slot, id);
+      return f ? `<span class="timeline-covers-step">${esc(plainStepTitle(stepTitleAndDetails(f.step.text).title || f.step.text))}${helpTip(plainStepText(f.step.text))}</span>` : '';
+    }).filter(Boolean);
+    return items.length ? `<div class="timeline-covers small"><span class="dim">Covers ${items.length} steps:</span> ${items.join('')}</div>` : '';
+  };
   const targets = [];
   if (editing) {
     if (mode === 'turns') {
@@ -5509,6 +5528,7 @@ function colony(doc, ui = {}) {
       ${editing ? `${handle('scene', it.id)}<span class="timeline-label">Scene ${esc(String(it.number || ''))}:</span>${nameInput('scene', it.id, sc.summary || it.label, 'scene')}${moveSelect('scene', it.id)}${del('scene', it.id, 'scene')}`
     : `<span class="timeline-label">Scene ${esc(String(it.number || ''))}: ${esc(it.label)}</span>`}
       <span class="dim small">${esc(day(it.at))}</span>
+      ${coversHtml(it.id)}
       ${it.encounters.length ? kids(key, `<ul class="timeline-branches">${it.encounters.map((e) => encounterNode(e, true)).join('')}</ul>`) : ''}
     </li>`;
     }
@@ -5561,7 +5581,8 @@ function colony(doc, ui = {}) {
       ${e.encounters.length ? toggle(sk) : ''}
       ${editing ? `${handle('scene', e.id)}<span class="timeline-label">Scene ${esc(String(e.number || ''))}:</span>${nameInput('scene', e.id, sc.summary || e.label, 'scene')}${moveSelect('scene', e.id)}${del('scene', e.id, 'scene')}`
     : `<span class="timeline-label">Scene ${esc(String(e.number || ''))}: ${esc(e.label)}</span>`}
-      <div class="timeline-step-meta"><span class="dim small">${esc(day(e.at))}</span><span class="small"><b>${nums(esc(src))}</b></span></div>
+      <div class="timeline-step-meta"><span class="dim small">${esc(day(e.at))}</span><span class="small"><b>${nums(esc(src))}</b>${stepTip(s.ref)}</span></div>
+      ${coversHtml(e.id)}
       ${e.encounters.length ? kids(sk, `<ul class="timeline-branches">${e.encounters.map((x) => encounterNode(x, true)).join('')}</ul>`) : ''}
     </li>`;
         }
@@ -5571,7 +5592,7 @@ function colony(doc, ui = {}) {
     : `<a href="#" class="timeline-label" data-open-entity="${esc(e.id)}" title="Open this encounter">${esc(String(e.label || '').replace(/^Turn \d+:\s*/, ''))}</a>`}
       <div class="timeline-step-meta">
         ${e.status ? statusChip(e) : ''}
-        <span class="small"><b>${nums(esc(src))}</b></span>
+        <span class="small"><b>${nums(esc(src))}</b>${stepTip(s.ref)}</span>
       </div>
     </li>`;
       }).join('');
@@ -5580,7 +5601,7 @@ function colony(doc, ui = {}) {
       <span class="timeline-dot" aria-hidden="true">${uiIcon('chevron-right')}</span>
       ${s.encounters.length ? toggle(key) : ''}
       ${editing && logged ? `${handle('turn-step', s.item.id)}<span class="timeline-label small"><b>${esc(src)}</b></span>${nameInput('turn-step', s.item.id, journalText(s.item.id), 'turn step')}${moveSelect('turn-step', s.item.id)}${del('turn-step', s.item.id, 'turn step')}`
-    : `<span class="timeline-label small"><b>${nums(esc(src))}</b>${s.item.label ? ` ${esc(s.item.label)}` : ''}</span>`}
+    : `<span class="timeline-label small"><b>${nums(esc(src))}</b>${s.item.label ? ` ${esc(s.item.label)}` : ''}</span>${stepTip(s.ref)}`}
       <span class="dim small">${s.item.unlogged ? 'not logged' : esc(day(s.item.at))}</span>
       ${kids(key, playedHtml(s.encounters))}
     </li>`;
@@ -7233,12 +7254,18 @@ function hexDetailPanel(doc, mapId, ui) {
       <div class="section-head-row"><h3>Hex (${sel.q}, ${sel.r})</h3>
         <button type="button" class="icon-btn" data-hex-detail-close title="Close">${uiIcon('x')}</button>
       </div>
-      <label class="field-label">Geography
+      <label class="field-label">${surface ? 'Geography' : 'Space'}
         <select data-hex-detail-geography="${esc(mapId)}::${sel.q}::${sel.r}">
           <option value="">— none —</option>
-          ${HEXCRAWL_GEOGRAPHY_ICONS.map((i) => `<option value="${esc(i.key)}" ${hex.geography === i.key ? 'selected' : ''}>${i.glyph} ${esc(i.label)}</option>`).join('')}
+          ${(surface ? HEXCRAWL_GEOGRAPHY_ICONS : HEXCRAWL_STARCHART_GEOGRAPHY_ICONS).map((i) => `<option value="${esc(i.key)}" ${hex.geography === i.key ? 'selected' : ''}>${i.glyph} ${esc(i.label)}</option>`).join('')}
         </select>
       </label>
+      ${surface ? '' : `<label class="field-label">Star or world
+        <select data-hex-detail-body="${esc(mapId)}::${sel.q}::${sel.r}">
+          <option value="">— none —</option>
+          ${STARCHART_BODIES.map((b, n) => `${b.group && b.group !== (STARCHART_BODIES[n - 1] || {}).group ? `${n ? '</optgroup>' : ''}<optgroup label="${esc(b.group)}">` : ''}<option value="${esc(b.key)}" ${hex.body === b.key ? 'selected' : ''}>${esc(b.label)}</option>`).join('')}${STARCHART_BODIES.some((b) => b.group) ? '</optgroup>' : ''}
+        </select>
+      </label>`}
       ${listEntities(doc, ['faction']).length ? `<label class="field-label">Turf
         <select data-hex-detail-turf="${esc(mapId)}::${sel.q}::${sel.r}">
           <option value="">— none —</option>

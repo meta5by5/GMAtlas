@@ -70,6 +70,15 @@ Encounter panel shows this as a checklist under the Encounter's name. A
 missing item opens the Composer tab where it is filled in. The Timeline
 panel says what the current Encounter still needs before moving on.
 
+**Turn steps happen inside scenes.** A scene played at a step is that step
+told as a story: its summary, and so the Encounter's scene details, is
+drafted by `narrateSteps` from one written line per step
+(`STEP_NARRATION` in `data/storyLoop.js`), one line for each step a long
+scene covers. A step with no line, such as one the GM added, gets one made
+from its name. Sum up this step starts from the same line. The Timeline
+shows each step's own text as a tooltip and lists the steps a long scene
+covers.
+
 **Stamping is unchanged.** Everything made here is filed at the act or step
 current when the button is pressed, by the store wrapper's
 `stampNewStoryItems` (design/adr/story-structure.md).

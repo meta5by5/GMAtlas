@@ -16904,6 +16904,30 @@ test('next beat: one long scene covers the rest of its stretch and play moves pa
   assert.equal(getCurrentTurnStep(r.campaign, 'warband').step.id, 'fl8', 'on to the step after the stretch');
 });
 
+test('next beat: a step\'s description reads plainly, and every step has a natural line', () => {
+  const c = warbandCampaignNB();
+  const f = NB.findTurnStep(c, 'warband', 'fl4');
+  assert.equal(f.step.id, 'fl4');
+  assert.equal(NB.findTurnStep(c, 'warband', 'nope'), null);
+  assert.equal(NB.plainStepText('Trade (@[Core p.85|Five Leagues#85]).'), 'Trade (Core p.85).');
+  // Every step of both games has a written line, so none falls back to "turns to".
+  for (const [slot, list] of [['starship', TURN_STEPS_5PFH], ['warband', TURN_STEPS_FIVE_LEAGUES]]) {
+    for (const st of list.flatMap((g) => g.steps)) assert.doesNotMatch(NB.narrateSteps(slot, [st]), /turns to/, `${slot} ${st.id}`);
+  }
+  assert.equal(NB.narrateSteps('colony', [{ id: 'x', text: 'Repair the Hab — fix what broke' }]), 'The colony turns to repair the Hab.');
+  assert.equal(NB.narrateSteps('warband', []), '');
+});
+
+test('next beat: a scene played at a step is drafted from the step; a long scene tells each step it covers', () => {
+  const one = NB.startNextBeat(warbandCampaignNB(), 'play', { slot: 'warband' });
+  const sc = one.campaign.scenes.find((s) => s.id === one.sceneId);
+  assert.match(sc.summary, /^Something is happening in the settlement/);
+  assert.equal(one.campaign.context.what.situation, sc.summary, 'the Encounter\'s scene details');
+  const long = NB.startNextBeat(warbandCampaignNB(2, 'preparation-stage'), 'stretch', { slot: 'warband' });
+  const ls = long.campaign.scenes.find((s) => s.id === long.sceneId);
+  assert.match(ls.summary, /splits up[\s\S]*market[\s\S]*rumours[\s\S]*decides[\s\S]*Packs are loaded/);
+});
+
 test('next beat: moving on, the next turn and the next act', () => {
   const c = warbandCampaignNB();
   assert.equal(getCurrentTurnStep(NB.startNextBeat(c, 'next-step', { slot: 'warband' }).campaign, 'warband').step.id, 'fl2');
@@ -17001,4 +17025,68 @@ test('W5 Connections: one or two steps out, hiding what players can\'t see', () 
   assert.deepEqual(players.nodes.map((n) => n.id), [id.mara], 'a hidden page is not shown or crossed');
   assert.equal(neighbourhood(c, 'nope'), null);
   assert.equal(neighbourhood(c, id.mara, { depth: 2, max: 2 }).nodes.length, 2, 'the closest pages are kept');
+});
+
+// --- W6: the wiki as Markdown (domain/wikiExport.js) -------------------------
+import * as WX from '../src/domain/wikiExport.js';
+import { readZip as readZipW6, buildZip as buildZipW6 } from '../src/ui/zip.js';
+
+function w6Campaign() {
+  let c = defaultCampaign(); const id = {};
+  ({ campaign: c, id: id.mill } = createEntity(c, { type: 'location', name: "Bren's Mill" }));
+  ({ campaign: c, id: id.bren } = createEntity(c, { type: 'npc', name: 'Old Bren' }));
+  ({ campaign: c, id: id.spy } = createEntity(c, { type: 'npc', name: 'The Spy' }));
+  c = updateEntity(c, id.bren, {
+    overview: '<p>Runs [[Bren\'s Mill]] with <b>care</b>. Secretly meets @[The Spy].</p>\n:::gm\nHe is the traitor.\n:::',
+    revealed: 'GM SECRET: owes the Spy money.', aliases: ['Bren'], tags: ['miller'],
+  });
+  c = updateEntity(c, id.spy, { overview: 'Watches @[Old Bren].', revealed: 'Works for the Duke.' });
+  c = wkSetVisibility(c, id.bren, 'players');
+  c = wkSetVisibility(c, id.mill, 'players');
+  return { c, id };
+}
+
+test('W6 export: one file per page in a folder per type, with front matter and relative links', () => {
+  const { c, id } = w6Campaign();
+  const paths = WX.wikiPagePaths(c);
+  assert.equal(paths.get(id.bren), 'npc/old-bren.md');
+  assert.equal(paths.get(id.mill), 'location/brens-mill.md');
+  const md = WX.pageMarkdown(c, id.bren, { paths, exportedAt: '2026-12-10' });
+  assert.match(md, /^---\ntitle: "Old Bren"\n/);
+  assert.match(md, /aliases: \["Bren"\]/);
+  assert.match(md, /exported: "2026-12-10"/);
+  assert.match(md, /\[Bren's Mill\]\(\.\.\/location\/brens-mill\.md\)/, 'a wiki link becomes a relative link');
+  assert.match(md, /\[The Spy\]\(the-spy\.md\)/, 'a mention in the same folder');
+  assert.match(md, /\*\*care\*\*/, 'bold kept');
+  assert.match(md, /> \*\*GM only:\*\* He is the traitor\./, 'GM blocks marked in the GM copy');
+  assert.match(md, /## GM notes\n\nGM SECRET/);
+  assert.equal(WX.relativePath('index.md', 'npc/a.md'), 'npc/a.md');
+  assert.equal(WX.relativePath('npc/a.md', 'location/b.md'), '../location/b.md');
+  assert.equal(WX.slugify('  Ünïcode — Name! '), 'unicode-name');
+});
+
+test('W6 export: the players\' copy has shared pages only, and no GM text anywhere', () => {
+  const { c, id } = w6Campaign();
+  const files = WX.wikiMarkdownFiles(c, { player: true, campaignName: 'Test' });
+  assert.deepEqual(files.map((f) => f.name).sort(), ['index.md', 'location/brens-mill.md', 'npc/old-bren.md']);
+  const all = files.map((f) => f.text).join('\n');
+  for (const secret of ['traitor', 'GM SECRET', 'Duke', 'aliases', 'miller', 'gmatlas_id: "' + id.spy]) assert.ok(!all.includes(secret), `no "${secret}"`);
+  const bren = files.find((f) => f.name === 'npc/old-bren.md').text;
+  assert.match(bren, /Secretly meets The Spy\./, 'a link to a hidden page is plain text');
+  assert.match(bren, /\[Bren's Mill\]\(\.\.\/location\/brens-mill\.md\)/);
+  assert.equal(WX.pageMarkdown(c, id.spy, { player: true }), '', 'a GM-only page has no players\' copy');
+  assert.match(files[0].text, /# Test wiki \(players\)/);
+});
+
+test('W6 export: the GM copy lists every page in index.md and zips cleanly', () => {
+  const { c } = w6Campaign();
+  const files = WX.wikiMarkdownFiles(c, { campaignName: 'Test' });
+  assert.equal(files.length, 4);
+  assert.match(files[0].text, /3 pages\./);
+  assert.match(files[0].text, /- \[Old Bren\]\(npc\/old-bren\.md\)/);
+  const enc = new TextEncoder();
+  const back = readZipW6(buildZipW6(files.map((f) => ({ name: f.name, data: enc.encode(f.text) }))));
+  assert.equal(back.length, 4);
+  assert.equal(WX.htmlToMarkdown('<ul><li>One</li><li>Two</li></ul>'), '- One\n- Two');
+  assert.equal(WX.htmlToMarkdown('A &amp; B'), 'A & B');
 });

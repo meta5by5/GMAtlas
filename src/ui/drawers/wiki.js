@@ -145,10 +145,17 @@ function pageSettingsHtml(doc, e, ui) {
   </div>`;
 }
 
+/** Save the whole wiki as Markdown: the GM copy, or the players' copy while
+ *  Player View is on (W6). */
+export function wikiExportButton(player, cls = 'btn ghost sm') {
+  return `<button type="button" class="${cls}" data-wiki-export="${player ? 'players' : 'gm'}" title="${player ? 'Save the pages shared with players as Markdown files in a zip: no GM text' : 'Save every page as Markdown files in a zip (the GM copy)'}">${uiIcon('download')} Export</button>`;
+}
+
 function pageBar(e, ui, crumbs) {
+  const player = !!ui.wikiPlayerView;
   return `<div class="wiki-page-bar">
     ${crumbs || '<span></span>'}
-    <span class="wiki-page-actions">${playerViewToggle(ui)}<button type="button" class="btn ghost sm" data-wiki-edit="${esc(e.id)}" title="Edit this entity">${uiIcon('pencil')} Edit</button></span>
+    <span class="wiki-page-actions">${playerViewToggle(ui)}<button type="button" class="icon-btn" data-wiki-export-page="${esc(e.id)}" data-wiki-export-copy="${player ? 'players' : 'gm'}" title="${player ? 'Save this page as players see it, as a Markdown file' : 'Save this page as a Markdown file'}" aria-label="Export this page as Markdown">${uiIcon('download')}</button><button type="button" class="btn ghost sm" data-wiki-edit="${esc(e.id)}" title="Edit this entity">${uiIcon('pencil')} Edit</button></span>
   </div>`;
 }
 
@@ -466,6 +473,7 @@ export function wikiPanel(doc, ui = {}) {
       <input class="drawer-search" data-wiki-search value="${esc(ui.wikiSearch || '')}" placeholder="Search pages, aliases, tags…">
       <select data-wiki-type aria-label="Type">${typeOptions}</select>
       ${playerViewToggle(ui)}
+      ${wikiExportButton(player)}
     </div>
     ${ui.wikiRedLinkPick ? redLinkChooser(doc, ui.wikiRedLinkPick) : ''}
     ${groupsHtml || `<p class="dim small">${player ? 'No pages are shared with players yet.' : 'No pages match.'}</p>`}

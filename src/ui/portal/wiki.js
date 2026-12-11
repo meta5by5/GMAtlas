@@ -11,7 +11,8 @@ import { store } from '../../core/store.js';
 import { getEntity, createEntity, entityTypeLabel, ENTITY_TYPES } from '../../domain/entities.js';
 import { wikiIndex, wikiTopicGroups, unresolvedLinks, setEntityAliases, setEntityVisibility, setPlaceKind, PLACE_KIND_LABEL } from '../../domain/wiki.js';
 import { isModuleVisible } from '../../domain/rulesProfiles.js';
-import { wikiPageWithOutline, isRedLinkSpan } from '../drawers/wiki.js';
+import { wikiPageWithOutline, isRedLinkSpan, wikiExportButton } from '../drawers/wiki.js';
+import { downloadWiki, downloadWikiPage } from '../wikiDownload.js';
 import { searchPages } from '../../domain/search.js';
 import { noteViewed, recentIds } from '../recentPages.js';
 import { openEntityInCampaign, openPanelInCampaign } from '../shell.js';
@@ -165,6 +166,7 @@ function indexView(section) {
       <div class="portal-wiki-bar">
         <input class="portal-search" type="search" data-portal-wiki-search value="${esc(state.search)}" placeholder="Search pages, aliases, tags" aria-label="Search the wiki" autocomplete="off">
         ${playerToggle()}
+        ${wikiExportButton(state.playerView, 'portal-btn')}
       </div>
     </section>
     ${redPickHtml(doc)}
@@ -211,6 +213,11 @@ export function onWikiClick(e) {
   if (go) { e.preventDefault(); location.hash = `#/wiki/${go.dataset.openEntity || go.dataset.wikiOpen}`; return true; }
   const depth = t.closest('[data-wiki-graph-depth]');
   if (depth) { state.graphDepth = Number(depth.dataset.wikiGraphDepth) === 2 ? 2 : 1; repaint(false); return true; }
+  // Markdown export (W6): the whole wiki, or this page, as the view shows it.
+  const exp = t.closest('[data-wiki-export]');
+  if (exp) { downloadWiki(store.get(), { player: exp.dataset.wikiExport === 'players' }); return true; }
+  const expPage = t.closest('[data-wiki-export-page]');
+  if (expPage) { downloadWikiPage(store.get(), expPage.dataset.wikiExportPage, { player: expPage.dataset.wikiExportCopy === 'players' }); return true; }
   if (t.closest('[data-portal-wiki-player], [data-wiki-player-view]')) { state.playerView = !state.playerView; state.redPick = null; repaint(false); return true; }
   const red = t.closest('[data-wiki-redlink]');
   if (red) { state.redPick = red.dataset.wikiRedlink; repaint(false); return true; }

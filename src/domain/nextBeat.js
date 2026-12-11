@@ -15,7 +15,7 @@ import { storyMode, activeTurnWorkflows, campaignTurnFor, currentAct, nextActTem
 import { continueStory, addNote } from './session.js';
 import { startStepEncounter } from './encounters.js';
 import { formatTurnAdvanceNote } from './colony.js';
-import { STORY_LOOP, BEAT_STYLE_LABEL } from '../data/storyLoop.js';
+import { STORY_LOOP, BEAT_STYLE_LABEL, STEP_NARRATION } from '../data/storyLoop.js';
 
 const text = (v) => String(v == null ? '' : v).trim();
 const newId = (p) => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -46,6 +46,50 @@ export function plainStepTitle(raw) {
     .replace(/\s+/g, ' ').replace(/[.\s]+$/, '').trim();
 }
 const stepTitle = (step) => plainStepTitle(stepTitleAndDetails(step && step.text).title || firstLine(step && step.text)) || 'This step';
+
+/** A step's whole text as plain reading: markup gone, and each rulebook
+ *  reference "@[Core p.77|…]" kept as just its label, "Core p.77". */
+export function plainStepText(raw) {
+  return String(raw || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/@\[([^\]|]*)(?:\|[^\]]*)?\]/g, '$1')
+    .replace(/\s+/g, ' ').trim();
+}
+
+/** One step of the list assigned to `slot`, found by id, with its group, or
+ *  null. Needs the overlaid document (it reads turnStepLists). */
+export function findTurnStep(campaign, slot, stepId) {
+  const listId = campaign.turnStepSlotAssignments && campaign.turnStepSlotAssignments[slot];
+  const list = listId ? (campaign.turnStepLists || []).find((l) => l.id === listId) : null;
+  for (const g of (list && list.groups) || []) {
+    const i = (g.steps || []).findIndex((s) => s.id === stepId);
+    if (i >= 0) return { group: g, step: g.steps[i], index: i, total: g.steps.length };
+  }
+  return null;
+}
+
+const lowerFirst = (s) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+
+/** The scene details for a scene that plays out one or more turn steps: a
+ *  short, natural paragraph saying what happens, one line per step. A step
+ *  with no written line gets one from its name ("The crew turns to …").
+ *  `steps` are step records ({ id, text }). */
+export function narrateSteps(slot, steps) {
+  const lines = STEP_NARRATION[slot] || {};
+  const subject = lines.subject || 'The party';
+  const out = [];
+  for (const st of steps || []) {
+    if (!st) continue;
+    let line = lines[st.id];
+    if (!line) {
+      const title = plainStepTitle(stepTitleAndDetails(st.text).title || firstLine(st.text)).replace(/^[a-z]\.\s+/, '');
+      if (!title) continue;
+      line = `${subject} turns to ${lowerFirst(title)}.`;
+    }
+    if (!out.includes(line)) out.push(line);
+  }
+  return out.join(' ');
+}
 
 /** Where the story is and what can happen next. Needs the overlaid
  *  document (store.get()). Returns { mode, slot, where, style, options },
@@ -165,7 +209,18 @@ export function startNextBeat(campaign, choice, { slot = '', summary = '', genre
   if (choice !== 'play' && choice !== 'stretch') return { campaign, encounterId: null, sceneId: null };
   const stretch = choice === 'stretch' && cur ? stretchAt(slot, cur.step.id) : null;
   let next = continueStory(campaign, { toJournal: false, genrePack });
-  const scene = next.scenes[next.scenes.length - 1];
+  let scene = next.scenes[next.scenes.length - 1];
+  // At a turn step, the scene is that step (or the run of steps it covers)
+  // told as a story: its details are drafted from the steps, and the rolled
+  // driver and complication stay on the scene as texture.
+  if (cur) {
+    const covered = stretch ? stretch.steps.map((id) => (cur.group.steps || []).find((s) => s.id === id)) : [cur.step];
+    const told = narrateSteps(slot, covered);
+    if (told) {
+      scene = { ...scene, summary: told };
+      next = { ...next, scenes: next.scenes.map((s) => (s.id === scene.id ? scene : s)) };
+    }
+  }
   next = carryForward(next, scene.id);
   // The rolled scene is the new Encounter's situation (its scene details).
   next = { ...next, context: { ...next.context, what: { ...(next.context.what || {}), situation: text(scene.summary) } } };

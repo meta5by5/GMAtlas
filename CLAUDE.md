@@ -52,7 +52,7 @@ non-trivial change; this file only covers day-to-day mechanics.
   sign-in, multi-device sync, account-wide licensing, multiplayer tables,
   the admin panel and the portal surface, phased S0–S6.
 - **`design/WIKI-ROADMAP.md`** — the campaign wiki & journal (W0–W6;
-  W1–W4 built) and Google Drive (D1–D4; D1, connecting Drive, built), mapped
+  W1–W6 built) and Google Drive (D1–D4; D1, connecting Drive, built), mapped
   onto the existing entities, mentions and maps.
 - **`design/Faction-baseline.md`** — the governing design for Factions:
   the Living Faction Engine SRS (a local-only PDF under the gitignored
@@ -163,7 +163,8 @@ src/
                    torchTimer.js/shadowdarkImport.js (Shadowdark) are 2026-11-08
                    additions (design/adr/composer-encounters-and-panels.md,
                    shadowdark-ruleset.md); wiki.js is the campaign wiki's
-                   links/backlinks/rename/playerSafe (design/WIKI-ROADMAP.md); search.js/
+                   links/backlinks/rename/playerSafe and wikiExport.js its Markdown
+                   export (design/WIKI-ROADMAP.md); search.js/
                    activities.js/contentPack.js/titleCase.js are cross-cutting;
                    inlineBlobs.js/syncOps.js/licensing.js are sync groundwork
                    (design/adr/sync-groundwork.md); imageTransfer.js moves images

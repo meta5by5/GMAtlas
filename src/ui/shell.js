@@ -28,10 +28,11 @@ import { moveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, l
 import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor, placeSceneActor, sceneActorCandidates } from '../domain/scenes.js';
 import { buildStoryOptions, gatherSceneContext, composeNarrativeDraft } from '../domain/copilot.js';
 import { applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved, startStepEncounter } from '../domain/encounters.js';
-import { nextBeatOptions, startNextBeat } from '../domain/nextBeat.js';
+import { nextBeatOptions, startNextBeat, narrateSteps } from '../domain/nextBeat.js';
 import { listEncounters, composerPrompt, wizardResultTarget, applyWizardResult, npcNameFromOracleText, oracleResultBody, saveComposerEncounter, newComposerEncounter, setComposerEncounterField, addComposerSessionHook, removeComposerSessionHook, addComposerFaction, loadEncounterIntoComposer, encounterFieldOraclePaths, composerEncounterFields, composerSnapshot, composerHoldsAnything } from '../domain/encounters.js';
 import { renameEntityEverywhere, setEntityAliases, setEntityVisibility, setPlaceKind } from '../domain/wiki.js';
 import { isRedLinkSpan } from './drawers/wiki.js';
+import { downloadWiki, downloadWikiPage } from './wikiDownload.js';
 import { lightStart, lightPause, lightReset, lightBurnOut, lightRemaining, lightState, isLit, formatLight } from '../domain/torchTimer.js';
 import { parseShadowdark, importShadowdark } from '../domain/shadowdarkImport.js';
 import { COMPOSER_STEPS } from './workspace/index.js';
@@ -4665,6 +4666,19 @@ function onClick(ev) {
   const wikiEdit = hit('[data-wiki-edit]');
   if (wikiEdit) { wikiReadIds.delete(wikiEdit.dataset.wikiEdit); wikiRedLinkPick = null; return render(); }
   if (hit('[data-wiki-player-view]')) { wikiPlayerView = !wikiPlayerView; wikiRedLinkPick = null; return renderDrawerBody(); }
+  // Markdown export (W6): the whole wiki, or one page, as the view shows it.
+  const wikiExport = hit('[data-wiki-export]');
+  if (wikiExport) {
+    const player = wikiExport.dataset.wikiExport === 'players';
+    const n = downloadWiki(store.get(), { player });
+    return toast(`Exported ${n} page${n === 1 ? '' : 's'} as Markdown${player ? ' (players’ copy)' : ''}`);
+  }
+  const wikiExportPage = hit('[data-wiki-export-page]');
+  if (wikiExportPage) {
+    const ok = downloadWikiPage(store.get(), wikiExportPage.dataset.wikiExportPage, { player: wikiExportPage.dataset.wikiExportCopy === 'players' });
+    if (!ok) toast('This page isn’t shared with players, so it has no players’ copy');
+    return;
+  }
   const graphDepth = hit('[data-wiki-graph-depth]');
   if (graphDepth) { wikiGraphDepth = Number(graphDepth.dataset.wikiGraphDepth) === 2 ? 2 : 1; return renderDrawerBody(); }
   const wikiSettingsToggle = hit('[data-wiki-settings-toggle]');
@@ -8397,6 +8411,12 @@ function onChange(ev) {
     const [mapId, q, r] = hexDetailGeo.dataset.hexDetailGeography.split('::');
     return store.update((d) => setHexGeography(d, mapId, Number(q), Number(r), t.value || null));
   }
+  // A star chart hex's star or world, chosen or removed from Hex Detail.
+  const hexDetailBody = t.closest('[data-hex-detail-body]');
+  if (hexDetailBody) {
+    const [mapId, q, r] = hexDetailBody.dataset.hexDetailBody.split('::');
+    return store.update((d) => setHexBody(d, mapId, Number(q), Number(r), t.value || ''));
+  }
   // A journal entry's session number and in-world date (W4).
   const journalSessionInput = t.closest('[data-journal-session]');
   if (journalSessionInput) return store.update((d) => setJournalEntryMeta(d, journalSessionInput.dataset.journalSession, { sessionNumber: t.value }));
@@ -10158,7 +10178,10 @@ function runNextBeat(choice, anchorRect, summary = '') {
   const d0 = store.get();
   const { slot } = nextBeatOptions(d0);
   if (choice === 'summary' && !summary) {
-    openInlinePrompt('next-beat-summary', { label: 'What happened, in one line', placeholder: 'They talk their way past the guards and reach the vault.', anchorRect });
+    // Drafted from the step itself; the GM edits it into what happened.
+    const cur = slot ? getCurrentTurnStep(d0, slot) : null;
+    const draft = cur ? narrateSteps(slot, [cur.step]) : '';
+    openInlinePrompt('next-beat-summary', { label: 'What happened, in one line', placeholder: 'They talk their way past the guards and reach the vault.', value: draft, anchorRect });
     return;
   }
   if ((choice === 'play' || choice === 'stretch') && composerHoldsUnsaved(d0)

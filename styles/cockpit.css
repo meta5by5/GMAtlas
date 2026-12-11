@@ -1850,6 +1850,8 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .hexcrawl-starchart .hex-shape-outline { stroke: rgba(120, 165, 230, 0.38); stroke-width: 1; }
 .hexcrawl-starchart .hex-shape-outline.active { stroke: var(--accent); stroke-width: 2.5; }
 .hexcrawl-starchart .hex-geo-glyph { opacity: 1; }
+.timeline-covers { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); margin-top: var(--sp-1); }
+.timeline-covers-step { display: inline-flex; align-items: center; gap: 2px; }
 .hex-star-body { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: none; object-fit: contain; pointer-events: none; }
 .hex-center-star { background: transparent; border: none; box-shadow: none; padding: 0; }
 .hex-center-star:hover, .hex-center-star:focus-visible { background: transparent; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75); }

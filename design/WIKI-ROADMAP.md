@@ -2,8 +2,9 @@
 
 **Status:** In progress. W0 was signed off, and W1 and W2 were built on
 2026-11-08. D1 (connect Google Drive) was built on 2026-11-24
-(design/adr/google-drive.md). W3 was built on 2026-12-07, W4 on 2026-12-08
-and W5 on 2026-12-09. W6 and D2–D4 are still a proposal.
+(design/adr/google-drive.md). W3 was built on 2026-12-07, W4 on 2026-12-08,
+W5 on 2026-12-09 and W6 on 2026-12-10, which completes the wiki phases.
+D2–D4 are still a proposal.
 
 **Source:** `design/onetimecmd.md`. That file holds the requested scope and a
 Claude chat's recommendations and build prompt.
@@ -405,7 +406,33 @@ The original plan:
 - A neighbourhood graph: `domain/graph.js` limited to one entity at depth 1
   or 2, shown on its page.
 
-### W6 — Markdown export
+### W6 — Markdown export — built 2026-12-10
+Built as written below. The pure logic is in `domain/wikiExport.js`; the
+download is `ui/wikiDownload.js`. Specifics:
+- **Where.** An **Export** button beside Player View on the Wiki panel and
+  the wiki's front page saves the whole wiki as a zip. A download icon in
+  each page's bar saves that page as one `.md` file.
+- **Which copy.** The view decides: the GM view saves the GM copy, and
+  Player View saves the players' copy.
+- **Files.**
+  - One file per page, at `<type>/<name>.md`, the folder named for the type
+    as the campaign's genre says it. Two pages with one name get `-2`.
+  - `index.md` lists every page by type.
+- **Front matter.** Title, type and place kind; the GM copy adds aliases,
+  tags, visibility and the page's id.
+- **Text.**
+  - The editor's text becomes Markdown: paragraphs, bold, italics, links
+    and lists.
+  - A link to a page in the export becomes a relative link. Anything else
+    (a hidden page, a document, a red link) becomes its plain text.
+- **What each copy holds.**
+  - GM copy: the overview (GM blocks kept, marked "GM only"), GM notes,
+    details, contains, here, relationships with their notes, and linked
+    from.
+  - Players' copy: built only from `playerSafe`. A test checks it for GM
+    text, aliases, tags and GM-only pages.
+
+The original plan:
 - Export one page, or the whole wiki, as markdown:
   - one file per page, with front matter;
   - mentions become relative links;
