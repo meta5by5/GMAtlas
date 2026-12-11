@@ -16954,15 +16954,20 @@ test('next beat: a turn step logged with no scene in its Campaign Turn brings a 
   let c = warbandCampaignNB();
   const ref = { kind: 'turn', slot: 'warband', turn: 1, groupId: 'preparation-stage', groupLabel: 'Preparation Stage', stepId: 'fl1', stepIndex: 0, total: 7 };
   const step = getCurrentTurnStep(c, 'warband').step;
-  const log = (d) => NB.sceneForLoggedStep(addNote(d, step.text, 'Turn Step — Preparation Stage 1/7', { timeline: 'turn-step' }), 'warband', step);
+  const log = (d) => { const x = addNote(d, step.text, 'Turn Step — Preparation Stage 1/7', { timeline: 'turn-step' }); return NB.sceneForLoggedStep(x, 'warband', step, x.journal.at(-1).id); };
   const update = (fn) => { const before = SS.storyItemIds(c); c = SS.linkStoryRecords(SS.stampNewStoryItems(before, fn(c), ref)); };
   update(log);
   assert.equal(c.scenes.length, 1, 'the step came with a scene');
   assert.match(c.scenes[0].summary, /^Something is happening in the settlement/);
   assert.deepEqual(c.scenes[0].spansSteps, ['fl1']);
   assert.equal(c.scenes[0].storyRef.turnId, c.story.turns[0].id, 'filed in the turn');
-  update(log);
+  assert.equal(c.journal.at(-1).sceneId, c.scenes[0].id, 'the step records its scene');
+  // Another step joins the scene being played; no second scene.
+  const fl2 = TURN_STEPS_FIVE_LEAGUES[0].steps[1];
+  update((d) => NB.sceneForLoggedStep(addNote(d, fl2.text, 'Turn Step — Preparation Stage 2/7', { timeline: 'turn-step' }), 'warband', fl2, 'x'));
   assert.equal(c.scenes.length, 1, 'a scene is already there: no second one');
+  assert.deepEqual(c.scenes[0].spansSteps, ['fl1', 'fl2'], 'the scene covers both steps');
+  assert.equal(NB.activeSceneFor(c, 'warband').id, c.scenes[0].id);
   // Clear the Timeline, then log a step: the turn and a scene come back.
   for (const t of [...c.story.turns]) c = TE.deleteStoryItem(c, 'turn', t.id);
   for (const s of [...c.scenes]) c = TE.deleteStoryItem(c, 'scene', s.id);
@@ -16971,6 +16976,37 @@ test('next beat: a turn step logged with no scene in its Campaign Turn brings a 
   const tl = SS.storyTimeline(c, { mode: 'turns', slots: ['warband'] });
   assert.equal(tl.filter((g) => g.record).length, 1, 'Campaign Turn 1 is back');
   assert.equal(c.scenes.length, 1);
+});
+
+test('next beat: a logged step joins the scene in play, whatever it was filed under, but not one from an earlier turn', () => {
+  const c = warbandCampaignNB();
+  const step = getCurrentTurnStep(c, 'warband').step;
+  const opening = { ...c, scenes: [{ id: 'scnA', number: 1, summary: 'Arrival', storyRef: { kind: 'act', actId: 'a1' } }] };
+  const joined = NB.sceneForLoggedStep(opening, 'warband', step, null);
+  assert.equal(joined.scenes.length, 1, 'joined the Opening scene');
+  assert.deepEqual(joined.scenes[0].spansSteps, [step.id]);
+  const old = { ...c, scenes: [{ id: 'scnB', number: 1, summary: 'Last turn', storyRef: { kind: 'turn', slot: 'warband', turn: 99 } }] };
+  const fresh = NB.sceneForLoggedStep(old, 'warband', step, null);
+  assert.equal(fresh.scenes.length, 2, 'a scene from another turn is over: a new one is made');
+});
+
+test('next beat: a scene\'s location line names its Locations, and is left out when nothing moved', () => {
+  let c = defaultCampaign(); let mill; let keep;
+  ({ campaign: c, id: mill } = createEntity(c, { type: 'location', name: 'Mill' }));
+  ({ campaign: c, id: keep } = createEntity(c, { type: 'location', name: 'Keep' }));
+  c.scenes = [
+    { id: 'a', number: 1, locationIds: [mill], place: 'By the river' },
+    { id: 'b', number: 2, locationIds: [mill], place: '' },
+    { id: 'c', number: 3, locationIds: [keep], place: '' },
+    { id: 'd', number: 4, locationIds: [], place: '' },
+  ];
+  assert.deepEqual(NB.sceneLocation(c, 'a'), { places: [{ id: mill, name: 'Mill' }], text: 'By the river' });
+  assert.equal(NB.sceneLocation(c, 'b'), null, 'same place as before');
+  assert.deepEqual(NB.sceneLocation(c, 'c').places.map((p) => p.name), ['Keep'], 'moved');
+  assert.equal(NB.sceneLocation(c, 'd'), null, 'nowhere to say');
+  // Making a scene never logs a turn step.
+  const r = NB.startNextBeat(warbandCampaignNB(), 'play', { slot: 'warband' });
+  assert.ok(!(r.campaign.journal || []).some((j) => j.timeline === 'turn-step'));
 });
 
 test('next beat: moving on, the next turn and the next act', () => {

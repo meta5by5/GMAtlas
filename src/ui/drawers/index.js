@@ -15,11 +15,11 @@ import { ORACLE_TABLE_SOURCES, ORACLE_GROUPS_FANTASY } from '../../data/oracleGr
 import { referenceDocSource } from '../../domain/permissions.js';
 import { oracleLinkTagsFor } from '../../data/entityFieldOracleLinks.js';
 import { campaignHistory, timelineEntityIds, TIMELINE_KINDS } from '../../domain/factionChanges.js';
-import { storyMode, storyTimeline, activeTurnWorkflows, actGuidance, listActs, stepTitleAndDetails } from '../../domain/storyStructure.js';
+import { storyMode, storyTimeline, activeTurnWorkflows, actGuidance, listActs, stepTitleAndDetails, firstLine } from '../../domain/storyStructure.js';
 import { STORY_STRUCTURE_CHOICES } from '../../data/storyStructures.js';
 import { STORY_OPENING } from '../../data/storyStructures.js';
 import { STORY_LOOP_LEVELS } from '../../data/storyLoop.js';
-import { nextBeatOptions, encounterReadiness, findTurnStep, plainStepText, plainStepTitle } from '../../domain/nextBeat.js';
+import { nextBeatOptions, encounterReadiness, findTurnStep, plainStepText, plainStepTitle, sceneLocation } from '../../domain/nextBeat.js';
 import { imagesAwaitingSource, imagesMissingNoSource } from '../../domain/imageTransfer.js';
 import { factionSettings } from '../../domain/factionTurn.js';
 import { factionLensGraph, factionHealthCheck } from '../../domain/factionLens.js';
@@ -5466,21 +5466,37 @@ function colony(doc, ui = {}) {
   };
   // Where a scene is, on its own line under its situation, only when it
   // moved (scenes.js scenePlace).
+  // Each Location is a link to its record, by its name; the description
+  // follows (nextBeat.js sceneLocation).
   const placeHtml = (sceneId) => {
-    const sc = (doc.scenes || []).find((x) => x.id === sceneId);
-    return sc && sc.place ? `<div class="timeline-place dim small">${uiIcon('map-pin')} ${esc(sc.place)}</div>` : '';
+    const at = sceneLocation(doc, sceneId);
+    if (!at) return '';
+    const links = at.places.map((p) => `<a href="#" class="timeline-place-link" data-open-entity="${esc(p.id)}" title="Open ${esc(p.name)}">${esc(p.name)}</a>`).join(', ');
+    return `<div class="timeline-place small">${uiIcon('map-pin')} ${links}${links && at.text ? '<span class="dim"> · </span>' : ''}${at.text ? `<span class="dim">${esc(at.text)}</span>` : ''}</div>`;
+  };
+  // A logged turn step names the scene it happened in (nextBeat.js
+  // sceneForLoggedStep) and where that was, unless that scene is already
+  // listed under the step.
+  const stepSceneHtml = (s) => {
+    const j = !s.item.unlogged && (doc.journal || []).find((x) => x.id === s.item.id);
+    const sc = j && j.sceneId ? (doc.scenes || []).find((x) => x.id === j.sceneId) : null;
+    if (!sc || (s.encounters || []).some((e) => e.kind === 'scene' && e.id === sc.id)) return '';
+    return `<div class="dim small">in Scene ${esc(String(sc.number || ''))}${sc.summary ? `: ${esc(firstLine(sc.summary))}` : ''}</div>${placeHtml(sc.id)}`;
   };
   // A scene played over several steps lists them, each with its tooltip.
   const coversHtml = (sceneId) => {
     const sc = (doc.scenes || []).find((x) => x.id === sceneId);
     const ids = sc && Array.isArray(sc.spansSteps) ? sc.spansSteps : [];
-    if (ids.length < 2) return '';
-    const slot = (sc.storyRef && sc.storyRef.slot) || (flows[0] && flows[0].slot) || '';
+    // Under a step, one step is that step; a scene filed elsewhere names even one.
+    const atStep = sc && sc.storyRef && sc.storyRef.kind === 'turn';
+    if (ids.length < (atStep ? 2 : 1)) return '';
+    const own = sc.storyRef && sc.storyRef.slot;
+    const slots = [...new Set([own, ...flows.map((w) => w.slot)].filter(Boolean))];
     const items = ids.map((id) => {
-      const f = findTurnStep(doc, slot, id);
+      const f = slots.map((sl) => findTurnStep(doc, sl, id)).find(Boolean);
       return f ? `<span class="timeline-covers-step">${esc(plainStepTitle(stepTitleAndDetails(f.step.text).title || f.step.text))}${helpTip(plainStepText(f.step.text))}</span>` : '';
     }).filter(Boolean);
-    return items.length ? `<div class="timeline-covers small"><span class="dim">Covers ${items.length} steps:</span> ${items.join('')}</div>` : '';
+    return items.length ? `<div class="timeline-covers small"><span class="dim">Covers ${items.length} step${items.length === 1 ? '' : 's'}:</span> ${items.join('')}</div>` : '';
   };
   const targets = [];
   if (editing) {
@@ -5627,6 +5643,7 @@ function colony(doc, ui = {}) {
       ${editing && logged ? `${handle('turn-step', s.item.id)}<span class="timeline-label small"><b>${esc(src)}</b></span>${nameInput('turn-step', s.item.id, journalText(s.item.id), 'turn step')}${moveSelect('turn-step', s.item.id)}${del('turn-step', s.item.id, 'turn step')}`
     : `<span class="timeline-label small"><b>${nums(esc(src))}</b>${s.item.label ? ` ${esc(s.item.label)}` : ''}</span>${stepTip(s.ref)}`}
       <span class="dim small">${s.item.unlogged ? 'not logged' : esc(day(s.item.at))}</span>
+      ${stepSceneHtml(s)}
       ${kids(key, playedHtml(s.encounters))}
     </li>`;
   };

@@ -518,7 +518,11 @@ function logTurnStepToJournal(slot) {
   // Adds the entry without switching over to the Journal tab.
   // A step happens inside a scene: with none yet in this Campaign Turn, the
   // step brings one, and the turn's Timeline entry with it.
-  store.update((d) => sceneForLoggedStep(addNote(d, text, source, { timeline: 'turn-step' }), slot, current.step));
+  store.update((d) => {
+    const logged = addNote(d, text, source, { timeline: 'turn-step' });
+    const entry = (logged.journal || [])[(logged.journal || []).length - 1];
+    return sceneForLoggedStep(logged, slot, current.step, entry && entry.id);
+  });
   toast('Step logged to Journal and Timeline');
 }
 

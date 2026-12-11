@@ -3392,11 +3392,13 @@ button.doc-badge:hover { background: var(--accent-soft); }
 /* Direct request: "size the boxes smaller to the scale of the statblock
    boxes" — smaller than even .track-row-compact's own 18px, since several
    of these need to fit inline on a name row rather than their own line.
-   overflow-x is the same escape valve every other tight row in this app
+   (They now stack one per line; see .party-headline-counters below.) The old
+   overflow-x was the same escape valve every other tight row in this app
    already falls back on if a GM configures several headline fields. */
 .party-member-name { min-width: 6.25rem; }
-.party-headline-counters { display: flex; min-width: 0; align-items: center; gap: var(--sp-2); flex: 0 1 auto; overflow-x: auto; max-width: 60%; }
-.party-headline-counter { display: flex; align-items: center; gap: 3px; flex: 0 0 auto; }
+/* One headline field per row at every width — the way a phone shows them. */
+.party-headline-counters { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; gap: 2px; flex: 0 1 auto; max-width: 60%; }
+.party-headline-counter { display: flex; align-items: center; justify-content: flex-end; gap: 3px; flex: 0 0 auto; }
 .party-headline-counter-label { font-size: var(--fs-xs); letter-spacing: 0.04em; color: var(--text-dim); text-transform: uppercase; white-space: nowrap; }
 /* Direct follow-up request: "the single value total that is at the end of
    the counter" — a plain number badge, replacing the earlier row-of-boxes
@@ -4438,7 +4440,6 @@ input[type="number"] { -moz-appearance: textfield; }
   #app :is(input, select, textarea, [contenteditable="true"]) { font-size: var(--fs-read); }
   #app .rel-add input { padding-inline: 0.3rem; }
   #app :is(input, textarea)::placeholder { font-size: var(--fs-md); }
-  .party-headline-counters { flex-wrap: wrap; overflow-x: visible; }
 }
 
 /* --- Large text on a narrow screen (GRAPHIC-DESIGN-SPEC 4.6) -------------------

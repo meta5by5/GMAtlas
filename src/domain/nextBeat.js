@@ -182,25 +182,72 @@ const NEXT_TURN = {
   colony: (c) => { const r = startNextColonyCampaignTurn(c); return addNote(r.campaign, formatTurnAdvanceNote(r.turn, r.changes), 'Planetfall', { timeline: 'campaign-turn' }); },
 };
 
-/** Turn steps happen inside scenes: logging `step` on `slot` when the
- *  Campaign Turn being played has no scene yet (a new turn, or the Timeline
- *  was cleared) adds one that holds it, drafted from the step. The caller's
- *  update stamps the scene at the step, which also brings back the turn's
- *  Timeline entry. Returns `campaign` unchanged when a scene is already
- *  there. */
-export function sceneForLoggedStep(campaign, slot, step) {
-  if (!step) return campaign;
+/** Where a scene is, for the line under it on the Timeline: its Location
+ *  records (`[{ id, name }]`, each shown as a link) and the description
+ *  WHERE gave it. Null when there is nothing to say, or when the scene is
+ *  in the same place as the scene before it (same Locations, no new
+ *  description). */
+export function sceneLocation(campaign, sceneId) {
+  const scenes = (campaign && campaign.scenes) || [];
+  const i = scenes.findIndex((s) => s && s.id === sceneId);
+  if (i < 0) return null;
+  const sc = scenes[i];
+  const prev = i > 0 ? scenes[i - 1] : null;
+  const ids = (s) => ((s && s.locationIds) || []).filter((id) => getEntity(campaign, id));
+  const mine = ids(sc);
+  const text = String(sc.place || '').trim();
+  const sameLocations = !!prev && mine.length === ids(prev).length && mine.every((id) => ids(prev).includes(id));
+  if (!text && (!mine.length || sameLocations)) return null;
+  return { places: mine.map((id) => ({ id, name: getEntity(campaign, id).name || 'Unnamed' })), text };
+}
+
+/** The scene being played on `slot`: the latest scene filed in its current
+ *  Campaign Turn that isn't set aside, or null. */
+export function activeSceneFor(campaign, slot) {
   const turn = campaignTurnFor(campaign, slot);
-  const scenes = campaign.scenes || [];
-  const inTurn = scenes.some((s) => s && !s.inactive && s.storyRef && s.storyRef.kind === 'turn'
-    && s.storyRef.slot === slot && Math.max(1, Number(s.storyRef.turn) || 1) === turn);
-  if (inTurn) return campaign;
-  const scene = {
-    id: newId('scn'), number: scenes.length + 1, createdAt: new Date().toISOString(),
-    summary: narrateSteps(slot, [step]) || stepTitle(step), summarized: true, spansSteps: [step.id],
-    protagonistIds: [], antagonistIds: [], bystanderIds: [], assetIds: [], locationIds: [], npcStates: {}, dismissedFactionIds: [],
-  };
-  return carryForward({ ...campaign, scenes: [...scenes, scene] }, scene.id);
+  const scenes = (campaign && campaign.scenes) || [];
+  for (let i = scenes.length - 1; i >= 0; i--) {
+    const s = scenes[i];
+    if (!s || s.inactive) continue;
+    const ref = s.storyRef;
+    // A scene from an earlier Campaign Turn of this workflow is over: a
+    // new turn's first step starts a new scene.
+    if (ref && ref.kind === 'turn' && ref.slot === slot && Math.max(1, Number(ref.turn) || 1) !== turn) return null;
+    return s;
+  }
+  return null;
+}
+
+/** Turn steps happen inside scenes (direct requests, 2026-12-10): a turn
+ *  step just logged on `slot` (the journal entry `journalId`, for `step`)
+ *  joins the scene being played, which then lists it among the steps it
+ *  covers; with no scene in the Campaign Turn yet (a new turn, or the
+ *  Timeline was cleared) a new scene holding it is made, drafted from the
+ *  step. The entry records its scene as `sceneId`. The caller's update
+ *  stamps a new scene at the step, which also brings back the turn's
+ *  Timeline entry. A scene never logs a step by itself. */
+export function sceneForLoggedStep(campaign, slot, step, journalId) {
+  if (!step) return campaign;
+  const scenes = (campaign.scenes || []).slice();
+  const active = activeSceneFor(campaign, slot);
+  let sceneId;
+  let next;
+  if (active) {
+    sceneId = active.id;
+    const own = active.storyRef && active.storyRef.stepId;
+    const covers = [...new Set([...(Array.isArray(active.spansSteps) ? active.spansSteps : own ? [own] : []), step.id])];
+    next = { ...campaign, scenes: scenes.map((s) => (s.id === sceneId ? { ...s, spansSteps: covers } : s)) };
+  } else {
+    const scene = {
+      id: newId('scn'), number: scenes.length + 1, createdAt: new Date().toISOString(),
+      summary: narrateSteps(slot, [step]) || stepTitle(step), summarized: true, spansSteps: [step.id],
+      protagonistIds: [], antagonistIds: [], bystanderIds: [], assetIds: [], locationIds: [], npcStates: {}, dismissedFactionIds: [],
+    };
+    sceneId = scene.id;
+    next = carryForward({ ...campaign, scenes: [...scenes, scene] }, scene.id);
+  }
+  if (journalId) next = { ...next, journal: (next.journal || []).map((j) => (j.id === journalId ? { ...j, sceneId } : j)) };
+  return next;
 }
 
 /** Carries out one choice from nextBeatOptions. `campaign` must carry the
