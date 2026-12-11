@@ -28,7 +28,7 @@ import { moveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, l
 import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor, placeSceneActor, sceneActorCandidates } from '../domain/scenes.js';
 import { buildStoryOptions, gatherSceneContext, composeNarrativeDraft } from '../domain/copilot.js';
 import { applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved, startStepEncounter } from '../domain/encounters.js';
-import { nextBeatOptions, startNextBeat, narrateSteps } from '../domain/nextBeat.js';
+import { nextBeatOptions, startNextBeat, narrateSteps, sceneForLoggedStep } from '../domain/nextBeat.js';
 import { listEncounters, composerPrompt, wizardResultTarget, applyWizardResult, npcNameFromOracleText, oracleResultBody, saveComposerEncounter, newComposerEncounter, setComposerEncounterField, addComposerSessionHook, removeComposerSessionHook, addComposerFaction, loadEncounterIntoComposer, encounterFieldOraclePaths, composerEncounterFields, composerSnapshot, composerHoldsAnything } from '../domain/encounters.js';
 import { renameEntityEverywhere, setEntityAliases, setEntityVisibility, setPlaceKind } from '../domain/wiki.js';
 import { isRedLinkSpan } from './drawers/wiki.js';
@@ -513,7 +513,9 @@ function logTurnStepToJournal(slot) {
   if (last && last.source === source && last.text === text) return toast('Already logged — this step is the latest Journal entry');
   if (mapLink && mapLink.stepId === current.step.id) navigatorStepMapLink = { ...navigatorStepMapLink, [slot]: null };
   // Adds the entry without switching over to the Journal tab.
-  store.update((d) => addNote(d, text, source, { timeline: 'turn-step' }));
+  // A step happens inside a scene: with none yet in this Campaign Turn, the
+  // step brings one, and the turn's Timeline entry with it.
+  store.update((d) => sceneForLoggedStep(addNote(d, text, source, { timeline: 'turn-step' }), slot, current.step));
   toast('Step logged to Journal and Timeline');
 }
 
@@ -1582,6 +1584,15 @@ let refDocBlobKeysLoaded = false;
 // is left. When even that leaves the name too little room, the buttons drop
 // to icons (.mc-header-tight). Runs every render, so a resize/rotation (which re-renders)
 // re-fits it too.
+// The campaign surface's page stays at the top (see the scroll listener in
+// mountShell); the portal is a normal scrolling page and is left alone.
+function pinCockpitTop() {
+  const portalEl = document.getElementById('portal');
+  if (portalEl && !portalEl.hidden) return;
+  const se = document.scrollingElement || document.documentElement;
+  if (se && (se.scrollTop || se.scrollLeft)) { se.scrollTop = 0; se.scrollLeft = 0; }
+}
+
 function fitHeaderToOneRow(root) {
   const header = root.querySelector('.mc-header');
   if (!header) return;
@@ -1994,6 +2005,7 @@ let timelineCollapsed = new Set();
 let timelineEditing = false;
 let nextBeatOpen = false; // the Timeline's "What happens next…" choices are showing
 let timelineByDate = false; // the Timeline shows Journal entries by in-world date (W4)
+let timelineFiltersOpen = false; // the Timeline's 🔍 shows its filters; closed by default
 function hookEncounterStore() {
   if (encounterStoreHooked) return;
   encounterStoreHooked = true;
@@ -2258,6 +2270,11 @@ export function mountShell(el) {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(render, 150);
   });
+  // The campaign surface never scrolls as a page: every panel scrolls inside
+  // itself. A focus() or scrollIntoView() could still nudge the page down,
+  // which slid the top nav off screen and left an empty band at its height
+  // (the drawer and edge nav are fixed below it). Put the page back.
+  window.addEventListener('scroll', pinCockpitTop, { passive: true });
 
   store.subscribe(render);
   // Recently viewed (W5): each page opened in the entity record.
@@ -2575,7 +2592,7 @@ function onClick(ev) {
     const k = tlKind.dataset.tlKind;
     if (!k) timelineKinds = new Set();
     else if (timelineKinds.has(k)) timelineKinds.delete(k); else timelineKinds.add(k);
-    return renderDrawerBody();
+    return render();
   }
 
   // The Factions panel (drawers/factions.js).
@@ -2776,7 +2793,7 @@ function onClick(ev) {
   // In-world dates view on/off (W4).
   if (hit('[data-tl-by-date]')) {
     timelineByDate = !timelineByDate;
-    return renderDrawerBody();
+    return render();
   }
   // A Complete or Inactive Encounter's status on the Timeline reopens it,
   // to retell the story from there (direct request, 2026-11-27). What came
@@ -3702,6 +3719,7 @@ function onClick(ev) {
     return renderDrawerBody();
   }
   if (hit('[data-entity-generate-toggle]')) { entityGenerateOpen = !entityGenerateOpen; return render(); }
+  if (hit('[data-tl-filters-toggle]')) { timelineFiltersOpen = !timelineFiltersOpen; return render(); }
   if (hit('[data-entity-filters-toggle]')) {
     entityFiltersOpen = !entityFiltersOpen;
     render();
@@ -8326,10 +8344,15 @@ function onChange(ev) {
     return;
   }
   if (t === pickerInput) pickerInput = null;
-  // The Navigator's Story card: the structure, and the current act's
-  // title and purpose (design/adr/story-structure.md).
+  // Settings › Campaigns: the configured campaign's story structure; the
+  // Navigator's Story card: the current act's title and purpose
+  // (design/adr/story-structure.md).
   const storyModeSel = t.closest && t.closest('[data-story-mode]');
-  if (storyModeSel) return store.update((d) => setStoryStructure(d, t.value));
+  if (storyModeSel) {
+    const value = t.value;
+    return store.updateCampaign(configCampaignId(), (d) => setStoryStructure(d, value))
+      .catch((err) => toast(`Couldn't save — ${err.message}`));
+  }
   const storyActField = t.closest && t.closest('[data-story-act-field]');
   if (storyActField) {
     const [actId, field] = storyActField.dataset.storyActField.split('::');
@@ -8990,7 +9013,7 @@ function onChange(ev) {
   // Settings > Factions (U11).
   const fxSetting = t.closest('[data-fx-setting]');
   if (fxSetting) return store.update((d) => setFactionSetting(d, fxSetting.dataset.fxSetting, t.type === 'checkbox' ? t.checked : t.value));
-  if (t.closest('[data-tl-entity]')) { timelineEntityId = t.value; return renderDrawerBody(); }
+  if (t.closest('[data-tl-entity]')) { timelineEntityId = t.value; return render(); }
   // The Timeline's edit mode.
   const tlRename = t.closest('[data-tl-rename]');
   if (tlRename) {
@@ -12888,6 +12911,7 @@ function render() {
 
   paintSyncIndicators();
   fitHeaderToOneRow(root);
+  pinCockpitTop();
 
   const settingsMenuEl = root.querySelector('[data-settings-menu]');
   if (settingsMenuEl) {
@@ -14571,8 +14595,15 @@ function castGenerateSelectHtml() {
   return `${select}<button type="button" class="icon-btn${entityGenerateOpen ? ' active' : ''}" data-entity-generate-toggle aria-pressed="${entityGenerateOpen}" title="${entityGenerateOpen ? 'Hide Generate' : 'Generate a new entity'}" aria-label="Generate a new entity">${uiIcon(entityGenerateOpen ? 'minus' : 'plus')}</button>`
     + `<button type="button" class="icon-btn${entityFiltersOpen || filtering ? ' active' : ''}" data-entity-filters-toggle aria-pressed="${entityFiltersOpen}" title="${entityFiltersOpen ? 'Hide search and filters' : (filtering ? 'Search and filters (a filter is on)' : 'Search and filters')}" aria-label="Search and filters">${uiIcon('search')}</button>`;
 }
+// The Timeline's 🔍: shows or hides its kind, entity and in-world-date
+// filters; lit while one is narrowing the list.
+function timelineHeadExtra() {
+  const filtering = !!(timelineKinds.size || timelineEntityId || timelineByDate);
+  return `<button type="button" class="icon-btn${timelineFiltersOpen || filtering ? ' active' : ''}" data-tl-filters-toggle aria-pressed="${timelineFiltersOpen}" title="${timelineFiltersOpen ? 'Hide search and filters' : (filtering ? 'Search and filters (a filter is on)' : 'Search and filters')}" aria-label="Search and filters">${uiIcon('search')}</button>`;
+}
 function headExtraForDrawer(id) {
   if (id === 'cast') return castGenerateSelectHtml();
+  if (id === 'colony') return timelineHeadExtra();
   const headEntity = entityForDrawer(store.get(), id);
   if (headEntity) return entityHeadControlsHtml(headEntity);
   if (id === 'hexcrawl') return hexcrawlHeadExtra(mapMaximizeButtonHtml(id, false) + mapSpanControlsHtml(id));
@@ -14598,7 +14629,7 @@ function headExtraForDrawer(id) {
 // Every ephemeral UI flag a drawer template might read, in one place.
 function buildDrawerUi() {
   return {
-    encounterFormHtml, timelineKinds, timelineEntityId, timelineCollapsed, timelineEditing, timelineByDate, nextBeatOpen,
+    encounterFormHtml, timelineKinds, timelineEntityId, timelineCollapsed, timelineEditing, timelineByDate, timelineFiltersOpen, nextBeatOpen,
     oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleResult, oracleRouteToNavigator: oracleRoutingActive(), navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView,
     fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen,
     entitySearch, entityTypeFilter, entityTagFilters, entityTagListOpen, entityFiltersOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),

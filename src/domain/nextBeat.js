@@ -182,6 +182,27 @@ const NEXT_TURN = {
   colony: (c) => { const r = startNextColonyCampaignTurn(c); return addNote(r.campaign, formatTurnAdvanceNote(r.turn, r.changes), 'Planetfall', { timeline: 'campaign-turn' }); },
 };
 
+/** Turn steps happen inside scenes: logging `step` on `slot` when the
+ *  Campaign Turn being played has no scene yet (a new turn, or the Timeline
+ *  was cleared) adds one that holds it, drafted from the step. The caller's
+ *  update stamps the scene at the step, which also brings back the turn's
+ *  Timeline entry. Returns `campaign` unchanged when a scene is already
+ *  there. */
+export function sceneForLoggedStep(campaign, slot, step) {
+  if (!step) return campaign;
+  const turn = campaignTurnFor(campaign, slot);
+  const scenes = campaign.scenes || [];
+  const inTurn = scenes.some((s) => s && !s.inactive && s.storyRef && s.storyRef.kind === 'turn'
+    && s.storyRef.slot === slot && Math.max(1, Number(s.storyRef.turn) || 1) === turn);
+  if (inTurn) return campaign;
+  const scene = {
+    id: newId('scn'), number: scenes.length + 1, createdAt: new Date().toISOString(),
+    summary: narrateSteps(slot, [step]) || stepTitle(step), summarized: true, spansSteps: [step.id],
+    protagonistIds: [], antagonistIds: [], bystanderIds: [], assetIds: [], locationIds: [], npcStates: {}, dismissedFactionIds: [],
+  };
+  return carryForward({ ...campaign, scenes: [...scenes, scene] }, scene.id);
+}
+
 /** Carries out one choice from nextBeatOptions. `campaign` must carry the
  *  turn-step lists (the caller overlays them). `slot` is the workflow the
  *  options were made for; `summary` is the one line for 'summary'.

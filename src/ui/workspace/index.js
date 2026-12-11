@@ -53,7 +53,6 @@ import {
   storyMode, activeTurnWorkflows, currentAct, listActs, actGuidance, nextActTemplate, storyTimeline,
   encountersAtStep, upcomingTurnSteps, campaignTurnFor, firstLine, currentTurnRecord,
 } from '../../domain/storyStructure.js';
-import { STORY_STRUCTURE_CHOICES } from '../../data/storyStructures.js';
 import { isGameSystemActivated, isTurnStepSystemActive, providerLabel } from '../../data/rulesConstitution.js';
 import { listPartyTrackersForRuleset } from '../../domain/party.js';
 import { TURN_STEP_ORACLE_LINKS, TURN_STEP_LOCATION_STEPS } from '../../data/turnStepWorkflowMeta.js';
@@ -1199,9 +1198,7 @@ function helpfulOraclesHtml(doc, stepId) {
 // below carries the detail.
 function navigatorStoryCard(doc, ui) {
   const mode = storyMode(doc);
-  const choice = (doc.settings && doc.settings.storyStructure) || 'auto';
   const helpKey = 'nav:story';
-  const select = `<select data-story-mode aria-label="Story structure" title="How this campaign's story is told">${STORY_STRUCTURE_CHOICES.map((c) => `<option value="${c.id}" ${c.id === choice ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select>`;
   const guideLink = `<a class="link-btn small" href="#/help/campaign-design" title="Campaign structure, three acts and other table techniques">${uiIcon('book-open')} Campaign design guide</a>`;
   let body;
   if (mode === 'turns') {
@@ -1250,7 +1247,7 @@ function navigatorStoryCard(doc, ui) {
     </div>
     ${helpTip(`A scene belongs to the ${mode === 'turns' ? 'turn step' : 'act'} it was started in. An Encounter you save joins the scene being played${mode === 'turns' ? ' and the current step' : ''}.`)}`;
   return `<div class="threads story-card">
-    <div class="threads-head"><h3>Story</h3>${select}${helpToggle(helpKey)}</div>
+    <div class="threads-head"><h3>Story</h3>${helpToggle(helpKey)}</div>
     ${wsHelpBody(helpKey, "How this campaign's story is told. Games with a turn workflow (5PFH, Five Leagues, Planetfall) use their Campaign Turns and Turn Steps; every other game uses Acts and Scenes, starting with an Opening played in media res. New scenes and Encounters are tied to the act or step being played, and the Timeline is grouped the same way, so it reads as the story so far.", ui)}
     ${body}
     ${sceneRow}

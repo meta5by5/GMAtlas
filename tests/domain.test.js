@@ -16064,15 +16064,35 @@ test('story: linkStoryRecords gives the Opening and each Act their own records t
 test('scenes: each new scene is titled from what was rolled for it, not the same line every time', async () => {
   const SC = await import('../src/domain/scenes.js');
   const { tablesWithOverrides, makeRng } = await import('../src/domain/oracles.js');
-  assert.equal(SC.sceneSummary({ action: 'bargain', theme: 'Ruin', focus: 'keep hall' }), 'Bargain amid ruin at the keep hall');
-  assert.equal(SC.sceneSummary({ action: 'Track', theme: 'Debt', focus: 'ruin', where: 'Blackwater ford' }), 'Track amid debt at Blackwater ford');
-  assert.equal(SC.sceneSummary({ intent: 'Discovery' }), 'Discovery at the current location');
+  assert.equal(SC.sceneSummary({ action: 'bargain', theme: 'Ruin' }), 'Bargain amid ruin', 'the situation alone, no place');
+  assert.equal(SC.sceneSummary({ intent: 'Discovery' }), 'Discovery');
   for (const pack of ['scifi', 'fantasy']) {
     const t = tablesWithOverrides({}, pack);
     const rng = makeRng(7);
     const titles = new Set(Array.from({ length: 6 }, () => SC.generateScene(defaultCampaign(), t, rng).summary));
     assert.ok(titles.size >= 5, `${pack}: ${[...titles].join(' / ')}`);
   }
+});
+
+test('scenes: the place is kept apart from the situation, and left out when it has not changed', async () => {
+  const SC = await import('../src/domain/scenes.js');
+  const { tablesWithOverrides, makeRng } = await import('../src/domain/oracles.js');
+  const t = tablesWithOverrides({}, 'scifi');
+  const rng = makeRng(3);
+  const c = defaultCampaign();
+  c.context.where.siteDescription = 'Dust Station, ring three';
+  const first = SC.generateScene(c, t, rng);
+  assert.equal(first.place, 'Dust Station, ring three');
+  assert.doesNotMatch(first.summary, /Dust Station/, 'not run on inside the situation');
+  assert.match(first.text, /\nLocation: Dust Station, ring three\n/);
+  c.scenes = [first];
+  const second = SC.generateScene(c, t, rng);
+  assert.equal(second.place, '', 'same place as the last scene');
+  assert.doesNotMatch(second.text, /Location:/);
+  c.scenes = [first, second];
+  c.context.where.siteDescription = 'The ice moon';
+  assert.equal(SC.generateScene(c, t, rng).place, 'The ice moon', 'moved: said again');
+  assert.equal(SC.scenePlace(null, '  '), '');
 });
 
 test('scenes: sceneRepeatsPrevious finds a scene whose summary reads the same as the one before it', async () => {
@@ -16926,6 +16946,31 @@ test('next beat: a scene played at a step is drafted from the step; a long scene
   const long = NB.startNextBeat(warbandCampaignNB(2, 'preparation-stage'), 'stretch', { slot: 'warband' });
   const ls = long.campaign.scenes.find((s) => s.id === long.sceneId);
   assert.match(ls.summary, /splits up[\s\S]*market[\s\S]*rumours[\s\S]*decides[\s\S]*Packs are loaded/);
+});
+
+test('next beat: a turn step logged with no scene in its Campaign Turn brings a scene, and the turn\'s Timeline entry comes back', async () => {
+  const SS = await import('../src/domain/storyStructure.js');
+  const TE = await import('../src/domain/timelineEdit.js');
+  let c = warbandCampaignNB();
+  const ref = { kind: 'turn', slot: 'warband', turn: 1, groupId: 'preparation-stage', groupLabel: 'Preparation Stage', stepId: 'fl1', stepIndex: 0, total: 7 };
+  const step = getCurrentTurnStep(c, 'warband').step;
+  const log = (d) => NB.sceneForLoggedStep(addNote(d, step.text, 'Turn Step — Preparation Stage 1/7', { timeline: 'turn-step' }), 'warband', step);
+  const update = (fn) => { const before = SS.storyItemIds(c); c = SS.linkStoryRecords(SS.stampNewStoryItems(before, fn(c), ref)); };
+  update(log);
+  assert.equal(c.scenes.length, 1, 'the step came with a scene');
+  assert.match(c.scenes[0].summary, /^Something is happening in the settlement/);
+  assert.deepEqual(c.scenes[0].spansSteps, ['fl1']);
+  assert.equal(c.scenes[0].storyRef.turnId, c.story.turns[0].id, 'filed in the turn');
+  update(log);
+  assert.equal(c.scenes.length, 1, 'a scene is already there: no second one');
+  // Clear the Timeline, then log a step: the turn and a scene come back.
+  for (const t of [...c.story.turns]) c = TE.deleteStoryItem(c, 'turn', t.id);
+  for (const s of [...c.scenes]) c = TE.deleteStoryItem(c, 'scene', s.id);
+  assert.equal(SS.storyTimeline(c, { mode: 'turns', slots: ['warband'] }).filter((g) => g.record).length, 0);
+  update(log);
+  const tl = SS.storyTimeline(c, { mode: 'turns', slots: ['warband'] });
+  assert.equal(tl.filter((g) => g.record).length, 1, 'Campaign Turn 1 is back');
+  assert.equal(c.scenes.length, 1);
 });
 
 test('next beat: moving on, the next turn and the next act', () => {

@@ -12,18 +12,27 @@ function safePick(tables, rng, ...path) {
   return Array.isArray(t) && t.length ? pick(t, rng) : null;
 }
 
-/** A new scene's title, from what was rolled for it, so each scene reads
- *  differently (direct request, 2026-11-27: every scene was "Discovery at
- *  the current location"): "Bargain amid ruin at the keep hall". WHERE's
- *  own description, when set, is the place; else the rolled focus. */
-export function sceneSummary({ action, theme, focus, intent, where } = {}) {
-  const place = where || (focus ? `the ${focus}` : 'the current location');
-  if (!action) return `${intent || 'Discovery'} at ${place}`;
+/** A new scene's situation, from what was rolled for it, so each scene
+ *  reads differently (direct request, 2026-11-27): "Bargain amid ruin".
+ *  The place is kept apart from it (`place`, below; direct request,
+ *  2026-12-10), so a long location description no longer runs on inside
+ *  the situation. */
+export function sceneSummary({ action, theme, intent } = {}) {
+  if (!action) return intent || 'Discovery';
   const verb = action.charAt(0).toUpperCase() + action.slice(1);
-  return `${verb}${theme ? ` amid ${theme.toLowerCase()}` : ''} at ${place}`;
+  return `${verb}${theme ? ` amid ${theme.toLowerCase()}` : ''}`;
 }
 
 const sameText = (a, b) => String(a || '').trim().replace(/\s+/g, ' ').toLowerCase() === String(b || '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** Where a new scene is, said only when it has moved: WHERE's description,
+ *  or '' when it is the same as the scene before's (or there is none). */
+export function scenePlace(prevScene, whereText) {
+  const here = String(whereText || '').trim();
+  if (!here) return '';
+  if (prevScene && sameText(here, prevScene.memory)) return '';
+  return here;
+}
 
 /** The scene before `sceneId` (default: the latest scene) when both have
  *  the same summary, else null. The same details don't happen in two
@@ -100,7 +109,9 @@ export function generateScene(campaign, tables, rng = Math.random, lensCategorie
     number,
     createdAt: new Date().toISOString(),
     intent,
-    summary: sceneSummary({ action, theme, focus, intent, where: [where.siteDescription, where.surroundings].filter(Boolean).join(' — ') }),
+    summary: sceneSummary({ action, theme, intent }),
+    // The place, apart from the situation, and only when it changed.
+    place: scenePlace(prevScene, [where.siteDescription, where.surroundings].filter(Boolean).join(' — ')),
     memory: location,
     threat,
     mystery,
@@ -182,13 +193,17 @@ function pressureLine(threat, mystery) {
  *  updateSceneField calls this after every field edit) — not a second,
  *  independently-editable copy. Pure; safe to call from a UI-driven edit. */
 export function recomposeSceneText(scene) {
-  const { number, intent, memory: location, threat = 0, mystery = 0, spine = {}, opening, driver, clue, complication, decisionPoint, consequence, situationLine } = scene;
+  const { number, intent, summary, place, threat = 0, mystery = 0, spine = {}, opening, driver, clue, complication, decisionPoint, consequence, situationLine } = scene;
   const { action, theme, descriptor, focus } = spine;
 
+  // The situation first, then the place on its own line, only when the
+  // scene moved somewhere new (a scene older than `place` still shows its
+  // remembered location).
+  const where = place !== undefined ? place : scene.memory;
   const lines = [
-    `Scene ${number}: ${intent}`,
+    `Scene ${number}: ${summary || intent}`,
     ``,
-    `Location: ${location}`,
+    ...(where ? [`Location: ${where}`] : []),
     `Threat ${threat}/10 · Mystery ${mystery}/10`,
     ``,
     `Oracle spine: Action ${action} / Theme ${theme} / Descriptor ${descriptor} / Focus ${focus}`,

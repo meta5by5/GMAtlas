@@ -16,6 +16,7 @@ import { referenceDocSource } from '../../domain/permissions.js';
 import { oracleLinkTagsFor } from '../../data/entityFieldOracleLinks.js';
 import { campaignHistory, timelineEntityIds, TIMELINE_KINDS } from '../../domain/factionChanges.js';
 import { storyMode, storyTimeline, activeTurnWorkflows, actGuidance, listActs, stepTitleAndDetails } from '../../domain/storyStructure.js';
+import { STORY_STRUCTURE_CHOICES } from '../../data/storyStructures.js';
 import { STORY_OPENING } from '../../data/storyStructures.js';
 import { STORY_LOOP_LEVELS } from '../../data/storyLoop.js';
 import { nextBeatOptions, encounterReadiness, findTurnStep, plainStepText, plainStepTitle } from '../../domain/nextBeat.js';
@@ -3289,6 +3290,14 @@ function campaignsSection(doc, ui) {
       </select>
     </label>` : '';
 
+  // How the story is told (design/adr/story-structure.md): moved here from
+  // the Navigator's Story card (direct request, 2026-12-10).
+  const storyChoice = (configDoc.settings && configDoc.settings.storyStructure) || 'auto';
+  const storyPicker = configured ? `
+    <label class="field-label sm">Story structure ${helpTip("How this campaign's story is told: Acts and Scenes, or Campaign Turns and Turn Steps. Automatic picks Turns for a game with a turn workflow (5PFH, Five Leagues, Planetfall) and Acts for any other.")}
+      <select data-story-mode>${STORY_STRUCTURE_CHOICES.map((c) => `<option value="${c.id}" ${c.id === storyChoice ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select>
+    </label>` : '';
+
   // Renaming is the dropdown row's own ✎ (no separate Title field). The old
   // free-text "Setting" field is gone — it drove nothing (settings.genre is
   // still kept in the schema, unused).
@@ -3303,6 +3312,7 @@ function campaignsSection(doc, ui) {
       ${helpBody('settings-campaigns', "Pick the campaign to configure — everything below applies to it, and changes to the active campaign take effect right away. Picking one here doesn't switch campaigns; use the campaign name in the header for that. Each campaign is fully independent (its own entities, Journal, scenes, ...) and is assigned one Rules Profile — change which one with the Profile dropdown at any time; reassigning never touches that campaign's own data, it only changes which module/visible-plugins/Storyboard-positions it reads. Rename with the pencil; start a new one from the campaign name's menu in the header (+ Start New Campaign). Edit a profile's own contents in Modules.", ui)}
       ${campaigns.length ? switcherRow : '<p class="dim small">No campaigns yet.</p>'}
       ${profilePicker}
+      ${storyPicker}
       ${cssTemplatePicker}
     </div>
     ${campaignModuleChecksSection(ui)}
@@ -5410,17 +5420,23 @@ function colony(doc, ui = {}) {
     .sort((a, b) => String(entityTypeLabel(a.type, doc.settings.genrePack)).localeCompare(String(entityTypeLabel(b.type, doc.settings.genrePack))) || String(a.name || '').localeCompare(String(b.name || '')));
   // The Timeline's help sits as ⓘ tooltips at the end of this row (direct
   // request, 2026-11-27).
-  const filterRow = (tips = '') => `<div class="timeline-filters">
-      <button type="button" class="chip sm${kinds.length ? '' : ' active'}" data-tl-kind="" aria-pressed="${!kinds.length}">All</button>
-      ${TIMELINE_KINDS.map((k) => `<button type="button" class="chip sm${kinds.includes(k.id) ? ' active' : ''}" data-tl-kind="${k.id}" aria-pressed="${kinds.includes(k.id)}">${esc(k.label)}</button>`).join('')}
-      <select data-tl-entity aria-label="Only items involving"><option value="">Anyone, anywhere</option>${filterOpts.map((e) => `<option value="${esc(e.id)}" ${e.id === entityId ? 'selected' : ''}>${esc(entityTypeLabel(e.type, doc.settings.genrePack))}: ${esc(e.name || 'Unnamed')}</option>`).join('')}</select>
-      <button type="button" class="chip sm${ui.timelineEditing ? ' active' : ''}" data-tl-edit aria-pressed="${!!ui.timelineEditing}" title="${ui.timelineEditing ? 'Leave edit mode' : 'Rename, move or delete anything on the Timeline'}">${ui.timelineEditing ? `${uiIcon('check')} Done` : `${uiIcon('pencil')} Edit`}</button>${tips}
-    </div>`;
   // In-world order (W4): the Journal entries that have an in-world date,
   // sorted by that date, instead of the story's own order.
   const byDateChip = `<button type="button" class="chip sm${ui.timelineByDate ? ' active' : ''}" data-tl-by-date aria-pressed="${!!ui.timelineByDate}" title="${ui.timelineByDate ? 'Back to the story’s own order' : 'Show Journal entries by their in-world date'}">${uiIcon('hourglass')} In-world dates</button>`;
-  if (ui.timelineByDate) return `<div class="timeline-filters">${byDateChip}</div>${inWorldDatesList(doc)}`;
-  const filters = filterRow(byDateChip);
+  // Search and filters sit behind the 🔍 in the panel's title row, closed by
+  // default (timelineHeadExtra; direct request, 2026-12-10). Edit and the
+  // help stay on show.
+  const filterPanel = ui.timelineFiltersOpen ? `<div class="timeline-filters">
+      <button type="button" class="chip sm${kinds.length ? '' : ' active'}" data-tl-kind="" aria-pressed="${!kinds.length}">All</button>
+      ${TIMELINE_KINDS.map((k) => `<button type="button" class="chip sm${kinds.includes(k.id) ? ' active' : ''}" data-tl-kind="${k.id}" aria-pressed="${kinds.includes(k.id)}">${esc(k.label)}</button>`).join('')}
+      <select data-tl-entity aria-label="Only items involving"><option value="">Anyone, anywhere</option>${filterOpts.map((e) => `<option value="${esc(e.id)}" ${e.id === entityId ? 'selected' : ''}>${esc(entityTypeLabel(e.type, doc.settings.genrePack))}: ${esc(e.name || 'Unnamed')}</option>`).join('')}</select>
+      ${byDateChip}
+    </div>` : '';
+  const filterRow = (tips = '') => `${filterPanel}<div class="timeline-filters">
+      <button type="button" class="chip sm${ui.timelineEditing ? ' active' : ''}" data-tl-edit aria-pressed="${!!ui.timelineEditing}" title="${ui.timelineEditing ? 'Leave edit mode' : 'Rename, move or delete anything on the Timeline'}">${ui.timelineEditing ? `${uiIcon('check')} Done` : `${uiIcon('pencil')} Edit`}</button>${tips}
+    </div>`;
+  if (ui.timelineByDate) return `${ui.timelineFiltersOpen ? filterPanel : `<div class="timeline-filters">${byDateChip}</div>`}${inWorldDatesList(doc)}`;
+  const filters = filterRow();
   // Turns draw their records; acts draw their acts even before anything is
   // played in them, so they can be edited.
   if (!items.length && (kinds.length || entityId || (storyMode(doc) !== 'turns' && !listActs(doc).length))) {
@@ -5447,6 +5463,12 @@ function colony(doc, ui = {}) {
     const found = ref && ref.kind === 'turn' && ref.stepId ? findTurnStep(doc, ref.slot, ref.stepId) : null;
     const said = found ? plainStepText(found.step.text) : '';
     return said ? helpTip(said) : '';
+  };
+  // Where a scene is, on its own line under its situation, only when it
+  // moved (scenes.js scenePlace).
+  const placeHtml = (sceneId) => {
+    const sc = (doc.scenes || []).find((x) => x.id === sceneId);
+    return sc && sc.place ? `<div class="timeline-place dim small">${uiIcon('map-pin')} ${esc(sc.place)}</div>` : '';
   };
   // A scene played over several steps lists them, each with its tooltip.
   const coversHtml = (sceneId) => {
@@ -5528,6 +5550,7 @@ function colony(doc, ui = {}) {
       ${editing ? `${handle('scene', it.id)}<span class="timeline-label">Scene ${esc(String(it.number || ''))}:</span>${nameInput('scene', it.id, sc.summary || it.label, 'scene')}${moveSelect('scene', it.id)}${del('scene', it.id, 'scene')}`
     : `<span class="timeline-label">Scene ${esc(String(it.number || ''))}: ${esc(it.label)}</span>`}
       <span class="dim small">${esc(day(it.at))}</span>
+      ${placeHtml(it.id)}
       ${coversHtml(it.id)}
       ${it.encounters.length ? kids(key, `<ul class="timeline-branches">${it.encounters.map((e) => encounterNode(e, true)).join('')}</ul>`) : ''}
     </li>`;
@@ -5582,6 +5605,7 @@ function colony(doc, ui = {}) {
       ${editing ? `${handle('scene', e.id)}<span class="timeline-label">Scene ${esc(String(e.number || ''))}:</span>${nameInput('scene', e.id, sc.summary || e.label, 'scene')}${moveSelect('scene', e.id)}${del('scene', e.id, 'scene')}`
     : `<span class="timeline-label">Scene ${esc(String(e.number || ''))}: ${esc(e.label)}</span>`}
       <div class="timeline-step-meta"><span class="dim small">${esc(day(e.at))}</span><span class="small"><b>${nums(esc(src))}</b>${stepTip(s.ref)}</span></div>
+      ${placeHtml(e.id)}
       ${coversHtml(e.id)}
       ${e.encounters.length ? kids(sk, `<ul class="timeline-branches">${e.encounters.map((x) => encounterNode(x, true)).join('')}</ul>`) : ''}
     </li>`;
