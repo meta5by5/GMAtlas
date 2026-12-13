@@ -205,8 +205,13 @@ Built as written below, with these specifics:
   that campaign's profile has the Wiki off.
   - A page there is the same Read view.
   - Page links stay in the portal.
-  - ✎ Edit, red-link page creation, and journal, Guide and map sources go
-    back to the campaign.
+  - ✎ Edit shows the Entity Editor's own form in the page, an Encounter
+    record's Encounter form included (direct request, 2026-12-11). Its
+    events run through the campaign's own handlers (`shell.js`
+    `dispatchWikiEditorEvent`), so an edit there is an edit in the Entity
+    Editor. The GM stays in the wiki until Done, Read or Back to campaign. A
+    page made from a red link opens in that form too.
+  - Journal, Guide and map sources go back to the campaign.
   - The in-campaign Wiki panel still renders wherever a profile puts it in
     a Storyboard position.
 - **Left nav and full record** (direct request, 2026-11-09).

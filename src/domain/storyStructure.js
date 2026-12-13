@@ -363,6 +363,87 @@ export function stampNewStoryItems(before, after, ref, { at } = {}) {
   return ref.kind === 'turn' && ref.stepId ? completePastEncounters(next, ref) : next;
 }
 
+// --- one scene per turn step -------------------------------------------------
+// A turn step is played in one scene of its Campaign Turn (direct request,
+// 2026-12-12). A scene's steps are its spansSteps, or the step it was filed
+// at. The step is free again only when that scene, or the logged step, is
+// deleted.
+
+/** The turn steps scene `s` covers. */
+export function sceneSteps(s) {
+  if (!s) return [];
+  if (Array.isArray(s.spansSteps)) return s.spansSteps;
+  const r = s.storyRef;
+  return r && r.kind === 'turn' && r.stepId ? [r.stepId] : [];
+}
+
+/** A key naming one Campaign Turn of one workflow, from a turn stamp ('' for none). */
+export function turnKey(r) {
+  if (!r || r.kind !== 'turn') return '';
+  return r.turnId ? `id:${r.turnId}` : `${r.slot || ''}:${Math.max(1, Number(r.turn) || 1)}`;
+}
+
+// The Campaign Turn scene `s` plays step `stepId` in: the scene's own turn,
+// else (a scene filed in an act) the turn its logged step was filed in.
+function stepTurnOf(campaign, s, stepId) {
+  const own = turnKey(s.storyRef);
+  if (own) return own;
+  const j = (campaign.journal || []).find((x) => x && x.sceneId === s.id && x.storyRef && x.storyRef.stepId === stepId);
+  return j ? turnKey(j.storyRef) : '';
+}
+
+// Two stamps of one turn can differ only in having turnId; compare loosely.
+function sameTurn(a, b) {
+  if (!a || !b || a.kind !== 'turn' || b.kind !== 'turn') return false;
+  if (a.turnId && b.turnId) return a.turnId === b.turnId;
+  return a.slot === b.slot && Math.max(1, Number(a.turn) || 1) === Math.max(1, Number(b.turn) || 1);
+}
+
+/** The scene step `stepId` of Campaign Turn `ref` (a turn stamp, or
+ *  {slot, turn}) is played in, or null. A scene set aside doesn't hold it. */
+export function stepOwner(campaign, ref, stepId) {
+  const want = { kind: 'turn', ...ref };
+  for (const s of campaign.scenes || []) {
+    if (!s || s.inactive || !sceneSteps(s).includes(stepId)) continue;
+    if (s.storyRef && s.storyRef.kind === 'turn') { if (sameTurn(s.storyRef, want)) return s; continue; }
+    const j = (campaign.journal || []).find((x) => x && x.sceneId === s.id && x.storyRef && x.storyRef.stepId === stepId);
+    if (j && sameTurn(j.storyRef, want)) return s;
+  }
+  return null;
+}
+
+/** Keeps every turn step in one scene of its Campaign Turn: the earliest
+ *  scene that claims it keeps it, later ones drop it, and a logged step
+ *  names the scene that has it. Returns the campaign unchanged when it
+ *  already holds. */
+export function oneScenePerStep(campaign) {
+  const scenes = (campaign && campaign.scenes) || [];
+  const owner = new Map();
+  let changed = false;
+  const nextScenes = scenes.map((s) => {
+    if (!s || s.inactive) return s;
+    const mine = sceneSteps(s);
+    const keep = mine.filter((id) => {
+      const k = stepTurnOf(campaign, s, id);
+      if (!k) return true;
+      if (owner.has(`${k}|${id}`)) return false;
+      owner.set(`${k}|${id}`, s.id);
+      return true;
+    });
+    if (keep.length === mine.length) return s;
+    changed = true;
+    return { ...s, spansSteps: keep };
+  });
+  const nextJournal = (campaign.journal || []).map((j) => {
+    if (!j || j.timeline !== 'turn-step' || !j.sceneId || !j.storyRef || !j.storyRef.stepId) return j;
+    const has = owner.get(`${turnKey(j.storyRef)}|${j.storyRef.stepId}`);
+    if (!has || has === j.sceneId) return j;
+    changed = true;
+    return { ...j, sceneId: has };
+  });
+  return changed ? { ...campaign, scenes: nextScenes, journal: nextJournal } : campaign;
+}
+
 /** Play has moved on to the step `ref` (something new was filed there):
  *  every Active Encounter at another step of that workflow is now Complete
  *  (direct request, 2026-11-27). Mutates and returns `campaign`, a draft

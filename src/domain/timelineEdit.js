@@ -10,7 +10,7 @@
 
 import { removeEntity } from './entities.js';
 import { loadEncounterIntoComposer } from './encounters.js';
-import { listTurnRecords } from './storyStructure.js';
+import { listTurnRecords, sceneSteps, stepOwner } from './storyStructure.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 
@@ -54,20 +54,69 @@ export function resolveStoryTarget(campaign, value) {
   return { ...turn, ...step };
 }
 
+// Two turn stamps name the same Campaign Turn (one may lack turnId).
+function sameTurn(a, b) {
+  if (!a || !b || a.kind !== 'turn' || b.kind !== 'turn') return false;
+  if (a.turnId && b.turnId) return a.turnId === b.turnId;
+  return a.slot === b.slot && Math.max(1, Number(a.turn) || 1) === Math.max(1, Number(b.turn) || 1);
+}
+
+// The turn stamps of the steps scene `s` covers: its own, or (filed in an
+// act) each of its logged steps'.
+function coveredStepTurns(c, s) {
+  const steps = sceneSteps(s);
+  if (!steps.length) return [];
+  if (s.storyRef && s.storyRef.kind === 'turn') return [s.storyRef];
+  return (c.journal || []).filter((j) => j && j.sceneId === s.id && j.storyRef && j.storyRef.kind === 'turn' && steps.includes(j.storyRef.stepId)).map((j) => j.storyRef);
+}
+
+/** Whether moveStoryItem would move this entry to `target` (the Timeline's
+ *  Move to list offers only these). A turn step never leaves its Campaign
+ *  Turn, and neither does a scene that plays turn steps; a logged step goes
+ *  into another scene of its turn only when no scene has it (its scene was
+ *  deleted). */
+export function canMoveStoryItem(campaign, kind, id, target) {
+  const t = resolveStoryTarget(campaign, target);
+  if (!t) return false;
+  if (kind === 'encounter') return encounters(campaign).some((x) => x.id === id);
+  if (kind === 'scene') {
+    const scene = sceneById(campaign, id);
+    if (!scene || (t.kind === 'scene' && t.sceneId === id)) return false;
+    const dest = t.kind === 'scene' ? (sceneById(campaign, t.sceneId).storyRef || null) : t;
+    return coveredStepTurns(campaign, scene).every((r) => sameTurn(r, dest));
+  }
+  if (kind === 'turn-step') {
+    const j = journalById(campaign, id);
+    if (!j) return false;
+    const src = j.storyRef && j.storyRef.kind === 'turn' ? j.storyRef : null;
+    if (t.kind === 'scene') {
+      if (!src || !src.stepId || j.sceneId === t.sceneId) return false;
+      const scene = sceneById(campaign, t.sceneId);
+      if (scene.storyRef && scene.storyRef.kind === 'turn' && !sameTurn(scene.storyRef, src)) return false;
+      return !stepOwner(campaign, src, src.stepId);
+    }
+    return src ? sameTurn(src, t) : t.kind !== 'turn';
+  }
+  return false;
+}
+
 /** Re-files one Timeline entry. `kind` is 'scene', 'encounter' or
  *  'turn-step'; `target` a resolveStoryTarget value. A scene takes its
  *  Encounters with it; an Encounter dropped on a scene goes under it, and
  *  anywhere else it hangs off the act or step directly; a scene dropped on
- *  a scene becomes its sibling. A turn step moves into the target's turn,
- *  with everything played at it in its old turn. */
+ *  a scene becomes its sibling. A turn step stays in its Campaign Turn: it
+ *  moves within it, or (when no scene has it) into one of its scenes.
+ *  Anything canMoveStoryItem refuses leaves the campaign as it was. */
 export function moveStoryItem(campaign, kind, id, target) {
+  if (!canMoveStoryItem(campaign, kind, id, target)) return campaign;
   const t = resolveStoryTarget(campaign, target);
-  if (!t) return campaign;
   const next = clone(campaign);
   if (kind === 'scene') {
     const scene = sceneById(next, id);
     if (!scene || (t.kind === 'scene' && t.sceneId === id)) return campaign;
     const ref = t.kind === 'scene' ? (sceneById(next, t.sceneId).storyRef || null) : t;
+    // Moving where it sits on the Timeline doesn't change the steps it plays.
+    if (sceneSteps(scene).length || (scene.storyRef && scene.storyRef.kind === 'turn')) scene.spansSteps = [...sceneSteps(scene)];
     setRef(scene, ref);
     for (const e of encounters(next)) if (e.sceneId === id) setRef(e, ref);
     return next;
@@ -88,9 +137,14 @@ export function moveStoryItem(campaign, kind, id, target) {
   if (kind === 'turn-step') {
     const j = journalById(next, id);
     if (!j) return campaign;
-    let dest = t;
-    if (t.kind === 'scene') dest = sceneById(next, t.sceneId).storyRef || null;
-    if (!dest) return campaign;
+    // Into a scene: the scene now plays this step.
+    if (t.kind === 'scene') {
+      const scene = sceneById(next, t.sceneId);
+      j.sceneId = scene.id;
+      scene.spansSteps = [...new Set([...sceneSteps(scene), j.storyRef.stepId])];
+      return next;
+    }
+    const dest = t;
     if (dest.kind === 'act') { setRef(j, { kind: 'act', actId: dest.actId }); return next; }
     const old = j.storyRef && j.storyRef.kind === 'turn' ? j.storyRef : null;
     const turnPart = { kind: 'turn', slot: dest.slot, turnId: dest.turnId, turn: dest.turn };
@@ -171,12 +225,23 @@ export function deleteStoryItem(campaign, kind, id) {
     if (!sceneById(next, id)) return campaign;
     next.scenes = next.scenes.filter((s) => s.id !== id);
     for (const e of encounters(next)) if (e.sceneId === id) { e.sceneId = null; e.sceneNumber = null; }
+    // Its turn steps are free for another scene.
+    for (const j of next.journal || []) if (j.sceneId === id) delete j.sceneId;
     renumberScenes(next);
     return next;
   }
   if (kind === 'turn-step' || kind === 'campaign-turn') {
-    if (!journalById(next, id)) return campaign;
+    const gone = journalById(next, id);
+    if (!gone) return campaign;
     next.journal = next.journal.filter((j) => j.id !== id);
+    // A deleted turn step is free: its scene no longer plays it, unless the
+    // step is logged again in that scene.
+    const r = gone.storyRef;
+    if (kind === 'turn-step' && r && r.kind === 'turn' && r.stepId) {
+      const scene = gone.sceneId ? sceneById(next, gone.sceneId) : stepOwner(next, r, r.stepId);
+      const again = scene && next.journal.some((j) => j.sceneId === scene.id && j.storyRef && j.storyRef.stepId === r.stepId);
+      if (scene && !again && sceneSteps(scene).includes(r.stepId)) scene.spansSteps = sceneSteps(scene).filter((s) => s !== r.stepId);
+    }
     return next;
   }
   if (kind === 'act') {

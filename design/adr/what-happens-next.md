@@ -14,7 +14,7 @@ the Campaign panel. The owner asked for:
 - every Encounter to have scene details, a place and NPCs;
 - a clear game loop where steps can be skipped:
   - a scene summed up with no turn steps;
-  - one turn step that runs over several scenes;
+  - more scenes at a step, for roleplay or downtime the steps don't name;
   - one long scene that covers several turn steps, such as getting ready
     for a journey or a battle;
 - a loop that can differ between Five Parsecs from Home and Five Leagues
@@ -38,8 +38,8 @@ panel that shows where the story is now and offers these choices
 
 - **Play a scene** (or **Play the battle**): rolls a new scene, makes its
   Encounter, and opens the Encounter panel on it. In a game with turns,
-  play stays on the same step, so a step can take as many scenes as it
-  needs.
+  play stays on the same step. More scenes can be played there, but only
+  one scene plays the step (see below).
 - **Sum it up**: asks for one line, adds a scene marked `summarized` with no
   Encounter, and moves on one step.
 - **One long scene: <name>**: one scene and Encounter for the rest of a run
@@ -78,6 +78,24 @@ scene covers. A step with no line, such as one the GM added, gets one made
 from its name. Sum up this step starts from the same line. The Timeline
 shows each step's own text as a tooltip and lists the steps a long scene
 covers.
+
+**One scene per turn step** (direct requests, 2026-12-10 and 2026-12-12).
+A scene plays the steps in its `spansSteps`, or else the step it was filed
+at (`sceneSteps`). In each Campaign Turn a step is played in one scene only:
+- A logged step joins the scene being played, or makes one when there is
+  none (`sceneForLoggedStep`). A step that already has its scene in this
+  turn stays in that scene, and the logged entry records it as `sceneId`.
+- The store wrapper runs `oneScenePerStep` after every change. The earliest
+  scene that claims a step keeps it, and any later scene drops it. A second
+  scene filed at a step is roleplay or downtime around it, so it plays no
+  step.
+- A step is free again only when its scene is deleted, or its logged entry
+  is (`deleteStoryItem`). Then the step can go into another scene of its
+  turn: Move to › that scene on the Timeline, or log it again.
+- A turn step never leaves its Campaign Turn, and neither does a scene that
+  plays one (`canMoveStoryItem`). The Timeline's Move to list offers only
+  the moves that are allowed. A drop that isn't allowed says why.
+- Making a scene never logs a turn step.
 
 **Stamping is unchanged.** Everything made here is filed at the act or step
 current when the button is pressed, by the store wrapper's

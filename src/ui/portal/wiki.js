@@ -3,30 +3,68 @@
 // device, and only when that campaign's Rules Profile has the Wiki plugin
 // on. A page reuses the in-campaign Read view (ui/drawers/wiki.js wikiPage),
 // so the two can't drift; its links are re-routed here: a page link stays in
-// the portal, while ✎ Edit, a new page and journal/Guide/map sources go back
-// to the campaign.
+// the portal, and so does ✎ Edit, which shows the Entity Editor's own form
+// in the page (shell.js renderWikiEditor; its events run through the
+// campaign's handlers, so an edit here is an edit there). A new page opens
+// in that form too. Journal, Guide and map sources go back to the campaign.
 
 import { uiIcon } from '../uiIcon.js';
 import { store } from '../../core/store.js';
-import { getEntity, createEntity, entityTypeLabel, ENTITY_TYPES } from '../../domain/entities.js';
+import { getEntity, createEntity, setActiveEntity, entityTypeLabel, ENTITY_TYPES } from '../../domain/entities.js';
 import { wikiIndex, wikiTopicGroups, unresolvedLinks, setEntityAliases, setEntityVisibility, setPlaceKind, PLACE_KIND_LABEL } from '../../domain/wiki.js';
 import { isModuleVisible } from '../../domain/rulesProfiles.js';
 import { wikiPageWithOutline, isRedLinkSpan, wikiExportButton } from '../drawers/wiki.js';
 import { downloadWiki, downloadWikiPage } from '../wikiDownload.js';
 import { searchPages } from '../../domain/search.js';
 import { noteViewed, recentIds } from '../recentPages.js';
-import { openEntityInCampaign, openPanelInCampaign } from '../shell.js';
+import { openPanelInCampaign, renderWikiEditor, wikiEditorLayer, dispatchWikiEditorEvent, onShellRender } from '../shell.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // Portal-only reading state; the campaign's own Read mode keeps its own.
-const state = { playerView: false, search: '', redPick: null, settingsOpen: new Set(), jump: '', graphDepth: 1 };
+// `editing` is the page whose editor form is showing.
+const state = { playerView: false, search: '', redPick: null, settingsOpen: new Set(), jump: '', graphDepth: 1, editing: '' };
 let repaint = () => {};
 
 /** `paint(fresh)` from portal/index.js, called when the campaign changes
  *  while a wiki page is showing. */
 export function bindWikiPortal(paint) {
   repaint = paint;
+  // The editor follows every campaign redraw (a field saved, a section
+  // opened), redrawing only the form so the rest of the page stays put.
+  onShellRender(refreshEditor);
+}
+
+/** True while a page's editor form is showing; the portal then leaves the
+ *  redrawing to refreshEditor. */
+export function wikiEditing() {
+  const host = document.querySelector('#portal:not([hidden]) [data-wiki-editor]');
+  return !!(state.editing && host);
+}
+
+function refreshEditor() {
+  const host = document.querySelector('#portal:not([hidden]) [data-wiki-editor]');
+  if (!state.editing || !host) return;
+  // Deleted (here or on another device): back to the wiki's pages.
+  if (!getEntity(store.get(), state.editing)) { state.editing = ''; location.hash = '#/wiki'; return; }
+  const scroller = host.closest('.portal') || host;
+  const top = scroller.scrollTop;
+  host.innerHTML = renderWikiEditor(state.editing);
+  scroller.scrollTop = top;
+  const title = document.querySelector('[data-wiki-editor-title]');
+  const e = getEntity(store.get(), state.editing);
+  if (title && e) title.textContent = e.name || 'Unnamed';
+}
+
+/** After the portal draws a wiki page: the editor's popups go back in. */
+export function afterWikiPaint(portalRoot) {
+  if (state.editing && portalRoot.querySelector('[data-wiki-editor]')) portalRoot.appendChild(wikiEditorLayer());
+}
+
+function startEditing(id) {
+  state.editing = id;
+  // The Entity Editor works on the open entity: this one.
+  if (store.get().entities.activeId !== id) store.update((d) => setActiveEntity(d, id));
 }
 
 export function wikiEnabled() {
@@ -180,12 +218,25 @@ function pageView(id) {
     return withNav(doc, {}, `<article class="portal-article"><h1>Page not found</h1><p>No page with that link in ${esc(campaignTitle(doc))}. <a href="#/wiki">Browse the wiki</a>.</p></article>`);
   }
   if (state.viewing !== id) { state.viewing = id; state.jump = ''; noteViewed(id, doc.meta && doc.meta.id); }
+  if (state.editing && state.editing !== id) state.editing = '';
+  if (state.editing === id && !state.playerView) return editView(doc, e);
   const ui = { wikiPlayerView: state.playerView, wikiRedLinkPick: state.redPick, wikiSettingsOpen: state.settingsOpen, wikiGraphDepth: state.graphDepth };
   const { html, outline } = wikiPageWithOutline(doc, e, ui);
   const hidden = state.playerView && e.visibility !== 'players';
   return withNav(doc, { section: hidden ? '' : e.type, outline }, `
     <nav class="portal-breadcrumb" aria-label="Breadcrumb"><a href="#/wiki">Wiki</a> › ${hidden ? '' : `<a href="#/wiki/section/${esc(e.type)}">${esc(sectionLabel(doc, e.type))}</a> › `}<span>${esc(hidden ? 'Hidden page' : e.name || 'Unnamed')}</span></nav>
     <div class="portal-wiki-page">${html}</div>`);
+}
+
+// A page being edited: the Entity Editor's form, in the wiki.
+function editView(doc, e) {
+  return withNav(doc, { section: e.type }, `
+    <nav class="portal-breadcrumb" aria-label="Breadcrumb"><a href="#/wiki">Wiki</a> › <a href="#/wiki/section/${esc(e.type)}">${esc(sectionLabel(doc, e.type))}</a> › <a href="#/wiki/${esc(e.id)}">${esc(e.name || 'Unnamed')}</a> › <span>Edit</span></nav>
+    <div class="portal-wiki-editbar">
+      <h1>${uiIcon('pencil')} <span data-wiki-editor-title>${esc(e.name || 'Unnamed')}</span></h1>
+      <button type="button" class="portal-btn" data-portal-wiki-done title="Back to the page">${uiIcon('check')} Done</button>
+    </div>
+    <div class="portal-wiki-editor" data-wiki-editor>${renderWikiEditor(e.id)}</div>`);
 }
 
 // The section the index is showing, so a search keeps to it.
@@ -206,6 +257,15 @@ function backToCampaign(then) {
  *  handled one. */
 export function onWikiClick(e) {
   const t = e.target;
+  if (t.closest('[data-portal-wiki-done]')) { state.editing = ''; repaint(false); return true; }
+  if (inEditor(t)) {
+    // Read, an entity's peek or link: that page, here in the wiki.
+    if (t.closest('[data-wiki-read], [data-wiki-portal]')) { state.editing = ''; repaint(false); return true; }
+    const go = t.closest('[data-entity-peek], [data-open-entity]');
+    if (go) { e.preventDefault(); location.hash = `#/wiki/${go.dataset.entityPeek || go.dataset.openEntity}`; return true; }
+    dispatchWikiEditorEvent(e);
+    return true;
+  }
   if (!t.closest('.portal-main')) return false;
   const span = t.closest('.wiki-page .mention-link');
   if (span && isRedLinkSpan(span) && !state.playerView) { state.redPick = span.dataset.mentionName || null; repaint(false); return true; }
@@ -228,7 +288,8 @@ export function onWikiClick(e) {
     state.redPick = null;
     let id = null;
     store.update((d) => { const r = createEntity(d, { type: create.dataset.wikiCreateType, name }); id = r.id; return r.campaign; });
-    if (id) backToCampaign(() => openEntityInCampaign(id, { read: false }));
+    // The new page opens in its editor, here in the wiki.
+    if (id) { startEditing(id); location.hash = `#/wiki/${id}`; }
     return true;
   }
   const vis = t.closest('[data-entity-visibility]');
@@ -239,7 +300,7 @@ export function onWikiClick(e) {
     return true;
   }
   const edit = t.closest('[data-wiki-edit]');
-  if (edit) { backToCampaign(() => openEntityInCampaign(edit.dataset.wikiEdit, { read: false })); return true; }
+  if (edit) { startEditing(edit.dataset.wikiEdit); repaint(false); return true; }
   const settings = t.closest('[data-wiki-settings-toggle]');
   if (settings) {
     const id = settings.dataset.wikiSettingsToggle;
@@ -255,7 +316,18 @@ export function onWikiClick(e) {
   return false;
 }
 
+const inEditor = (t) => !!(t && t.closest && t.closest('[data-wiki-editor], [data-wiki-editor-layer]'));
+
+/** The editor's other events (double-click, focus leaving a field, a
+ *  press before a click), handed over by the portal root's listeners. */
+export function onWikiEditorEvent(e) {
+  if (!inEditor(e.target)) return false;
+  dispatchWikiEditorEvent(e);
+  return true;
+}
+
 export function onWikiInput(e, resultsRoot) {
+  if (onWikiEditorEvent(e)) return true;
   const jump = e.target.closest('[data-portal-wiki-switch]');
   if (jump) {
     state.jump = jump.value;
@@ -286,6 +358,7 @@ export function onWikiKeydown(e) {
 }
 
 export function onWikiChange(e) {
+  if (onWikiEditorEvent(e)) return true;
   const t = e.target;
   const aliases = t.closest('[data-wiki-aliases]');
   if (aliases) { store.update((d) => setEntityAliases(d, aliases.dataset.wikiAliases, t.value)); return true; }

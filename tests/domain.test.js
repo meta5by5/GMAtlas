@@ -15870,7 +15870,8 @@ function timelineEditFixture() {
   ];
   c.scenes = [
     { id: 'sA', number: 1, createdAt: '2026-02-01T02:00:00Z', summary: 'Dockside', storyRef: at('T1', 1, 'r1', 0) },
-    { id: 'sB', number: 2, createdAt: '2026-02-01T03:00:00Z', summary: 'Alley', storyRef: at('T1', 1, 'r1', 0) },
+    // A second scene at the step: sA plays r1, so sB plays no step.
+    { id: 'sB', number: 2, createdAt: '2026-02-01T03:00:00Z', summary: 'Alley', storyRef: at('T1', 1, 'r1', 0), spansSteps: [] },
   ];
   let e1; ({ campaign: c, id: e1 } = createEntity(c, { type: 'conflict', name: 'Brawl' }));
   c = updateEntity(c, e1, { createdAt: '2026-02-01T02:30:00Z', sceneId: 'sB', sceneNumber: 2, storyRef: at('T1', 1, 'r1', 0) });
@@ -15914,18 +15915,57 @@ test('timeline edit: moving a scene re-files it and its Encounters; an Encounter
   assert.ok(tlTurns(off)[1].lead.some((i) => i.id === e1), 'before Turn 2\'s first step');
   assert.equal(TE.moveStoryItem(c, 'scene', 'sA', 'step::NOPE::r1'), c, 'an unknown target changes nothing');
   assert.equal(TE.moveStoryItem(c, 'scene', 'sA', 'scene::sA'), c, 'not onto itself');
+  // sA plays Turn 1's step r1: it can't leave Turn 1.
+  assert.equal(TE.moveStoryItem(c, 'scene', 'sA', 'step::T2::r2'), c, 'a scene playing a turn step stays in its turn');
+  assert.equal(TE.canMoveStoryItem(c, 'scene', 'sA', 'turn::T2'), false);
+  assert.equal(TE.canMoveStoryItem(c, 'scene', 'sA', 'turn::T1'), true, 'it can move within its turn');
 });
 
-test('timeline edit: a turn step moves into another turn with what was played at it', () => {
-  const { c, e1 } = timelineEditFixture();
-  const out = TE.moveStoryItem(c, 'turn-step', 'j1', 'turn::T2');
-  assert.equal(out.journal[0].storyRef.turnId, 'T2');
-  assert.equal(out.journal[0].storyRef.stepId, 'r1', 'it stays the same step');
-  assert.equal(out.scenes[0].storyRef.turnId, 'T2', 'its scenes move with it');
-  assert.equal(getEntity(out, e1).storyRef.turnId, 'T2');
-  const tl = tlTurns(out);
-  assert.ok(stepOf(tl[1], 'j1'), 'now in Turn 2');
-  assert.equal(tl[0].steps.length, 0, 'Turn 1 is empty');
+test('timeline edit: a turn step never leaves its Campaign Turn', () => {
+  const { c } = timelineEditFixture();
+  assert.equal(TE.moveStoryItem(c, 'turn-step', 'j1', 'turn::T2'), c, 'not into another turn');
+  assert.equal(TE.moveStoryItem(c, 'turn-step', 'j1', 'step::T2::r2'), c, 'not onto another turn\'s step');
+  assert.equal(TE.canMoveStoryItem(c, 'turn-step', 'j1', 'opening'), false, 'not out into an act');
+  assert.equal(TE.canMoveStoryItem(c, 'turn-step', 'j1', 'turn::T1'), true, 'within its turn it can move');
+  const out = TE.moveStoryItem(c, 'turn-step', 'j1', 'turn::T1');
+  assert.equal(out.journal[0].storyRef.turnId, 'T1');
+  assert.equal(out.journal[0].storyRef.stepId, 'r1', 'still the same step');
+});
+
+test('one scene per turn step: a later scene gives up a step an earlier one plays, and a logged step names its scene', () => {
+  const { c } = timelineEditFixture();
+  const at1 = c.scenes[0].storyRef;
+  const both = { ...c, scenes: [c.scenes[0], { ...c.scenes[1], spansSteps: ['r1', 'r9'] }], journal: c.journal.map((j) => (j.id === 'j1' ? { ...j, sceneId: 'sB' } : j)) };
+  const out = SS.oneScenePerStep(both);
+  assert.deepEqual(SS.sceneSteps(out.scenes[0]), ['r1'], 'the first scene keeps it');
+  assert.deepEqual(out.scenes[1].spansSteps, ['r9'], 'the later one gives it up');
+  assert.equal(out.journal[0].sceneId, 'sA', 'the logged step names the scene that plays it');
+  assert.equal(SS.oneScenePerStep(out), out, 'nothing to do once it holds');
+  assert.equal(SS.stepOwner(out, at1, 'r1').id, 'sA');
+  // A scene set aside doesn't hold its steps.
+  const aside = { ...both, scenes: [{ ...both.scenes[0], inactive: true }, both.scenes[1]] };
+  assert.deepEqual(SS.oneScenePerStep(aside).scenes[1].spansSteps, ['r1', 'r9']);
+  // The same step in another Campaign Turn is another step.
+  const t2 = { ...both, scenes: [both.scenes[0], { ...both.scenes[1], storyRef: { ...at1, turnId: 'T2', turn: 2 } }] };
+  assert.deepEqual(SS.oneScenePerStep(t2).scenes[1].spansSteps, ['r1', 'r9']);
+});
+
+test('one scene per turn step: deleting the scene or the logged step frees the step for another scene', () => {
+  const { c } = timelineEditFixture();
+  const logged = { ...c, journal: c.journal.map((j) => (j.id === 'j1' ? { ...j, sceneId: 'sA' } : j)) };
+  // While sA plays it, j1 can't go to sB.
+  assert.equal(TE.canMoveStoryItem(logged, 'turn-step', 'j1', 'scene::sB'), false);
+  // Delete the scene: j1 is free, and can go into sB.
+  const noScene = TE.deleteStoryItem(logged, 'scene', 'sA');
+  assert.equal(noScene.journal[0].sceneId, undefined, 'the step no longer names a scene');
+  assert.equal(TE.canMoveStoryItem(noScene, 'turn-step', 'j1', 'scene::sB'), true);
+  const into = TE.moveStoryItem(noScene, 'turn-step', 'j1', 'scene::sB');
+  assert.equal(into.journal[0].sceneId, 'sB');
+  assert.deepEqual(into.scenes[0].spansSteps, ['r1'], 'sB now plays it');
+  // Delete the logged step: its scene stops playing it.
+  const noStep = TE.deleteStoryItem(logged, 'turn-step', 'j1');
+  assert.deepEqual(noStep.scenes[0].spansSteps, [], 'sA no longer plays r1');
+  assert.equal(SS.stepOwner(noStep, c.scenes[0].storyRef, 'r1'), null);
 });
 
 test('timeline edit: renaming, renumbering and deleting turns and acts', () => {
@@ -16988,6 +17028,15 @@ test('next beat: a logged step joins the scene in play, whatever it was filed un
   const old = { ...c, scenes: [{ id: 'scnB', number: 1, summary: 'Last turn', storyRef: { kind: 'turn', slot: 'warband', turn: 99 } }] };
   const fresh = NB.sceneForLoggedStep(old, 'warband', step, null);
   assert.equal(fresh.scenes.length, 2, 'a scene from another turn is over: a new one is made');
+  // The step is already played in a scene of this turn: it stays there,
+  // even when a later scene is the one being played.
+  const turn = { kind: 'turn', slot: 'warband', turn: 1 };
+  const held = { ...c, scenes: [{ id: 'scnH', number: 1, summary: 'Held', storyRef: { ...turn, stepId: step.id } }, { id: 'scnL', number: 2, summary: 'Later', storyRef: { ...turn, stepId: 'other' }, spansSteps: ['other'] }],
+    journal: [{ id: 'jx', text: 'x', timeline: 'turn-step' }] };
+  const kept = NB.sceneForLoggedStep(held, 'warband', step, 'jx');
+  assert.equal(kept.journal[0].sceneId, 'scnH', 'the step stays in its scene');
+  assert.deepEqual(kept.scenes[1].spansSteps, ['other'], 'the scene being played doesn\'t take it');
+  assert.equal(kept.scenes.length, 2, 'no new scene');
 });
 
 test('next beat: a scene\'s location line names its Locations, and is left out when nothing moved', () => {

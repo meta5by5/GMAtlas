@@ -6,12 +6,12 @@
 // How play nests, biggest first: a Session (one sitting) holds Campaign
 // Turns or Acts; a Campaign Turn holds Turn Steps; a step holds Scenes; a
 // Scene holds Encounters. Every level can be skipped: a scene can be summed
-// up in a line with no Encounter, one step can run over several scenes, and
-// one long scene can cover several steps.
+// up in a line with no Encounter, more scenes can be played at a step
+// (only one of them plays it), and one long scene can cover several steps.
 
 import { getEntity } from './entities.js';
 import { getCurrentTurnStep, advanceTurnStep, startNextStarshipCampaignTurn, startNextWarbandCampaignTurn, startNextColonyCampaignTurn } from './turnSteps.js';
-import { storyMode, activeTurnWorkflows, campaignTurnFor, currentAct, nextActTemplate, startAct, stepTitleAndDetails, firstLine } from './storyStructure.js';
+import { storyMode, activeTurnWorkflows, campaignTurnFor, currentAct, nextActTemplate, startAct, stepTitleAndDetails, firstLine, stepOwner } from './storyStructure.js';
 import { continueStory, addNote } from './session.js';
 import { startStepEncounter } from './encounters.js';
 import { formatTurnAdvanceNote } from './colony.js';
@@ -229,6 +229,10 @@ export function activeSceneFor(campaign, slot) {
 export function sceneForLoggedStep(campaign, slot, step, journalId) {
   if (!step) return campaign;
   const scenes = (campaign.scenes || []).slice();
+  // A step already played in a scene of this Campaign Turn stays in that
+  // scene: one scene per step (direct request, 2026-12-12).
+  const held = stepOwner(campaign, { slot, turn: campaignTurnFor(campaign, slot) }, step.id);
+  if (held) return journalId ? { ...campaign, journal: (campaign.journal || []).map((j) => (j.id === journalId ? { ...j, sceneId: held.id } : j)) } : campaign;
   const active = activeSceneFor(campaign, slot);
   let sceneId;
   let next;

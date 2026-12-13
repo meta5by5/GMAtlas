@@ -20,6 +20,7 @@ import { STORY_STRUCTURE_CHOICES } from '../../data/storyStructures.js';
 import { STORY_OPENING } from '../../data/storyStructures.js';
 import { STORY_LOOP_LEVELS } from '../../data/storyLoop.js';
 import { nextBeatOptions, encounterReadiness, findTurnStep, plainStepText, plainStepTitle, sceneLocation } from '../../domain/nextBeat.js';
+import { canMoveStoryItem } from '../../domain/timelineEdit.js';
 import { imagesAwaitingSource, imagesMissingNoSource } from '../../domain/imageTransfer.js';
 import { factionSettings } from '../../domain/factionTurn.js';
 import { factionLensGraph, factionHealthCheck } from '../../domain/factionLens.js';
@@ -5522,8 +5523,9 @@ function colony(doc, ui = {}) {
   const handle = (kind, id) => (editing ? `<span class="icon-btn timeline-drag" draggable="true" data-drag-tl="${ref2(kind, id)}" title="Drag onto a turn, step, act or scene to move it">⠿</span>` : '');
   const nameInput = (kind, id, value, what) => `<input type="text" class="rel-strength-input timeline-edit-name" data-tl-rename="${ref2(kind, id)}" value="${esc(value)}" aria-label="Rename this ${what}">`;
   const moveSelect = (kind, id) => {
-    // Only an Encounter goes under a scene.
-    const opts = targets.filter((t) => kind === 'encounter' || t.kind !== 'scene');
+    // An Encounter goes under a scene, and so does a turn step no scene has;
+    // a turn step (or a scene playing one) stays in its Campaign Turn.
+    const opts = targets.filter((t) => (kind === 'encounter' || kind === 'turn-step' || t.kind !== 'scene') && canMoveStoryItem(doc, kind, id, t.value));
     return opts.length ? `<select data-tl-move="${ref2(kind, id)}" aria-label="Move this to"><option value="">Move to…</option>${opts.map((t) => `<option value="${esc(t.value)}">${esc(t.label)}</option>`).join('')}</select>` : '';
   };
   const del = (kind, id, what) => `<button type="button" class="icon-btn" data-tl-delete="${ref2(kind, id)}" title="Delete this ${what}" aria-label="Delete this ${what}">${uiIcon('x')}</button>`;

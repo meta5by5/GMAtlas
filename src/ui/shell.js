@@ -23,8 +23,8 @@ import { imageSrc, setBlobResolver } from './imageSrc.js';
 import { BUILD } from '../core/buildInfo.js';
 import { CONTEXT_QUESTIONS } from '../core/schema.js';
 import { continueStory, restartStory, applyStoryShift, rollOracle, addNote, setJournalDraft, submitJournalDraft, editNote, patchContext, editContextText, logRoll, generateNpc, deepenNpc, drawSuggestionLenses, suggestNextWithLens, drawSuggestedOracles, drawFactionActivityOracles, drawConsequenceOracles, updateSceneField, rollNpcSceneField, editNpcSceneField, rollLocationSensoryField, editLocationSensoryField, rollLocationFantasyField, editLocationFantasyField, rollWhereDetailField, addContextEntity, removeContextEntity } from '../domain/session.js';
-import { storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure, stepTitleAndDetails, linkStoryRecords } from '../domain/storyStructure.js';
-import { moveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, laterStoryItems, reopenEncounter } from '../domain/timelineEdit.js';
+import { storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure, stepTitleAndDetails, linkStoryRecords, oneScenePerStep } from '../domain/storyStructure.js';
+import { moveStoryItem, canMoveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, laterStoryItems, reopenEncounter } from '../domain/timelineEdit.js';
 import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor, placeSceneActor, sceneActorCandidates } from '../domain/scenes.js';
 import { buildStoryOptions, gatherSceneContext, composeNarrativeDraft } from '../domain/copilot.js';
 import { applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved, startStepEncounter } from '../domain/encounters.js';
@@ -625,7 +625,11 @@ let drawerCollapsed = false;
 // toggleAnchorPanel()/renderStoryboardGrid()/renderActiveDrawerHtmlUnguarded().
 let anchoredPanels = [];
 let copilotOpen = false;
+// `root` is where every handler looks things up. It is the campaign root,
+// except while a handler runs for the wiki's in-place editor (below), when
+// it looks in the editor first.
 let root = null;
+let shellRoot = null;
 let oracleFilter = '';
 let expandedOracleGroups = new Set(); // ephemeral UI state — never persisted
 let docFilter = '';
@@ -1920,6 +1924,87 @@ export function openPanelInCampaign(drawerId, { guideId, mapKey } = {}) {
   return render();
 }
 
+// ---- The wiki's in-place editor (portal/wiki.js) -------------------------
+// Edit on a wiki page shows the entity editor's own form inside the wiki,
+// and its events run through this shell's own handlers, so an edit there
+// is exactly an edit in the Entity Editor. While one runs, `root` looks in
+// the wiki's editor (and the editor's popups: toast, @-mention suggestions,
+// the inline prompt) before the campaign root. The portal root's listeners
+// hand the events over (rule 4: still one listener per type per root).
+const WIKI_EDITOR = '[data-wiki-editor]';
+let surfaceHandlers = {};
+let wikiLayer = null;
+const renderListeners = new Set();
+// Counted so an event from the wiki's editor that only redrew the panel (a
+// section opened: renderDrawerBody, not render) still redraws the editor.
+let fullDraws = 0;
+let drawerBodyDraws = 0;
+
+function wikiEditorHosts() {
+  const host = document.querySelector(`#portal:not([hidden]) ${WIKI_EDITOR}`);
+  return [host, wikiLayer && wikiLayer.isConnected ? wikiLayer : null].filter(Boolean);
+}
+const wikiEditorRoot = {
+  querySelector: (s) => { for (const h of wikiEditorHosts()) { const n = h.querySelector(s); if (n) return n; } return shellRoot.querySelector(s); },
+  querySelectorAll: (s) => [...wikiEditorHosts().flatMap((h) => [...h.querySelectorAll(s)]), ...shellRoot.querySelectorAll(s)],
+  contains: (n) => wikiEditorHosts().some((h) => h.contains(n)) || shellRoot.contains(n),
+};
+function inWikiEditor(target) {
+  return !!(target && target.closest && target.closest(`${WIKI_EDITOR}, [data-wiki-editor-layer]`));
+}
+function withWikiEditorRoot(fn) {
+  const saved = root;
+  root = wikiEditorRoot;
+  try { return fn(); } finally { root = saved; }
+}
+
+/** The entity editor's form for `id`, as the Entity Editor panel draws it
+ *  (an Encounter record's form included), for the wiki to show. */
+export function renderWikiEditor(id) {
+  const doc = store.get();
+  if (!doc || !getEntity(doc, id)) return '';
+  const ui = { ...buildDrawerUi(), wikiReadIds: new Set(), nameInDrawerTitle: false };
+  return renderDrawer('entity-detail', { ...doc, entities: { ...doc.entities, activeId: id } }, ui);
+}
+
+/** The editor's popups, kept outside the part of the wiki that redraws. */
+export function wikiEditorLayer() {
+  if (!wikiLayer) {
+    wikiLayer = document.createElement('div');
+    wikiLayer.className = 'wiki-editor-layer';
+    wikiLayer.dataset.wikiEditorLayer = '';
+    wikiLayer.innerHTML = `<div class="mention-suggest" data-mention-suggest hidden></div>
+      <div class="inline-prompt" data-inline-prompt hidden>
+        <div class="inline-prompt-fields" data-inline-prompt-fields></div>
+        <div class="inline-prompt-row">
+          <button type="button" class="icon-btn" data-inline-prompt-submit aria-label="Confirm">${uiIcon('check')}</button>
+          <button type="button" class="icon-btn" data-inline-prompt-cancel aria-label="Cancel">${uiIcon('x')}</button>
+        </div>
+      </div>
+      <div class="toast" data-toast hidden></div>`;
+  }
+  return wikiLayer;
+}
+
+/** Runs an event from the wiki's editor through the shell's handler for
+ *  its type; true when there is one. */
+export function dispatchWikiEditorEvent(ev) {
+  const fn = surfaceHandlers[ev.type];
+  if (!fn) return false;
+  const full = fullDraws;
+  const body = drawerBodyDraws;
+  withWikiEditorRoot(() => fn(ev));
+  if (fullDraws === full && drawerBodyDraws !== body) notifyRender();
+  return true;
+}
+
+/** `fn` runs after every redraw, so the wiki's editor can follow it (a
+ *  section opened, a field saved). Returns the unsubscribe. */
+export function onShellRender(fn) {
+  renderListeners.add(fn);
+  return () => renderListeners.delete(fn);
+}
+
 /** Opens a map from a key 'map:<type>:<id>', or 'map:<type>:<id>:<a>,<b>'
  *  to also select a hex (q,r) or a dungeon tile (x,y) on it — the wiki's
  *  "Show on map" (design/WIKI-ROADMAP.md W3). */
@@ -2013,6 +2098,7 @@ let timelineEditing = false;
 let nextBeatOpen = false; // the Timeline's "What happens next…" choices are showing
 let timelineByDate = false; // the Timeline shows Journal entries by in-world date (W4)
 let timelineFiltersOpen = false; // the Timeline's 🔍 shows its filters; closed by default
+const MOVE_REFUSED = "Can't move that there: a turn step stays in its Campaign Turn and in one scene";
 function hookEncounterStore() {
   if (encounterStoreHooked) return;
   encounterStoreHooked = true;
@@ -2031,8 +2117,9 @@ function hookEncounterStore() {
       // changed turn starts a new turn record (story-structure.md).
       const storyIds = storyItemIds(d);
       const out = encounterScope ? applyToEncounter(d, encounterScope, mutator) : (mutator(d) || d);
-      // Then each Campaign Turn's own record and the links to it.
-      const stamped = linkStoryRecords(stampNewStoryItems(storyIds, syncCurrentEncounter(before, out), ref));
+      // Then each Campaign Turn's own record and the links to it, and each
+      // turn step in only one scene of its turn.
+      const stamped = linkStoryRecords(oneScenePerStep(stampNewStoryItems(storyIds, syncCurrentEncounter(before, out), ref)));
       if (storyEncounterSlot && ((stamped.entities && stamped.entities.items) || []).some((e) => e.type === 'conflict' && !e.campaignTurnId && !e.storyActId && !storyIds.entityIds.has(e.id))) storyEncounterSlot = '';
       return stamped;
     }, opts);
@@ -2054,6 +2141,7 @@ function encounterFormHtml(doc, id, ui) {
 export function mountShell(el) {
   hookEncounterStore();
   root = el;
+  shellRoot = el;
   setBlobResolver(store.blobDataUrl);
   store.subscribe(() => fetchLinkedImages());
   fetchLinkedImages();
@@ -2205,10 +2293,19 @@ export function mountShell(el) {
   }).observe(el, { childList: true, subtree: true });
   markForKeyboard(el);
 
-  el.addEventListener('click', guarded(encounterScoped(onClick)));
-  el.addEventListener('dblclick', guarded(encounterScoped(onDblClick)));
-  el.addEventListener('change', guarded(encounterScoped(onChange)));
-  el.addEventListener('input', guarded(encounterScoped(onInput)));
+  // The same handlers serve the wiki's in-place editor (dispatchWikiEditorEvent).
+  surfaceHandlers = {
+    click: guarded(encounterScoped(onClick)),
+    dblclick: guarded(encounterScoped(onDblClick)),
+    change: guarded(encounterScoped(onChange)),
+    input: guarded(encounterScoped(onInput)),
+    focusout: encounterScoped(onFocusOut),
+    mousedown: onMouseDown,
+  };
+  el.addEventListener('click', surfaceHandlers.click);
+  el.addEventListener('dblclick', surfaceHandlers.dblclick);
+  el.addEventListener('change', surfaceHandlers.change);
+  el.addEventListener('input', surfaceHandlers.input);
   el.addEventListener('dragstart', onDragStart);
   el.addEventListener('dragover', onDragOver);
   el.addEventListener('dragleave', onDragLeave);
@@ -2242,14 +2339,15 @@ export function mountShell(el) {
   // focus (clicking elsewhere, tabbing away) — focusout bubbles (blur
   // doesn't), and picking a suggestion never reaches here in the first
   // place since onMouseDown already preventDefault()s that click.
-  el.addEventListener('focusout', encounterScoped(onFocusOut));
+  el.addEventListener('focusout', surfaceHandlers.focusout);
   // A small, deliberately short set (2026-07-04 review: "add shortcuts when
   // non-disruptive") — two near-universal conventions rather than a bound
   // shortcut for every action. On document, not root: Escape/Ctrl+K should
   // work regardless of what currently has focus, the same way they do in
   // comparable tools (VSCode, Slack, GitHub, Linear all bind Ctrl/Cmd+K to
   // search-like actions; Escape universally backs out of an overlay).
-  document.addEventListener('keydown', guarded(onKeydown));
+  const keydown = guarded(onKeydown);
+  document.addEventListener('keydown', (ev) => (inWikiEditor(ev.target) ? withWikiEditorRoot(() => keydown(ev)) : keydown(ev)));
 
   // Safety net, not a new interaction route: every text/number field here
   // only commits on 'change' (fires on blur), so typing a value and then
@@ -9031,7 +9129,9 @@ function onChange(ev) {
   const tlMove = t.closest('[data-tl-move]');
   if (tlMove && t.value) {
     const [kind, id] = tlMove.dataset.tlMove.split('::');
+    const before = store.get();
     store.update((d) => moveStoryItem(d, kind, id, t.value));
+    if (store.get() === before) { renderDrawerBody(); return toast(MOVE_REFUSED); }
     return toast('Moved');
   }
   const tlTurnNo = t.closest('[data-tl-turn-number]');
@@ -10980,6 +11080,7 @@ function onDrop(ev) {
       const before = store.get();
       store.update((d) => moveStoryItem(d, kind, id, target.dataset.dropTl));
       if (store.get() !== before) toast('Moved');
+      else if (!canMoveStoryItem(before, kind, id, target.dataset.dropTl)) toast(MOVE_REFUSED);
     }
     return;
   }
@@ -12780,6 +12881,22 @@ function renderNewCampaignWizard() {
 
 // ---- rendering ----------------------------------------------------------
 function render() {
+  // A redraw always draws the campaign root, even when the wiki's editor
+  // started it; then the wiki's editor follows.
+  if (root !== shellRoot) {
+    const saved = root;
+    root = shellRoot;
+    try { return render(); } finally { root = saved; }
+  }
+  renderCampaign();
+  fullDraws++;
+  notifyRender();
+}
+function notifyRender() {
+  for (const fn of renderListeners) { try { fn(); } catch (err) { console.error('Redraw listener failed:', err); } }
+}
+
+function renderCampaign() {
   const doc = store.get();
   if (!doc || !root) return;
 
@@ -14858,6 +14975,7 @@ function openFactionsPanel(factionId = '') {
 }
 
 function renderDrawerBody() {
+  drawerBodyDraws++;
   const doc = store.get();
   const body = root && root.querySelector('[data-drawer-body]');
   const drawerEl = root && root.querySelector('[data-drawer]');

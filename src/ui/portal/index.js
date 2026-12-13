@@ -27,7 +27,7 @@ import {
 } from './account.js';
 import { store } from '../../core/store.js';
 import { BUILD } from '../../core/buildInfo.js';
-import { wikiPortalView, bindWikiPortal, onWikiClick, onWikiInput, onWikiChange, onWikiKeydown, wikiEnabled } from './wiki.js';
+import { wikiPortalView, bindWikiPortal, onWikiClick, onWikiInput, onWikiChange, onWikiKeydown, wikiEnabled, wikiEditing, afterWikiPaint, onWikiEditorEvent } from './wiki.js';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -45,6 +45,10 @@ export function mountPortal(portalEl, appEl) {
   portalEl.addEventListener('change', onChange);
   // The wiki's page switcher: Enter opens the first page, Escape clears.
   portalEl.addEventListener('keydown', (e) => { if (onWikiKeydown(e)) e.stopPropagation(); });
+  // The wiki's in-place editor runs the campaign's own handlers for these too.
+  portalEl.addEventListener('dblclick', onWikiEditorEvent);
+  portalEl.addEventListener('focusout', onWikiEditorEvent);
+  portalEl.addEventListener('mousedown', onWikiEditorEvent);
   window.addEventListener('hashchange', route);
   // Account events repaint only the account screens (and the site's
   // header), so a background session refresh never wipes a half-typed
@@ -53,7 +57,8 @@ export function mountPortal(portalEl, appEl) {
   // The wiki pages follow the open campaign as it changes (a page shared,
   // an alias added, an edit made on another device).
   bindWikiPortal(paint);
-  store.subscribe(() => { if (current && isWikiView(current) && !portalRoot.hidden) paint(false); });
+  // While a page's editor is showing, it follows the campaign's redraws itself.
+  store.subscribe(() => { if (current && isWikiView(current) && !portalRoot.hidden && !wikiEditing()) paint(false); });
   // A brand-new install (no campaign edited yet) opened with no route
   // starts on the landing page. Anyone with a campaign in progress goes
   // straight to it, as before.
@@ -123,6 +128,7 @@ function paint(fresh) {
         : r.view === 'oauth' ? oauthView()
           : accountView(r.section);
     portalRoot.innerHTML = frame(content, area);
+    if (isWikiView(r)) afterWikiPaint(portalRoot);
   }
   if (fresh) portalRoot.scrollTop = 0;
   // innerHTML ignores `autofocus`; honour it so each sign-in step is ready

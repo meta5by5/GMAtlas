@@ -314,6 +314,10 @@
 .portal .portal-btn.is-on { border-color: var(--accent); color: var(--accent); }
 .portal .portal-wiki-page { padding: var(--sp-4) var(--sp-6) var(--sp-6); background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius); }
 .portal .portal-wiki-page .wiki-title h2 { font-size: 2rem; }
+/* Editing a page in the wiki: the Entity Editor's own form (cockpit.css styles it). */
+.portal .portal-wiki-editbar { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-3); }
+.portal .portal-wiki-editbar h1 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 1.6rem; overflow-wrap: anywhere; }
+.portal .portal-wiki-editor { padding: var(--sp-4); background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius); font-size: var(--fs-md); }
 .portal .wiki-redlink-pick { margin: 0 0 var(--sp-4); }
 
 /* Wiki frame: the sections menu on the left, the page or list beside it. */
