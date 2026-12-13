@@ -142,8 +142,11 @@ documented:
    legacy `localStorage` keys, plus the old pre-Rules-Profile fixed
    `campaign`/`campaignBackup` IndexedDB keys, are read once, on first
    boot only, as a lossless fallback for pre-multi-campaign installs —
-   never written to again. Nothing else calls `localStorage` or
-   `indexedDB` directly.
+   never written to again. The one `localStorage` key the store does write
+   is `gmatlas.fieldDrafts` (`readFieldDrafts()`/`writeFieldDrafts()`):
+   text typed but not yet saved, written while the page closes so a
+   refresh can't lose it (design/adr/field-drafts.md). Nothing else calls
+   `localStorage` or `indexedDB` directly.
 3. **The domain layer (`src/domain/*.js`, 54 files) is pure and DOM-free.**
    Every mutator takes a campaign object and returns a new one — no mutation
    of the input, no side effects, no DOM access. This is what makes 809

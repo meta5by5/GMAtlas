@@ -19,7 +19,7 @@ import { storyMode, storyTimeline, activeTurnWorkflows, actGuidance, listActs, s
 import { STORY_STRUCTURE_CHOICES } from '../../data/storyStructures.js';
 import { STORY_OPENING } from '../../data/storyStructures.js';
 import { STORY_LOOP_LEVELS } from '../../data/storyLoop.js';
-import { nextBeatOptions, encounterReadiness, findTurnStep, plainStepText, plainStepTitle, sceneLocation } from '../../domain/nextBeat.js';
+import { nextBeatOptions, encounterReadiness, findTurnStep, plainStepText, plainStepTitle, sceneLocation, freeTurnSteps } from '../../domain/nextBeat.js';
 import { canMoveStoryItem } from '../../domain/timelineEdit.js';
 import { imagesAwaitingSource, imagesMissingNoSource } from '../../domain/imageTransfer.js';
 import { factionSettings } from '../../domain/factionTurn.js';
@@ -1496,6 +1496,14 @@ function enhancementsSection(e, ui) {
 // same "reference by id" shape Colony's crew roster already uses); no
 // thumbnail yet shows a small upload button instead (a hidden file input,
 // same shape Documents' own "Upload file(s)" control already uses).
+// The thumbnail's two sources, as icon badges on it (direct request,
+// 2026-12-13): the pencil picks a file, the chain link takes a web link,
+// which is downloaded to the Gallery when the site allows.
+function entityPhotoBadges(e) {
+  return `<label class="icon-btn photo-edit-btn file-btn" title="Upload a photo" aria-label="Upload a photo">${uiIcon('pencil')}<input type="file" accept="image/*" data-entity-photo-upload="${esc(e.id)}" hidden></label>
+        <button type="button" class="icon-btn photo-edit-btn photo-link-badge" data-entity-photo-link="${esc(e.id)}" title="Photo from a link (https, or a Google Drive share link): downloaded to the Gallery" aria-label="Photo from a link">${uiIcon('link')}</button>`;
+}
+
 function entityPhotoHtml(doc, e, ui = {}) {
   const img = e.thumbnailId ? getGalleryImage(doc, e.thumbnailId) : null;
   if (img) {
@@ -1515,7 +1523,7 @@ function entityPhotoHtml(doc, e, ui = {}) {
         <button type="button" class="gallery-thumb-circle-btn" title="View full size">
           <img class="gallery-thumb-circle" data-open-image-lightbox src="${esc(imageSrc(img))}" alt="${esc(e.name || 'Entity')} thumbnail">
         </button>
-        <label class="icon-btn photo-edit-btn file-btn" title="Replace photo">${uiIcon('pencil')}<input type="file" accept="image/*" data-entity-photo-upload="${esc(e.id)}" hidden></label>
+        ${entityPhotoBadges(e)}
       </div>
     </div>`;
   }
@@ -1524,9 +1532,11 @@ function entityPhotoHtml(doc, e, ui = {}) {
   // previously this was just a small floating button with no reserved
   // space, which made the layout jump once a photo was added.
   return `<div class="inspector-photo">
-    <label class="inspector-photo-empty file-btn">${uiIcon('plus')} Photo<input type="file" accept="image/*" data-entity-photo-upload="${esc(e.id)}" hidden></label>
-    <button type="button" class="btn ghost sm photo-link-btn" data-entity-photo-link="${esc(e.id)}" title="Add a photo from a link (https, or a Google Drive share link); your other devices fetch the same link">${uiIcon('link')} Link</button>
-    ${ui.drive && ui.drive.ready && ui.drive.originOk ? `<button type="button" class="btn ghost sm photo-link-btn" data-drive-pick="${esc(e.id)}" title="Choose a photo from your Google Drive; your other devices signed in to the same Google account fetch the same file">${uiIcon('cloud')} Drive</button>` : ''}
+    <div class="inspector-photo-edit-overlay inspector-photo-empty-wrap">
+      <label class="inspector-photo-empty file-btn" title="Upload a photo">${uiIcon('image')}<input type="file" accept="image/*" data-entity-photo-upload="${esc(e.id)}" hidden></label>
+      ${entityPhotoBadges(e)}
+    </div>
+    ${ui.drive && ui.drive.ready && ui.drive.originOk ? `<button type="button" class="btn ghost sm photo-link-btn" data-drive-pick="${esc(e.id)}" title="Choose a photo from your Google Drive; your other devices signed in to the same Google account fetch the same file" aria-label="Photo from Google Drive">${uiIcon('cloud')}</button>` : ''}
   </div>`;
 }
 
@@ -5485,8 +5495,23 @@ function colony(doc, ui = {}) {
     return `<div class="dim small">in Scene ${esc(String(sc.number || ''))}${sc.summary ? `: ${esc(firstLine(sc.summary))}` : ''}</div>${placeHtml(sc.id)}`;
   };
   // A scene played over several steps lists them, each with its tooltip.
+  // A scene in a Campaign Turn can take any step of that turn no scene plays
+  // yet; adding one moves play past it (direct request, 2026-12-13).
+  const addStepHtml = (sc) => {
+    const r = sc && sc.storyRef;
+    if (!r || r.kind !== 'turn' || !r.slot || sc.inactive) return '';
+    const free = freeTurnSteps(doc, r.slot, r);
+    if (!free.length) return '';
+    return `<div class="timeline-add-step small"><select data-scene-add-step="${esc(sc.id)}" aria-label="Add a turn step to this scene" title="Add a turn step no scene plays yet; play moves on past it">
+      <option value="">＋ Add a turn step…</option>
+      ${free.map((st) => `<option value="${esc(st.id)}">${esc(plainStepTitle(stepTitleAndDetails(st.text).title || st.text) || 'Step')}</option>`).join('')}
+    </select></div>`;
+  };
   const coversHtml = (sceneId) => {
     const sc = (doc.scenes || []).find((x) => x.id === sceneId);
+    return coversLineHtml(sc) + addStepHtml(sc);
+  };
+  const coversLineHtml = (sc) => {
     const ids = sc && Array.isArray(sc.spansSteps) ? sc.spansSteps : [];
     // Under a step, one step is that step; a scene filed elsewhere names even one.
     const atStep = sc && sc.storyRef && sc.storyRef.kind === 'turn';

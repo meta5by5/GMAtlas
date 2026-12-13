@@ -7,6 +7,7 @@ import { uiIcon, iconText } from './uiIcon.js';
 import { recordLabel, recordStatus } from './recordLabel.js';
 import { markForKeyboard, handleKey } from './a11y.js';
 import { helpTip } from './helpTip.js';
+import { noteFieldInput, saveFieldDrafts, restoreFieldDrafts } from './fieldDrafts.js';
 import { startWindowLink, popoutKind, openPopout, openEntityInMainWindow, openLinkedPage } from './windowLink.js';
 
 // The Wiki opens where the active Rules Profile says: this tab, a new tab or
@@ -28,7 +29,7 @@ import { moveStoryItem, canMoveStoryItem, renameStoryItem, deleteStoryItem, setT
 import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor, placeSceneActor, sceneActorCandidates } from '../domain/scenes.js';
 import { buildStoryOptions, gatherSceneContext, composeNarrativeDraft } from '../domain/copilot.js';
 import { applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved, startStepEncounter } from '../domain/encounters.js';
-import { nextBeatOptions, startNextBeat, narrateSteps, sceneForLoggedStep } from '../domain/nextBeat.js';
+import { nextBeatOptions, startNextBeat, narrateSteps, sceneForLoggedStep, currentStepHeldBy, nextFreeStep, advanceToFreeStep, addStepToScene, plainStepTitle } from '../domain/nextBeat.js';
 import { listEncounters, composerPrompt, wizardResultTarget, applyWizardResult, npcNameFromOracleText, oracleResultBody, saveComposerEncounter, newComposerEncounter, setComposerEncounterField, addComposerSessionHook, removeComposerSessionHook, addComposerFaction, loadEncounterIntoComposer, encounterFieldOraclePaths, composerEncounterFields, composerSnapshot, composerHoldsAnything } from '../domain/encounters.js';
 import { renameEntityEverywhere, setEntityAliases, setEntityVisibility, setPlaceKind } from '../domain/wiki.js';
 import { isRedLinkSpan } from './drawers/wiki.js';
@@ -448,6 +449,10 @@ function currentEditingProfileId() {
 // campaign when nothing is picked or the pick no longer exists (deleted).
 // Every edit in that tab writes through store.updateCampaign(), which for
 // the active campaign is the ordinary live update(), so it shows at once.
+// The campaign open now. An image that takes a while to load (a download,
+// a resize) is saved into the campaign it was added in, read with this when
+// the action starts, never into whichever is open when it finishes.
+function activeCampaignId() { return (store.getAppConfig() || {}).activeCampaignId || null; }
 function configCampaignId() {
   const campaigns = store.listCampaigns();
   if (settingsCampaignId && campaigns.some((c) => c.id === settingsCampaignId)) return settingsCampaignId;
@@ -2356,11 +2361,17 @@ export function mountShell(el) {
   // and freshly-added statblock groups' fields. Blurring the focused field
   // fires its pending 'change' synchronously through the existing handler
   // above, so this reuses that logic rather than adding a second commit path.
+  // That save is an IndexedDB write, which a refresh can cut off before it
+  // finishes, so the unsaved text is first kept in the store's synchronous
+  // draft slot and put back after the reload (ui/fieldDrafts.js,
+  // design/adr/field-drafts.md).
   const flushFocusedField = () => {
+    saveFieldDrafts();
     const el2 = document.activeElement;
     if (el2 && el2 !== document.body && typeof el2.blur === 'function') el2.blur();
   };
   window.addEventListener('beforeunload', flushFocusedField);
+  window.addEventListener('pagehide', flushFocusedField);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushFocusedField(); });
 
   // Crossing the compact breakpoint (isCompactTab(), above) changes whether
@@ -3649,15 +3660,10 @@ function onClick(ev) {
   // sites opt out.
   const continueBtn = hit('[data-continue-story]');
   if (continueBtn) {
-    store.update((d) => continueStory(d, { toJournal: false, genrePack: store.get().settings.genrePack }));
-    // The same details don't happen in two different scenes (direct
-    // request, 2026-11-27): a new scene whose summary reads like the last
-    // one's asks for what's different, in the inline prompt.
-    const d1 = store.get();
-    const sc = (d1.scenes || []).at(-1);
-    const prev = sc && sceneRepeatsPrevious(d1, sc.id);
-    if (prev) return promptSceneSummary(sc, prev, continueBtn.getBoundingClientRect());
-    return toast('Scene generated');
+    const rect = continueBtn.getBoundingClientRect();
+    const { slot } = nextBeatOptions(store.get());
+    if (slot && askSceneStep('continue-step', slot, rect)) return;
+    return continueScene('', rect);
   }
   // "Restart Story" (Advisor Quick Apply, direct follow-up request) — a
   // destructive-but-scoped reset (session.js's restartStory: context,
@@ -8196,15 +8202,26 @@ function addImageFromLink(raw, entityId) {
   const name = decodeURIComponent((url.split('?')[0].split('/').pop() || 'image')).slice(0, 120);
   const base = { entityId: entityId || null, lockedTag: e ? e.type : null, title: e ? e.name : titleFromFilename(name) };
   const dim = 256;
+  // Into the campaign the link was added in, even if another is open by
+  // the time the download finishes.
+  const campaignId = activeCampaignId();
+  const add = (fields) => store.updateCampaign(campaignId, (d) => addGalleryImages(d, { ...base, ...fields, source: { kind: 'link', url, name, dim } }).campaign);
+  const keep = (blob) => loadAndMaybeResize(blob, dim)
+    .then(({ thumbDataUrl, originalDataUrl }) => add({ mimeType: blob.type, thumbDataUrl, originalDataUrl }))
+    .then(() => toast(entityId ? 'Photo downloaded to the Gallery' : 'Image downloaded to the Gallery'));
+  const driveId = driveFileIdFromLink(url);
   fetchImageBlob(url)
-    .then((blob) => loadAndMaybeResize(blob, dim).then((r) => ({ ...r, mimeType: blob.type })))
-    .then(({ thumbDataUrl, originalDataUrl, mimeType }) => {
-      store.update((d) => addGalleryImages(d, { ...base, mimeType, thumbDataUrl, originalDataUrl, source: { kind: 'link', url, name, dim } }).campaign);
-      toast(entityId ? 'Photo added from the link' : 'Image added from the link');
+    .then(keep, (err) => {
+      // A Google Drive link the site won't hand over comes through Drive
+      // itself when Drive is connected.
+      if (driveId && driveConnected()) return driveDownloadImage(driveId).then((r) => keep(r.blob));
+      throw err;
     })
     .catch(() => {
-      store.update((d) => addGalleryImages(d, { ...base, mimeType: 'image/*', source: { kind: 'link', url, name, dim } }).campaign);
-      toast('Added. That site doesn’t let GMAtlas keep a copy, so it’s shown from the link (on every device).');
+      add({ mimeType: 'image/*' });
+      toast(driveId && !driveConnected()
+        ? 'Google Drive won’t hand that picture over without signing in: connect Google Drive (Settings › General) to download it. For now it’s shown from the link.'
+        : 'That site doesn’t allow downloading its pictures, so it’s shown from the link instead (on every device).');
     });
 }
 
@@ -8343,10 +8360,11 @@ async function ensureDrive() {
 // given), recording `sourceFor(contentKey, dim)` as its source.
 async function addImageFromBlob(blob, { entityId = null, name = 'image', sourceFor }) {
   const e = entityId ? getEntity(store.get(), entityId) : null;
+  const campaignId = activeCampaignId();
   const dim = 256;
   const key = await store.contentKeyFor(blob).catch(() => '');
   const { thumbDataUrl, originalDataUrl } = await loadAndMaybeResize(blob, dim);
-  store.update((d) => addGalleryImages(d, {
+  await store.updateCampaign(campaignId, (d) => addGalleryImages(d, {
     entityId, lockedTag: e ? e.type : null, title: e ? e.name : titleFromFilename(name),
     mimeType: blob.type || 'image/png', thumbDataUrl, originalDataUrl, source: sourceFor(key, dim),
   }).campaign);
@@ -8514,9 +8532,10 @@ function onChange(ev) {
       t.value = '';
       return toast(`Video too large (${Math.round(file.size / (1024 * 1024))} MB) — battlemap videos are limited to 25 MB`);
     }
+    const campaignId = activeCampaignId();
     Promise.all([video ? loadVideo(file) : loadAndMaybeResize(file, 1600), video ? null : fileImageSource(file, 1600)])
       .then(([{ thumbDataUrl, originalDataUrl }, source]) => {
-        store.update((d) => {
+        store.updateCampaign(campaignId, (d) => {
           const r = addGalleryImages(d, { entityId: null, lockedTag: 'battlemap', title: titleFromFilename(file.name), mimeType: file.type, thumbDataUrl, originalDataUrl, source });
           return setBattlemapBackground(r.campaign, mapId, r.thumbnailId);
         });
@@ -9125,6 +9144,17 @@ function onChange(ev) {
     const [kind, id] = tlRename.dataset.tlRename.split('::');
     if (!String(t.value).trim()) { toast('A name cannot be empty'); return renderDrawerBody(); }
     return store.update((d) => renameStoryItem(d, kind, id, t.value));
+  }
+  // A turn step no scene plays yet, added to this scene (direct request,
+  // 2026-12-13): play moves on past it.
+  const addStep = t.closest('[data-scene-add-step]');
+  if (addStep) {
+    const stepId = t.value;
+    if (!stepId) return;
+    store.update((d) => withTurnStepListsOverlay(d, (c) => addStepToScene(c, addStep.dataset.sceneAddStep, stepId)));
+    const sc = (store.get().scenes || []).find((s) => s.id === addStep.dataset.sceneAddStep);
+    if (!sc || !(sc.spansSteps || []).includes(stepId)) { renderDrawerBody(); return toast('That step already has its scene'); }
+    return toast(`Added to Scene ${sc.number || ''}`.trim());
   }
   const tlMove = t.closest('[data-tl-move]');
   if (tlMove && t.value) {
@@ -9966,9 +9996,10 @@ function onChange(ev) {
     const file = (t.files || [])[0];
     if (!file) return;
     const e = getEntity(store.get(), entityId);
+    const campaignId = activeCampaignId();
     Promise.all([loadAndMaybeResize(file, 256), fileImageSource(file, 256)])
       .then(([{ thumbDataUrl, originalDataUrl }, source]) => {
-        store.update((d) => addGalleryImages(d, { entityId, lockedTag: e ? e.type : null, title: e ? e.name : '', mimeType: file.type, thumbDataUrl, originalDataUrl, source }).campaign);
+        store.updateCampaign(campaignId, (d) => addGalleryImages(d, { entityId, lockedTag: e ? e.type : null, title: e ? e.name : '', mimeType: file.type, thumbDataUrl, originalDataUrl, source }).campaign);
         toast('Photo added');
       })
       .catch((err) => toast(`Couldn't add photo — ${err.message}`));
@@ -10145,6 +10176,7 @@ function autoGrowSceneField(el) {
 
 function onInput(ev) {
   const t = ev.target;
+  noteFieldInput(t);
   const sceneFieldInput = t.closest('[data-scene-field]');
   if (sceneFieldInput) { autoGrowSceneField(sceneFieldInput); return; }
   // WHO's NPC scene-field popup (Disposition/Motivation/...) and WHERE's
@@ -10303,10 +10335,12 @@ let composerNameFocusUntil = 0;
 // Carries out one "What happens next…" choice. A summed-up scene asks for
 // its one line first; a played scene makes its Encounter and brings the
 // Encounter panel forward to fill it in.
-function runNextBeat(choice, anchorRect, summary = '') {
+function runNextBeat(choice, anchorRect, summary = '', stepChoice = '') {
   blurActiveField();
   const d0 = store.get();
   const { slot } = nextBeatOptions(d0);
+  if (choice === 'play' && slot && !stepChoice && askSceneStep('next-beat-step', slot, anchorRect)) return;
+  if (stepChoice === 'next') store.update((d) => withTurnStepListsOverlay(d, (c) => advanceToFreeStep(c, slot)));
   if (choice === 'summary' && !summary) {
     // Drafted from the step itself; the GM edits it into what happened.
     const cur = slot ? getCurrentTurnStep(d0, slot) : null;
@@ -10320,7 +10354,7 @@ function runNextBeat(choice, anchorRect, summary = '') {
   if (slot) storyEncounterSlot = slot;
   let made = null;
   store.update((d) => withTurnStepListsOverlay(d, (c) => {
-    const r = startNextBeat(c, choice, { slot, summary, genrePack: d0.settings.genrePack });
+    const r = startNextBeat(c, choice, { slot, summary, genrePack: d0.settings.genrePack, noStep: stepChoice === 'none' });
     made = r.encounterId;
     return r.campaign;
   }));
@@ -10331,6 +10365,48 @@ function runNextBeat(choice, anchorRect, summary = '') {
     return toast('New scene. Fill in its Encounter: scene details, a place and NPCs.');
   }
   return toast({ summary: 'Scene summed up', 'next-step': 'Moved on to the next step', 'next-turn': 'Next Campaign Turn started', 'next-act': 'Next act started' }[choice] || 'Done');
+}
+
+// A new scene when the current turn step already has its scene in this
+// Campaign Turn (direct request, 2026-12-13): asks whether the new scene
+// plays the next step no scene has yet (play moves on to it) or no step.
+// Returns true when it asked; the answer comes back through the inline
+// prompt `kind` ('next-beat-step' or 'continue-step').
+function askSceneStep(kind, slot, anchorRect) {
+  const d0 = store.get();
+  const held = currentStepHeldBy(d0, slot);
+  if (!held) return false;
+  const free = nextFreeStep(d0, slot);
+  const title = (st) => plainStepTitle(stepTitleAndDetails(st && st.text).title || (st && st.text)) || 'this step';
+  const options = [];
+  if (free) options.push({ value: 'next', label: `Use the next step: ${title(free)}` });
+  options.push({ value: 'none', label: 'No turn step: a scene that plays no step' });
+  openInlinePrompt(kind, {
+    fields: [{ key: 'mode', type: 'select', value: options[0].value, label: `“${title((getCurrentTurnStep(d0, slot) || {}).step)}” is already played in Scene ${held.number || ''}. This new scene:`, options }],
+    meta: { slot }, anchorRect,
+  });
+  return true;
+}
+
+// The Navigator's New scene: a rolled scene at the current step. With
+// stepChoice 'next', play first moves on to the next free step; with
+// 'none', the scene plays no step.
+function continueScene(stepChoice, anchorRect, slot = '') {
+  if (stepChoice === 'next' && slot) store.update((d) => withTurnStepListsOverlay(d, (c) => advanceToFreeStep(c, slot)));
+  store.update((d) => {
+    const next = continueStory(d, { toJournal: false, genrePack: store.get().settings.genrePack });
+    if (stepChoice !== 'none') return next;
+    const last = (next.scenes || []).at(-1);
+    return last ? { ...next, scenes: next.scenes.map((s) => (s.id === last.id ? { ...s, spansSteps: [] } : s)) } : next;
+  });
+  // The same details don't happen in two different scenes (direct
+  // request, 2026-11-27): a new scene whose summary reads like the last
+  // one's asks for what's different, in the inline prompt.
+  const d1 = store.get();
+  const sc = (d1.scenes || []).at(-1);
+  const prev = sc && sceneRepeatsPrevious(d1, sc.id);
+  if (prev) return promptSceneSummary(sc, prev, anchorRect);
+  return toast('Scene generated');
 }
 
 function revealComposerEncounter() {
@@ -12428,6 +12504,12 @@ function commitInlinePrompt() {
     if (value) runNextBeat('summary', null, value);
     return;
   }
+  if (kind === 'next-beat-step') {
+    return runNextBeat('play', null, '', values.mode === 'next' ? 'next' : 'none');
+  }
+  if (kind === 'continue-step') {
+    return continueScene(values.mode === 'next' ? 'next' : 'none', null, meta && meta.slot);
+  }
   if (kind === 'image-link') {
     if (value) addImageFromLink(value, meta && meta.entityId);
     return;
@@ -12891,6 +12973,15 @@ function render() {
   renderCampaign();
   fullDraws++;
   notifyRender();
+  scheduleDraftRestore();
+}
+// Text a page refresh cut off goes back into its field once the field is
+// drawn (ui/fieldDrafts.js), after the redraw that drew it has finished.
+let draftRestoreQueued = false;
+function scheduleDraftRestore() {
+  if (draftRestoreQueued) return;
+  draftRestoreQueued = true;
+  queueMicrotask(() => { draftRestoreQueued = false; restoreFieldDrafts(); });
 }
 function notifyRender() {
   for (const fn of renderListeners) { try { fn(); } catch (err) { console.error('Redraw listener failed:', err); } }
@@ -14976,6 +15067,7 @@ function openFactionsPanel(factionId = '') {
 
 function renderDrawerBody() {
   drawerBodyDraws++;
+  scheduleDraftRestore();
   const doc = store.get();
   const body = root && root.querySelector('[data-drawer-body]');
   const drawerEl = root && root.querySelector('[data-drawer]');

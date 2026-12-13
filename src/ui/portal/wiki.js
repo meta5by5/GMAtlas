@@ -18,6 +18,7 @@ import { downloadWiki, downloadWikiPage } from '../wikiDownload.js';
 import { searchPages } from '../../domain/search.js';
 import { noteViewed, recentIds } from '../recentPages.js';
 import { openPanelInCampaign, renderWikiEditor, wikiEditorLayer, dispatchWikiEditorEvent, onShellRender } from '../shell.js';
+import { restoreFieldDrafts } from '../fieldDrafts.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -58,7 +59,10 @@ function refreshEditor() {
 
 /** After the portal draws a wiki page: the editor's popups go back in. */
 export function afterWikiPaint(portalRoot) {
-  if (state.editing && portalRoot.querySelector('[data-wiki-editor]')) portalRoot.appendChild(wikiEditorLayer());
+  if (state.editing && portalRoot.querySelector('[data-wiki-editor]')) {
+    portalRoot.appendChild(wikiEditorLayer());
+    queueMicrotask(restoreFieldDrafts); // text a refresh cut off (ui/fieldDrafts.js)
+  }
 }
 
 function startEditing(id) {

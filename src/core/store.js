@@ -55,6 +55,11 @@ import { accountSettingsView, withAccountSettings, joinAccountSettings, remapCam
 const STORAGE_KEY = 'sagaatlas.campaign'; // legacy localStorage key — read-only fallback for pre-IndexedDB campaigns, never written again
 const BACKUP_KEY = 'sagaatlas.campaign.backup'; // ditto
 const MIGRATED_FLAG = 'sagaatlas.migratedFromLegacy';
+// Text typed but not yet saved, kept across a page refresh
+// (design/adr/field-drafts.md). The one thing written to localStorage:
+// it has to be written while the page is closing, and only a synchronous
+// write is sure to finish then (an IndexedDB write started there is cut off).
+const FIELD_DRAFTS_KEY = 'gmatlas.fieldDrafts';
 
 const DB_NAME = 'gmatlas';
 // Bumped 1 -> 2 to add DOC_BLOB_STORE (Reference Library doc bytes, direct
@@ -1458,8 +1463,24 @@ function createStore() {
     await w.close();
   }
 
+  // --- Field drafts (design/adr/field-drafts.md) -------------------------
+  function readFieldDrafts() {
+    try { return safeParse(globalThis.localStorage && globalThis.localStorage.getItem(FIELD_DRAFTS_KEY)) || {}; } catch { return {}; }
+  }
+  function writeFieldDrafts(drafts) {
+    try {
+      const ls = globalThis.localStorage;
+      if (!ls) return;
+      if (drafts && Object.keys(drafts).length) ls.setItem(FIELD_DRAFTS_KEY, JSON.stringify(drafts));
+      else ls.removeItem(FIELD_DRAFTS_KEY);
+    } catch (e) {
+      console.warn('field drafts not saved', e);
+    }
+  }
+
   return {
     load, get, update, subscribe, onPersistError, onDocSaved, applyPeerDoc,
+    readFieldDrafts, writeFieldDrafts,
     export: exportDocument, import: importDocument, newCampaign,
     supportsFileBinding, bindFile, saveBoundFile,
     storageInfo, restoreBackup,

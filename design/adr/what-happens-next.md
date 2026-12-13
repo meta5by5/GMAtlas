@@ -96,6 +96,20 @@ at (`sceneSteps`). In each Campaign Turn a step is played in one scene only:
   plays one (`canMoveStoryItem`). The Timeline's Move to list offers only
   the moves that are allowed. A drop that isn't allowed says why.
 - Making a scene never logs a turn step.
+- A new scene (What happens next › Play a scene, or the Story card's ▶ New
+  scene) when the current step already has its scene in this turn
+  (`currentStepHeldBy`) asks first (direct request, 2026-12-13): use the
+  next step no scene has yet (`nextFreeStep`; play moves on to it with
+  `advanceToFreeStep`, and the scene is filed there), or a scene with no
+  step (`startNextBeat`'s `noStep`: filed at the step, `spansSteps: []`,
+  not drafted from it). With no free step left, only the second is offered.
+- A scene in a Campaign Turn can play several steps. The Timeline lists,
+  under each one, the steps of its turn no scene plays yet
+  (`freeTurnSteps`, in play order from `turnStepSequence`, branches
+  followed). Adding one (`addStepToScene`) moves play past it when the
+  scene is in the turn being played and the step is the current one or
+  later: to the step after it, or it stays on the last step. An earlier
+  step, or another turn's scene, leaves play where it is.
 
 **Stamping is unchanged.** Everything made here is filed at the act or step
 current when the button is pressed, by the store wrapper's

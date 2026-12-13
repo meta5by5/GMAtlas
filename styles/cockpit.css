@@ -1856,6 +1856,8 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .hexcrawl-starchart .hex-geo-glyph { opacity: 1; }
 .timeline-covers { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); margin-top: var(--sp-1); }
 .timeline-covers-step { display: inline-flex; align-items: center; gap: 2px; }
+.timeline-add-step { margin-top: var(--sp-1); }
+.timeline-add-step select { max-width: 100%; font-size: var(--fs-xs); }
 .hex-star-body { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: none; object-fit: contain; pointer-events: none; }
 .hex-center-star { background: transparent; border: none; box-shadow: none; padding: 0; }
 .hex-center-star:hover, .hex-center-star:focus-visible { background: transparent; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75); }
@@ -2316,6 +2318,10 @@ button.doc-badge:hover { background: var(--accent-soft); }
   font-size: var(--fs-xs); cursor: pointer;
 }
 .photo-edit-btn:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+/* The chain link sits at 7 o'clock, the pencil at 5 (direct request, 2026-12-13). */
+.photo-link-badge { left: 25%; }
+.inspector-photo-empty-wrap { width: 100%; }
+.inspector-photo-empty-wrap .photo-edit-btn { top: 100%; }
 .inspector-photo-empty {
   display: flex; align-items: center; justify-content: center; width: 100%;
   aspect-ratio: 1 / 1; border: 1px dashed var(--border); border-radius: var(--radius-sm);

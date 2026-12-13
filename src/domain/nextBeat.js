@@ -11,7 +11,7 @@
 
 import { getEntity } from './entities.js';
 import { getCurrentTurnStep, advanceTurnStep, startNextStarshipCampaignTurn, startNextWarbandCampaignTurn, startNextColonyCampaignTurn } from './turnSteps.js';
-import { storyMode, activeTurnWorkflows, campaignTurnFor, currentAct, nextActTemplate, startAct, stepTitleAndDetails, firstLine, stepOwner } from './storyStructure.js';
+import { storyMode, activeTurnWorkflows, campaignTurnFor, currentAct, nextActTemplate, startAct, stepTitleAndDetails, firstLine, stepOwner, sceneSteps } from './storyStructure.js';
 import { continueStory, addNote } from './session.js';
 import { startStepEncounter } from './encounters.js';
 import { formatTurnAdvanceNote } from './colony.js';
@@ -254,11 +254,116 @@ export function sceneForLoggedStep(campaign, slot, step, journalId) {
   return next;
 }
 
+// --- One scene per step, and steps added to a scene (direct request,
+// 2026-12-13) ---------------------------------------------------------------
+
+/** A Campaign Turn's steps on `slot` in the order play reaches them (from
+ *  the first step, following branches), each with the play position
+ *  (`progress`) that has it as the current step. Needs the overlaid
+ *  document (it reads turnStepLists). */
+export function turnStepSequence(campaign, slot) {
+  const out = [];
+  if (!slot || !getCurrentTurnStep(campaign, slot)) return out;
+  let c = { ...campaign, turnStepProgress: { ...(campaign.turnStepProgress || {}), [slot]: { groupId: null, stepIndex: 0, returnStack: [] } } };
+  const seen = new Set();
+  for (let i = 0; i < 300; i++) {
+    const cur = getCurrentTurnStep(c, slot);
+    if (!cur) break;
+    const progress = c.turnStepProgress[slot];
+    const key = `${cur.group.id}|${cur.index}|${(progress.returnStack || []).map((r) => `${r.groupId}.${r.stepIndex}`).join(',')}`;
+    if (seen.has(key)) break;
+    seen.add(key);
+    out.push({ step: cur.step, group: cur.group, index: cur.index, progress: JSON.parse(JSON.stringify({ groupId: cur.group.id, stepIndex: cur.index, returnStack: progress.returnStack || [] })) });
+    if (!cur.hasNext) break;
+    c = advanceTurnStep(c, slot);
+  }
+  return out;
+}
+
+// Where play is in the sequence: the entry matching the current position.
+function sequencePosition(campaign, slot, seq) {
+  const cur = getCurrentTurnStep(campaign, slot);
+  if (!cur) return -1;
+  const stack = ((campaign.turnStepProgress && campaign.turnStepProgress[slot]) || {}).returnStack || [];
+  const same = (a, b) => a.length === b.length && a.every((r, i) => r.groupId === b[i].groupId && r.stepIndex === b[i].stepIndex);
+  const exact = seq.findIndex((e) => e.group.id === cur.group.id && e.index === cur.index && same(e.progress.returnStack, stack));
+  return exact >= 0 ? exact : seq.findIndex((e) => e.group.id === cur.group.id && e.index === cur.index);
+}
+
+function withProgress(campaign, slot, progress) {
+  return { ...campaign, turnStepProgress: { ...(campaign.turnStepProgress || {}), [slot]: JSON.parse(JSON.stringify(progress)) } };
+}
+
+/** The scene of the current Campaign Turn that already plays the current
+ *  step on `slot`, or null. */
+export function currentStepHeldBy(campaign, slot) {
+  const cur = slot ? getCurrentTurnStep(campaign, slot) : null;
+  return cur ? stepOwner(campaign, { slot, turn: campaignTurnFor(campaign, slot) }, cur.step.id) : null;
+}
+
+/** The steps of one Campaign Turn (`turnRef`, a turn stamp or {slot, turn})
+ *  that no scene plays yet, in play order, each once. */
+export function freeTurnSteps(campaign, slot, turnRef) {
+  const ref = turnRef || { slot, turn: campaignTurnFor(campaign, slot) };
+  const seen = new Set();
+  return turnStepSequence(campaign, slot).filter((e) => {
+    if (seen.has(e.step.id)) return false;
+    seen.add(e.step.id);
+    return !stepOwner(campaign, ref, e.step.id);
+  }).map((e) => e.step);
+}
+
+/** The first step after the current one that no scene of this Campaign
+ *  Turn plays yet, or null. */
+export function nextFreeStep(campaign, slot) {
+  const seq = turnStepSequence(campaign, slot);
+  const at = sequencePosition(campaign, slot, seq);
+  const ref = { slot, turn: campaignTurnFor(campaign, slot) };
+  for (let i = Math.max(0, at + 1); i < seq.length; i++) {
+    if (!stepOwner(campaign, ref, seq[i].step.id)) return seq[i].step;
+  }
+  return null;
+}
+
+/** Moves play on to the next step no scene of this turn plays yet (see
+ *  nextFreeStep). Unchanged when there is none. */
+export function advanceToFreeStep(campaign, slot) {
+  const seq = turnStepSequence(campaign, slot);
+  const at = sequencePosition(campaign, slot, seq);
+  const ref = { slot, turn: campaignTurnFor(campaign, slot) };
+  for (let i = Math.max(0, at + 1); i < seq.length; i++) {
+    if (!stepOwner(campaign, ref, seq[i].step.id)) return withProgress(campaign, slot, seq[i].progress);
+  }
+  return campaign;
+}
+
+/** Adds a step no scene plays yet to a scene of the same Campaign Turn (a
+ *  scene can play several). When the scene is in the turn being played and
+ *  the step is the current one or later, play moves on past it: to the step
+ *  after it, or stays on it when it's the last. Unchanged when the scene
+ *  isn't filed in a turn of `slot`, or the step is played already. */
+export function addStepToScene(campaign, sceneId, stepId) {
+  const scene = (campaign.scenes || []).find((s) => s && s.id === sceneId);
+  const ref = scene && scene.storyRef;
+  if (!scene || scene.inactive || !ref || ref.kind !== 'turn' || !ref.slot || !stepId) return campaign;
+  const slot = ref.slot;
+  const seq = turnStepSequence(campaign, slot);
+  const pos = seq.findIndex((e) => e.step.id === stepId);
+  if (pos < 0 || stepOwner(campaign, ref, stepId)) return campaign;
+  const covers = [...new Set([...sceneSteps(scene), stepId])];
+  let next = { ...campaign, scenes: campaign.scenes.map((s) => (s.id === sceneId ? { ...s, spansSteps: covers } : s)) };
+  const currentTurn = Math.max(1, Number(ref.turn) || 1) === campaignTurnFor(campaign, slot);
+  if (currentTurn && pos >= sequencePosition(campaign, slot, seq)) {
+    next = withProgress(next, slot, (seq[pos + 1] || seq[pos]).progress);
+  }
+  return next;
+}
+
 /** Carries out one choice from nextBeatOptions. `campaign` must carry the
  *  turn-step lists (the caller overlays them). `slot` is the workflow the
  *  options were made for; `summary` is the one line for 'summary'.
  *  Returns { campaign, encounterId, sceneId }. */
-export function startNextBeat(campaign, choice, { slot = '', summary = '', genrePack } = {}) {
+export function startNextBeat(campaign, choice, { slot = '', summary = '', genrePack, noStep = false } = {}) {
   const cur = slot ? getCurrentTurnStep(campaign, slot) : null;
   if (choice === 'next-step') return { campaign: cur ? advanceTurnStep(campaign, slot) : campaign, encounterId: null, sceneId: null };
   if (choice === 'next-turn') return { campaign: NEXT_TURN[slot] ? NEXT_TURN[slot](campaign) : campaign, encounterId: null, sceneId: null };
@@ -285,7 +390,9 @@ export function startNextBeat(campaign, choice, { slot = '', summary = '', genre
   // At a turn step, the scene is that step (or the run of steps it covers)
   // told as a story: its details are drafted from the steps, and the rolled
   // driver and complication stay on the scene as texture.
-  if (cur) {
+  // A scene played with no step isn't drafted from the step.
+  const at = noStep && !stretch ? null : cur;
+  if (at) {
     const covered = stretch ? stretch.steps.map((id) => (cur.group.steps || []).find((s) => s.id === id)) : [cur.step];
     const told = narrateSteps(slot, covered);
     if (told) {
@@ -298,7 +405,7 @@ export function startNextBeat(campaign, choice, { slot = '', summary = '', genre
   next = { ...next, context: { ...next.context, what: { ...(next.context.what || {}), situation: text(scene.summary) } } };
   let name = firstLine(scene.summary) || 'New scene';
   let overview = '';
-  if (cur) {
+  if (at) {
     const parts = stepTitleAndDetails(cur.step.text);
     const groupLabel = `${cur.group.label || 'Step'} ${cur.index + 1}/${cur.total}`;
     const turn = campaignTurnFor(campaign, slot);
@@ -312,6 +419,9 @@ export function startNextBeat(campaign, choice, { slot = '', summary = '', genre
   }
   const made = startStepEncounter(next, { name, overview, sceneId: scene.id });
   next = made.campaign;
+  // Played without a turn step (the step already has its scene): filed at
+  // the step, it plays none.
+  if (noStep && !stretch) next = { ...next, scenes: next.scenes.map((s) => (s.id === scene.id ? { ...s, spansSteps: [] } : s)) };
   if (stretch) {
     next = { ...next, scenes: next.scenes.map((s) => (s.id === scene.id ? { ...s, spansSteps: stretch.steps.slice() } : s)) };
     // On to the step after the last one the scene covered.

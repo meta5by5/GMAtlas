@@ -17220,3 +17220,99 @@ test('W6 export: the GM copy lists every page in index.md and zips cleanly', () 
   assert.equal(WX.htmlToMarkdown('<ul><li>One</li><li>Two</li></ul>'), '- One\n- Two');
   assert.equal(WX.htmlToMarkdown('A &amp; B'), 'A & B');
 });
+
+// ---- Field drafts: text a page refresh would lose (design/adr/field-drafts.md)
+import * as FD from '../src/domain/fieldDrafts.js';
+
+test('field drafts: a field is named by its data-* attributes, the open record only when it edits one', () => {
+  const journal = [['class', 'journal-input'], ['data-journal-input', ''], ['data-a11y-open', '1']];
+  assert.deepEqual(FD.fieldDraftAttrs(journal), [['data-journal-input', '']]);
+  assert.equal(FD.fieldDraftAttrs([['class', 'x']]), null);
+  assert.equal(FD.fieldDraftKey('c1', [['class', 'x']], ''), null);
+  assert.equal(FD.fieldDraftKey(null, journal, ''), null);
+  // Attribute order doesn't matter.
+  assert.equal(FD.fieldDraftKey('c1', [['data-b', '2'], ['data-a', '1']], ''), FD.fieldDraftKey('c1', [['data-a', '1'], ['data-b', '2']], ''));
+  const draft = { campaignId: 'c1', entityId: '', attrs: FD.fieldDraftAttrs(journal), value: 'hi', at: 1 };
+  assert.ok(FD.draftMatchesField(draft, 'c1', journal, 'e9'));
+  assert.ok(!FD.draftMatchesField(draft, 'c2', journal, 'e9'), 'another campaign');
+  // A record field belongs to the record that was open.
+  const notes = [['data-entity-field', 'notes']];
+  assert.ok(FD.editsOpenRecord(notes));
+  const nd = { campaignId: 'c1', entityId: 'e1', attrs: notes, value: 'x', at: 1 };
+  assert.ok(FD.draftMatchesField(nd, 'c1', notes, 'e1'));
+  assert.ok(!FD.draftMatchesField(nd, 'c1', notes, 'e2'), 'another record is open');
+});
+
+test('field drafts: old or broken drafts are dropped', () => {
+  const now = 10 * FD.FIELD_DRAFT_TTL_MS;
+  const ok = { campaignId: 'c1', attrs: [['data-x', '']], value: 'a', at: now - 1000 };
+  const kept = FD.pruneFieldDrafts({
+    ok,
+    html: { ...ok, value: undefined, html: '<b>a</b>' },
+    old: { ...ok, at: now - FD.FIELD_DRAFT_TTL_MS - 1 },
+    noValue: { campaignId: 'c1', attrs: [], at: now },
+    noCampaign: { ...ok, campaignId: '' },
+    junk: 'x',
+  }, now);
+  assert.deepEqual(Object.keys(kept).sort(), ['html', 'ok']);
+});
+
+// ---- One scene per step: the next free step, a scene with no step, steps added to a scene (2026-12-13)
+test('next beat: a step played in a scene of this turn offers the next free step, or a scene with no step', () => {
+  const turn = { kind: 'turn', slot: 'warband', turn: 1 };
+  const c = { ...warbandCampaignNB(), scenes: [
+    { id: 's1', number: 1, summary: 'Town', storyRef: { ...turn, stepId: 'fl1' } },
+    { id: 's2', number: 2, summary: 'Market', storyRef: { ...turn, stepId: 'fl2' }, spansSteps: ['fl2'] },
+  ] };
+  assert.equal(NB.currentStepHeldBy(c, 'warband').id, 's1', 'fl1 is played in Scene 1');
+  assert.equal(NB.currentStepHeldBy(warbandCampaignNB(), 'warband'), null, 'nothing plays it yet');
+  assert.equal(NB.nextFreeStep(c, 'warband').id, 'fl3', 'fl2 has its scene too, so fl3');
+  const moved = NB.advanceToFreeStep(c, 'warband');
+  assert.equal(getCurrentTurnStep(moved, 'warband').step.id, 'fl3');
+  assert.deepEqual(NB.freeTurnSteps(c, 'warband').slice(0, 2).map((s) => s.id), ['fl3', 'fl4']);
+  // A scene with no step: filed at the step, plays none, not drafted from it.
+  const r = NB.startNextBeat(c, 'play', { slot: 'warband', noStep: true });
+  const sc = r.campaign.scenes.find((s) => s.id === r.sceneId);
+  assert.deepEqual(sc.spansSteps, []);
+  assert.doesNotMatch(sc.summary, /^Something is happening in the settlement/);
+  assert.equal(getCurrentTurnStep(r.campaign, 'warband').step.id, 'fl1', 'play stays put');
+});
+
+test('next beat: a free step added to a scene moves play past it; a played step or another turn\'s scene is refused', () => {
+  const turn = { kind: 'turn', slot: 'warband', turn: 1 };
+  const base = { ...warbandCampaignNB(), scenes: [
+    { id: 's1', number: 1, summary: 'Town', storyRef: { ...turn, stepId: 'fl1' } },
+    { id: 's2', number: 2, summary: 'Market', storyRef: { ...turn, stepId: 'fl2' }, spansSteps: ['fl2'] },
+    { id: 'old', number: 3, summary: 'Long ago', storyRef: { kind: 'turn', slot: 'warband', turn: 7, stepId: 'fl1' } },
+  ] };
+  const a = NB.addStepToScene(base, 's1', 'fl3');
+  assert.deepEqual(a.scenes[0].spansSteps, ['fl1', 'fl3'], 'Scene 1 plays both');
+  assert.equal(getCurrentTurnStep(a, 'warband').step.id, 'fl4', 'play moved past the step added');
+  assert.equal(NB.addStepToScene(a, 's2', 'fl3'), a, 'fl3 has its scene now');
+  assert.equal(NB.addStepToScene(a, 's1', 'nope'), a, 'not a step of the list');
+  // A step before where play is: added, but play doesn't move back.
+  const ahead = { ...a, scenes: a.scenes.map((s) => (s.id === 's2' ? { ...s, spansSteps: [] } : s)) };
+  const back = NB.addStepToScene(ahead, 's2', 'fl2');
+  assert.deepEqual(back.scenes[1].spansSteps, ['fl2']);
+  assert.equal(getCurrentTurnStep(back, 'warband').step.id, 'fl4');
+  // Another turn's scene takes that turn's free steps, without moving play.
+  const o = NB.addStepToScene(a, 'old', 'fl5');
+  assert.deepEqual(o.scenes[2].spansSteps, ['fl1', 'fl5']);
+  assert.equal(getCurrentTurnStep(o, 'warband').step.id, 'fl4');
+  // The last step of the turn: play stays on it.
+  const seq = NB.turnStepSequence(base, 'warband');
+  const last = seq.at(-1).step.id;
+  const end = NB.addStepToScene({ ...base, turnStepProgress: { ...base.turnStepProgress, warband: seq.at(-1).progress } }, 's1', last);
+  assert.equal(getCurrentTurnStep(end, 'warband').step.id, last);
+});
+
+test('gallery: only the active campaign\'s images show (a photo whose record is gone is left out)', async () => {
+  const G = await import('../src/domain/gallery.js');
+  let c = defaultCampaign(); let npc;
+  ({ campaign: c, id: npc } = createEntity(c, { type: 'npc', name: 'Vex' }));
+  c = G.addGalleryImages(c, { entityId: npc, lockedTag: 'npc', title: 'Vex', thumbDataUrl: 'data:image/png;base64,AA' }).campaign;
+  c = G.addGalleryImages(c, { title: 'Map', thumbDataUrl: 'data:image/png;base64,AA' }).campaign;
+  c = G.addGalleryImages(c, { entityId: 'ent_elsewhere', lockedTag: 'creature', title: 'Stray', thumbDataUrl: 'data:image/png;base64,AA' }).campaign;
+  assert.deepEqual(G.listGalleryImages(c).map((i) => i.title).sort(), ['Map', 'Vex']);
+  assert.ok(!G.listGalleryTagVocabulary(c).includes('creature'), 'its tags are left out too');
+});
