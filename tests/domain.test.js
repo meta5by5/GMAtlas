@@ -17316,3 +17316,38 @@ test('gallery: only the active campaign\'s images show (a photo whose record is 
   assert.deepEqual(G.listGalleryImages(c).map((i) => i.title).sort(), ['Map', 'Vex']);
   assert.ok(!G.listGalleryTagVocabulary(c).includes('creature'), 'its tags are left out too');
 });
+
+import { rollChoices, repickRoll, replaceLastText, formatRoll as formatOracleRoll } from '../src/domain/oracles.js';
+import { reviseOracleJournalEntry, rollOracle as rollOracleForPick } from '../src/domain/session.js';
+import { defaultCampaign as defaultCampaignForPick } from '../src/core/schema.js';
+
+test('Oracle table list: a roll shows its list with the rolled row, and another row can be chosen', () => {
+  const tables = { Core: { Action: ['Attack', 'Flee', 'Hide'], Theme: ['Fire', 'Ice'] } };
+  const one = rollTable(tables, ['Core', 'Action'], makeRng(1), { index: 1 });
+  assert.deepEqual(rollChoices(tables, ['Core', 'Action'], one), [{ label: '', values: ['Attack', 'Flee', 'Hide'], index: 1 }]);
+  const again = repickRoll(tables, ['Core', 'Action'], one, 2);
+  assert.equal(again.result, 'Hide');
+  assert.equal(again.index, 2);
+  assert.equal(repickRoll(tables, ['Core', 'Action'], one, 9), one, 'a row outside the list changes nothing');
+
+  const group = rollGroup(tables, ['Core'], makeRng(2), { indexes: { Action: 0, Theme: 0 } });
+  const lists = rollChoices(tables, ['Core'], group);
+  assert.deepEqual(lists.map((l) => [l.label, l.index]), [['Action', 0], ['Theme', 0]]);
+  const g2 = repickRoll(tables, ['Core'], group, 1, 'Theme');
+  assert.deepEqual(g2.lines.map((l) => l.result), ['Attack', 'Ice']);
+});
+
+test('Oracle table list: the revised pick replaces the roll where it was written', () => {
+  assert.equal(replaceLastText('a\nX\nb\nX', 'X', 'Y'), 'a\nX\nb\nY');
+  assert.equal(replaceLastText('nothing here', 'X', 'Y'), 'nothing here');
+  let c = defaultCampaignForPick();
+  const r = rollOracleForPick(c, ['Core Oracles', 'Action'], { index: 0 });
+  assert.ok(r.journalId, 'a roll to the Journal says which entry it wrote');
+  c = r.campaign;
+  const newText = formatOracleRoll({ ...r.roll, result: 'Something else' });
+  const revised = reviseOracleJournalEntry(c, r.journalId, r.text, newText);
+  assert.equal(revised.journal.find((e) => e.id === r.journalId).text, newText);
+  assert.equal(c.journal.find((e) => e.id === r.journalId).text, r.text, 'the input is not changed');
+  assert.equal(reviseOracleJournalEntry(revised, r.journalId, 'gone', 'x'), revised, 'an edited entry is left as is');
+  assert.equal(rollOracleForPick(c, ['Core Oracles', 'Action'], { toJournal: false }).journalId, null);
+});

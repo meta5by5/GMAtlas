@@ -5,7 +5,7 @@
 
 import { applyShift } from './context.js';
 import { generateScene, recomposeSceneText, ensureNpcSceneState, NPC_SCENE_FIELD_ORACLE_PATH } from './scenes.js';
-import { tablesWithOverrides, rollTable, rollGroup, formatRoll, pick, getTable, currentTableEntries, updateOracleEntry, oraclePathsWithAnyTag, getOracleTags } from './oracles.js';
+import { tablesWithOverrides, rollTable, rollGroup, formatRoll, replaceLastText, pick, getTable, currentTableEntries, updateOracleEntry, oraclePathsWithAnyTag, getOracleTags } from './oracles.js';
 import { linkMentions, parseMentions, createEntity, updateEntity, getEntity, LOCATION_SENSORY_ORACLE_PATH, LOCATION_FANTASY_FIELD_ORACLE_PATH } from './entities.js';
 import { linkDocumentMentions, parseDocumentMentions, resolvedDocumentMentionNames } from './documents.js';
 import { resolvedMapMentionNames } from './mapMentions.js';
@@ -350,8 +350,27 @@ export function rollOracle(campaign, path, { group = false, toJournal = true, in
   const top = path[0];
   if (top) next.oracles.usage[top] = (next.oracles.usage[top] || 0) + 1;
 
-  if (toJournal) addJournal(next, text, 'Oracle');
-  return { campaign: next, roll, text };
+  let journalId = null;
+  if (toJournal) {
+    addJournal(next, text, 'Oracle');
+    journalId = next.journal[next.journal.length - 1].id;
+  }
+  return { campaign: next, roll, text, journalId };
+}
+
+/** A revised oracle pick put into the Journal entry the roll wrote: the
+ *  entry's last copy of `oldText` becomes `newText`. Returns the campaign
+ *  unchanged (same object) when the entry is gone or no longer holds the
+ *  old text. */
+export function reviseOracleJournalEntry(campaign, journalId, oldText, newText) {
+  const i = (campaign.journal || []).findIndex((e) => e.id === journalId);
+  if (i < 0) return campaign;
+  const entry = campaign.journal[i];
+  const text = replaceLastText(entry.text, oldText, newText);
+  if (text === entry.text) return campaign;
+  const next = clone(campaign);
+  next.journal[i] = { ...next.journal[i], text };
+  return next;
 }
 
 /** One line for a roll that filled a field rather than going through

@@ -9,7 +9,7 @@ import { helpTip } from '../helpTip.js';
 import {
   SCENE_TABLES, buildGroupedOracleTree, filterOracleTree, tablesWithOverrides, excludeFactionOracleTables,
   hasOracleOverride, getOracleTags, isOracleTagLocked, listOracleTagVocabulary,
-  filterOracleTreeByTags,
+  filterOracleTreeByTags, rollChoices,
 } from '../../domain/oracles.js';
 import { ORACLE_TABLE_SOURCES, ORACLE_GROUPS_FANTASY } from '../../data/oracleGroups.js';
 import { referenceDocSource } from '../../domain/permissions.js';
@@ -2970,9 +2970,13 @@ function oracle(doc, ui) {
   const routeBanner = ui.oracleRouteToNavigator
     ? `<div class="oracle-tag-filter-badge oracle-route-banner">${uiIcon('compass')} Rolls here append to the Navigator\'s Scene Summary instead of the Journal, until you select a tab or panel other than Oracle or the Navigator.</div>`
     : '';
-  return `
+  // The Table switch: the rolled table's whole list in a panel beside this
+  // one (shell.js widens the drawer over the next section for it).
+  const tableView = !!(doc.settings && doc.settings.oracleTableView);
+  const main = `
     <div class="oracle-toolbar">
       <input class="drawer-search" data-oracle-filter value="${esc(filter)}" placeholder="Search oracle tables…">
+      <label class="chip sm oracle-table-switch" title="Show the rolled table's list beside this panel, to choose another row"><input type="checkbox" role="switch" data-oracle-table-view ${tableView ? 'checked' : ''}> Table</label>
       <button class="btn ghost sm" data-oracle-collapse-all>Collapse all</button>
     </div>
     ${tagBadge}
@@ -2980,6 +2984,34 @@ function oracle(doc, ui) {
     <div class="oracle-tree">
       ${rows || '<p class="empty-state">No tables match that search.</p>'}
     </div>`;
+  if (!tableView) return main;
+  const rollTables = tablesWithOverrides(doc.oracles && doc.oracles.overrides, doc.settings && doc.settings.genrePack);
+  return `<div class="oracle-split"><div class="oracle-split-main">${main}</div>${oracleTableViewHtml(rollTables, ui.oracleResult, ui.oracleListTab)}</div>`;
+}
+
+// The panel beside the Oracle panel: every row of the table the last roll
+// came from, the rolled row marked. Choosing another row makes it the
+// result (shell.js's pickOracleRow). A group roll puts each of its tables on
+// its own tab (`activeLabel`, shell.js's oracleListTab; the first by default).
+function oracleTableViewHtml(tables, res, activeLabel) {
+  const choices = res && res.roll ? rollChoices(tables, res.key.split('>'), res.roll) : [];
+  const head = res && res.roll ? `<h3 class="oracle-table-view-title">${esc(res.key.split('>').join(' › '))}</h3>` : '';
+  const n = Math.max(0, choices.findIndex((c) => c.label === activeLabel));
+  const c = choices[n];
+  const tabs = choices.length > 1
+    ? `<div class="oracle-list-tabs" role="tablist" aria-label="Tables in this roll">${choices.map((t, i) => `
+        <button type="button" class="oracle-list-tab${i === n ? ' active' : ''}" role="tab" aria-selected="${i === n}" data-oracle-list-tab="${esc(t.label)}" title="${esc(t.label)}: ${esc(String(t.values[t.index] ?? ''))}">${esc(t.label)}</button>`).join('')}
+      </div>`
+    : '';
+  const list = c ? `
+    <ol class="oracle-pick-list" data-oracle-list data-keep-scroll="oracle-list-${n}"${choices.length > 1 ? ' role="tabpanel"' : ''}>
+      ${c.values.map((v, i) => {
+        const picked = i === c.index;
+        return `<li><button type="button" class="oracle-pick${picked ? ' is-picked' : ''}" data-oracle-pick="${c.label ? `${esc(c.label)}::` : ''}${i}"${picked ? ' aria-current="true"' : ''} title="${picked ? 'The rolled result' : 'Use this row instead'}"><span class="oracle-pick-num">${i + 1}</span><span class="oracle-pick-text">${esc(String(v))}</span></button></li>`;
+      }).join('')}
+    </ol>` : '';
+  const body = list || `<p class="empty-state">${res && res.roll ? 'That table is no longer here.' : 'Roll a table to see its list here, with the rolled row marked. Choose another row to use it instead.'}</p>`;
+  return `<aside class="oracle-table-view" aria-label="Rolled table">${head}${tabs}${body}</aside>`;
 }
 
 // Each table row's own entries editor (Phase 8, "oracle table editor") is

@@ -37,8 +37,8 @@ import { downloadWiki, downloadWikiPage } from './wikiDownload.js';
 import { lightStart, lightPause, lightReset, lightBurnOut, lightRemaining, lightState, isLit, formatLight } from '../domain/torchTimer.js';
 import { parseShadowdark, importShadowdark } from '../domain/shadowdarkImport.js';
 import { COMPOSER_STEPS } from './workspace/index.js';
-import { addOracleEntry, updateOracleEntry, removeOracleEntry, resetOracleTable, addOracleTag, removeOracleTag, currentTableEntries } from '../domain/oracles.js';
-import { formatFieldRoll, WHERE_DETAIL_ORACLE_PATH } from '../domain/session.js';
+import { addOracleEntry, updateOracleEntry, removeOracleEntry, resetOracleTable, addOracleTag, removeOracleTag, currentTableEntries, tablesWithOverrides, repickRoll, formatRoll, replaceLastText } from '../domain/oracles.js';
+import { formatFieldRoll, WHERE_DETAIL_ORACLE_PATH, reviseOracleJournalEntry } from '../domain/session.js';
 import { getNpcSceneState, NPC_SCENE_FIELD_ORACLE_PATH, sceneRepeatsPrevious } from '../domain/scenes.js';
 import { LOCATION_SENSORY_ORACLE_PATH, LOCATION_FANTASY_FIELD_ORACLE_PATH } from '../domain/entities.js';
 import { oracleLinkTagsFor } from '../data/entityFieldOracleLinks.js';
@@ -1182,7 +1182,9 @@ let entityPicker = null;
 let navigatorStepMapLink = { colony: null, starship: null, warband: null };
 let oracleEditorOpen = new Set(); // ephemeral — which oracle tables' entry editors are expanded
 let oracleTagEditorOpen = new Set(); // ephemeral — which oracle tables' TAG editors are expanded (docs/adr/0016), hidden by default
-let oracleResult = null; // ephemeral — {key, roll} of the last roll made in the Oracle panel, shown under its row
+let oracleResult = null; // ephemeral — {key, roll, text, journalId, toSummary} of the last roll made in the Oracle panel, shown under its row
+let oracleListScrollPending = false; // a new roll: scroll the table list to its row once drawn
+let oracleListTab = null; // ephemeral — which table's tab the list shows for a group roll (null: the first)
 let oracleTagFilter = null; // ephemeral — array of tags a field's 🔮 link jumped here with, or null for the ordinary text-filtered view (mutually exclusive with oracleFilter)
 // Direct follow-up request: "If an oracle link is selected on the
 // Navigator panel and the oracle panel is activated, route the output of
@@ -3734,9 +3736,11 @@ function onClick(ev) {
       store.update((d) => {
         const r = rollOracle(d, path, { ...forced, genrePack: store.get().settings.genrePack, toJournal: !routeToNavigator });
         text = r.text;
-        oracleResult = { key: path.join('>'), roll: r.roll };
+        oracleResult = { key: path.join('>'), roll: r.roll, text: r.text, journalId: r.journalId, toSummary: routeToNavigator };
         return r.campaign;
       });
+      oracleListScrollPending = true;
+      oracleListTab = null;
       renderDrawerBody();
       if (routeToNavigator) {
         appendToSceneSummary(text);
@@ -5361,12 +5365,20 @@ function onClick(ev) {
   }
   if (hit('[data-oracle-collapse-all]')) { expandedOracleGroups = new Set(); return renderDrawerBody(); }
   if (hit('[data-oracle-result-clear]')) { oracleResult = null; return renderDrawerBody(); }
+  // The table list beside the Oracle panel: choosing another row makes it
+  // the result, and changes it wherever the roll was written.
+  const oraclePick = hit('[data-oracle-pick]');
+  if (oraclePick) return pickOracleRow(oraclePick.dataset.oraclePick);
+  const oracleListTabBtn = hit('[data-oracle-list-tab]');
+  if (oracleListTabBtn) { oracleListTab = oracleListTabBtn.dataset.oracleListTab; oracleListScrollPending = true; return renderDrawerBody(); }
   const rollGroupBtn = hit('[data-roll-group]');
   if (rollGroupBtn) {
     const path = rollGroupBtn.dataset.rollGroup.split('>');
     const routeToNavigator = oracleRoutingActive();
     let text = '';
-    store.update((d) => { const r = rollOracle(d, path, { group: true, genrePack: store.get().settings.genrePack, toJournal: !routeToNavigator }); text = r.text; oracleResult = { key: path.join('>'), roll: r.roll }; return r.campaign; });
+    store.update((d) => { const r = rollOracle(d, path, { group: true, genrePack: store.get().settings.genrePack, toJournal: !routeToNavigator }); text = r.text; oracleResult = { key: path.join('>'), roll: r.roll, text: r.text, journalId: r.journalId, toSummary: routeToNavigator }; return r.campaign; });
+    oracleListScrollPending = true;
+    oracleListTab = null;
     renderDrawerBody();
     if (routeToNavigator) {
       appendToSceneSummary(text);
@@ -9906,6 +9918,14 @@ function onChange(ev) {
     contentPackFlags = { ...contentPackFlags, [packFlag.dataset.contentPackFlag]: t.checked };
     return renderDrawerBody();
   }
+  // The Oracle panel's Table switch: the rolled table's list in a panel
+  // beside it. Kept on the campaign's settings so it stays as set.
+  if (t.closest('[data-oracle-table-view]')) {
+    const on = t.checked;
+    oracleListScrollPending = on;
+    store.update((d) => ({ ...d, settings: { ...(d.settings || {}), oracleTableView: on } }));
+    return;
+  }
   if (t.closest('[data-export-include-attachments]')) {
     exportIncludeAttachments = t.checked;
     if (exportIncludeAttachments && !exportAttachmentsPreview) refreshExportAttachmentsPreview();
@@ -12751,6 +12771,41 @@ function appendToSceneSummary(text) {
   sceneSummaryOverride = current ? `${current}\n\n${text}` : text;
 }
 
+// The Oracle panel's table list: `pick` is "index" (a table roll) or
+// "line label::index" (one line of a group roll). The chosen row becomes the
+// result, and the roll's text changes wherever it was written — its Journal
+// entry, or the Scene Summary when the roll went there.
+function pickOracleRow(pick) {
+  const res = oracleResult;
+  if (!res || !res.roll) return;
+  const sep = pick.lastIndexOf('::');
+  const label = sep < 0 ? '' : pick.slice(0, sep);
+  const index = Number(sep < 0 ? pick : pick.slice(sep + 2));
+  const path = res.key.split('>');
+  const doc = store.get();
+  const tables = tablesWithOverrides(doc.oracles && doc.oracles.overrides, doc.settings && doc.settings.genrePack);
+  const roll = repickRoll(tables, path, res.roll, index, label);
+  if (roll === res.roll) return;
+  const text = formatRoll(roll);
+  const oldText = res.text || formatRoll(res.roll);
+  oracleResult = { ...res, roll, text };
+  let where = '';
+  if (res.toSummary) {
+    const current = currentSceneSummary();
+    const revised = replaceLastText(current, oldText, text);
+    if (revised !== current) { sceneSummaryOverride = revised; where = 'Scene Summary'; }
+  } else if (res.journalId) {
+    const before = store.get();
+    if (reviseOracleJournalEntry(before, res.journalId, oldText, text) !== before) {
+      store.update((d) => reviseOracleJournalEntry(d, res.journalId, oldText, text));
+      where = 'Journal';
+    }
+  }
+  const chosen = roll.lines ? (roll.lines.find((l) => l.label === label) || {}).result : roll.result;
+  render();
+  toast(where ? `Changed to “${chosen}” in the ${where}` : `Changed to “${chosen}” (the ${res.toSummary ? 'Scene Summary' : 'Journal entry'} was edited since, so it was left as is)`);
+}
+
 // Whether the Navigator fills one of the Storyboard's three positions in
 // the active profile — a profile can give it another plugin's place (5PFH).
 function navigatorOnStoryboard() {
@@ -13181,7 +13236,12 @@ function renderCampaign() {
   if (compact && !activeDrawer) activeDrawer = 'composer';
   const drawer = root.querySelector('[data-drawer]');
   // A map can widen over two (Navigator) or all three Storyboard sections.
-  const span = MAXIMIZABLE_MAPS.includes(activeDrawer) && !compact && !anchoredPanels.includes(activeDrawer) ? mapSpan(activeDrawer) : 1;
+  // The Oracle panel with its Table switch on takes the next section too,
+  // for the table list beside it.
+  const oracleWide = activeDrawer === 'oracle' && !!(doc.settings && doc.settings.oracleTableView);
+  const span = !compact && !anchoredPanels.includes(activeDrawer)
+    ? (MAXIMIZABLE_MAPS.includes(activeDrawer) ? mapSpan(activeDrawer) : oracleWide ? 2 : 1)
+    : 1;
   drawer.classList.toggle('drawer-battlemap', activeDrawer === 'battlemap');
   drawer.classList.toggle('drawer-span-2', span === 2);
   drawer.classList.toggle('drawer-span-3', span === 3);
@@ -14845,7 +14905,7 @@ function headExtraForDrawer(id) {
 function buildDrawerUi() {
   return {
     encounterFormHtml, timelineKinds, timelineEntityId, timelineCollapsed, timelineEditing, timelineByDate, timelineFiltersOpen, nextBeatOpen,
-    oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleResult, oracleRouteToNavigator: oracleRoutingActive(), navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView,
+    oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleResult, oracleListTab, oracleRouteToNavigator: oracleRoutingActive(), navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView,
     fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen,
     entitySearch, entityTypeFilter, entityTagFilters, entityTagListOpen, entityFiltersOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),
     enhancementDraft, expandedEnhancements, basesOfInfluenceToggled, expandedConflictDepth, expandedSceneFields, collapsedToolbars, expandedPartyMembers, expandedPartyStatField, collapsedOverview, expandedRelationships, collapsedEntityTags, expandedContracts, tradeLocationTagFilter, mechanicsScanning, tocScanning, tocOfferOpen, tocLibrary: store.getAppConfig().tocLibrary || {}, canScanToc: canScanToc(), lensPickerOpen, lensDraw, whyLensPickerOpen, whyLensDraw, suggestedOracleEntries, dismissedStoryOptionIds, selectedStoryOptionIds, expandedDashboardSections, expandedSceneNpcs, expandedLocationDetails, expandedFactionsNearby, collapsedActorGroups, inspirationDrafts, refDocBlobKeys, refDocBlobKeysLoaded, expandedWhatConflicts,
@@ -14923,8 +14983,10 @@ function replaceBodyPreservingScroll(body, html) {
   const bodyScrollTop = body.scrollTop;
   const guideEditor = body.querySelector('[data-guide-input]');
   const guideScrollTop = guideEditor ? guideEditor.scrollTop : null;
+  const kept = keptScrolls(body);
   body.innerHTML = html;
   body.scrollTop = bodyScrollTop;
+  restoreKeptScrolls(body, kept);
   if (guideScrollTop != null) {
     const newGuideEditor = body.querySelector('[data-guide-input]');
     if (newGuideEditor) newGuideEditor.scrollTop = guideScrollTop;
@@ -14942,8 +15004,35 @@ function replaceBodyPreservingScroll(body, html) {
 // back to the top; this captures/restores each independently instead.
 function replaceWorkspacePreservingScroll(el, html) {
   const scrollTops = [...el.querySelectorAll('.workspace-card-body')].map((s) => s.scrollTop);
+  const kept = keptScrolls(el);
   el.innerHTML = html;
   el.querySelectorAll('.workspace-card-body').forEach((s, i) => { if (scrollTops[i] != null) s.scrollTop = scrollTops[i]; });
+  restoreKeptScrolls(el, kept);
+}
+
+// An inner list that scrolls on its own (the Oracle panel's table list)
+// keeps its place across a redraw: it carries data-keep-scroll="name".
+function keptScrolls(el) {
+  const out = new Map();
+  el.querySelectorAll('[data-keep-scroll]').forEach((s) => out.set(s.dataset.keepScroll, s.scrollTop));
+  return out;
+}
+function restoreKeptScrolls(el, kept) {
+  el.querySelectorAll('[data-keep-scroll]').forEach((s) => {
+    if (kept.has(s.dataset.keepScroll)) s.scrollTop = kept.get(s.dataset.keepScroll);
+  });
+}
+
+// After a new roll, each table list scrolls so the rolled row sits in view.
+function scrollOracleListsToPick() {
+  if (!oracleListScrollPending || !root) return;
+  const lists = root.querySelectorAll('[data-oracle-list]');
+  if (!lists.length) return;
+  oracleListScrollPending = false;
+  lists.forEach((list) => {
+    const row = list.querySelector('.oracle-pick.is-picked');
+    if (row) list.scrollTop = Math.max(0, row.offsetTop - (list.clientHeight - row.offsetHeight) / 2);
+  });
 }
 
 // Faction Events (docs/adr/0031/0032) renders via its own pure function
@@ -15125,6 +15214,7 @@ function renderDrawerBody() {
   // Same one-time sizing pass as render()'s — expanding a contract row only
   // comes through here, and its seeded text needs to open at full height.
   if (root) root.querySelectorAll('.oracle-field-textarea').forEach(autoGrowSceneField);
+  scrollOracleListsToPick();
   syncBattlemapVideos();
   // Clicking any entity link (inline mention, WHO/WHERE chip, relationship
   // chip, graph node, ...) sets this so the Cast inspector's name field is
