@@ -3375,7 +3375,9 @@ button.doc-badge:hover { background: var(--accent-soft); }
   display: flex; flex-direction: column; max-height: calc(100vh - var(--header-h, 3rem) - 7rem);
   padding: var(--sp-3); background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--radius-sm);
 }
-.oracle-table-view-title { margin: 0 0 var(--sp-2); font-size: var(--fs-md); }
+.oracle-table-view-head { display: flex; align-items: flex-start; gap: var(--sp-2); margin: 0 0 var(--sp-2); }
+.oracle-table-view-title { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-md); overflow-wrap: anywhere; }
+.oracle-table-view-actions { flex: none; display: flex; gap: 2px; margin-left: auto; }
 /* A group roll: one tab per table it rolled. */
 .oracle-list-tabs { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: var(--sp-2); border-bottom: 1px solid var(--border); }
 .oracle-list-tab { padding: 0.3rem 0.6rem; background: transparent; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--text-dim); font: inherit; font-size: var(--fs-sm); cursor: pointer; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

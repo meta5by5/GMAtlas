@@ -5369,6 +5369,20 @@ function onClick(ev) {
   // the result, and changes it wherever the roll was written.
   const oraclePick = hit('[data-oracle-pick]');
   if (oraclePick) return pickOracleRow(oraclePick.dataset.oraclePick);
+  // The table list's title row: copy the latest results, or copy them and
+  // add them to the Journal as a new entry, then show the Journal.
+  if (hit('[data-oracle-list-copy]') || hit('[data-oracle-list-journal]')) {
+    const text = oracleResult && oracleResult.roll ? (oracleResult.text || formatRoll(oracleResult.roll)) : '';
+    if (!text) return toast('Nothing rolled yet');
+    const toJournal = !!hit('[data-oracle-list-journal]');
+    const copied = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text) : Promise.reject();
+    if (!toJournal) { copied.then(() => toast('Copied'), () => toast('Could not copy')); return; }
+    copied.catch(() => {});
+    store.update((d) => addNote(d, text, 'Oracle'));
+    openDrawerTab('journal');
+    render();
+    return toast('Copied and added to the Journal');
+  }
   const oracleListTabBtn = hit('[data-oracle-list-tab]');
   if (oracleListTabBtn) { oracleListTab = oracleListTabBtn.dataset.oracleListTab; oracleListScrollPending = true; return renderDrawerBody(); }
   const rollGroupBtn = hit('[data-roll-group]');

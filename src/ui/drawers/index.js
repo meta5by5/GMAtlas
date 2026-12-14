@@ -2995,7 +2995,15 @@ function oracle(doc, ui) {
 // its own tab (`activeLabel`, shell.js's oracleListTab; the first by default).
 function oracleTableViewHtml(tables, res, activeLabel) {
   const choices = res && res.roll ? rollChoices(tables, res.key.split('>'), res.roll) : [];
-  const head = res && res.roll ? `<h3 class="oracle-table-view-title">${esc(res.key.split('>').join(' › '))}</h3>` : '';
+  // Title row: the rolled path, and at its right copy / add to Journal for
+  // the latest results (shell.js's data-oracle-list-copy/-journal).
+  const head = res && res.roll ? `<div class="oracle-table-view-head">
+      <h3 class="oracle-table-view-title">${esc(res.key.split('>').join(' › '))}</h3>
+      <span class="oracle-table-view-actions">
+        <button type="button" class="icon-btn" data-oracle-list-copy title="Copy the latest results" aria-label="Copy the latest results">${uiIcon('copy')}</button>
+        <button type="button" class="icon-btn" data-oracle-list-journal title="Copy the latest results and add them to the Journal as a new entry" aria-label="Add the latest results to the Journal">${uiIcon('book-open')}</button>
+      </span>
+    </div>` : '';
   const n = Math.max(0, choices.findIndex((c) => c.label === activeLabel));
   const c = choices[n];
   const tabs = choices.length > 1
