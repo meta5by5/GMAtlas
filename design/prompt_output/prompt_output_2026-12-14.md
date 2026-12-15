@@ -252,4 +252,40 @@ commit and deploy
 
 #### Response
 
+The Timeline fix is committed, pushed to `main` and live on dev: dev is serving version 0.176.1. All 1,112 tests passed before the commit.
+
+I made a mistake: the fix commit (`a4cda3b`) also picked up your screenshot in `design/test_screenshots_ignore/`, and it was pushed before I noticed. I followed up with `514eebc`. It stops git tracking that file and adds the folder to `.gitignore`, so screenshots there won't be committed again. The screenshot is still on your disk, but it stays in the history of the pushed `a4cda3b`. If you'd rather keep that folder tracked, that's a one-line change in `.gitignore`.
+
+Production is untouched, and your deleted `assets/Screenshot_20261014_205844_Firefox.jpg` is still left out of the commits.
+
+### 20. Prompt (18:49)
+
+<ide_opened_file>The user opened the file c:\Dev\GMAtlas\design\test_screenshots_ignore\Screenshot 2026-12-14 184739.png in the IDE. This may or may not be related to the current task.</ide_opened_file>
+
+Under Campaign Workflow of Navigator there should be an 'Add to Scene' option under 'Encounters at this step'. The 'Up Next' steps should include the full text without truncation as well as ensuring the page link to the source doc is always included... see this for where truncated and link is missing: design\test_screenshots_ignore\Screenshot 2026-12-14 184739.png
+
+#### Response
+
+I made both Navigator changes; they're built and tested but not committed.
+
+**Up next:** each step now shows its full text, with the page links rendered the same way as in the current step's box. Before, the list cut each step at 90 characters, which is where the `@[Core p.85|…` text in your screenshot got chopped.
+
+**Add to Scene:** "Encounters at this step" now has a "＋ Add to Scene…" picker under the New Encounter button. I took the request to mean bringing an existing Encounter into the scene being played at this step. If you meant something else, tell me and I'll change it.
+- The picker lists the campaign's other Encounters, each with the scene it's in now, or "(no scene)".
+- Picking one moves it to this step and the scene being played, so it shows up under "Encounters at this step".
+- If there's no scene to play in (none yet, or the latest one was set aside), it starts a new scene for it.
+
+**Checked:**
+- In a browser test, all six Up next steps showed in full with their page links, and Add to Scene placed an Encounter in Scene 1 at the current step. There were no errors.
+- A new test covers Add to Scene. All 1,113 tests pass.
+- My test campaign uses Planetfall and Five Parsecs steps, not Five Leagues. The rendering is the same for every game.
+
+Say "commit and deploy" when you want it on dev.
+
+### 21. Prompt (21:12)
+
+commit and deploy
+
+#### Response
+
 _(no text reply)_

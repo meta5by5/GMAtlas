@@ -17546,3 +17546,19 @@ test('every Encounter in a scene: orphans are found, and one can be assigned or 
   assert.equal(first.scenes[0].summary, 'Ambush');
   assert.equal(getEntity(first, e1).sceneNumber, 3);
 });
+
+test('Add to Scene: an Encounter joins the scene being played at the step, or a new scene', () => {
+  const { c, e2 } = timelineEditFixture();
+  const ref = { kind: 'turn', slot: 'starship', turnId: 'T1', turn: 1, stepId: 'r1', groupId: 'g', groupLabel: 'Pre', stepIndex: 0, total: 3 };
+  const out = TE.addEncounterToScene(c, e2, ref);
+  const e = getEntity(out, e2);
+  assert.equal(e.sceneId, 'sB', 'the latest scene');
+  assert.equal(e.sceneNumber, 2);
+  assert.equal(e.storyRef.stepId, 'r1');
+  assert.equal(e.storyRef.turnId, 'T1');
+  assert.ok(SS.encountersAtStep(out, { slot: 'starship', turn: 1, stepId: 'r1', turnId: 'T1' }).some((x) => x.id === e2));
+  const aside = { ...c, scenes: c.scenes.map((s, i) => (i === c.scenes.length - 1 ? { ...s, inactive: true } : s)) };
+  const fresh = TE.addEncounterToScene(aside, e2, ref);
+  assert.equal(fresh.scenes.length, c.scenes.length + 1, 'a new scene when the latest was set aside');
+  assert.equal(TE.addEncounterToScene(c, 'nope', ref), c);
+});

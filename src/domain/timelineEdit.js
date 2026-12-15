@@ -490,3 +490,21 @@ export function newSceneForEncounter(campaign, encId) {
   renumberScenes(next);
   return next;
 }
+
+/** Adds Encounter `encId` to the scene being played (the latest, unless it
+ *  was set aside) at story ref `ref`, the step or act being played (direct
+ *  request, 2026-12-14: the Navigator's Add to Scene). With no scene to play
+ *  in, a new scene starts for it. Unchanged when there's no such Encounter. */
+export function addEncounterToScene(campaign, encId, ref) {
+  if (!encounters(campaign).some((e) => e.id === encId)) return campaign;
+  const next = clone(campaign);
+  const enc = encounters(next).find((e) => e.id === encId);
+  if (ref && ref.kind) enc.storyRef = { ...ref };
+  if (enc.status === 'inactive') enc.status = 'active';
+  const scenes = next.scenes || [];
+  const sc = scenes[scenes.length - 1];
+  if (!sc || sc.inactive) return newSceneForEncounter(next, encId);
+  enc.sceneId = sc.id;
+  enc.sceneNumber = sc.number;
+  return next;
+}

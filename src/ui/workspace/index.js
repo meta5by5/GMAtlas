@@ -1255,6 +1255,24 @@ function navigatorStoryCard(doc, ui) {
   </div>`;
 }
 
+// Add to Scene (direct request, 2026-12-14): any other Encounter can be
+// brought into the scene being played at this step (a new scene when there
+// is none to play in).
+function addToSceneHtml(doc, def, here) {
+  const at = new Set(here.map((e) => e.id));
+  const scenes = doc.scenes || [];
+  const sc = scenes[scenes.length - 1];
+  const inScene = sc && !sc.inactive ? `Scene ${sc.number}` : 'a new scene';
+  const others = ((doc.entities && doc.entities.items) || [])
+    .filter((e) => e && e.type === 'conflict' && !e.campaignTurnId && !e.storyActId && !at.has(e.id));
+  if (!others.length) return '';
+  const sceneOf = (e) => { const s = e.sceneId && scenes.find((x) => x.id === e.sceneId); return s ? ` (Scene ${s.number})` : ' (no scene)'; };
+  return `<select class="workflow-add-to-scene" data-story-add-encounter="${esc(def.slot)}" aria-label="Add an Encounter to the scene at this step" title="Brings an Encounter into ${esc(inScene)} at this step">
+      <option value="">＋ Add to Scene…</option>
+      ${others.map((e) => `<option value="${esc(e.id)}">${esc(e.name || 'Unnamed')}${esc(sceneOf(e))}</option>`).join('')}
+    </select>`;
+}
+
 // The step card's link between play and the step: Encounters played at
 // this step, a new one for it, and the steps coming up.
 function workflowStoryHtml(doc, def, current, turnValue) {
@@ -1269,9 +1287,10 @@ function workflowStoryHtml(doc, def, current, turnValue) {
       <div class="field-label-static small">Encounters at this step</div>
       ${here.length ? `<div class="entity-chips">${here.map((e) => `<button type="button" class="entity-chip" data-open-entity="${esc(e.id)}">${uiIcon('diamond')} ${esc(e.name || 'Unnamed')}</button>`).join('')}</div>` : '<span class="dim small">None yet.</span>'}
       <button type="button" class="btn ghost sm" data-story-new-encounter="${esc(def.slot)}" title="Starts a new Encounter in the Composer; saved, it is tied to this ${esc(def.label)} step">${uiIcon('plus')} New Encounter for this step</button>
+      ${addToSceneHtml(doc, def, here)}
     </div>` : ''}
     ${up.length ? `<div class="workflow-upcoming"><div class="field-label-static small">Up next</div>
-      <ol class="small">${up.map((s) => `<li><b>${esc(s.groupLabel)} ${s.index + 1}/${s.total}</b> ${esc(s.text)}</li>`).join('')}</ol></div>` : '<div class="dim small">Last step of this Campaign Turn: ▸ starts the next turn.</div>'}`;
+      <ol class="small">${up.map((s) => `<li><b>${esc(s.groupLabel)} ${s.index + 1}/${s.total}</b> <span class="workflow-upcoming-text">${buildMentionEditorHTML(doc, s.fullText || s.text)}</span></li>`).join('')}</ol></div>` : '<div class="dim small">Last step of this Campaign Turn: ▸ starts the next turn.</div>'}`;
 }
 
 function navigatorWorkflowStepCard(doc, ui, def) {

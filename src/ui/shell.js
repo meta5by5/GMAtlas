@@ -24,8 +24,8 @@ import { imageSrc, setBlobResolver } from './imageSrc.js';
 import { BUILD } from '../core/buildInfo.js';
 import { CONTEXT_QUESTIONS } from '../core/schema.js';
 import { continueStory, restartStory, applyStoryShift, rollOracle, addNote, setJournalDraft, submitJournalDraft, editNote, patchContext, editContextText, logRoll, generateNpc, deepenNpc, drawSuggestionLenses, suggestNextWithLens, drawSuggestedOracles, drawFactionActivityOracles, drawConsequenceOracles, updateSceneField, rollNpcSceneField, editNpcSceneField, rollLocationSensoryField, editLocationSensoryField, rollLocationFantasyField, editLocationFantasyField, rollWhereDetailField, addContextEntity, removeContextEntity } from '../domain/session.js';
-import { breadcrumbTrail, storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure, stepTitleAndDetails, linkStoryRecords, oneScenePerStep } from '../domain/storyStructure.js';
-import { storyItemRecords, settleStoryRecord, orphanEncounters, moveStoryItem, canMoveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, laterStoryItems, reopenEncounter } from '../domain/timelineEdit.js';
+import { breadcrumbTrail, storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure, stepTitleAndDetails, linkStoryRecords, oneScenePerStep, currentTurnRecord } from '../domain/storyStructure.js';
+import { storyItemRecords, settleStoryRecord, orphanEncounters, addEncounterToScene, moveStoryItem, canMoveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, laterStoryItems, reopenEncounter } from '../domain/timelineEdit.js';
 import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor, placeSceneActor, sceneActorCandidates } from '../domain/scenes.js';
 import { buildStoryOptions, gatherSceneContext, composeNarrativeDraft } from '../domain/copilot.js';
 import { applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved, startStepEncounter } from '../domain/encounters.js';
@@ -9317,6 +9317,21 @@ function onChange(ev) {
 
   const relLabel = t.closest('[data-entity-rel-label]');
   if (relLabel) { const active = store.get().entities.activeId; return store.update((d) => updateRelationshipLabel(d, active, relLabel.dataset.entityRelLabel, t.value)); }
+
+  // The Navigator's Add to Scene: the Encounter joins the scene being played
+  // at this step (stamped with the step, and its turn record when there is one).
+  const addToScene = t.closest('[data-story-add-encounter]');
+  if (addToScene) {
+    const encId = t.value; if (!encId) return;
+    const d0 = store.get();
+    const slot = addToScene.dataset.storyAddEncounter || '';
+    let ref = storyRefNow(d0, { slot });
+    const rec = ref.kind === 'turn' ? currentTurnRecord(d0, ref.slot) : null;
+    if (rec && Number(rec.number) === Math.max(1, Number(ref.turn) || 1)) ref = { ...ref, turnId: rec.id };
+    store.update((d) => addEncounterToScene(d, encId, ref));
+    const sc = (store.get().scenes || []).slice(-1)[0];
+    return toast(`Added to Scene ${sc ? sc.number : ''}`.trim());
+  }
 
   // An NPC's Faction memberships: the Join picker makes it a Member Of.
   const factionJoin = t.closest('[data-faction-join]');

@@ -4573,3 +4573,7 @@ html.popout-dungeoncrawl .dungeoncrawl-grid { max-width: min(100%, max(480px, ca
 .membership-row .rel-chip-name { flex: 1; text-align: left; }
 .membership-row .record-thumb { width: 100%; height: 100%; }
 .membership-add { max-width: 100%; }
+
+/* Navigator: Up next shows each step in full, with its page links (2026-12-14). */
+.workflow-upcoming-text, .workflow-upcoming-text * { display: inline; margin: 0; }
+.workflow-add-to-scene { max-width: 100%; margin-top: var(--sp-1); }
