@@ -8,9 +8,25 @@ On the timeline panel, only add encounters, campaign step changes and turn steps
 
 #### Response
 
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 2. Prompt (19:28)
+
+Add an export option to package all the thumbnails and images that go with entity records so that nothing is lost when exporting content. Also have an export/import images only to sync manually when images are not part of the sync process. Also, send a sync command to devices to upload the same file from the same location if pulling data from a location other than the local device. Example is uploading a picture from gdrive to a phone and the desktop receives command and performs upload of same file.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 3. Prompt (19:36)
+
+Change term 'FacCreds' to 'resource points' (RP).
+
+#### Response
+
 The commit message is ready; waiting for the smoke run to finish before committing.
 
-### 2. Prompt (19:50)
+### 4. Prompt (19:50)
 
 <task-notification>
 <task-id>bbfs8v63c</task-id>
@@ -59,7 +75,7 @@ The part to read closely is the third: a desktop can't silently grab a file a ph
 
 The design notes are [timeline-scope.md](design/adr/timeline-scope.md), [entity-link-gesture.md](design/adr/entity-link-gesture.md) and [image-transfer.md](design/adr/image-transfer.md), and the help pages are updated. Today's prompt/response log is committed (2ec29b3).
 
-### 3. Prompt (22:14)
+### 5. Prompt (22:14)
 
 add Google Drive sign-in so devices fetch Drive files directly and start the D1 phase for wiki roadmap
 
@@ -67,7 +83,7 @@ add Google Drive sign-in so devices fetch Drive files directly and start the D1 
 
 Nothing else registers help keys, so nothing more is needed there. I'll pick up once the smoke suite reports back.
 
-### 4. Prompt (22:28)
+### 6. Prompt (22:28)
 
 <task-notification>
 <task-id>bkbm3ak69</task-id>

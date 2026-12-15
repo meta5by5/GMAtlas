@@ -201,6 +201,46 @@ apply the tab format of the Encounter wizard as the default layout. The goal of 
 
 #### Response
 
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 11. Prompt (21:23)
+
+for each Source data pack, update the 'Import' button to 'Remove' and remove all matching records if selected. This is in case multiple rulesets are activated, but the user decides to reduce the number of active rulesets or supplements.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 12. Prompt (21:24)
+
+Move the functionality of the Starship section under the Party tab of Party Panel to the Starship tab so it no longer sits under Party.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 13. Prompt (21:28)
+
+Change the Rules profile 'Five Leagues (Storyboard)' to just 'Five Leagues from the Borderlands'
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 14. Prompt (21:35)
+
+Change the 'Generate Mission' to 'Generate Quest' on the Navigator for fantasy genres.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 15. Prompt (21:36)
+
+Remove 'Advance Faction Turns' if factions are not active for the campaign.
+
+#### Response
+
 Everything you asked for this round is built and working. It's all uncommitted on `main` as v0.101.0. All 883 tests pass (8 new), and simulated-browser runs of each change pass with no console errors, as do the earlier ones.
 
 **Composer and Encounter wizard**
@@ -233,9 +273,17 @@ Everything you asked for this round is built and working. It's all uncommitted o
 
 Should I commit, merge into `server` and deploy to dev?
 
-### 11. Prompt (21:42)
+### 16. Prompt (21:42)
 
 yes
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 17. Prompt (21:42)
+
+Treat the Composer as the editor for Encounters. i.e. an Encounter Builder. Add all the fields in Composer to the Encounter entity so the entity record handles the cumulative data. Replace the 'Involved' dropdown selecting with the factions list functionality in Composer. Add the encounter entity fields that are not in Composer to the Composer in a logical grouped layout with appropriate oracle suggestions. The Composer is to be the dynamic wizard to make an encounter. When saved to an Encounter record, it should be the same information but without all the oracles and tips. Add a button to the encounter entity record that populates the record into the Composer.
 
 #### Response
 
@@ -273,7 +321,7 @@ The Composer is now the Encounter builder, and saving, loading back and editing 
 
 The previous batch (v0.109.0 on dev) is committed and merged, but neither branch is pushed yet. Should I commit this, merge into `server`, deploy to dev and push both branches?
 
-### 12. Prompt (22:27)
+### 18. Prompt (22:27)
 
 Regarding 'Loading replaces the current scene', prompt the user before replacing the content.
 
@@ -290,7 +338,7 @@ All 887 tests pass (1 new). The browser run confirms the question appears, Cance
 
 This sits uncommitted on `main` (v0.102.0) along with the Encounter builder. The previous batch is committed but neither branch is pushed. Should I commit, merge into `server`, deploy to dev and push both branches?
 
-### 13. Prompt (22:29)
+### 19. Prompt (22:29)
 
 yes
 

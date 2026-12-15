@@ -109,6 +109,63 @@ function seedFrom(nodes) {
   return h >>> 0;
 }
 
+/** The Graph panel's everything-lens graph: entities with at least one
+ *  relationship, plus `keepId` (the active scene's Encounter) even when it
+ *  has none yet, so the Graph can always open on it. */
+export function relationshipGraph(campaign, keepId = '') {
+  const g = buildGraph(campaign);
+  return { nodes: g.nodes.filter((n) => n.degree > 0 || (keepId && n.id === keepId)), edges: g.edges };
+}
+
+/** `graph` narrowed to the entity types in `types` (all of them when empty).
+ *  Two shown entities joined only through entities that are hidden (any
+ *  chain of them) get an `implied` link, which the Graph draws dotted, so
+ *  the relationship stays visible. Returns {nodes, edges, implied}. */
+export function graphOfTypes(graph, types = []) {
+  const want = new Set((types || []).filter(Boolean));
+  if (!want.size) return { nodes: graph.nodes, edges: graph.edges, implied: [] };
+  const shown = new Set(graph.nodes.filter((n) => want.has(n.type)).map((n) => n.id));
+  const nodes = graph.nodes.filter((n) => shown.has(n.id));
+  const edges = graph.edges.filter((e) => shown.has(e.a) && shown.has(e.b));
+  const adj = new Map();
+  for (const e of graph.edges) {
+    if (!adj.has(e.a)) adj.set(e.a, []);
+    if (!adj.has(e.b)) adj.set(e.b, []);
+    adj.get(e.a).push(e.b); adj.get(e.b).push(e.a);
+  }
+  const direct = new Set(edges.map((e) => [e.a, e.b].sort().join('|')));
+  const seen = new Set();
+  const implied = [];
+  for (const start of nodes.map((n) => n.id)) {
+    // Walk out through hidden entities only; every shown one reached is joined.
+    const visited = new Set([start]);
+    const queue = (adj.get(start) || []).filter((id) => !shown.has(id));
+    queue.forEach((id) => visited.add(id));
+    while (queue.length) {
+      const cur = queue.shift();
+      for (const nb of adj.get(cur) || []) {
+        if (visited.has(nb)) continue;
+        visited.add(nb);
+        if (shown.has(nb)) {
+          const key = [start, nb].sort().join('|');
+          if (!direct.has(key) && !seen.has(key)) { seen.add(key); implied.push({ a: key.split('|')[0], b: key.split('|')[1] }); }
+        } else queue.push(nb);
+      }
+    }
+  }
+  return { nodes, edges, implied };
+}
+
+/** The Graph's pan/zoom view {scale, x, y} with node `id` in the middle of a
+ *  width×height frame, laid out as computeLayout lays out `graph`. Null when
+ *  the node isn't in the graph. */
+export function graphViewCentredOn(graph, id, { width = 600, height = 520, scale = 1 } = {}) {
+  if (!id) return null;
+  const p = computeLayout(graph, { width, height }).get(id);
+  if (!p) return null;
+  return { scale, x: p.x - width / scale / 2, y: p.y - height / scale / 2 };
+}
+
 /**
  * Deterministic force-directed layout inside a [0,width]×[0,height] box.
  * Returns Map(id -> {x, y}). Small graphs → cheap; runs a fixed iteration count.

@@ -8,7 +8,7 @@
 // Pure functions only: each takes a campaign and returns a new one (or the
 // same one when there is nothing to do).
 
-import { removeEntity } from './entities.js';
+import { removeEntity, getEntity, addRelationship } from './entities.js';
 import { loadEncounterIntoComposer } from './encounters.js';
 import { listTurnRecords, sceneSteps, stepOwner } from './storyStructure.js';
 
@@ -377,4 +377,116 @@ export function reopenEncounter(campaign, id, mode = 'deactivate') {
   }
   // And it is the current Encounter: the Composer edits it.
   return loadEncounterIntoComposer(next, id);
+}
+
+// --- what a deleted Timeline entry leaves behind (direct request, 2026-12-14)
+// Deleting a scene, an act, a Campaign Turn or an Encounter from the Timeline
+// asks what to do with its Encounters, Conflicts and Locations: delete them
+// (all, or one at a time), assign each to another scene, or leave it
+// unassigned.
+
+const RECORD_TYPES = new Set(['conflict', 'faction-conflict', 'location']);
+
+/** The Encounters, Conflicts and Locations a Timeline entry holds, found
+ *  BEFORE it is deleted: a scene's Encounters and places; an act's or a
+ *  Campaign Turn's Encounters and its scenes' places; an Encounter's places
+ *  and the Conflicts it is linked to (not the Encounter itself, which goes).
+ *  Timeline nodes' own records are left out. Returns [{id, name, type}]. */
+export function storyItemRecords(campaign, kind, id) {
+  const scenes = campaign.scenes || [];
+  let encs = [];
+  let inScenes = [];
+  if (kind === 'scene') {
+    const sc = sceneById(campaign, id);
+    if (!sc) return [];
+    inScenes = [sc];
+    encs = encounters(campaign).filter((e) => e.sceneId === id);
+  } else if (kind === 'act' || kind === 'turn') {
+    const match = (r) => !!r && (kind === 'act' ? r.kind === 'act' && r.actId === id : r.kind === 'turn' && r.turnId === id);
+    inScenes = scenes.filter((sc) => match(sc.storyRef));
+    const sceneIds = new Set(inScenes.map((sc) => sc.id));
+    encs = encounters(campaign).filter((e) => match(e.storyRef) || (e.sceneId && sceneIds.has(e.sceneId)));
+  } else if (kind === 'encounter') {
+    const e = encounters(campaign).find((x) => x.id === id);
+    if (!e) return [];
+    encs = [e];
+  } else return [];
+  const out = new Map();
+  const add = (rid) => { const e = rid && getEntity(campaign, rid); if (e && RECORD_TYPES.has(e.type) && !e.campaignTurnId && !e.storyActId && e.id !== (kind === 'encounter' ? id : '')) out.set(e.id, e); };
+  for (const e of encs) {
+    add(e.id);
+    [e.locationId, ...(e.locationIds || [])].forEach(add);
+    for (const r of e.relationships || []) { const t = getEntity(campaign, r.to); if (t && t.type === 'faction-conflict') add(t.id); }
+  }
+  for (const sc of inScenes) (sc.locationIds || []).forEach(add);
+  return [...out.values()].map((e) => ({ id: e.id, name: e.name || 'Unnamed', type: e.type }));
+}
+
+/** One such record settled AFTER the entry is deleted. `choice`: 'delete'
+ *  removes it; 'leave' leaves it unassigned (an Encounter loses its scene);
+ *  'scene:<id>' assigns it to that scene (an Encounter is filed in it, a
+ *  Location becomes one of its places, a Conflict is linked to its
+ *  Encounter). An unknown record or scene changes nothing. */
+export function settleStoryRecord(campaign, recordId, choice) {
+  const rec = getEntity(campaign, recordId);
+  if (!rec) return campaign;
+  if (choice === 'new-scene') return newSceneForEncounter(campaign, recordId);
+  if (choice === 'delete') return removeEntity(campaign, recordId);
+  if (choice === 'leave') {
+    if (rec.type !== 'conflict' || (rec.sceneId == null && rec.sceneNumber == null)) return campaign;
+    const next = clone(campaign);
+    const e = getEntity(next, recordId);
+    e.sceneId = null; e.sceneNumber = null;
+    return next;
+  }
+  const m = /^scene:(.+)$/.exec(String(choice || ''));
+  const target = m ? sceneById(campaign, m[1]) : null;
+  if (!target) return campaign;
+  if (rec.type === 'conflict') {
+    const next = clone(campaign);
+    const e = getEntity(next, recordId);
+    e.sceneId = target.id; e.sceneNumber = target.number;
+    if (target.storyRef) e.storyRef = { ...target.storyRef };
+    return next;
+  }
+  if (rec.type === 'location') {
+    if ((target.locationIds || []).includes(recordId)) return campaign;
+    const next = clone(campaign);
+    const sc = sceneById(next, target.id);
+    sc.locationIds = [...(sc.locationIds || []), recordId];
+    return next;
+  }
+  const enc = [...encounters(campaign)].reverse().find((e) => e.sceneId === target.id);
+  return enc ? addRelationship(campaign, enc.id, recordId) : campaign;
+}
+
+// --- Every Encounter is in a scene (direct request, 2026-12-14) -------------
+
+/** Encounters in no scene: none named, or the one named is gone. Each is
+ *  {id, name, type}, oldest first. */
+export function orphanEncounters(campaign) {
+  const sceneIds = new Set((campaign.scenes || []).map((s) => s && s.id));
+  return encounters(campaign)
+    .filter((e) => !e.sceneId || !sceneIds.has(e.sceneId))
+    .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')))
+    .map((e) => ({ id: e.id, name: e.name || 'Unnamed', type: e.type }));
+}
+
+/** A new scene for Encounter `encId`, filed where the Encounter was played
+ *  and placed among the scenes by when it happened; the Encounter is in it
+ *  and scenes renumber. Unchanged when there's no such Encounter. */
+export function newSceneForEncounter(campaign, encId) {
+  if (!encounters(campaign).some((e) => e.id === encId)) return campaign;
+  const next = clone(campaign);
+  if (!Array.isArray(next.scenes)) next.scenes = [];
+  const enc = encounters(next).find((e) => e.id === encId);
+  const at = enc.createdAt || new Date().toISOString();
+  const scene = { id: `scn_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, number: 0, createdAt: at, summary: enc.name || '', protagonistIds: [], antagonistIds: [], bystanderIds: [], assetIds: [], locationIds: [], npcStates: {}, dismissedFactionIds: [] };
+  if (enc.storyRef) scene.storyRef = { ...enc.storyRef };
+  let pos = next.scenes.length;
+  while (pos > 0 && String(next.scenes[pos - 1].createdAt || '') > at) pos -= 1;
+  next.scenes.splice(pos, 0, scene);
+  enc.sceneId = scene.id;
+  renumberScenes(next);
+  return next;
 }

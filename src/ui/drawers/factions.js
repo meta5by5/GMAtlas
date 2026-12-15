@@ -18,7 +18,7 @@ import { imageSrc } from '../imageSrc.js';
 import { emblemArt } from '../mapArt.js';
 import { recordLabel } from '../recordLabel.js';
 import { getGalleryImage } from '../../domain/gallery.js';
-import { listEntities, getEntity, entityTypeLabel, listMovingFactions, isPartyFaction } from '../../domain/entities.js';
+import { listEntities, getEntity, entityTypeLabel, listMovingFactions, isPartyFaction, PARTY_FACTION_NAME } from '../../domain/entities.js';
 import {
   factionProfile, standing, standingBreakdown, stanceLabel, factionObjectives, currentFactionTurn,
 } from '../../domain/factionProfile.js';
@@ -252,6 +252,17 @@ function factionCrest(doc, f, big = false) {
   return `<span class="fx-crest${big ? ' big' : ''}" style="--house:${esc(factionTurfColors(doc).get(f.id) || '')}" aria-hidden="true"><span>${src ? `<img src="${esc(src)}" alt="">` : emblemArt(doc, f.id)}</span></span>`;
 }
 
+/** The faction page's big crest, replaceable with the faction's own
+ *  graphic: the pencil uploads a picture, the chain link takes a web link
+ *  (the same controls, and handlers, as an entity's photo). The emblem shows
+ *  until a picture is set. */
+function editableCrest(doc, f) {
+  const id = esc(f.id);
+  return `<span class="inspector-photo-edit-overlay fx-crest-edit">${factionCrest(doc, f, true)}
+    <label class="icon-btn photo-edit-btn file-btn" title="Replace the emblem with a picture" aria-label="Upload a faction graphic">${uiIcon('pencil')}<input type="file" accept="image/*" data-entity-photo-upload="${id}" hidden></label>
+    <button type="button" class="icon-btn photo-edit-btn photo-link-badge" data-entity-photo-link="${id}" title="Faction graphic from a link (https, or a Google Drive share link): downloaded to the Gallery" aria-label="Faction graphic from a link">${uiIcon('link')}</button></span>`;
+}
+
 /** A number on its scale, filled out from zero. Its words are beside it. */
 function standingBar(value, min, max) {
   const n = Math.max(min, Math.min(max, Math.round(Number(value) || 0)));
@@ -273,10 +284,12 @@ function identityStrip(doc, f) {
   const trust = standing(doc, f.id, 'party', 'trust').value;
   const about = [p.drive && `Drive: ${p.drive}`, p.motivation, p.emblem && `Emblem: ${p.emblem}`].filter(Boolean).join(' · ');
   return `<div class="fx-identity">
-      ${factionCrest(doc, f, true)}
+      ${editableCrest(doc, f)}
       <div class="fx-identity-text">
         <div class="class-label">${esc(recordLabel(doc, f))}</div>
-        <h3>${esc(f.name || 'Unnamed faction')}</h3>
+        ${isPartyFaction(f)
+          ? `<h3><input type="text" class="fx-name-input" data-fx-name="${esc(f.id)}" value="${esc(f.name || PARTY_FACTION_NAME)}" placeholder="${esc(PARTY_FACTION_NAME)}" aria-label="The party's name" title="Rename the party (left empty, it is ${esc(PARTY_FACTION_NAME)})"></h3>`
+          : `<h3>${esc(f.name || 'Unnamed faction')}</h3>`}
         ${about ? `<div class="dim small">${esc(about)}</div>` : ''}
         ${isPartyFaction(f) ? '<div class="dim small">The players. Other factions’ stance toward the party is their stance toward this faction.</div>' : `<div class="fx-gauge"><span class="fx-gauge-name">Stance</span>${standingBar(standing(doc, f.id, 'party').value, STANCE_MIN, STANCE_MAX)}${stanceBadge(doc, f.id, 'party')}</div>
         <div class="fx-gauge"><span class="fx-gauge-name">Trust</span>${standingBar(trust, TRUST_MIN, TRUST_MAX)}<span class="fx-stance">${trust > 0 ? '+' : ''}${trust}</span></div>`}
@@ -903,6 +916,8 @@ const DETAIL_SECTIONS = [
   ['memory', 'Memory'], ['knowledge', 'What it knows'], ['history', 'History'], ['hooks', 'Hooks'], ['controls', 'Turn controls'],
 ];
 
+const PARTY_DETAIL_SECTIONS = new Set(['identity', 'motivation', 'pools', 'relationships']);
+
 function textRow(id, path, label, value, placeholder = '') {
   return `<label class="fx-field"><span>${esc(label)}</span><input type="text" data-fx-profile="${esc(id)}::${path}" value="${esc(value)}" placeholder="${esc(placeholder)}"></label>`;
 }
@@ -1044,7 +1059,10 @@ function detailHtml(doc, f, ui) {
   const open = ui.factionsOpenSections || new Set(['identity', 'motivation']);
   const pair = ui.factionsWebPair || '';
   const [pf, pt] = pair.split('::');
-  const sections = DETAIL_SECTIONS.map(([key, label]) => {
+  // The Party faction is the players: only who they are, what drives them,
+  // their resources and how others regard them.
+  const list = isPartyFaction(f) ? DETAIL_SECTIONS.filter(([key]) => PARTY_DETAIL_SECTIONS.has(key)) : DETAIL_SECTIONS;
+  const sections = list.map(([key, label]) => {
     const isOpen = open.has(key);
     let body = isOpen ? detailSectionBody(doc, f, key) : '';
     if (isOpen && key === 'relationships' && pf === f.id && pt) body += breakdownHtml(doc, pf, pt);

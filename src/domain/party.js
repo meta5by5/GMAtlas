@@ -6,7 +6,7 @@
 // ISSUES/FINDINGS #1) — kept as two separate concerns here too, since a
 // tracker like "party credits" has no natural entity to live on.
 
-import { listEntities, getEntity } from './entities.js';
+import { listEntities, getEntity, joinFaction, PARTY_FACTION_ID } from './entities.js';
 import { hasCharacterTag } from './statblocks.js';
 import {
   findProgressDifficulty, STARFORGED_PROGRESS_TRACK_MAX,
@@ -542,6 +542,21 @@ export function tagLegacyModuleTrackers(campaign) {
     if (t.moduleId) continue;
     const moduleId = moduleFor(t);
     if (moduleId) t.moduleId = moduleId;
+  }
+  return next;
+}
+
+/** Every player (a #character NPC) is a member of the Party faction, by its
+ *  id, whatever the faction is called. Adds the missing memberships; the same
+ *  campaign object back when there are none to add. */
+export function ensurePartyMemberships(campaign) {
+  if (!getEntity(campaign, PARTY_FACTION_ID)) return campaign;
+  let next = campaign;
+  for (const m of listPartyMembers(campaign)) {
+    // A link the GM gave another meaning (Leads, Rival Of…) is left as set.
+    const rel = (m.relationships || []).find((r) => r.to === PARTY_FACTION_ID);
+    if (rel && rel.type && rel.type !== 'linked') continue;
+    next = joinFaction(next, m.id, PARTY_FACTION_ID);
   }
   return next;
 }

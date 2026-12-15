@@ -162,7 +162,19 @@ export function setEntityThumbnail(campaign, entityId, imageId) {
   const next = clone(campaign);
   const e = (next.entities.items || []).find((x) => x.id === entityId);
   const img = ensure(next).images.find((x) => x.id === imageId && x.kind === 'thumbnail' && !isGalleryVideo(x));
-  if (e && img) e.thumbnailId = imageId;
+  if (e && img) {
+    e.thumbnailId = imageId;
+    // Like an upload, the picture is tagged with the entity's type (and so
+    // is its full-size original), unless it already has that tag.
+    const type = String(e.type || '').trim();
+    if (type) {
+      const pair = img.pairId ? ensure(next).images.find((x) => x.id === img.pairId) : null;
+      for (const rec of [img, pair].filter(Boolean)) {
+        rec.tags = Array.isArray(rec.tags) ? rec.tags : [];
+        if (!rec.tags.some((t) => String(t).toLowerCase() === type.toLowerCase())) rec.tags.push(type);
+      }
+    }
+  }
   return next;
 }
 

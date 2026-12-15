@@ -22,6 +22,13 @@ export function mapArt(key, family = 'scifi') {
 /** What stands in for an entity with no picture. */
 export function typeArt(doc, type) { return mapArt(`type-${type}`, artFamily(doc)); }
 
+/** An entity's own drawing: a faction's emblem (its badge), or its kind's
+ *  drawing for everything else. Used wherever an entity without a picture
+ *  shows an icon. */
+export function entityArt(doc, e) {
+  return e && e.type === 'faction' ? emblemArt(doc, e.id) : typeArt(doc, e && e.type);
+}
+
 /** A faction's emblem: picked from its id, so it stays the same. */
 export function emblemArt(doc, id) {
   const set = EMBLEMS[artFamily(doc)];

@@ -40,6 +40,7 @@ import {
 import { createCampaign, renameCampaignEntry, setActiveCampaign, createRulesProfile, reassignCampaignProfile, backfillDefaultCrewTasks, grandfatherCampaignPanelActivation, migrateLicensesFromActivations, migrateLicensesV2, backfillDnd5eStoryboardProfile, backfillFiveLeaguesStoryboardProfile, backfillGenrePackRename, upgradeFivePfhProfile, renameFiveLeaguesProfile } from '../domain/rulesProfiles.js';
 import { createTurnStepList, hoistLegacyProfileTurnSteps, backfillTurnStepListInventory, fixPlanetfallBranching } from '../domain/turnStepLists.js';
 import { ensureRulesetGuideDefault } from '../domain/rulesetGuide.js';
+import { ensurePartyFaction } from '../domain/entities.js';
 import { TURN_STEPS_5PFH } from '../data/turnStepsDefault5pfh.js';
 import { PLANETFALL_TURN_STEPS } from '../data/turnStepListPlanetfall.js';
 import { TURN_STEPS_FIVE_LEAGUES } from '../data/turnStepListFiveLeagues.js';
@@ -694,6 +695,9 @@ function createStore() {
     appConfig = { ...appConfig, campaigns: appConfig.campaigns.map((c) => (c.id === created.doc.meta.id ? { ...c, edited: false } : c)) };
     let newDoc = backfillCampaignTurnStepSlots(created.doc);
     newDoc = ensureRulesetGuideDefault(newDoc, chosenProfile && chosenProfile.ruleset && chosenProfile.ruleset.statRuleset);
+    // Every campaign starts with the Party faction (loading an older one adds
+    // it too: migrate.js).
+    ensurePartyFaction(newDoc);
     docs.set(created.doc.meta.id, newDoc);
     const database = await db();
     await idbPut(database, APP_CONFIG_KEY, appConfig);

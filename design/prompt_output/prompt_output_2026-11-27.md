@@ -272,6 +272,30 @@ Move all help text to tooltip icons such as 'Told in Campaign Turns...'
 
 #### Response
 
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 13. Prompt (23:25)
+
+Make the entity editor entity title textfield 80% the width of the panel when put into edit mode so the text is visible for editing.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 14. Prompt (23:26)
+
+give a list of fantasy fonts other than what is being used in the CSS now for fantasy genre since some characters are hard to read.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 15. Prompt (23:32)
+
+make the hexcrawl location icons have opaque backgrounds a 10% gray background color to stand out from the terrain image in the hex.
+
+#### Response
+
 All three changes are live on dev as v0.141.0, committed on main and merged into server; nothing is pushed. All tests pass.
 
 **Help text as ⓘ tooltips**
@@ -313,7 +337,7 @@ The new layouts can't be measured in the simulated browser, so I haven't seen th
 
 My pick is Alegreya for body text with Cinzel for titles; EB Garamond with Almendra is a more storybook option. Tell me which pair and I'll swap it in.
 
-### 13. Prompt (23:35)
+### 16. Prompt (23:35)
 
 Update the 'anyone, anywhere' filtter on timeline to show options that exist in the listed timeline and related entities
 
@@ -335,7 +359,7 @@ The Timeline's "Anyone, anywhere" filter now lists only entities that appear in 
 
 All tests pass on main and server, including a new one for the filter. A new simulated-browser check confirms the list contains a scene's character, an Encounter and the faction linked to it. It leaves out an unrelated NPC, an unused Location and "Adventure begins", with no console errors. Not yet tried on a real device.
 
-### 14. Prompt (23:37)
+### 17. Prompt (23:37)
 
 move the tooltip icon to the left adjacent to the X on same row as header on the Hexcrawl panel. Make the '+ new Map' a '+' icon also on the header row on Hexcrawl. Make the active map appear selected in the list of open maps on the row of maps of Hexcrawl. Then move the 'x' to close the current map to the active map button in the menu and remove the redundant reference to the active map so that row isn't needed. The end goal is to have the header row, the row of open maps and then the map itself leading with the map formatting dropdowns and the map iself below that.
 
@@ -353,7 +377,7 @@ The Hexcrawl panel now reads in the order you asked: header row, then the row of
 
 All tests pass on main and server. A new simulated-browser check confirms the header holds ＋ with the ⓘ right beside ✕ and the active tab is selected with its own ✎ and ✕. It also confirms the name row is gone, the order is tabs → tools → map, and switching tabs works, with no console errors. The other Hexcrawl, maximize and layout checks still pass. I haven't seen it on a real screen.
 
-### 15. Prompt (23:43)
+### 18. Prompt (23:43)
 
 Also, the timeline entries show 'now' and 'active' buttons that do not appear to do anything, and do not appear to have any way to change their state to something like 'inactive', 'complete' or otherwise as appropriate. What are these buttons for? How are they updated? what other functionality is affected or affects them?
 
@@ -387,7 +411,7 @@ Both are display-only labels. Neither is a button, and nothing on the Timeline c
 
 Tell me which of these you want and I'll build them.
 
-### 16. Prompt (23:46)
+### 19. Prompt (23:46)
 
 The hexes in hexcrawl show a + in the middle for selecting a location but should only be visible with the Encounter button is active. Also the dropdown arrow on the Encounter button does not appear to do anything, which if intended should then not have a dropdown arrow and just appear as a button.
 
@@ -403,9 +427,25 @@ I updated the panel's ⓘ help and the help site's Maps page to say where linkin
 
 All tests pass on main and server. The new Hexcrawl browser check confirms there's no centre ＋ by default, the ＋ appears when Encounter is turned on and goes away when it's turned off, and the button has no arrow, with no console errors. The other Hexcrawl checks still pass. I haven't seen it on a real screen.
 
-### 17. Prompt (23:49)
+### 20. Prompt (23:49)
 
 update the 'active' field to 'complete' when a subsequent turn step is added to the timeline. Allow a past status button to be reactivated which then prompts user if the future events should be deactivated or deleted to retell the story and continue from the earlier scene.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 21. Prompt (23:51)
+
+When activating the encounter button, do not show the '+' in hexes unless a mouseove event as was the case previously.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 22. Prompt (23:56)
+
+Update the Hexcrawl for scifi genre to have two modes: starchart and regular planetary surface (i.e. the same as fantasy). Add a location filter that only allows planetary and terrestrial locations to be placed on terrestrial maps and only planets, systems, and other stellar objects to be placed only on start chart hex maps. Once set, it cannot be changed after a location is placed due to the filter dependency. So a scifi campaign would have only one starchart per sector and could have many hex maps for planetary locations.
 
 #### Response
 

@@ -169,6 +169,8 @@ export function listEntities(campaign, types) {
 // never has a standing toward itself. The players move it: it never takes a
 // Faction Turn, joins internal politics, or is counted by the health check.
 export const PARTY_FACTION_ID = 'party';
+/** Its name until the GM renames it, and again whenever the name is cleared. */
+export const PARTY_FACTION_NAME = 'The Party';
 export function isPartyFaction(e) { return !!e && e.id === PARTY_FACTION_ID; }
 
 /** Factions that act on their own: every faction except the party. */
@@ -196,7 +198,7 @@ export function ensurePartyFaction(campaign) {
     return campaign;
   }
   const activeId = ents.activeId;
-  const rec = _create(campaign, { type: 'faction', name: 'The Party' });
+  const rec = _create(campaign, { type: 'faction', name: PARTY_FACTION_NAME });
   rec.id = PARTY_FACTION_ID;
   rec.overview = 'The players. Every faction’s standing toward the party is its standing toward this faction.';
   // First in the list, and the panel the GM was on stays on.
@@ -909,7 +911,7 @@ export function createItemFromCatalog(campaign, catalogEntry) {
 export function updateEntity(campaign, id, patch) {
   const next = clone(campaign);
   const e = getEntity(next, id);
-  if (e) { Object.assign(e, patch); ensureAutoStatblock(e, next.settings); ensureFactionFields(e); ensureLocationFields(e); ensureConflictFields(e); ensureFactionConflictFields(e); ensureNpcFields(e); }
+  if (e) { Object.assign(e, patch); if (e.id === PARTY_FACTION_ID && 'name' in patch && !String(e.name || '').trim()) e.name = PARTY_FACTION_NAME; ensureAutoStatblock(e, next.settings); ensureFactionFields(e); ensureLocationFields(e); ensureConflictFields(e); ensureFactionConflictFields(e); ensureNpcFields(e); }
   return next;
 }
 
@@ -1912,3 +1914,76 @@ export function toggleEntityStatblockFieldAttribute(campaign, id, groupIndex, fi
   return next;
 }
 
+
+// --- Entities panel: Group by (direct request, 2026-12-14) -------------------
+/** The kinds of record the Entities panel can group by. */
+export const ENTITY_GROUP_KINDS = [
+  { id: 'faction', label: 'Faction' },
+  { id: 'location', label: 'Location' },
+  { id: 'conflict', label: 'Encounter' },
+];
+
+/** The Entities list grouped under each record of type `kind` (a faction,
+ *  location or encounter): every entity linked to it, from either end, as
+ *  sub-items grouped by entity type in ENTITY_TYPES order. `items` is the
+ *  list as filtered (search, type, tags); only those show. A head shows
+ *  when it, or something linked to it, is in `items`. The rest go in
+ *  `other`. Returns {groups: [{head, sections: [{type, items}]}], other}. */
+export function groupEntitiesByLinks(campaign, items, kind) {
+  const all = listEntities(campaign);
+  const shown = new Set((items || []).map((e) => e.id));
+  const byId = new Map(all.map((e) => [e.id, e]));
+  const links = new Map();
+  const link = (a, b) => { if (!links.has(a)) links.set(a, new Set()); links.get(a).add(b); };
+  for (const e of all) for (const r of e.relationships || []) if (byId.has(r.to) && r.to !== e.id) { link(e.id, r.to); link(r.to, e.id); }
+  const placed = new Set();
+  const groups = [];
+  for (const head of all.filter((e) => e.type === kind)) {
+    const linked = [...(links.get(head.id) || [])].map((id) => byId.get(id)).filter((e) => e && shown.has(e.id));
+    if (!shown.has(head.id) && !linked.length) continue;
+    const sections = ENTITY_TYPES.map((type) => ({ type, items: linked.filter((e) => e.type === type) })).filter((s) => s.items.length);
+    if (shown.has(head.id)) placed.add(head.id);
+    linked.forEach((e) => placed.add(e.id));
+    groups.push({ head, sections });
+  }
+  return { groups, other: (items || []).filter((e) => !placed.has(e.id)) };
+}
+
+// --- Faction memberships (direct request, 2026-12-14) -------------------------
+// Being in a faction is a Member Of relationship from the member to the
+// faction, so it shows (and is changed) in Relationships everywhere too.
+
+/** The factions `entityId` is a member of: [{faction, rel}], in list order. */
+export function factionMemberships(campaign, entityId) {
+  const e = getEntity(campaign, entityId);
+  if (!e) return [];
+  return (e.relationships || [])
+    .filter((r) => r.type === 'member_of')
+    .map((r) => ({ faction: getEntity(campaign, r.to), rel: r }))
+    .filter((x) => x.faction && x.faction.type === 'faction');
+}
+
+/** Makes `entityId` a member of faction `factionId`: links them if they
+ *  aren't yet, and marks its side Member Of. Unchanged (same object) when it
+ *  already is one, or either is missing or the target isn't a faction. */
+export function joinFaction(campaign, entityId, factionId) {
+  const e = getEntity(campaign, entityId);
+  const f = getEntity(campaign, factionId);
+  if (!e || !f || f.type !== 'faction' || e.id === f.id) return campaign;
+  const rel = (e.relationships || []).find((r) => r.to === factionId);
+  if (rel && rel.type === 'member_of') return campaign;
+  const next = clone(campaign);
+  if (!rel) { _link(next, entityId, factionId, RELATIONSHIP_TYPE_LABEL.member_of, 'member_of'); return next; }
+  const r = getEntity(next, entityId).relationships.find((x) => x.to === factionId);
+  r.type = 'member_of';
+  if (!r.label || r.label === 'linked' || r.label === RELATIONSHIP_TYPE_LABEL.linked) r.label = RELATIONSHIP_TYPE_LABEL.member_of;
+  return next;
+}
+
+/** Ends `entityId`'s membership of `factionId`: the relationship between
+ *  them goes, from both ends. */
+export function leaveFaction(campaign, entityId, factionId) {
+  const e = getEntity(campaign, entityId);
+  if (!e || !(e.relationships || []).some((r) => r.to === factionId)) return campaign;
+  return removeRelationship(campaign, entityId, factionId);
+}

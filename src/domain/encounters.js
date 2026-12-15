@@ -26,6 +26,20 @@ export function currentScene(campaign) {
   return scenes.length ? scenes[scenes.length - 1] : null;
 }
 
+/** The record of the scene in play: the current Encounter (the one the
+ *  Composer edits), else the latest Encounter saved for the latest scene.
+ *  An id, or '' when there is none. */
+export function activeSceneEncounterId(campaign) {
+  const isEncounter = (e) => e && e.type === 'conflict';
+  const curId = campaign && campaign.context && campaign.context.encounter && campaign.context.encounter.id;
+  if (curId && isEncounter(getEntity(campaign, curId))) return curId;
+  const scene = currentScene(campaign);
+  if (!scene) return '';
+  const items = (campaign.entities && campaign.entities.items) || [];
+  for (let i = items.length - 1; i >= 0; i--) if (isEncounter(items[i]) && items[i].sceneId === scene.id) return items[i].id;
+  return '';
+}
+
 /** Everything the Composer currently holds, resolved to names: the input to
  *  both "Add as Encounter" and the AI prompt. */
 export function composerSnapshot(campaign) {

@@ -3,7 +3,7 @@
 // interactions are handled by the shell's delegated event handlers.
 
 import { uiIcon, iconText } from '../uiIcon.js';
-import { mapArt, hasMapArt, typeArt, artFamily } from '../mapArt.js';
+import { mapArt, hasMapArt, typeArt, artFamily, entityArt } from '../mapArt.js';
 import { recordLabel, recordStatus, recordThumb } from '../recordLabel.js';
 import { helpTip } from '../helpTip.js';
 import {
@@ -36,12 +36,12 @@ import {
   listEntities, filterEntities, getEntity, ENTITY_TYPES, TYPE_LABEL, entityTypeLabel, listTagVocabulary, listEntityTagVocabulary,
   RELATIONSHIP_TYPES, RELATIONSHIP_TYPE_LABEL, isRelationshipFlagged, computeFactionMaxHp,
   getSystemForLocation, getStarForLocation, getHexZoneForLocation, weaponItems, groupLocationLinks, groupLocationList,
-  listMovingFactions, LOCATION_OBJECT_TYPES,
+  listMovingFactions, LOCATION_OBJECT_TYPES, ENTITY_GROUP_KINDS, groupEntitiesByLinks, factionMemberships,
 } from '../../domain/entities.js';
 import { factionTurfColors, hexTurf } from '../../domain/territory.js';
 import { sortStatblockGroups, getStatblockTemplates, isNumberTextfield } from '../../domain/statblocks.js';
 import { listTemplates } from '../../domain/statblockTemplates.js';
-import { buildGraph, computeLayout, labelsAbove } from '../../domain/graph.js';
+import { buildGraph, computeLayout, labelsAbove, relationshipGraph, graphOfTypes } from '../../domain/graph.js';
 import { imageSrc, hasLocalBlob } from '../imageSrc.js';
 import { BUILD } from '../../core/buildInfo.js';
 import { getDocument, listDocuments, listDocumentMentions, allDocumentTags, filterDocuments, listCampaignReferenceDocuments, missingDocuments } from '../../domain/documents.js';
@@ -251,7 +251,23 @@ export function entities(doc, ui) {
   };
   // Showing only Locations: grouped under Zone, System, Planet, then the
   // ones linked to a Planet, then the rest (groupLocationList).
-  const listBody = typeFilter === 'location'
+  // Group by a Faction, Location or Encounter (ui.entityGroupBy): each one
+  // heads a group, its linked entities under it by type; the rest follow.
+  const groupBy = ENTITY_GROUP_KINDS.some((k) => k.id === ui.entityGroupBy) ? ui.entityGroupBy : '';
+  const groupedBody = () => {
+    const { groups, other } = groupEntitiesByLinks(doc, items, groupBy);
+    const kindLabel = entityTypeLabel(groupBy, doc.settings.genrePack);
+    const groupHtml = groups.map((g) => `<div class="entity-group">
+        ${rowHtml(g.head)}
+        ${g.sections.length ? g.sections.map((sec) => `<div class="entity-group-sub">
+          <h5 class="entity-group-sub-head">${esc(entityTypeLabel(sec.type, doc.settings.genrePack))} <span class="dim small">${sec.items.length}</span></h5>
+          ${sec.items.map(rowHtml).join('')}
+        </div>`).join('') : '<p class="dim small entity-group-none">Nothing linked yet.</p>'}
+      </div>`).join('');
+    const otherHtml = other.length ? `<h4 class="entity-list-group-head">Not linked to a ${esc(kindLabel)} <span class="dim small">${other.length}</span></h4>${other.map(rowHtml).join('')}` : '';
+    return (groupHtml || `<p class="dim small">No ${esc(kindLabel)} records yet.</p>`) + otherHtml;
+  };
+  const listBody = groupBy ? groupedBody() : typeFilter === 'location'
     ? groupLocationList(doc, items).map((g) => `<h4 class="entity-list-group-head">${esc(g.label)} <span class="dim small">${g.items.length}</span></h4>${g.items.map(rowHtml).join('')}`).join('')
     : items.map(rowHtml).join('');
   // Search, type chips and tags are hidden behind the head's magnifying
@@ -261,6 +277,11 @@ export function entities(doc, ui) {
       <input class="drawer-search" data-entity-search value="${esc(ui.entitySearch || '')}" placeholder="Search Entities by name or tag…">
       <div class="entity-type-filter-row">${typeChips}</div>
       ${entityTagFilterRow(doc, ui, typeFilter, search)}
+      <label class="entity-group-by"><span class="dim small">Group by</span>
+        <select data-entity-group-by aria-label="Group the list by">
+          <option value="">None</option>
+          ${ENTITY_GROUP_KINDS.map((k) => `<option value="${k.id}" ${groupBy === k.id ? 'selected' : ''}>${esc(entityTypeLabel(k.id, doc.settings.genrePack) || k.label)}</option>`).join('')}
+        </select></label>
     </div>` : ''}
     ${catalogPickerBlock(ui)}
     ${armed ? `<div class="entity-link-banner" role="status">${uiIcon('link')} Linking <b>${esc(armed.name || 'Unnamed')}</b>: drag it onto another entity to link them, or onto the Journal or a field to mention it. <button type="button" class="btn ghost sm" data-entity-link-cancel>Cancel</button></div>`
@@ -484,7 +505,7 @@ function inspector(doc, e, ui) {
     const flag = flagged ? `<span class="rel-flag" title="Flagged: ${RELATIONSHIP_TYPE_LABEL[r.type]} doesn't usually apply between ${withArticle(entityTypeLabel(e.type, doc.settings.genrePack))} entity and ${withArticle(entityTypeLabel(other.type, doc.settings.genrePack))} entity — nothing changed, just worth a review">${uiIcon('triangle-alert')}</span>` : '';
     return `<div class="rel-item ${flagged ? 'rel-flagged' : ''} ${relOpen ? 'open' : ''}">
       <div class="rel-item-head">
-        <button type="button" class="rel-thumb" data-entity-peek="${esc(other.id)}"${peekFrom} title="Peek at ${otherName} (Open is inside)" aria-label="Peek at ${otherName}">${thumbSrc ? `<img src="${esc(thumbSrc)}" alt="">` : `<span class="rel-thumb-initial">${typeArt(doc, other.type)}</span>`}</button>
+        <button type="button" class="rel-thumb" data-entity-peek="${esc(other.id)}"${peekFrom} title="Peek at ${otherName} (Open is inside)" aria-label="Peek at ${otherName}">${thumbSrc ? `<img src="${esc(thumbSrc)}" alt="">` : `<span class="rel-thumb-initial">${entityArt(doc, other)}</span>`}</button>
         <button type="button" class="rel-chip-name" data-entity-peek="${esc(other.id)}"${peekFrom} title="Peek at ${otherName} (Open is inside)">${otherName}</button>
         ${flag}
         <button type="button" class="icon-btn rel-expand" data-rel-expand="${esc(relOpenKey)}" aria-expanded="${relOpen}" title="${relOpen ? 'Hide' : 'Show'} the relationship type and comment">${relOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')}</button>
@@ -590,6 +611,7 @@ function inspector(doc, e, ui) {
     </div>`}
     <hr class="field-divider">
     ${npcSection(e)}
+    ${factionMembershipsSection(doc, e, ui)}
     ${factionSection(doc, e, ui)}
     ${conflictSection(doc, e, ui)}
     ${factionConflictSection(doc, e)}
@@ -4754,7 +4776,7 @@ function partyMemberThumb(doc, e) {
   const img = e.thumbnailId ? getGalleryImage(doc, e.thumbnailId) : null;
   const inner = img
     ? `<img class="actor-thumb-photo" src="${esc(imageSrc(img))}" alt="">`
-    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${typeArt(doc, e.type)}</span>`;
+    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${entityArt(doc, e)}</span>`;
   // draggable/data-drag-entity (direct follow-up request — "just like the
   // Party Roster"): the SAME ENTITY_DRAG_TYPE Cast's own entity list rows
   // already carry, so a Party member can be dragged straight into the
@@ -4773,7 +4795,7 @@ function sharedAssetVehicleThumb(doc, entityId) {
   const img = a.thumbnailId ? getGalleryImage(doc, a.thumbnailId) : null;
   const photo = img
     ? `<img class="actor-thumb-photo" src="${esc(imageSrc(img))}" alt="">`
-    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${typeArt(doc, a.type)}</span>`;
+    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${entityArt(doc, a)}</span>`;
   return `<div class="actor-thumb-wrap">
     <div class="actor-thumb-circle">
       <button type="button" class="actor-thumb" data-open-entity="${esc(entityId)}" title="${esc(a.name || 'Unnamed')}">${photo}</button>
@@ -4924,6 +4946,31 @@ function isPartySectionCollapsed(ui, key, defaultCollapsed) {
   const toggled = ((ui && ui.collapsedPartySections) || new Set()).has(key);
   return defaultCollapsed ? !toggled : toggled;
 }
+/** An NPC's Faction memberships (direct request, 2026-12-14): each faction
+ *  it is a Member Of, with its badge, a remove ✕, and a picker to join
+ *  another. Memberships are Member Of relationships, so the Relationships
+ *  list (here and on the faction) changes with them. */
+function factionMembershipsSection(doc, e, ui = {}) {
+  if (e.type !== 'npc') return '';
+  const key = `entityMemberships:${e.id}`;
+  const collapsed = isPartySectionCollapsed(ui, key, false);
+  const rows = factionMemberships(doc, e.id);
+  const inIds = new Set(rows.map((r) => r.faction.id));
+  const choices = listEntities(doc, ['faction']).filter((f) => !inIds.has(f.id));
+  // A player character always belongs to the Party faction, so it has no ✕.
+  const isPlayer = (e.tags || []).some((t) => t.toLowerCase() === 'character');
+  const body = `<div class="membership-list">${rows.length ? rows.map(({ faction: f }) => {
+      const name = esc(f.name) || 'Unnamed';
+      return `<div class="membership-row">
+        <button type="button" class="rel-thumb" data-entity-peek="${esc(f.id)}" aria-label="Peek at ${name}" title="Peek at ${name}">${recordThumb(doc, f)}</button>
+        <button type="button" class="rel-chip-name" data-open-entity="${esc(f.id)}" title="Open ${name}">${name}</button>
+        ${isPlayer && f.id === 'party' ? '' : `<button type="button" class="icon-btn" data-faction-leave="${esc(f.id)}" title="Leave ${name}" aria-label="Leave ${name}">${uiIcon('x')}</button>`}
+      </div>`;
+    }).join('') : '<span class="dim small">Not a member of any faction.</span>'}</div>
+    ${choices.length ? `<select class="membership-add" data-faction-join="${esc(e.id)}" aria-label="Join a faction"><option value="">Join a faction…</option>${choices.map((f) => `<option value="${esc(f.id)}">${esc(f.name || 'Unnamed')}</option>`).join('')}</select>` : ''}`;
+  return `<div class="membership-block">${partySectionHeaderHtml(key, 'Faction memberships', collapsed)}${collapsed ? '' : body}</div>`;
+}
+
 function partySectionHeaderHtml(key, title, collapsed, headerExtra = '') {
   return `<div class="statblock-head" style="margin-top: var(--sp-4);">
     <button type="button" class="party-section-toggle" data-party-section-toggle="${esc(key)}">${collapsed ? uiIcon('chevron-right') : uiIcon('chevron-down')} ${esc(title)}</button>
@@ -5139,7 +5186,7 @@ function crewCharacterThumb(doc, rowId, characterId) {
   const img = entity.thumbnailId ? getGalleryImage(doc, entity.thumbnailId) : null;
   const photo = img
     ? `<img class="actor-thumb-photo" src="${esc(imageSrc(img))}" alt="">`
-    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${typeArt(doc, entity.type)}</span>`;
+    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${entityArt(doc, entity)}</span>`;
   return `<div class="actor-thumb-wrap">
     <div class="actor-thumb-circle">
       <button type="button" class="actor-thumb" draggable="true" data-drag-entity="${esc(entity.id)}" data-open-entity="${esc(entity.id)}" title="${esc(entity.name || 'Unnamed')}">${photo}</button>
@@ -5170,7 +5217,7 @@ function lifeformEncounterThumb(doc, rowId, entityId) {
   const img = entity.thumbnailId ? getGalleryImage(doc, entity.thumbnailId) : null;
   const photo = img
     ? `<img class="actor-thumb-photo" src="${esc(imageSrc(img))}" alt="">`
-    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${typeArt(doc, entity.type)}</span>`;
+    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${entityArt(doc, entity)}</span>`;
   return `<div class="actor-thumb-wrap">
     <div class="actor-thumb-circle">
       <button type="button" class="actor-thumb" draggable="true" data-drag-entity="${esc(entity.id)}" data-open-entity="${esc(entity.id)}" title="${esc(entity.name || 'Unnamed')}">${photo}</button>
@@ -5329,7 +5376,7 @@ function starshipThumbnailRowHtml(doc) {
         const img = entity.thumbnailId ? getGalleryImage(doc, entity.thumbnailId) : null;
         const inner = img
           ? `<img class="gallery-thumb-circle" src="${esc(imageSrc(img))}" alt="">`
-          : `<span class="gallery-thumb-circle gallery-thumb-circle-empty" aria-hidden="true">${typeArt(doc, entity.type)}</span>`;
+          : `<span class="gallery-thumb-circle gallery-thumb-circle-empty" aria-hidden="true">${entityArt(doc, entity)}</span>`;
         return `<div class="inspector-photo"><button type="button" class="gallery-thumb-circle-btn" data-open-entity="${esc(entity.id)}" title="Open ${esc(entity.name || 'Unnamed')}">${inner}</button></div>`;
       })()
     : `<div class="inspector-photo"><button type="button" class="inspector-photo-empty" data-entity-picker-open="party-starship" title="Select a starship">${uiIcon('plus')} Select Starship</button></div>`;
@@ -5500,6 +5547,12 @@ function colony(doc, ui = {}) {
   const closed = ui.timelineCollapsed instanceof Set ? ui.timelineCollapsed : new Set();
   const toggle = (key) => `<button type="button" class="icon-btn" data-tl-toggle="${esc(key)}" aria-expanded="${!closed.has(key)}" title="${closed.has(key) ? 'Show' : 'Hide'} what's under this">${closed.has(key) ? uiIcon('chevron-right') : uiIcon('chevron-down')}</button>`;
   const kids = (key, html) => (html && !closed.has(key) ? html : '');
+  // Each item's icon is a button (direct request, 2026-12-14): it folds the
+  // item down to its title, hiding its details and what's under it
+  // (ui.timelineBrief holds the folded ones' keys; styles hide the rest).
+  const briefSet = ui.timelineBrief instanceof Set ? ui.timelineBrief : new Set();
+  const isBrief = (k) => (briefSet.has(k) ? ' is-brief' : '');
+  const dot = (k, inner) => `<button type="button" class="timeline-dot timeline-dot-btn" data-tl-brief="${esc(k)}" aria-expanded="${!briefSet.has(k)}" title="${briefSet.has(k) ? 'Show the details' : 'Show just the title'}" aria-label="${briefSet.has(k) ? 'Show the details' : 'Show just the title'}">${inner}</button>`;
   // Edit mode (direct request, 2026-11-27): every entry renames in place,
   // moves (⠿ drag onto a turn, step, act or scene, or Move to…) and
   // deletes, revising the records the tree is drawn from (domain/timelineEdit.js).
@@ -5614,8 +5667,8 @@ function colony(doc, ui = {}) {
   // Turn and step numbers line up (mono in sci-fi).
   const nums = (html) => html.replace(/\d+(?:\/\d+)?/g, '<span class="timeline-num">$&</span>');
   const encounterNode = (e, branch) => `
-    <li class="timeline-node timeline-encounter ${branch ? 'timeline-branch' : ''}${done(e)}${dim(e.status === 'inactive')}">
-      <span class="timeline-dot" aria-hidden="true">${encDot(e, '◆')}</span>
+    <li class="timeline-node timeline-encounter ${branch ? 'timeline-branch' : ''}${done(e)}${dim(e.status === 'inactive')}${isBrief(`enc:${e.id}`)}">
+      ${dot(`enc:${e.id}`, encDot(e, '◆'))}
       ${editing ? `${handle('encounter', e.id)}${nameInput('encounter', e.id, e.label, 'Encounter')}<a href="#" class="icon-btn" data-open-entity="${esc(e.id)}" title="Open this encounter">${uiIcon('external-link')}</a>${moveSelect('encounter', e.id)}${del('encounter', e.id, 'Encounter')}`
     : `<a href="#" class="timeline-label" data-open-entity="${esc(e.id)}" title="Open this encounter">${esc(e.label)}</a>`}
       ${branch ? (e.status ? statusChip(e) : '')
@@ -5627,8 +5680,8 @@ function colony(doc, ui = {}) {
     if (it.kind === 'scene') {
       const key = `scene:${it.id}`;
       const sc = (doc.scenes || []).find((x) => x.id === it.id) || {};
-      return `<li class="timeline-node timeline-scene${dim(sc.inactive)}"${drop(`scene::${it.id}`)}>
-      <span class="timeline-dot" aria-hidden="true">${esc(String(it.number || '•'))}</span>
+      return `<li class="timeline-node timeline-scene${dim(sc.inactive)}${isBrief(key)}"${drop(`scene::${it.id}`)}>
+      ${dot(key, esc(String(it.number || '•')))}
       ${it.encounters.length ? toggle(key) : ''}
       ${editing ? `${handle('scene', it.id)}<span class="timeline-label">Scene ${esc(String(it.number || ''))}:</span>${nameInput('scene', it.id, sc.summary || it.label, 'scene')}${moveSelect('scene', it.id)}${del('scene', it.id, 'scene')}`
     : `<span class="timeline-label">Scene ${esc(String(it.number || ''))}: ${esc(it.label)}</span>`}
@@ -5639,15 +5692,15 @@ function colony(doc, ui = {}) {
     </li>`;
     }
     if (it.kind === 'campaign-turn') {
-      return `<li class="timeline-node timeline-campaign-turn">
-      <span class="timeline-dot" aria-hidden="true">${uiIcon('rotate-ccw')}</span>
+      return `<li class="timeline-node timeline-campaign-turn${isBrief(`ct:${it.id}`)}">
+      ${dot(`ct:${it.id}`, uiIcon('rotate-ccw'))}
       ${editing ? `${nameInput('campaign-turn', it.id, journalText(it.id), 'Campaign Turn change')}${del('campaign-turn', it.id, 'Campaign Turn change')}` : `<span class="timeline-label">${esc(it.label)}</span>`}
       <span class="dim small">${esc(it.source)} · ${esc(day(it.at))}</span>
     </li>`;
     }
     if (it.kind === 'turn-step') {
-      return `<li class="timeline-node timeline-turn-step">
-      <span class="timeline-dot" aria-hidden="true">${uiIcon('chevron-right')}</span>
+      return `<li class="timeline-node timeline-turn-step${isBrief(`ts:${it.id}`)}">
+      ${dot(`ts:${it.id}`, uiIcon('chevron-right'))}
       ${editing ? `${handle('turn-step', it.id)}${nameInput('turn-step', it.id, journalText(it.id), 'turn step')}${moveSelect('turn-step', it.id)}${del('turn-step', it.id, 'turn step')}` : `<span class="timeline-label small">${esc(it.label)}</span>`}
       <span class="dim small">${esc(String(it.source).replace(/^Turn Step — /, ''))} · ${esc(day(it.at))}</span>
     </li>`;
@@ -5682,8 +5735,8 @@ function colony(doc, ui = {}) {
         if (e.kind === 'scene') {
           const sk = `scene:${e.id}`;
           const sc = (doc.scenes || []).find((x) => x.id === e.id) || {};
-          return `<li class="timeline-node timeline-turn-step timeline-step-encounter timeline-scene${dim(sc.inactive)}"${drop(`scene::${e.id}`)}>
-      <span class="timeline-dot" aria-hidden="true">${esc(String(e.number || '•'))}</span>
+          return `<li class="timeline-node timeline-turn-step timeline-step-encounter timeline-scene${dim(sc.inactive)}${isBrief(sk)}"${drop(`scene::${e.id}`)}>
+      ${dot(sk, esc(String(e.number || '•')))}
       ${e.encounters.length ? toggle(sk) : ''}
       ${editing ? `${handle('scene', e.id)}<span class="timeline-label">Scene ${esc(String(e.number || ''))}:</span>${nameInput('scene', e.id, sc.summary || e.label, 'scene')}${moveSelect('scene', e.id)}${del('scene', e.id, 'scene')}`
     : `<span class="timeline-label">Scene ${esc(String(e.number || ''))}: ${esc(e.label)}</span>`}
@@ -5693,8 +5746,8 @@ function colony(doc, ui = {}) {
       ${e.encounters.length ? kids(sk, `<ul class="timeline-branches">${e.encounters.map((x) => encounterNode(x, true)).join('')}</ul>`) : ''}
     </li>`;
         }
-        return `<li class="timeline-node timeline-turn-step timeline-step-encounter${done(e)}${dim(e.status === 'inactive')}"${drop(target)}>
-      <span class="timeline-dot" aria-hidden="true">${encDot(e, uiIcon('chevron-right'))}</span>
+        return `<li class="timeline-node timeline-turn-step timeline-step-encounter${done(e)}${dim(e.status === 'inactive')}${isBrief(`enc:${e.id}`)}"${drop(target)}>
+      ${dot(`enc:${e.id}`, encDot(e, uiIcon('chevron-right')))}
       ${editing ? `${handle('encounter', e.id)}${nameInput('encounter', e.id, e.label, 'Encounter')}<a href="#" class="icon-btn" data-open-entity="${esc(e.id)}" title="Open this encounter">${uiIcon('external-link')}</a>${moveSelect('encounter', e.id)}${del('encounter', e.id, 'Encounter')}`
     : `<a href="#" class="timeline-label" data-open-entity="${esc(e.id)}" title="Open this encounter">${esc(String(e.label || '').replace(/^Turn \d+:\s*/, ''))}</a>`}
       <div class="timeline-step-meta">
@@ -5704,8 +5757,8 @@ function colony(doc, ui = {}) {
     </li>`;
       }).join('');
     }
-    return `<li class="timeline-node timeline-turn-step${s.item.unlogged ? ' timeline-unlogged' : ''}${dim(!s.item.unlogged && ((doc.journal || []).find((j) => j.id === s.item.id) || {}).inactive)}"${drop(target)}>
-      <span class="timeline-dot" aria-hidden="true">${uiIcon('chevron-right')}</span>
+    return `<li class="timeline-node timeline-turn-step${s.item.unlogged ? ' timeline-unlogged' : ''}${dim(!s.item.unlogged && ((doc.journal || []).find((j) => j.id === s.item.id) || {}).inactive)}${isBrief(key)}"${drop(target)}>
+      ${dot(key, uiIcon('chevron-right'))}
       ${s.encounters.length ? toggle(key) : ''}
       ${editing && logged ? `${handle('turn-step', s.item.id)}<span class="timeline-label small"><b>${esc(src)}</b></span>${nameInput('turn-step', s.item.id, journalText(s.item.id), 'turn step')}${moveSelect('turn-step', s.item.id)}${del('turn-step', s.item.id, 'turn step')}`
     : `<span class="timeline-label small"><b>${nums(esc(src))}</b>${s.item.label ? ` ${esc(s.item.label)}` : ''}</span>${stepTip(s.ref)}`}
@@ -5718,8 +5771,8 @@ function colony(doc, ui = {}) {
     const turnKey = `turn:${g.id}`;
     const leadKey = `step:${g.id}:lead`;
     const turnTarget = g.record ? `turn::${g.id}` : '';
-    const lead = g.lead.length ? `<li class="timeline-node timeline-turn-step timeline-unlogged"${drop(turnTarget)}>
-      <span class="timeline-dot" aria-hidden="true">${uiIcon('chevron-right')}</span>${toggle(leadKey)}<span class="timeline-label small"><b>Before the first step</b></span>${kids(leadKey, playedHtml(g.lead))}</li>` : '';
+    const lead = g.lead.length ? `<li class="timeline-node timeline-turn-step timeline-unlogged${isBrief(leadKey)}"${drop(turnTarget)}>
+      ${dot(leadKey, uiIcon('chevron-right'))}${toggle(leadKey)}<span class="timeline-label small"><b>Before the first step</b></span>${kids(leadKey, playedHtml(g.lead))}</li>` : '';
     const steps = lead + g.steps.map((s) => stepNode(s, g)).join('');
     const legacyJournal = !g.record && /^legacy:(?!turn:)/.test(String(g.id)) ? String(g.id).slice('legacy:'.length) : '';
     const title = editing && g.record
@@ -5727,8 +5780,8 @@ function colony(doc, ui = {}) {
       // A Campaign Turn is its own record (an Encounter-type entity); its
       // name opens it (direct request, 2026-11-27).
       : `${g.entityId ? `<a href="#" class="timeline-label" data-open-entity="${esc(g.entityId)}" title="Open this Campaign Turn's record"><b>${esc(flowLabel(g.slot))}${nums(esc(g.title))}</b></a>` : `<span class="timeline-label"><b>${esc(flowLabel(g.slot))}${nums(esc(g.title))}</b></span>`}${editing && legacyJournal ? del('campaign-turn', legacyJournal, 'Campaign Turn change') : ''}`;
-    return `<li class="timeline-node timeline-turn-node${g.current ? ' timeline-current' : ''}${dim(g.inactive)}"${drop(turnTarget)}>
-      <span class="timeline-dot" aria-hidden="true">${uiIcon('rotate-ccw')}</span>
+    return `<li class="timeline-node timeline-turn-node${g.current ? ' timeline-current' : ''}${dim(g.inactive)}${isBrief(turnKey)}"${drop(turnTarget)}>
+      ${dot(turnKey, uiIcon('rotate-ccw'))}
       ${steps ? toggle(turnKey) : ''}
       ${title}
       ${g.current ? '<span class="chip sm">now</span>' : ''}
@@ -5736,6 +5789,8 @@ function colony(doc, ui = {}) {
       ${steps ? kids(turnKey, `<ol class="timeline-subtree">${steps}</ol>`) : '<div class="dim small timeline-empty">No steps logged yet: ＋ Add to Journal on a step, or save an Encounter, and it appears here.</div>'}
     </li>`;
   };
+  // An act's (or the Opening's) icon folds it to its title, as its arrow does.
+  const actIcon = (key, inner) => `<button type="button" class="icon-btn timeline-group-icon" data-tl-toggle="${esc(key)}" aria-expanded="${!closed.has(key)}" title="${closed.has(key) ? 'Show what\'s in it' : 'Show just the title'}" aria-label="${closed.has(key) ? 'Show what\'s in it' : 'Show just the title'}">${inner}</button>`;
   const groupHtml = (g) => {
     if (g.kind === 'turn') return turnNode(g);
     const guide = g.kind === 'opening' ? STORY_OPENING : actGuidance(g.act);
@@ -5747,8 +5802,8 @@ function colony(doc, ui = {}) {
     const open = rec ? `<a href="#" class="icon-btn" data-open-entity="${esc(rec)}" title="Open this ${g.act ? 'act' : 'Opening'}'s record">${uiIcon('external-link')}</a>` : '';
     const headLabel = esc(g.kind === 'opening' ? `${STORY_OPENING.title} (in media res)` : g.title);
     const head = editing && g.act
-      ? `${toggle(key)} ${uiIcon('bookmark')} Act ${esc(String(g.act.number))}: ${nameInput('act', g.act.id, g.act.title, 'act')}${open}${del('act', g.act.id, 'act')}`
-      : `${toggle(key)} ${g.kind === 'opening' ? uiIcon('star') : uiIcon('bookmark')} ${rec ? `<a href="#" class="timeline-label" data-open-entity="${esc(rec)}" title="Open this ${g.act ? 'act' : 'Opening'}'s record">${headLabel}</a>` : headLabel}`;
+      ? `${toggle(key)} ${actIcon(key, uiIcon('bookmark'))} Act ${esc(String(g.act.number))}: ${nameInput('act', g.act.id, g.act.title, 'act')}${open}${del('act', g.act.id, 'act')}`
+      : `${toggle(key)} ${actIcon(key, g.kind === 'opening' ? uiIcon('star') : uiIcon('bookmark'))} ${rec ? `<a href="#" class="timeline-label" data-open-entity="${esc(rec)}" title="Open this ${g.act ? 'act' : 'Opening'}'s record">${headLabel}</a>` : headLabel}`;
     return `<li class="timeline-group"${drop(g.act ? `act::${g.act.id}` : 'opening')}><div class="timeline-group-head">${head}</div>
       ${kids(key, `${guide.purpose ? `<p class="dim small timeline-group-purpose">${esc(guide.purpose)}</p>` : ''}
       <ol class="campaign-timeline">${g.items.length ? g.items.map(node).join('') : '<li class="dim small">Nothing played in this act yet.</li>'}</ol>`)}</li>`;
@@ -6024,8 +6079,7 @@ function guide(doc, ui = {}) {
     : `<input class="guide-title-input" data-guide-title-input value="${esc(active.title)}" placeholder="Untitled">`;
   return `
     ${helpBody('guide-intro', 'A table of contents for the campaign — <code>@Name</code> links an entity, <code>@[Doc Name]</code> references a document (<code>@[Doc Name#12]</code> or <code>@[Doc Name p.12]</code> jumps to a page). Click a mention to open it; arrow-key the cursor into it to edit its label. Saves automatically. To reorganize the tree, turn on Move documents beside Guide Documents, then drag a document onto another to put it above that one (hold for 2 seconds to put it inside).', ui)}
-    <div class="guide-doc-head">${titleEl}${richToolbarToggleHTML(`guide:${active.id}`, toolbarCollapsed(doc, ui, `guide:${active.id}`))}</div>
-    <div class="rich-field">${richToolbarHTML(`guide:${active.id}`, toolbarCollapsed(doc, ui, `guide:${active.id}`), { includeToggle: false })}<div class="mention-editor guide-editor${plainText(active.text).length > 140 ? ' is-long' : ''}" contenteditable="true" data-guide-input data-guide-active="${esc(active.id)}" data-placeholder="Colony Builder — see @[5PFH Planetfall p.12] for the turn sheet.&#10;Meet @Captain Reyes in Docking Bay 3.">${buildMentionEditorHTML(doc, active.text)}</div></div>
+    ${guideActiveDocHtml(doc, ui, active, titleEl)}
     ${mechanicsIndexList(doc)}
     <div class="guide-tree-section">
       <div class="guide-tree-head">
@@ -6038,6 +6092,25 @@ function guide(doc, ui = {}) {
       <div class="guide-tree-drop-root" data-drop-guide-node="__root__" title="Drag a document here to make it top-level">${uiIcon('file-text')} Top level</div>` : ''}
       <div class="guide-tree ${ui.guideReorderMode ? 'reordering' : ''}">${tree.map((node) => guideTreeRow(node, ui, active.id, 0)).join('')}</div>
     </div>`;
+}
+
+// The active document: its title row carries, at the right, collapse and
+// close for its text box, then the text editor's toolbar arrow. It starts
+// collapsed each time the Guide opens (ui.guideDocView, shell.js), so the
+// document list is easy to reach on a phone; choosing a document opens it.
+function guideActiveDocHtml(doc, ui, active, titleEl) {
+  const view = ui.guideDocView || 'collapsed';
+  if (view === 'closed') return '';
+  const open = view === 'open';
+  const tbKey = `guide:${active.id}`;
+  const controls = `<span class="guide-doc-controls">
+      <button type="button" class="icon-btn" data-guide-doc-collapse aria-expanded="${open}" title="${open ? 'Collapse the text' : 'Show the text'}" aria-label="${open ? 'Collapse the text' : 'Show the text'}">${open ? uiIcon('chevron-up') : uiIcon('chevron-down')}</button>
+      <button type="button" class="icon-btn" data-guide-doc-close title="Close this document (choose one below to open it again)" aria-label="Close this document">${uiIcon('x')}</button>
+    </span>`;
+  const head = `<div class="guide-doc-head">${titleEl}${controls}${open ? richToolbarToggleHTML(tbKey, toolbarCollapsed(doc, ui, tbKey)) : ''}</div>`;
+  if (!open) return head;
+  return `${head}
+    <div class="rich-field">${richToolbarHTML(tbKey, toolbarCollapsed(doc, ui, tbKey), { includeToggle: false })}<div class="mention-editor guide-editor${plainText(active.text).length > 140 ? ' is-long' : ''}" contenteditable="true" data-guide-input data-guide-active="${esc(active.id)}" data-placeholder="Colony Builder — see @[5PFH Planetfall p.12] for the turn sheet.&#10;Meet @Captain Reyes in Docking Bay 3.">${buildMentionEditorHTML(doc, active.text)}</div></div>`;
 }
 
 function guideTreeRow(node, ui, activeId, depth) {
@@ -6144,7 +6217,9 @@ function graph(doc, ui = {}) {
   // Factions lens keeps every faction, linked or not: an isolated one is
   // exactly what its health check is for.
   const gRaw = lens === 'factions' ? factionLensGraph(doc) : buildGraph(doc);
-  const g = lens === 'factions' ? gRaw : { nodes: gRaw.nodes.filter((n) => n.degree > 0), edges: gRaw.edges };
+  // The active scene's Encounter (ui.graphSceneId) stays in even with no
+  // links yet: the Graph opens on it (shell.js's startGraphOnScene).
+  const g = lens === 'factions' ? gRaw : relationshipGraph(doc, ui.graphSceneId);
   if (!g.nodes.length) {
     return `${graphLensBar(doc, lens)}<p class="empty-state">No entities with a relationship yet. Link two entities (drag one onto another, or use "Find entity to link" in the Entity Editor) and they'll appear here as a graph.</p>`;
   }
@@ -6169,12 +6244,24 @@ function graph(doc, ui = {}) {
       ${factionHealthHtml(doc)}`;
   }
   const W = 600, H = 520;
-  const pos = computeLayout(g, { width: W, height: H });
-  const active = doc.entities && doc.entities.activeId;
+  // The legend's type filter (ui.graphTypes): only those types are drawn;
+  // a link that ran through a hidden entity shows as a dotted line.
+  const all = g;
+  const typed = graphOfTypes(all, ui.graphTypes);
+  const shownGraph = { nodes: typed.nodes, edges: [...typed.edges, ...typed.implied] };
+  const pos = computeLayout(shownGraph, { width: W, height: H });
+  // The selected node: the active scene's Encounter when the Graph opens,
+  // then the last node clicked (ui.graphSelectedId); else the open record.
+  const active = ui.graphSelectedId || (doc.entities && doc.entities.activeId);
   const view = ui.graphView || { scale: 1, x: 0, y: 0 };
   const viewBox = `${view.x.toFixed(1)} ${view.y.toFixed(1)} ${(W / view.scale).toFixed(1)} ${(H / view.scale).toFixed(1)}`;
 
-  const edges = g.edges.map((e) => {
+  const implied = typed.implied.map((e) => {
+    const a = pos.get(e.a), b = pos.get(e.b);
+    if (!a || !b) return '';
+    return `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" class="graph-edge graph-edge-implied"><title>Linked through entities not shown</title></line>`;
+  }).join('');
+  const edges = typed.edges.map((e) => {
     const a = pos.get(e.a), b = pos.get(e.b);
     if (!a || !b) return '';
     const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
@@ -6189,8 +6276,8 @@ function graph(doc, ui = {}) {
   // layout stable while still making a searched-for entity easy to spot in
   // a cluster.
   const filter = (ui.graphFilter || '').trim().toLowerCase();
-  const above = labelsAbove(g.nodes, pos);
-  const nodes = g.nodes.map((n) => {
+  const above = labelsAbove(typed.nodes, pos);
+  const nodes = typed.nodes.map((n) => {
     const p = pos.get(n.id); if (!p) return '';
     const r = 7 + Math.min(6, n.degree);
     const matches = filter ? n.name.toLowerCase().includes(filter) : null;
@@ -6204,8 +6291,14 @@ function graph(doc, ui = {}) {
     </g>`;
   }).join('');
 
-  const present = new Set(g.nodes.map((n) => n.type));
-  const legend = ENTITY_TYPES.filter((t) => present.has(t)).map((t) => `<span class="graph-legend-item"><span class="dot node-${t}"></span>${entityTypeLabel(t, doc.settings.genrePack)}</span>`).join('');
+  // Each legend entry filters the Graph to that type (again to show all).
+  const present = new Set(all.nodes.map((n) => n.type));
+  const picked = new Set(ui.graphTypes || []);
+  const legend = ENTITY_TYPES.filter((t) => present.has(t)).map((t) => {
+    const on = picked.has(t);
+    const label = entityTypeLabel(t, doc.settings.genrePack);
+    return `<button type="button" class="graph-legend-item${on ? ' is-on' : ''}" data-graph-type="${esc(t)}" aria-pressed="${on}" title="${on ? 'Show every type again' : `Show only ${esc(label)}`}"><span class="dot node-${t}"></span>${esc(label)}</button>`;
+  }).join('');
 
   return `
     ${graphLensBar(doc, lens)}
@@ -6220,7 +6313,7 @@ function graph(doc, ui = {}) {
     </div>
     ${helpBody('graph-toolbar-tip', 'Scroll to zoom, drag to pan — useful once a campaign has a lot of links. Type a name above to highlight it in a busy cluster.', ui)}
     <div class="graph-frame"><svg class="graph-svg" viewBox="${viewBox}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Relationship graph — scroll to zoom, drag to pan">
-      <g class="graph-edges">${edges}</g>
+      <g class="graph-edges">${implied}${edges}</g>
       <g class="graph-nodes">${nodes}</g>
     </svg></div>`;
 }
@@ -6552,9 +6645,9 @@ function gallery(doc, ui = {}) {
       </div>
     </div>` : `
     <div class="gallery-toolbar">
-      <label class="chip">${uiIcon('image')} Upload image<input type="file" accept="image/*" hidden data-gallery-upload-select></label>
-      <button type="button" class="chip" data-gallery-link-add title="Add an image from a link (https, or a Google Drive share link); your other devices fetch the same link">${uiIcon('link')} From link</button>
-      ${ui.drive && ui.drive.originOk ? `<button type="button" class="chip" data-drive-pick="" ${ui.drive.busy ? 'disabled' : ''} title="Choose images from your Google Drive; your other devices signed in to the same Google account fetch the same files">${ui.drive.busy === 'picking' ? `${uiIcon('cloud')} Choosing…` : `${uiIcon('cloud')} From Google Drive`}</button>` : ''}
+      <label class="icon-btn file-btn" title="Upload an image" aria-label="Upload an image">${uiIcon('image')}<input type="file" accept="image/*" hidden data-gallery-upload-select></label>
+      <button type="button" class="icon-btn" data-gallery-link-add title="Add an image from a link (https, or a Google Drive share link); your other devices fetch the same link" aria-label="Add an image from a link">${uiIcon('link')}</button>
+      ${ui.drive && ui.drive.originOk ? `<button type="button" class="icon-btn" data-drive-pick="" ${ui.drive.busy ? 'disabled' : ''} title="${ui.drive.busy === 'picking' ? 'Choosing…' : 'Choose images from your Google Drive; your other devices signed in to the same Google account fetch the same files'}" aria-label="Add images from Google Drive">${uiIcon('cloud')}</button>` : ''}
     </div>`;
   const awaitingHtml = imagesAwaitingHtml(doc, ui);
 
@@ -6568,7 +6661,7 @@ function gallery(doc, ui = {}) {
     <div class="gallery-card">
       ${isGalleryVideo(img)
         ? `<video class="gallery-original-img" src="${esc(imageSrc(img))}" muted preload="metadata" aria-label="${esc(img.title || 'Gallery video')}"></video>`
-        : `<img class="${img.kind === 'thumbnail' ? 'gallery-thumb-circle' : 'gallery-original-img'}" src="${esc(imageSrc(img))}" alt="${esc(img.title || img.lockedTag || 'Gallery image')}">`}
+        : `<img class="${img.kind === 'thumbnail' ? 'gallery-thumb-circle' : 'gallery-original-img'}" data-gallery-preview title="Double-click or double-tap to preview" src="${esc(imageSrc(img))}" alt="${esc(img.title || img.lockedTag || 'Gallery image')}">`}
       <div class="gallery-card-meta">
         <span class="dim small">${isGalleryVideo(img) ? 'Video' : img.kind === 'thumbnail' ? 'Thumbnail' : 'Original'}${owner ? ` · ${esc(owner.name || 'Unnamed')}` : ''}</span>
         <div class="tag-chips">${tagChips}</div>
@@ -6577,16 +6670,22 @@ function gallery(doc, ui = {}) {
     </div>`;
   }).join('');
 
-  return `
-    ${uploadForm}
+  // Search, tags and the notes about images still loading sit in one group,
+  // collapsed by default; its arrow is in the panel's title row (shell.js's
+  // data-gallery-details-toggle).
+  const details = !ui.galleryDetailsOpen ? '' : `<div class="gallery-details">
     ${awaitingHtml}
-    <datalist id="gallery-tag-list">${allTags.map((t) => `<option value="${esc(t)}">`).join('')}</datalist>
     <input class="drawer-search" data-gallery-filter value="${esc(search)}" placeholder="Search by title or tag…">
     ${allTags.length ? `
     <button class="btn ghost sm" data-gallery-tag-list-toggle>${tagListOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')} Tags (${allTags.length})</button>
     ${tagListOpen ? `<div class="doc-tag-filter-chips">
       ${allTags.map((t) => `<button class="chip sm ${activeTags.has(t) ? 'active' : ''}" data-gallery-tag-filter="${esc(t)}">#${esc(t)}</button>`).join('')}
     </div>` : ''}` : ''}
+  </div>`;
+  return `
+    ${uploadForm}
+    <datalist id="gallery-tag-list">${allTags.map((t) => `<option value="${esc(t)}">`).join('')}</datalist>
+    ${details}
     <div class="gallery-grid">
       ${images.length ? cards : '<p class="ws-placeholder">No images yet — upload one above, or add a photo from any entity\'s inspector.</p>'}
     </div>`;

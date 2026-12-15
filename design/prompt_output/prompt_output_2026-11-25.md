@@ -42,6 +42,14 @@ Update the entities with 'star' tags to also include 'system' within the two con
 
 #### Response
 
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 4. Prompt (08:37)
+
+push a 1-time update to existing sci-fi campaigns to update the entities with 'star' tags to also include 'system' (if not already having that tag) within the two content packs for Hostile.
+
+#### Response
+
 Hostile stars now carry the `system` tag, including in existing sci-fi campaigns, and the Starforged and Planetfall books show in every sci-fi campaign. It's committed on `main`, merged into `server`, and live on dev as v0.125.0. Nothing is pushed.
 
 **Hostile stars are also systems**
@@ -65,9 +73,17 @@ Hostile stars now carry the `system` tag, including in existing sci-fi campaigns
 - On `main`, the older simulated-browser checks pass except the eight that already failed.
 - **One check is broken on `server` and needs a look: the default-campaign sync check (`default-smoke`)** now fails on syncing and sign-in, with an error setting a name. It fails the same way on the `server` commit from before today's change, so it isn't caused by this work, and it passed in the earlier session. Want me to dig into it?
 
-### 4. Prompt (11:44)
+### 5. Prompt (11:44)
 
 verify and correct all NPC lookups since selecting '+' for Protagonists & Antagonists (but DO work for Bystanders) as well as the head icon do not display all NPCs on the Encounter panel on a phone device. IT may be the 'character' tag? But any/all NPCs should come up in the list
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 6. Prompt (11:47)
+
+Also, once an NPC is added to an encounter, it cannot be added to the same encounter under a different NPC type. My test of the CyberDrift campaign on my phone allowed me to add the same NPC as both Antagonist and Bystander while other PNCs, like my characters, were not even visible for selection.
 
 #### Response
 

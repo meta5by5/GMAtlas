@@ -44,17 +44,33 @@ output all these prompts and responses to the log file as before for this sessio
 
 #### Response
 
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 3. Prompt (14:49)
+
+continue
+
+#### Response
+
 The log works. Now the hook that keeps it updated after every reply:
 
-### 3. Prompt (20:39)
+### 4. Prompt (20:39)
 
 output all these prompts and responses to the log file as before for this session past and future..
 
 #### Response
 
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 5. Prompt (20:39)
+
+continue
+
+#### Response
+
 _(no text reply)_
 
-### 4. Prompt (20:39)
+### 6. Prompt (20:39)
 
 continue
 
@@ -62,7 +78,7 @@ continue
 
 Writing the Stop hook now, so the log is rewritten after every reply.
 
-### 5. Prompt (20:40)
+### 7. Prompt (20:40)
 
 continue
 
@@ -70,7 +86,7 @@ continue
 
 I'm reading the F3 design (the Faction Turn pipeline). Next I'll check the spec's list of action families, then write the engine.
 
-### 6. Prompt (20:41)
+### 8. Prompt (20:41)
 
 Remind me about situation where I declined the settings hook, so I know if it wa important
 
@@ -78,7 +94,7 @@ Remind me about situation where I declined the settings hook, so I know if it wa
 
 _(no text reply)_
 
-### 7. Prompt (20:41)
+### 9. Prompt (20:41)
 
 Remind me about situation where I declined the settings hook, so I know if it wa important
 
@@ -106,7 +122,7 @@ One more thing: `.claude/logs/` isn't in `.gitignore`, so `git status` now shows
 
 Which option do you want? After that I'll go back to F3. I was partway through the design reading, and no F3 code is written yet.
 
-### 8. Prompt (20:42)
+### 10. Prompt (20:42)
 
 allow the hook, then continue with the faction coding
 
@@ -114,7 +130,7 @@ allow the hook, then continue with the faction coding
 
 _(no text reply)_
 
-### 9. Prompt (20:50)
+### 11. Prompt (20:50)
 
 allow the hook, then continue with the faction coding
 
@@ -169,7 +185,7 @@ F3, the Faction Turn, is built and on dev as v0.114.0. It's committed on `main` 
 
 The design is written up in [faction-turn-pipeline.md](design/adr/faction-turn-pipeline.md). Next is F4: the Review Queue, auto-applying quiet moves, and attention badges.
 
-### 10. Prompt (23:43)
+### 12. Prompt (23:43)
 
 add all prompts and responses to a design\log-history.md file. Then continue with the next faction development.
 

@@ -282,6 +282,9 @@ h1, h2, h3, .dashboard-section-title, .drawer-title-name, .mc-header .campaign-t
 }
 .mc-breadcrumb .crumb { color: var(--text-dim); }
 .mc-breadcrumb .crumb:last-child { color: var(--text); }
+/* Each breadcrumb item opens its record. */
+.mc-breadcrumb a.crumb-link { text-decoration: none; }
+.mc-breadcrumb a.crumb-link:hover, .mc-breadcrumb a.crumb-link:focus-visible { color: var(--accent); text-decoration: underline; }
 .mc-breadcrumb .sep { opacity: 0.5; }
 
 /* --- Adaptive workspace (primary) ----------------------------------- */
@@ -1933,7 +1936,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
    cells approach as .wt-grid just below is enough; no camera needed. */
 .dungeoncrawl-grid {
   display: grid; grid-template-columns: repeat(6, 1fr);
-  gap: 3px; max-width: 480px; margin: 0 auto;
+  gap: 1.5px; max-width: 480px; margin: 0 auto; /* half the old 3px (direct request) */
 }
 .dungeoncrawl-cell {
   position: relative; aspect-ratio: 1; min-width: 44px; min-height: 44px;
@@ -2472,6 +2475,14 @@ button.doc-badge:hover { background: var(--accent-soft); }
 /* Relationship graph (Phase 3B) */
 .graph-legend { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin-bottom: var(--sp-2); font-size: var(--fs-xs); color: var(--text-dim); }
 .graph-legend-item { display: inline-flex; align-items: center; gap: 4px; }
+/* Each legend entry is a button that filters the Graph to its type, drawn
+   as the plain legend text it was; the chosen one is underlined. */
+button.graph-legend-item { padding: 0; background: none; border: 0; font: inherit; color: inherit; cursor: pointer; }
+button.graph-legend-item:hover { text-decoration: underline; }
+button.graph-legend-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-xs); }
+button.graph-legend-item.is-on { text-decoration: underline; text-underline-offset: 3px; }
+/* A link that runs through entities the filter hides. */
+.graph-edge.graph-edge-implied { stroke-dasharray: 3 3; }
 .graph-legend-item .dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; display: inline-block; }
 .graph-toolbar { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
 /* The drawing shrinks to fit its panel, so its text grows to make up for it:
@@ -2911,7 +2922,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
   
   
 }
-.inline-prompt-fields { display: flex; flex-direction: column; gap: var(--sp-2); }
+.inline-prompt-fields { display: flex; flex-direction: column; gap: var(--sp-2); max-height: 60vh; overflow-y: auto; } /* a long list (a deleted scene's records, one at a time) scrolls */
 .inline-prompt-label { display: block; font-size: var(--fs-xs); letter-spacing: 0.08em; color: var(--text-dim); text-transform: uppercase; }
 .inline-prompt-label .inline-prompt-input { margin-top: 0.3rem; }
 .inline-prompt-row { display: flex; gap: 0.3rem; align-items: center; justify-content: flex-end; margin-top: var(--sp-2); }
@@ -4534,3 +4545,31 @@ html.popout-dungeoncrawl .dungeoncrawl-grid { max-width: min(100%, max(480px, ca
 .wiki-connections-bar { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; }
 .wiki-connections-svg { max-width: 560px; cursor: default; }
 .wiki-connections-svg .graph-node-label { font-size: var(--fs-xs); }
+/* The faction page's crest takes the photo badges (pencil, chain link). */
+.fx-crest-edit { flex: none; align-self: flex-start; margin-bottom: var(--sp-2); }
+.fx-name-input { width: 100%; font: inherit; color: inherit; background: transparent; border: 1px solid transparent; border-radius: var(--radius-xs); padding: 0 var(--sp-1); margin-left: calc(-1 * var(--sp-1)); }
+.fx-name-input:hover, .fx-name-input:focus { border-color: var(--border-control); background: var(--bg-inset); }
+.gallery-details { margin-bottom: var(--sp-2); }
+.guide-doc-controls { flex: none; display: flex; gap: 2px; margin-left: auto; }
+/* Entities panel Group by: each Faction, Location or Encounter heads a group,
+   its linked records indented under it by type. */
+.entity-group-by { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
+.entity-group { margin-bottom: var(--sp-3); padding-bottom: var(--sp-2); border-bottom: 1px solid var(--border); }
+.entity-group-sub { margin-left: var(--sp-4); padding-left: var(--sp-2); border-left: 2px solid var(--border); }
+.entity-group-sub-head { margin: var(--sp-2) 0 var(--sp-1); font-size: var(--fs-sm); color: var(--text-dim); font-weight: 600; }
+.entity-group-none { margin: var(--sp-1) 0 0 var(--sp-4); }
+/* A Timeline item's icon is a button: it folds the item to its title. */
+.campaign-timeline button.timeline-dot-btn { padding: 0; cursor: pointer; line-height: 1; }
+.campaign-timeline button.timeline-dot-btn:hover { border-color: var(--accent); color: var(--accent); }
+.campaign-timeline button.timeline-dot-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.campaign-timeline .timeline-active > button.timeline-dot-btn { padding: 5px; }
+.campaign-timeline .timeline-node.is-brief > :not(.timeline-dot):not(.timeline-label):not(.timeline-drag):not(.timeline-edit-name):not(.timeline-edit-num):not(.icon-btn) { display: none; }
+.campaign-timeline .timeline-node.is-brief > .timeline-dot { border-style: dashed; }
+.timeline-group-icon { padding: 0; }
+
+/* An NPC's Faction memberships (2026-12-14). */
+.membership-list { display: flex; flex-direction: column; gap: var(--sp-1); margin: var(--sp-2) 0; }
+.membership-row { display: flex; align-items: center; gap: var(--sp-2); }
+.membership-row .rel-chip-name { flex: 1; text-align: left; }
+.membership-row .record-thumb { width: 100%; height: 100%; }
+.membership-add { max-width: 100%; }

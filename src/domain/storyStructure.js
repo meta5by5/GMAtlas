@@ -383,13 +383,24 @@ export function turnKey(r) {
   return r.turnId ? `id:${r.turnId}` : `${r.slot || ''}:${Math.max(1, Number(r.turn) || 1)}`;
 }
 
+// One key per Campaign Turn whichever way it was stamped: a stamp with a
+// turnId and an older one with only slot and number name the same turn.
+function sameTurnKey(campaign, r) {
+  if (!r || r.kind !== 'turn') return '';
+  if (r.turnId) {
+    const t = (((campaign && campaign.story) || {}).turns || []).find((x) => x && x.id === r.turnId);
+    if (t) return `${t.slot || ''}:${Math.max(1, Number(t.number) || 1)}`;
+  }
+  return `${r.slot || ''}:${Math.max(1, Number(r.turn) || 1)}`;
+}
+
 // The Campaign Turn scene `s` plays step `stepId` in: the scene's own turn,
 // else (a scene filed in an act) the turn its logged step was filed in.
 function stepTurnOf(campaign, s, stepId) {
-  const own = turnKey(s.storyRef);
+  const own = sameTurnKey(campaign, s.storyRef);
   if (own) return own;
   const j = (campaign.journal || []).find((x) => x && x.sceneId === s.id && x.storyRef && x.storyRef.stepId === stepId);
-  return j ? turnKey(j.storyRef) : '';
+  return j ? sameTurnKey(campaign, j.storyRef) : '';
 }
 
 // Two stamps of one turn can differ only in having turnId; compare loosely.
@@ -423,7 +434,10 @@ export function oneScenePerStep(campaign) {
   const nextScenes = scenes.map((s) => {
     if (!s || s.inactive) return s;
     const mine = sceneSteps(s);
+    const seen = new Set();
     const keep = mine.filter((id) => {
+      if (seen.has(id)) return false; // listed twice in one scene
+      seen.add(id);
       const k = stepTurnOf(campaign, s, id);
       if (!k) return true;
       if (owner.has(`${k}|${id}`)) return false;
@@ -436,7 +450,7 @@ export function oneScenePerStep(campaign) {
   });
   const nextJournal = (campaign.journal || []).map((j) => {
     if (!j || j.timeline !== 'turn-step' || !j.sceneId || !j.storyRef || !j.storyRef.stepId) return j;
-    const has = owner.get(`${turnKey(j.storyRef)}|${j.storyRef.stepId}`);
+    const has = owner.get(`${sameTurnKey(campaign, j.storyRef)}|${j.storyRef.stepId}`);
     if (!has || has === j.sceneId) return j;
     changed = true;
     return { ...j, sceneId: has };
@@ -647,4 +661,57 @@ export function setStoryStructure(campaign, value) {
   const next = clone(campaign);
   next.settings = { ...(next.settings || {}), storyStructure: value };
   return next;
+}
+
+/** The record (entity id) of the Campaign Turn or act a story ref is filed
+ *  under, or ''. */
+export function storyRecordFor(campaign, ref) {
+  const story = (campaign && campaign.story) || {};
+  const ok = (id) => (id && getEntity(campaign, id) ? id : '');
+  if (!ref) return '';
+  if (ref.kind === 'turn') {
+    const t = (story.turns || []).find((x) => (ref.turnId && x.id === ref.turnId) || (!ref.turnId && x.slot === ref.slot && Number(x.number) === Number(ref.turn)));
+    return ok(t && t.entityId);
+  }
+  if (ref.kind === 'act') {
+    if (!ref.actId) return ok(story.openingEntityId);
+    const a = (story.acts || []).find((x) => x.id === ref.actId);
+    return ok(a && a.entityId);
+  }
+  return '';
+}
+
+/** The header breadcrumb, each item with the record it opens: a scene
+ *  opens its Encounter (else the turn or act it is filed under); a story
+ *  shift opens the scene it happened in; the campaign title opens the
+ *  current turn or act. Returns [{label, entityId}] (entityId '' when there
+ *  is no record). */
+export function breadcrumbTrail(campaign) {
+  const scenes = (campaign && campaign.scenes) || [];
+  const items = (campaign && campaign.entities && campaign.entities.items) || [];
+  const sceneRecord = (sc) => {
+    if (!sc) return '';
+    for (let i = items.length - 1; i >= 0; i--) if (items[i].type === 'conflict' && items[i].sceneId === sc.id) return items[i].id;
+    return storyRecordFor(campaign, sc.storyRef);
+  };
+  const sceneNumbered = (label) => {
+    const m = /^Scene (\d+)$/.exec(String(label || '').trim());
+    return m ? scenes.find((s) => Number(s.number) === Number(m[1])) : null;
+  };
+  const crumbs = (campaign && campaign.timeline) || [];
+  if (!crumbs.length) {
+    const last = scenes[scenes.length - 1];
+    return [
+      { label: (campaign && campaign.meta && campaign.meta.title) || '', entityId: storyRecordFor(campaign, last ? last.storyRef : storyRefNow(campaign)) },
+      { label: `Scene ${scenes.length}`, entityId: sceneRecord(last) },
+    ];
+  }
+  let sceneBefore = null;
+  return crumbs.map((c) => {
+    if (c.kind === 'scene') {
+      sceneBefore = sceneNumbered(c.label);
+      return { label: c.label || '', entityId: sceneRecord(sceneBefore) };
+    }
+    return { label: c.label || '', entityId: sceneRecord(sceneBefore || scenes[scenes.length - 1]) };
+  });
 }

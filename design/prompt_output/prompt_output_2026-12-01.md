@@ -16,6 +16,14 @@ fix the starchart graphics to have transparent backgrounds and be prominent on a
 
 #### Response
 
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 3. Prompt (22:33)
+
+take concepts and inspiration from requirements\css-initial-concept.md and develop a high quality sci-fi and fantasy graphic design spec and roadmap.
+
+#### Response
+
 The star chart art is done and live on dev (v0.147.0). **I haven't started the design spec, because `requirements\css-initial-concept.md` is empty (0 bytes).** It was created today at 22:32, so it may not have been saved yet.
 
 ## Star charts
@@ -51,7 +59,7 @@ My earlier header change hid **＋ New Map** and **ⓘ** when Hexcrawl was maxim
 
 For the sci-fi and fantasy design spec, please save the concept file again or paste its text here. I didn't want to guess at your ideas.
 
-### 3. Prompt (23:09)
+### 4. Prompt (23:09)
 
 requirements\css-initial-concept.md
 
@@ -78,7 +86,7 @@ I did use the time to read the current sci-fi and fantasy styles. Four things th
 
 Once I have your text, I'll write one document in `design/`. It will cover colors, fonts, backgrounds, panels, icons and motion for both genres, then a step-by-step build plan.
 
-### 4. Prompt (23:10)
+### 5. Prompt (23:10)
 
 try again
 
@@ -123,7 +131,7 @@ I suggest starting with **G0 to G2**: safety checks, then colors, then fonts. Th
 
 If those all work for you, say **"start G0"** and I'll begin.
 
-### 5. Prompt (23:23)
+### 6. Prompt (23:23)
 
 start G0
 

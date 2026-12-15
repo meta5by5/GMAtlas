@@ -24,13 +24,13 @@ import { imageSrc, setBlobResolver } from './imageSrc.js';
 import { BUILD } from '../core/buildInfo.js';
 import { CONTEXT_QUESTIONS } from '../core/schema.js';
 import { continueStory, restartStory, applyStoryShift, rollOracle, addNote, setJournalDraft, submitJournalDraft, editNote, patchContext, editContextText, logRoll, generateNpc, deepenNpc, drawSuggestionLenses, suggestNextWithLens, drawSuggestedOracles, drawFactionActivityOracles, drawConsequenceOracles, updateSceneField, rollNpcSceneField, editNpcSceneField, rollLocationSensoryField, editLocationSensoryField, rollLocationFantasyField, editLocationFantasyField, rollWhereDetailField, addContextEntity, removeContextEntity } from '../domain/session.js';
-import { storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure, stepTitleAndDetails, linkStoryRecords, oneScenePerStep } from '../domain/storyStructure.js';
-import { moveStoryItem, canMoveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, laterStoryItems, reopenEncounter } from '../domain/timelineEdit.js';
+import { breadcrumbTrail, storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure, stepTitleAndDetails, linkStoryRecords, oneScenePerStep } from '../domain/storyStructure.js';
+import { storyItemRecords, settleStoryRecord, orphanEncounters, moveStoryItem, canMoveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, laterStoryItems, reopenEncounter } from '../domain/timelineEdit.js';
 import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor, placeSceneActor, sceneActorCandidates } from '../domain/scenes.js';
 import { buildStoryOptions, gatherSceneContext, composeNarrativeDraft } from '../domain/copilot.js';
 import { applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved, startStepEncounter } from '../domain/encounters.js';
 import { nextBeatOptions, startNextBeat, narrateSteps, sceneForLoggedStep, currentStepHeldBy, nextFreeStep, advanceToFreeStep, addStepToScene, plainStepTitle } from '../domain/nextBeat.js';
-import { listEncounters, composerPrompt, wizardResultTarget, applyWizardResult, npcNameFromOracleText, oracleResultBody, saveComposerEncounter, newComposerEncounter, setComposerEncounterField, addComposerSessionHook, removeComposerSessionHook, addComposerFaction, loadEncounterIntoComposer, encounterFieldOraclePaths, composerEncounterFields, composerSnapshot, composerHoldsAnything } from '../domain/encounters.js';
+import { listEncounters, composerPrompt, wizardResultTarget, applyWizardResult, npcNameFromOracleText, oracleResultBody, saveComposerEncounter, newComposerEncounter, setComposerEncounterField, addComposerSessionHook, removeComposerSessionHook, addComposerFaction, loadEncounterIntoComposer, encounterFieldOraclePaths, composerEncounterFields, composerSnapshot, composerHoldsAnything, activeSceneEncounterId } from '../domain/encounters.js';
 import { renameEntityEverywhere, setEntityAliases, setEntityVisibility, setPlaceKind } from '../domain/wiki.js';
 import { isRedLinkSpan } from './drawers/wiki.js';
 import { downloadWiki, downloadWikiPage } from './wikiDownload.js';
@@ -39,6 +39,7 @@ import { parseShadowdark, importShadowdark } from '../domain/shadowdarkImport.js
 import { COMPOSER_STEPS } from './workspace/index.js';
 import { addOracleEntry, updateOracleEntry, removeOracleEntry, resetOracleTable, addOracleTag, removeOracleTag, currentTableEntries, tablesWithOverrides, repickRoll, formatRoll, replaceLastText } from '../domain/oracles.js';
 import { formatFieldRoll, WHERE_DETAIL_ORACLE_PATH, reviseOracleJournalEntry } from '../domain/session.js';
+import { relationshipGraph, graphViewCentredOn } from '../domain/graph.js';
 import { getNpcSceneState, NPC_SCENE_FIELD_ORACLE_PATH, sceneRepeatsPrevious } from '../domain/scenes.js';
 import { LOCATION_SENSORY_ORACLE_PATH, LOCATION_FANTASY_FIELD_ORACLE_PATH } from '../domain/entities.js';
 import { oracleLinkTagsFor } from '../data/entityFieldOracleLinks.js';
@@ -70,7 +71,7 @@ import {
   addLocationTradeCode, removeLocationTradeCode, addLocationBase, removeLocationBase,
   addConflictSessionHook, toggleConflictSessionHookUsed, removeConflictSessionHook, addConflictIrreversibleFact,
   setConflictFactionPosture, removeConflictFactionPosture, updateConflictInformationAsymmetry,
-  clearConflictInformationAsymmetry, revealConflictInformationAsymmetry, getEntityFaction,
+  clearConflictInformationAsymmetry, revealConflictInformationAsymmetry, getEntityFaction, joinFaction, leaveFaction,
 } from '../domain/entities.js';
 import { findCatalogItem } from '../data/gearCatalog.js';
 import { installEnhancement, removeEnhancement } from '../domain/enhancements.js';
@@ -148,7 +149,7 @@ import {
   listReferenceDocuments, listCampaignReferenceDocuments, renameRefDocument, addRefDocumentTag, removeRefDocumentTag, hideRefDocument, listDocuments,
   sanitizeExternalLinkUrl, mergeRefOverrides, referencedBlobKeys, classifyImportedFile, missingDocuments,
 } from '../domain/documents.js';
-import { addPartyTracker, updatePartyTracker, stepPartyTracker, removePartyTracker, setPartyTrackerValue, setGaugeTrackerValue, ensurePartyStarforgedTrackers, ensurePartyFiveLeaguesTrackers, syncModuleTrackers, setPartySharedGear, addPartySharedAsset, removePartySharedAsset, addPartySharedAssetEntity, removePartySharedAssetEntity, reconcilePartySharedAssetVehicleTag, listPartyMembers, addPartyRelationship, removePartyRelationship, updatePartyRelationshipLabel, updatePartyRelationshipType, updatePartyRelationshipStrength, setPartyStarship, clearPartyStarship } from '../domain/party.js';
+import { ensurePartyMemberships, addPartyTracker, updatePartyTracker, stepPartyTracker, removePartyTracker, setPartyTrackerValue, setGaugeTrackerValue, ensurePartyStarforgedTrackers, ensurePartyFiveLeaguesTrackers, syncModuleTrackers, setPartySharedGear, addPartySharedAsset, removePartySharedAsset, addPartySharedAssetEntity, removePartySharedAssetEntity, reconcilePartySharedAssetVehicleTag, listPartyMembers, addPartyRelationship, removePartyRelationship, updatePartyRelationshipLabel, updatePartyRelationshipType, updatePartyRelationshipStrength, setPartyStarship, clearPartyStarship } from '../domain/party.js';
 import { setColonyField, getColonyFields, addCrewRow, updateCrewRow, removeCrewRow, listCrewRows, updateColonyEncounter, detachColonyEncounterEntity, listColonyEncounters, advanceCampaignTurnWithAccrual, formatTurnAdvanceNote, incrementCampaignMilestones, decrementCampaignMilestones, syncCrewRosterWithParty, createGeneratedLifeform, listLifeformEncounters } from '../domain/colony.js';
 import { resolveLifeformEncounterSlot } from '../domain/lifeforms.js';
 import {
@@ -279,13 +280,17 @@ function isPhoneWidth() { return window.innerWidth <= PHONE_BREAKPOINT; }
 // avoid) meaning "toggle the .mc-copilot aside open/closed"; its button's
 // own glyph/label follow whatever content the Advisor position currently
 // holds (see computeVisibleEdgeOrder's render loop).
-const EDGE_ORDER = ['guide', 'oracle', 'cast', 'faction-events', 'trade', 'documents', 'gallery', 'battlemap', 'hexcrawl', 'dungeoncrawl', 'wiki', 'graph', 'advisor-toggle'];
+// Direct request (2026-12-14): Party, Timeline and Journal sit below Entities
+// here; Wiki, Graph, Gallery and Docs moved to the top nav.
+const EDGE_ORDER = ['guide', 'oracle', 'cast', 'party', 'colony', 'journal', 'faction-events', 'trade', 'battlemap', 'hexcrawl', 'dungeoncrawl', 'advisor-toggle'];
 // The header's own small drawer-tab group, right-aligned in .header-actions
 // — same data-drawer-open routing as the edge nav (onClick's [data-drawer-
 // open] branch has no idea which container a button lives in), rendered by
 // the separate headerTabButtonHTML() below since the header is a compact
 // horizontal bar, not the edge nav's vertical icon-tile strip.
-const HEADER_ORDER = ['party', 'colony', 'world-tracker', 'journal'];
+// Wiki, Graph, Gallery, Docs left to right (each only when the profile has
+// it on), then a freed Composer/Navigator, then Planetfall at the end.
+const HEADER_ORDER = ['wiki', 'graph', 'gallery', 'documents', 'world-tracker'];
 // Nav buttons whose panel is brought into focus — never closed — when
 // clicked, wherever that panel currently lives: an open tab, an anchored
 // Storyboard card, or a Storyboard position (direct requests, Party). Their
@@ -336,7 +341,8 @@ function computeVisibleEdgeOrder(profile) {
   const ids = EDGE_ORDER.filter((id) => {
     if (id === 'advisor-toggle') return !advisorSlotHidden(profile); // its content follows the Advisor position
     if (!isModuleVisible(profile, id)) return false;
-    return !positioned.has(id);
+    // Party keeps its button while filling a position (FOCUS_ON_REOPEN_DRAWERS).
+    return !positioned.has(id) || FOCUS_ON_REOPEN_DRAWERS.has(id);
   });
   // A freed Advisor (another panel fills its position) sits at the very
   // bottom of the right nav, admin only.
@@ -348,8 +354,7 @@ function computeVisibleHeaderOrder(profile) {
   // FOCUS_ON_REOPEN_DRAWERS ids (Party) keep their button even while filling a
   // position — clicking it goes to that position (focusDrawerPanel).
   const shown = (id) => isModuleVisible(profile, id) && (!positioned.has(id) || FOCUS_ON_REOPEN_DRAWERS.has(id));
-  // Timeline and Planetfall swapped places (direct request, 2026-12-07):
-  // Timeline sits right after Party; Planetfall goes to the end of the row.
+  // Planetfall goes to the end of the row.
   const base = HEADER_ORDER.filter((id) => id !== 'world-tracker' && shown(id));
   // Freed Composer/Navigator follow; the Advisor lives in the right nav
   // instead.
@@ -638,6 +643,7 @@ let shellRoot = null;
 let oracleFilter = '';
 let expandedOracleGroups = new Set(); // ephemeral UI state — never persisted
 let docFilter = '';
+let graphTypes = []; // ephemeral — the Graph legend's type filter: [] shows every type
 let graphFilter = ''; // ephemeral — highlights/dims graph-svg nodes by name substring, never removes them
 let graphLens = 'all'; // ephemeral — 'all' or 'factions' (FACTION-ROADMAP U6, F7)
 let helpOpen = new Set(); // ephemeral — which collapsible "?" tip icons are currently expanded, keyed by a stable per-instance string
@@ -780,6 +786,7 @@ let shadowdarkImportResult = '';
 // The Guide tree's move mode (2026-11-08): off by default; the ↕ button turns
 // it on, and only then are documents draggable.
 let guideReorderMode = false;
+let guideDocView = 'collapsed'; // ephemeral — the Guide's active document: 'open', 'collapsed' (each time the Guide opens) or 'closed'
 // Campaign wiki (design/WIKI-ROADMAP.md W2), all ephemeral: which entities
 // show as a wiki page instead of the editor, Player View, the red link
 // being turned into a page, which pages have Page settings open, and the
@@ -804,6 +811,8 @@ const composerOfferDismissed = new Set();
 let journalEventDate = ''; // the quick event line's in-world date, kept between events (W4)
 let journalEditOpen = new Set(); // ephemeral — which journal entries are showing an editable mention-editor instead of their static rendered text
 let galleryFilter = ''; // ephemeral — Gallery drawer search box
+let lastGalleryTap = { src: '', at: 0 }; // the last click on a Gallery image, for double-click/tap preview
+let galleryDetailsOpen = false; // ephemeral — the Gallery's search/tags/notes group, collapsed by default
 // Gallery's own "+ Upload" flow (as opposed to an entity's "+ Photo"): the
 // resize already happened (canvas work, ui/imageResize.js) by the time
 // this is set — { thumbDataUrl, originalDataUrl, mimeType, name } — only
@@ -1096,6 +1105,8 @@ const DROP_TARGET_SELECTOR = `[data-drop-entity], ${MENTION_FIELD_SELECTOR}`;
 // viewBox window into the fixed GRAPH_W x GRAPH_H layout space (see
 // drawers/index.js's graph() — GRAPH_W/H here must match its W/H).
 const GRAPH_W = 600, GRAPH_H = 520;
+let graphSceneId = ''; // ephemeral — the active scene's Encounter the Graph opened on (kept in the graph even unlinked)
+let graphSelectedId = ''; // ephemeral — the Graph's selected node: that Encounter at first, then the last node clicked
 let graphView = { scale: 1, x: 0, y: 0 };
 let graphPan = null; // { svg, startClientX, startClientY, startX, startY } while a mouse-drag pan is in progress
 let statblockAddOpen = false; // ephemeral — collapses the "+ Add a statblock" chip row behind a gear icon
@@ -1211,6 +1222,7 @@ let castLongPress = null; // {id, x, y, timer} while a finger rests on a row
 let suppressCastClickUntil = 0; // the click a long-press leaves behind
 const CAST_DOUBLE_CLICK_MS = 300;
 const CAST_LONG_PRESS_MS = 450;
+let entityGroupBy = ''; // ephemeral — Entities panel Group by: '' (none), 'faction', 'location' or 'conflict'
 let entityTypeFilter = 'npc'; // ephemeral — Entities panel type filter (direct follow-up request: NPC is the default on open, '' = all)
 let entityTagFilters = new Set(); // ephemeral — Entities panel cumulative tag sub-filter (ADR 0012), AND semantics, mirrors docTagFilters
 let entityTagListOpen = false; // ephemeral — collapses the tag sub-filter chip row, mirrors docTagListOpen
@@ -2102,6 +2114,7 @@ let storyEncounterSlot = '';
 let timelineCollapsed = new Set();
 // The Timeline's edit mode (rename, move, delete), this session.
 let timelineEditing = false;
+let timelineBrief = new Set(); // ephemeral — Timeline items folded to their title (their icon's button)
 let nextBeatOpen = false; // the Timeline's "What happens next…" choices are showing
 let timelineByDate = false; // the Timeline shows Journal entries by in-world date (W4)
 let timelineFiltersOpen = false; // the Timeline's 🔍 shows its filters; closed by default
@@ -2126,7 +2139,8 @@ function hookEncounterStore() {
       const out = encounterScope ? applyToEncounter(d, encounterScope, mutator) : (mutator(d) || d);
       // Then each Campaign Turn's own record and the links to it, and each
       // turn step in only one scene of its turn.
-      const stamped = linkStoryRecords(oneScenePerStep(stampNewStoryItems(storyIds, syncCurrentEncounter(before, out), ref)));
+      // Players are always members of the Party faction (ensurePartyMemberships).
+      const stamped = ensurePartyMemberships(linkStoryRecords(oneScenePerStep(stampNewStoryItems(storyIds, syncCurrentEncounter(before, out), ref))));
       if (storyEncounterSlot && ((stamped.entities && stamped.entities.items) || []).some((e) => e.type === 'conflict' && !e.campaignTurnId && !e.storyActId && !storyIds.entityIds.has(e.id))) storyEncounterSlot = '';
       return stamped;
     }, opts);
@@ -2946,8 +2960,20 @@ function onClick(ev) {
       turn: 'Delete this Campaign Turn? What was played in it moves to the turn before it.',
     }[kind];
     if (!ask || !window.confirm(ask)) return;
+    // Its Encounters, Conflicts and Locations, found before it goes.
+    const held = storyItemRecords(store.get(), kind, id);
+    const anchor = tlDelete.getBoundingClientRect();
     store.update((d) => deleteStoryItem(d, kind, id));
-    return toast('Deleted from the Timeline');
+    toast('Deleted from the Timeline');
+    return askAboutHeldRecords(held, anchor);
+  }
+  const tlBrief = hit('[data-tl-brief]');
+  if (tlBrief) {
+    const key = tlBrief.dataset.tlBrief;
+    const next = new Set(timelineBrief);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    timelineBrief = next;
+    return renderDrawerBody();
   }
   const tlToggle = hit('[data-tl-toggle]');
   if (tlToggle) {
@@ -3552,6 +3578,17 @@ function onClick(ev) {
   // (it's a data: URL straight off the Gallery, same as the thumbnail
   // itself) — read those directly rather than threading the image data
   // through a second attribute.
+  if (hit('[data-gallery-details-toggle]')) { galleryDetailsOpen = !galleryDetailsOpen; return render(); }
+  // A Gallery image: two clicks or taps close together preview it full size
+  // (timed here, so a phone's double-tap works the same as a double-click).
+  const galleryImg = hit('[data-gallery-preview]');
+  if (galleryImg && galleryImg.tagName === 'IMG') {
+    const now = Date.now();
+    const src = galleryImg.currentSrc || galleryImg.src;
+    if (lastGalleryTap.src === src && now - lastGalleryTap.at < 450) { lastGalleryTap = { src: '', at: 0 }; return openImageLightbox(src, galleryImg.alt); }
+    lastGalleryTap = { src, at: now };
+    return;
+  }
   const lightboxTrigger = hit('[data-open-image-lightbox]');
   if (lightboxTrigger && lightboxTrigger.tagName === 'IMG') {
     return openImageLightbox(lightboxTrigger.src, lightboxTrigger.alt);
@@ -3862,8 +3899,16 @@ function onClick(ev) {
 
   // --- graph node → the peek popover (FACTION-ROADMAP U2); its Open button
   // opens the entity inspector as a node click used to. ---
+  // A Graph legend entry: show only that type; the same one again shows all.
+  const gType = hit('[data-graph-type]');
+  if (gType) {
+    const t = gType.dataset.graphType;
+    graphTypes = graphTypes.length === 1 && graphTypes[0] === t ? [] : [t];
+    if (graphTypes.length) graphView = { scale: 1, x: 0, y: 0 }; else startGraphOnScene();
+    return renderDrawerBody();
+  }
   const gNode = hit('[data-graph-node]');
-  if (gNode) { if (peekEntityId !== gNode.dataset.graphNode) peekConfirm = ''; peekFromId = ''; peekEntityId = gNode.dataset.graphNode; peekPinned = false; return renderEntityPeek(); }
+  if (gNode) { graphSelectedId = gNode.dataset.graphNode; if (peekEntityId !== gNode.dataset.graphNode) peekConfirm = ''; peekFromId = ''; peekEntityId = gNode.dataset.graphNode; peekPinned = false; return renderEntityPeek(); }
 
   // --- graph zoom buttons (wheel-zoom/drag-pan are onWheel/onGraphMouse* below,
   // both bypass a full render for smoothness — these buttons are the discrete,
@@ -3871,7 +3916,7 @@ function onClick(ev) {
   // The Graph's lens (F7, U6): everything, or factions with faces and turf;
   // and the health check's fix-it buttons.
   const gLens = hit('[data-graph-lens]');
-  if (gLens) { graphLens = gLens.dataset.graphLens === 'factions' ? 'factions' : 'all'; graphView = { scale: 1, x: 0, y: 0 }; return renderDrawerBody(); }
+  if (gLens) { graphLens = gLens.dataset.graphLens === 'factions' ? 'factions' : 'all'; if (graphLens === 'all') startGraphOnScene(); else graphView = { scale: 1, x: 0, y: 0 }; return renderDrawerBody(); }
   const gFix = hit('[data-graph-fix]');
   if (gFix) {
     const [action, id] = gFix.dataset.graphFix.split('::');
@@ -3886,6 +3931,7 @@ function onClick(ev) {
   if (gZoom) {
     const action = gZoom.dataset.graphZoom;
     if (action === 'reset') {
+      if (graphLens === 'all') { startGraphOnScene(); return renderDrawerBody(); }
       graphView = { scale: 1, x: 0, y: 0 };
     } else {
       const scale = Math.min(6, Math.max(0.5, graphView.scale * (action === 'in' ? 1.3 : 1 / 1.3)));
@@ -5024,6 +5070,9 @@ function onClick(ev) {
   // needs to survive a reload.
   const revealToggle = hit('[data-reveal-toggle]');
   if (revealToggle) { const id = revealToggle.dataset.revealToggle; return store.update((d) => updateEntity(d, id, { revealedOpen: !getEntity(d, id).revealedOpen })); }
+  // An NPC's Faction memberships: ✕ leaves the faction (the relationship goes).
+  const factionLeave = hit('[data-faction-leave]');
+  if (factionLeave) { const active = store.get().entities.activeId; return store.update((d) => leaveFaction(d, active, factionLeave.dataset.factionLeave)); }
   const unlink = hit('[data-entity-unlink]');
   if (unlink) { const active = store.get().entities.activeId; return store.update((d) => removeRelationship(d, active, unlink.dataset.entityUnlink)); }
   // WHO's ✕ on any "Factions active nearby" thumbnail (direct follow-up
@@ -5546,18 +5595,21 @@ function onClick(ev) {
 
   // --- Guide tree (docs/adr/0017-multi-doc-guide-tree.md) ------------------
   const guideNodeSelect = hit('[data-guide-node-select]');
-  if (guideNodeSelect) { store.update((d) => setActiveGuideId(d, guideNodeSelect.dataset.guideNodeSelect)); return; }
+  if (guideNodeSelect) { guideDocView = 'open'; store.update((d) => setActiveGuideId(d, guideNodeSelect.dataset.guideNodeSelect)); return render(); }
+  if (hit('[data-guide-doc-collapse]')) { guideDocView = guideDocView === 'open' ? 'collapsed' : 'open'; return renderDrawerBody(); }
+  if (hit('[data-guide-doc-close]')) { guideDocView = 'closed'; return renderDrawerBody(); }
   const guideNodeToggle = hit('[data-guide-node-toggle]');
   if (guideNodeToggle) {
     const id = guideNodeToggle.dataset.guideNodeToggle;
     if (expandedGuideNodes.has(id)) expandedGuideNodes.delete(id); else expandedGuideNodes.add(id);
     return renderDrawerBody();
   }
-  if (hit('[data-guide-add-root]')) { store.update((d) => createGuideDoc(d, { title: 'Untitled' }).campaign); return; }
+  if (hit('[data-guide-add-root]')) { guideDocView = 'open'; store.update((d) => createGuideDoc(d, { title: 'Untitled' }).campaign); return; }
   const guideAddChild = hit('[data-guide-node-add-child]');
   if (guideAddChild) {
     const parentId = guideAddChild.dataset.guideNodeAddChild;
     expandedGuideNodes.add(parentId);
+    guideDocView = 'open';
     store.update((d) => createGuideDoc(d, { title: 'Untitled', parentId }).campaign);
     return;
   }
@@ -9021,6 +9073,14 @@ function onChange(ev) {
     return store.update((d) => editPlaceDetail(d, locId, field, t.value));
   }
   // The Factions panel's profile fields, methods, flags, pins and search.
+  // Entities panel Group by: grouping shows every type (the type filter goes
+  // to All), so each group's linked records are all listed.
+  const groupBySel = t.closest('[data-entity-group-by]');
+  if (groupBySel) { entityGroupBy = t.value; if (entityGroupBy) entityTypeFilter = ''; return render(); }
+  // The Party faction's name, on its Factions page (blank goes back to
+  // The Party: updateEntity).
+  const fxName = t.closest('[data-fx-name]');
+  if (fxName) return store.update((d) => updateEntity(d, fxName.dataset.fxName, { name: t.value.trim() }));
   const fxProfile = t.closest('[data-fx-profile]');
   if (fxProfile) {
     const [fid, path] = fxProfile.dataset.fxProfile.split('::');
@@ -9257,6 +9317,10 @@ function onChange(ev) {
 
   const relLabel = t.closest('[data-entity-rel-label]');
   if (relLabel) { const active = store.get().entities.activeId; return store.update((d) => updateRelationshipLabel(d, active, relLabel.dataset.entityRelLabel, t.value)); }
+
+  // An NPC's Faction memberships: the Join picker makes it a Member Of.
+  const factionJoin = t.closest('[data-faction-join]');
+  if (factionJoin) { const id = factionJoin.dataset.factionJoin; const fid = t.value; if (!fid) return; return store.update((d) => joinFaction(d, id, fid)); }
 
   const relType = t.closest('[data-entity-rel-type]');
   if (relType) { const active = store.get().entities.activeId; return store.update((d) => updateRelationshipType(d, active, relType.dataset.entityRelType, t.value)); }
@@ -10524,12 +10588,16 @@ function openDrawerTab(id) {
   // Unconditional, not inside the "newly added" guard below, so re-focusing
   // an already-pinned other tab ends routing too, not just opening a new one.
   endOracleRoutingUnlessKept(id);
+  // Opening the Timeline scans for a turn step held by more than one scene
+  // of its Campaign Turn and keeps it in the first (one scene per step).
+  if (id === 'colony') { const d0 = store.get(); if (oneScenePerStep(d0) !== d0) store.update((d) => oneScenePerStep(d)); }
+  // ...and for an Encounter in no scene, which it asks the GM to place.
+  if (id === 'colony') setTimeout(() => promptOrphanEncounters(), 0);
   if (!openDrawers.includes(id)) {
     openDrawers = [...openDrawers, id];
     if (id === 'oracle') oracleFilter = '';
     if (id === 'documents') { docFilter = ''; docTagFilters = new Set(); docTagEditorOpen = new Set(); refreshRefDocBlobKeys(); }
     if (id === 'settings') { settingsCampaignId = null; refreshRefDocBlobKeys(); }
-    if (id === 'graph') graphView = { scale: 1, x: 0, y: 0 };
     if (id === 'world-tracker') { worldTrackerTab = 'sectors'; worldTrackerSelectedSector = null; worldTrackerMigrateOpen = new Set(); }
     if (id === 'colony') colonyPanelTab = 'colony';
     // Direct request: every Party section (Roster included, per the later
@@ -10546,7 +10614,23 @@ function openDrawerTab(id) {
   // pinned open, or reopen it after removing a tracker; ensurePartyStarforgedTrackers
   // is idempotent, so a redundant call when both already exist is a no-op.
   if (id === 'party') syncPartyModuleTrackers();
+  // The Graph always starts on the active scene: selected and centred.
+  if (id === 'graph' && activeDrawer !== 'graph') startGraphOnScene();
+  // The Guide opens with its active document collapsed, so the list of
+  // Guide documents is easy to reach (on a phone above all).
+  if (id === 'guide' && activeDrawer !== 'guide') guideDocView = 'collapsed';
   activeDrawer = id;
+}
+
+// The Graph's start view: the active scene's Encounter (activeSceneEncounterId)
+// selected and in the middle of the frame; with no such record, the whole
+// graph as laid out. Also what Reset zoom/pan and the everything lens go back to.
+function startGraphOnScene() {
+  const doc = store.get();
+  graphTypes = [];
+  graphSceneId = activeSceneEncounterId(doc);
+  graphSelectedId = graphSceneId;
+  graphView = graphViewCentredOn(relationshipGraph(doc, graphSceneId), graphSceneId, { width: GRAPH_W, height: GRAPH_H }) || { scale: 1, x: 0, y: 0 };
 }
 
 // Colony/World Tracker action buttons that add a Journal entry also open
@@ -12534,6 +12618,19 @@ function commitInlinePrompt() {
   const { kind, meta } = inlinePrompt;
   closeInlinePrompt();
 
+  if (kind === 'tl-held-how') {
+    if (values.mode === 'one') return chooseEachHeldRecord(meta.held, meta.anchorRect);
+    return settleHeldRecords(meta.held.map((r) => [r.id, 'delete']));
+  }
+  if (kind === 'tl-held-each') {
+    return settleHeldRecords(meta.held.map((r) => [r.id, values[`rec:${r.id}`] || 'leave']));
+  }
+  if (kind === 'tl-orphans') {
+    const choices = meta.orphans.map((r) => [r.id, values[`rec:${r.id}`] || 'new-scene']);
+    store.update((d) => choices.reduce((c, [rid, choice]) => settleStoryRecord(c, rid, choice), d));
+    const made = choices.filter(([, c]) => c === 'new-scene').length;
+    return toast(`${choices.length} Encounter${choices.length === 1 ? '' : 's'} placed${made ? ` (${made} in a new scene)` : ''}`);
+  }
   if (kind === 'next-beat-summary') {
     if (value) runNextBeat('summary', null, value);
     return;
@@ -12783,6 +12880,65 @@ function appendToSceneSummary(text) {
   if (!text) return;
   const current = currentSceneSummary();
   sceneSummaryOverride = current ? `${current}\n\n${text}` : text;
+}
+
+// After a Timeline entry is deleted: what it held (Encounters, Conflicts,
+// Locations) is kept unless the GM says to delete it. Yes asks: all of them,
+// or one at a time; one at a time lists each with delete, assign to another
+// scene, or leave unassigned.
+const HELD_TYPE_WORD = { conflict: 'Encounter', 'faction-conflict': 'Conflict', location: 'Location' };
+function heldRecordLabel(r) { return `${r.name} (${HELD_TYPE_WORD[r.type] || r.type})`; }
+function askAboutHeldRecords(held, anchorRect) {
+  const alive = held.filter((r) => getEntity(store.get(), r.id));
+  if (!alive.length) return;
+  const names = alive.map(heldRecordLabel);
+  const list = names.length > 6 ? `${names.slice(0, 6).join(', ')} and ${names.length - 6} more` : names.join(', ');
+  if (!window.confirm(`It had ${alive.length} record${alive.length === 1 ? '' : 's'} in it: ${list}.\n\nDelete ${alive.length === 1 ? 'it' : 'them'} too? (Cancel keeps ${alive.length === 1 ? 'it' : 'them'}.)`)) return;
+  if (alive.length === 1) return chooseEachHeldRecord(alive, anchorRect);
+  openInlinePrompt('tl-held-how', {
+    fields: [{ key: 'mode', type: 'select', value: 'all', label: `Delete the ${alive.length} records`, options: [{ value: 'all', label: 'All of them' }, { value: 'one', label: 'One at a time' }] }],
+    meta: { held: alive, anchorRect }, anchorRect,
+  });
+}
+function chooseEachHeldRecord(held, anchorRect) {
+  const scenes = store.get().scenes || [];
+  const options = [
+    { value: 'delete', label: 'Delete it' },
+    ...scenes.map((sc) => ({ value: `scene:${sc.id}`, label: `Assign to Scene ${sc.number}${sc.title ? `: ${String(sc.title).slice(0, 40)}` : ''}` })),
+    { value: 'leave', label: 'Leave it unassigned' },
+  ];
+  openInlinePrompt('tl-held-each', {
+    fields: held.map((r) => ({ key: `rec:${r.id}`, type: 'select', value: 'delete', label: heldRecordLabel(r), options })),
+    meta: { held }, anchorRect,
+  });
+}
+function settleHeldRecords(choices) {
+  const done = { delete: 0, scene: 0, leave: 0 };
+  store.update((d) => choices.reduce((c, [rid, choice]) => { done[choice.startsWith('scene:') ? 'scene' : choice] += 1; return settleStoryRecord(c, rid, choice); }, d));
+  const parts = [done.delete && `${done.delete} deleted`, done.scene && `${done.scene} assigned`, done.leave && `${done.leave} left unassigned`].filter(Boolean);
+  toast(parts.join(', ') || 'Nothing changed');
+  // An Encounter left out of every scene is asked about straight away.
+  if (done.leave) promptOrphanEncounters();
+}
+
+// Every Encounter belongs to a scene (direct request, 2026-12-14): one in
+// none (left unassigned, or its scene gone) is found when the Timeline opens,
+// and the GM assigns it to a scene or starts a new scene for it. Closing the
+// prompt leaves it; the Timeline asks again next time it opens.
+function promptOrphanEncounters() {
+  if (inlinePrompt) return; // one question at a time
+  const doc = store.get();
+  const orphans = orphanEncounters(doc);
+  if (!orphans.length) return;
+  const options = [
+    { value: 'new-scene', label: 'Start a new scene for it' },
+    ...(doc.scenes || []).map((sc) => ({ value: `scene:${sc.id}`, label: `Assign to Scene ${sc.number}${sc.summary ? `: ${String(sc.summary).slice(0, 40)}` : ''}` })),
+  ];
+  const btn = root && root.querySelector('[data-drawer-open="colony"]');
+  openInlinePrompt('tl-orphans', {
+    fields: orphans.map((r) => ({ key: `rec:${r.id}`, type: 'select', value: 'new-scene', label: `Encounter "${r.name}" is in no scene`, options })),
+    meta: { orphans }, anchorRect: btn ? btn.getBoundingClientRect() : undefined,
+  });
 }
 
 // The Oracle panel's table list: `pick` is "index" (a table roll) or
@@ -13083,8 +13239,12 @@ function renderCampaign() {
   campaignTitleEl.title = `${doc.meta.title} — switch campaign`;
 
   const bc = root.querySelector('[data-breadcrumb]');
-  const crumbs = doc.timeline.length ? doc.timeline : [{ label: doc.meta.title }, { label: `Scene ${doc.scenes.length}` }];
-  bc.innerHTML = crumbs.map((c, i) => `${i ? `<span class="sep">${uiIcon('chevron-right')}</span>` : ''}<span class="crumb">${escapeHtml(c.label || '')}</span>`).join(' ');
+  // Each item opens its record (breadcrumbTrail): a scene its Encounter,
+  // the campaign title the current turn or act.
+  const crumbs = breadcrumbTrail(doc);
+  bc.innerHTML = crumbs.map((c, i) => `${i ? `<span class="sep">${uiIcon('chevron-right')}</span>` : ''}${c.entityId
+    ? `<a href="#" class="crumb crumb-link" data-open-entity="${escapeHtml(c.entityId)}" title="Open ${escapeHtml(c.label || 'this')}'s record">${escapeHtml(c.label || '')}</a>`
+    : `<span class="crumb">${escapeHtml(c.label || '')}</span>`}`).join(' ');
 
   // Rules Profile (design/adr/rules-profiles-multi-campaign.md): every
   // module-visibility/Storyboard-position decision below reads this one
@@ -14874,7 +15034,7 @@ function finishEntityNameEdit(cancel) {
 // is still narrowing the list, so a hidden filter is never a mystery.
 function castGenerateSelectHtml() {
   const genrePack = store.get().settings.genrePack;
-  const filtering = !!(entitySearch || entityTypeFilter || (entityTagFilters && entityTagFilters.size));
+  const filtering = !!(entitySearch || entityTypeFilter || entityGroupBy || (entityTagFilters && entityTagFilters.size));
   const select = entityGenerateOpen ? `<select class="entity-generate-select" data-entity-generate title="Create a new entity of this type">
     <option value="" selected>Generate…</option>
     ${ENTITY_TYPES.map((t) => `<option value="${t}">${entityTypeLabel(t, genrePack)}</option>`).join('')}
@@ -14905,6 +15065,12 @@ function headExtraForDrawer(id) {
   // the toggle icon lives in its head-extra slot; the tip text itself still
   // unfolds inside the drawer body (guide()/documents()), reading
   // ui.helpOpen the same way every other instance does.
+  // The Gallery's search, tags and notes group: its arrow sits here, left of
+  // the panel's close button; lit while a search or tag filter is on.
+  if (id === 'gallery') {
+    const filtering = !!galleryFilter.trim() || galleryTagFilters.size > 0;
+    return `<button type="button" class="icon-btn${filtering ? ' active' : ''}" data-gallery-details-toggle aria-expanded="${galleryDetailsOpen}" title="${galleryDetailsOpen ? 'Hide search and tags' : `Search and tags${filtering ? ' (a filter is on)' : ''}`}" aria-label="Search and tags">${galleryDetailsOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')}</button>`;
+  }
   if (id === 'guide') return helpToggle('guide-intro');
   if (id === 'documents') return helpToggle('documents-intro');
   // Direct follow-up request: "The tooltip must be on the top row right-
@@ -14918,20 +15084,20 @@ function headExtraForDrawer(id) {
 // Every ephemeral UI flag a drawer template might read, in one place.
 function buildDrawerUi() {
   return {
-    encounterFormHtml, timelineKinds, timelineEntityId, timelineCollapsed, timelineEditing, timelineByDate, timelineFiltersOpen, nextBeatOpen,
-    oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleResult, oracleListTab, oracleRouteToNavigator: oracleRoutingActive(), navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView,
+    encounterFormHtml, timelineKinds, timelineEntityId, timelineCollapsed, timelineBrief, timelineEditing, timelineByDate, timelineFiltersOpen, nextBeatOpen,
+    oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleResult, oracleListTab, oracleRouteToNavigator: oracleRoutingActive(), navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView, graphSceneId, graphSelectedId, graphTypes,
     fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen,
-    entitySearch, entityTypeFilter, entityTagFilters, entityTagListOpen, entityFiltersOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),
+    entitySearch, entityTypeFilter, entityGroupBy, entityTagFilters, entityTagListOpen, entityFiltersOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),
     enhancementDraft, expandedEnhancements, basesOfInfluenceToggled, expandedConflictDepth, expandedSceneFields, collapsedToolbars, expandedPartyMembers, expandedPartyStatField, collapsedOverview, expandedRelationships, collapsedEntityTags, expandedContracts, tradeLocationTagFilter, mechanicsScanning, tocScanning, tocOfferOpen, tocLibrary: store.getAppConfig().tocLibrary || {}, canScanToc: canScanToc(), lensPickerOpen, lensDraw, whyLensPickerOpen, whyLensDraw, suggestedOracleEntries, dismissedStoryOptionIds, selectedStoryOptionIds, expandedDashboardSections, expandedSceneNpcs, expandedLocationDetails, expandedFactionsNearby, collapsedActorGroups, inspirationDrafts, refDocBlobKeys, refDocBlobKeysLoaded, expandedWhatConflicts,
     factionsActive: isModuleVisible(store.getActiveProfile(), 'faction-events'),
-    composerWizardStep, composerTab, composerWizardResults, composerWizardOffset, composerWizardTargets, composerWizardOffer: composerWizardOffer(), guideReorderMode, shadowdarkImportResult,
+    composerWizardStep, composerTab, composerWizardResults, composerWizardOffset, composerWizardTargets, composerWizardOffer: composerWizardOffer(), guideReorderMode, guideDocView, shadowdarkImportResult,
     wikiReadIds, wikiPlayerView, wikiRedLinkPick, wikiSettingsOpen, wikiGraphDepth, wikiSearch, wikiType, wikiTopicsOpen, weaponPick,
     advisorOracleResults, advisorDrafts, advisorConsequenceDraw, sceneSummaryOverride,
     expandedGuideNodes, guideRenameOpen,
     partyTrackerAddOpen, partyTrackerDraftKind, partyTrackerDraftName, partyTrackersEditOpen, collapsedPartySections,
     tradeLocationId, tradeContractAddOpen,
     journalEditOpen, journalEventDate, graphFilter, graphLens, helpOpen, settingsMenuOpen, settingsTab, rulesetsSubTab, aboutOpen,
-    galleryFilter, galleryTagFilters, galleryTagListOpen, galleryUploadDraft, linkFetchState, drive: driveUi(),
+    galleryFilter, galleryTagFilters, galleryTagListOpen, galleryDetailsOpen, galleryUploadDraft, linkFetchState, drive: driveUi(),
     battlemapPlacingIcon, battlemapCamera, battlemapGalleryPickOpen, battlemapGallerySearch, battlemapGalleryTags,
     hexcrawlPlacingIcon, hexcrawlPaletteMenu, hexcrawlCamera, hexcrawlSelectedHex, hexcrawlRange, hexcrawlRiverStart, hexcrawlRoadStart,
     dungeonCrawlPending, dungeonCrawlSelected, dungeonCrawlDetailZoom, dungeonCrawlMergeMode, dungeonCrawlMergeSelection, dungeonCrawlArmedDressing, dungeonCrawlConvertEntrance,

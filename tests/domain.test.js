@@ -17351,3 +17351,198 @@ test('Oracle table list: the revised pick replaces the roll where it was written
   assert.equal(reviseOracleJournalEntry(revised, r.journalId, 'gone', 'x'), revised, 'an edited entry is left as is');
   assert.equal(rollOracleForPick(c, ['Core Oracles', 'Action'], { toJournal: false }).journalId, null);
 });
+
+import { relationshipGraph, graphViewCentredOn, computeLayout as computeGraphLayout } from '../src/domain/graph.js';
+import { activeSceneEncounterId } from '../src/domain/encounters.js';
+
+test('Graph starts on the active scene: its Encounter is kept, found and centred', () => {
+  const c = {
+    entities: { items: [
+      { id: 'a', name: 'A', type: 'npc', relationships: [{ to: 'b' }] },
+      { id: 'b', name: 'B', type: 'npc', relationships: [] },
+      { id: 'lone', name: 'Lone', type: 'npc', relationships: [] },
+      { id: 'enc1', name: 'Old fight', type: 'conflict', sceneId: 's1', relationships: [] },
+      { id: 'enc2', name: 'Ambush', type: 'conflict', sceneId: 's2', relationships: [] },
+    ] },
+    scenes: [{ id: 's1', number: 1 }, { id: 's2', number: 2 }],
+    context: { encounter: { id: null } },
+  };
+  assert.equal(activeSceneEncounterId(c), 'enc2', 'the latest scene\'s Encounter');
+  assert.equal(activeSceneEncounterId({ ...c, context: { encounter: { id: 'enc1' } } }), 'enc1', 'the current Encounter wins');
+  assert.equal(activeSceneEncounterId({ ...c, scenes: [] }), '');
+  const g = relationshipGraph(c, 'enc2');
+  assert.deepEqual(g.nodes.map((n) => n.id).sort(), ['a', 'b', 'enc2'], 'unlinked records stay out, except the scene');
+  const view = graphViewCentredOn(g, 'enc2', { width: 600, height: 520 });
+  const p = computeGraphLayout(g, { width: 600, height: 520 }).get('enc2');
+  assert.ok(Math.abs(view.x + 300 - p.x) < 1e-9); assert.ok(Math.abs(view.y + 260 - p.y) < 1e-9); assert.equal(view.scale, 1);
+  assert.equal(graphViewCentredOn(g, 'lone'), null);
+});
+
+import { graphOfTypes } from '../src/domain/graph.js';
+import { updateEntity as updateEntityForParty, ensurePartyFaction as ensurePartyForName, PARTY_FACTION_NAME } from '../src/domain/entities.js';
+
+test('Graph legend filter: only that type, with dotted links through the hidden ones', () => {
+  const g = {
+    nodes: [{ id: 'f1', type: 'faction' }, { id: 'n1', type: 'npc' }, { id: 'n2', type: 'npc' }, { id: 'f2', type: 'faction' }, { id: 'f3', type: 'faction' }, { id: 'l1', type: 'location' }],
+    edges: [{ a: 'f1', b: 'n1' }, { a: 'n1', b: 'n2' }, { a: 'n2', b: 'f2' }, { a: 'f1', b: 'f3' }, { a: 'f3', b: 'l1' }],
+  };
+  const all = graphOfTypes(g, []);
+  assert.equal(all.nodes.length, 6); assert.deepEqual(all.implied, []);
+  const f = graphOfTypes(g, ['faction']);
+  assert.deepEqual(f.nodes.map((n) => n.id), ['f1', 'f2', 'f3']);
+  assert.deepEqual(f.edges, [{ a: 'f1', b: 'f3' }], 'direct links between shown ones stay');
+  assert.deepEqual(f.implied, [{ a: 'f1', b: 'f2' }], 'f1 and f2 are joined through two hidden NPCs');
+  assert.deepEqual(graphOfTypes(g, ['location']).implied, [], 'a lone shown entity has nothing to join');
+});
+
+test('The Party faction can be renamed; a blank name goes back to The Party', () => {
+  let c = ensurePartyForName({ entities: { items: [] }, settings: {} });
+  assert.equal(c.entities.items.find((e) => e.id === 'party').name, PARTY_FACTION_NAME);
+  c = updateEntityForParty(c, 'party', { name: 'The Wayward Crew' });
+  assert.equal(c.entities.items.find((e) => e.id === 'party').name, 'The Wayward Crew');
+  c = updateEntityForParty(c, 'party', { name: '  ' });
+  assert.equal(c.entities.items.find((e) => e.id === 'party').name, 'The Party');
+});
+
+import { groupEntitiesByLinks } from '../src/domain/entities.js';
+import { setEntityThumbnail as setThumbForTag } from '../src/domain/gallery.js';
+
+test('Entities Group by: each faction heads its linked records, by type; the rest follow', () => {
+  const items = [
+    { id: 'f1', type: 'faction', name: 'Guild', relationships: [{ to: 'n1' }] },
+    { id: 'n1', type: 'npc', name: 'Vex', relationships: [] },
+    { id: 'l1', type: 'location', name: 'Port', relationships: [{ to: 'f1' }] },
+    { id: 'n2', type: 'npc', name: 'Loner', relationships: [] },
+  ];
+  const c = { entities: { items } };
+  const { groups, other } = groupEntitiesByLinks(c, items, 'faction');
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].head.id, 'f1');
+  assert.deepEqual(groups[0].sections.map((s) => [s.type, s.items.map((e) => e.id)]), [['npc', ['n1']], ['location', ['l1']]], 'links from either end, in type order');
+  assert.deepEqual(other.map((e) => e.id), ['n2']);
+  const npcsOnly = groupEntitiesByLinks(c, items.filter((e) => e.type === 'npc'), 'faction');
+  assert.equal(npcsOnly.groups[0].head.id, 'f1', 'a head shows when something linked to it is listed');
+  assert.deepEqual(npcsOnly.groups[0].sections.map((s) => s.type), ['npc']);
+});
+
+test('Choosing a Gallery picture as a thumbnail tags it with the entity type', () => {
+  const c = { entities: { items: [{ id: 'n1', type: 'npc' }] }, gallery: { images: [
+    { id: 't1', kind: 'thumbnail', pairId: 'o1', tags: ['portrait'] }, { id: 'o1', kind: 'original', pairId: 't1', tags: [] }] } };
+  const next = setThumbForTag(c, 'n1', 't1');
+  assert.equal(next.entities.items[0].thumbnailId, 't1');
+  assert.deepEqual(next.gallery.images.map((i) => i.tags), [['portrait', 'npc'], ['npc']]);
+  assert.deepEqual(setThumbForTag(next, 'n1', 't1').gallery.images[0].tags, ['portrait', 'npc'], 'not added twice');
+});
+
+import { storyItemRecords, settleStoryRecord } from '../src/domain/timelineEdit.js';
+import { breadcrumbTrail } from '../src/domain/storyStructure.js';
+
+test('Deleting a Timeline entry: its Encounters, Conflicts and Locations are found, then settled each way', () => {
+  const c = {
+    scenes: [{ id: 's1', number: 1, locationIds: ['loc1'] }, { id: 's2', number: 2, locationIds: [], storyRef: { kind: 'act', actId: null } }],
+    entities: { items: [
+      { id: 'enc1', type: 'conflict', name: 'Ambush', sceneId: 's1', sceneNumber: 1, locationIds: ['loc2'], relationships: [{ to: 'fc1' }] },
+      { id: 'enc2', type: 'conflict', name: 'Later', sceneId: 's2', sceneNumber: 2, relationships: [] },
+      { id: 'loc1', type: 'location', name: 'Dock', relationships: [] },
+      { id: 'loc2', type: 'location', name: 'Alley', relationships: [] },
+      { id: 'fc1', type: 'faction-conflict', name: 'Turf war', relationships: [{ to: 'enc1' }] },
+      { id: 'n1', type: 'npc', name: 'Vex', relationships: [] },
+    ] },
+  };
+  assert.deepEqual(storyItemRecords(c, 'scene', 's1').map((r) => r.id).sort(), ['enc1', 'fc1', 'loc1', 'loc2']);
+  assert.deepEqual(storyItemRecords(c, 'encounter', 'enc1').map((r) => r.id).sort(), ['fc1', 'loc2'], 'not the Encounter itself');
+  const del = settleStoryRecord(c, 'loc2', 'delete');
+  assert.ok(!del.entities.items.some((e) => e.id === 'loc2'));
+  const moved = settleStoryRecord(c, 'enc1', 'scene:s2');
+  const e = moved.entities.items.find((x) => x.id === 'enc1');
+  assert.equal(e.sceneId, 's2'); assert.equal(e.sceneNumber, 2); assert.deepEqual(e.storyRef, { kind: 'act', actId: null });
+  assert.deepEqual(settleStoryRecord(c, 'loc1', 'scene:s2').scenes[1].locationIds, ['loc1']);
+  assert.ok(settleStoryRecord(c, 'fc1', 'scene:s2').entities.items.find((x) => x.id === 'enc2').relationships.some((r) => r.to === 'fc1'), 'a Conflict links to that scene\'s Encounter');
+  const left = settleStoryRecord(c, 'enc1', 'leave').entities.items.find((x) => x.id === 'enc1');
+  assert.equal(left.sceneId, null);
+  assert.equal(settleStoryRecord(c, 'enc1', 'scene:nope'), c);
+});
+
+test('Breadcrumb items open their records', () => {
+  const c = {
+    meta: { title: 'Run' },
+    scenes: [{ id: 's1', number: 1 }, { id: 's2', number: 2, storyRef: { kind: 'act', actId: 'a1' } }],
+    story: { acts: [{ id: 'a1', number: 1, entityId: 'actrec' }] },
+    timeline: [{ kind: 'scene', label: 'Scene 1' }, { kind: 'shift', label: 'Complicate' }, { kind: 'scene', label: 'Scene 2' }],
+    entities: { items: [{ id: 'enc1', type: 'conflict', sceneId: 's1' }, { id: 'actrec', type: 'conflict', storyActId: 'a1' }] },
+    settings: {},
+  };
+  assert.deepEqual(breadcrumbTrail(c), [
+    { label: 'Scene 1', entityId: 'enc1' },
+    { label: 'Complicate', entityId: 'enc1' },
+    { label: 'Scene 2', entityId: 'actrec' },
+  ]);
+});
+
+import { factionMemberships, joinFaction, leaveFaction, PARTY_FACTION_ID as PARTY_ID_FOR_MEMBERS } from '../src/domain/entities.js';
+import { ensurePartyMemberships } from '../src/domain/party.js';
+
+test('faction memberships: join links Member Of, shows from both ends, and leave removes it', () => {
+  let c = ensurePartyForName(defaultCampaign());
+  let npc; ({ campaign: c, id: npc } = createEntity(c, { type: 'npc', name: 'Vex' }));
+  let f; ({ campaign: c, id: f } = createEntity(c, { type: 'faction', name: 'Syndicate' }));
+  let loc; ({ campaign: c, id: loc } = createEntity(c, { type: 'location', name: 'Dock' }));
+  assert.deepEqual(factionMemberships(c, npc), []);
+  const j = joinFaction(c, npc, f);
+  assert.deepEqual(factionMemberships(j, npc).map((m) => m.faction.id), [f]);
+  assert.ok(getEntity(j, f).relationships.some((r) => r.to === npc), 'the faction lists the member too');
+  assert.equal(joinFaction(j, npc, f), j, 'joining twice changes nothing');
+  assert.equal(joinFaction(c, npc, loc), c, 'only a faction can be joined');
+  // An existing plain link becomes Member Of.
+  const linked = addRelationship(c, npc, f, 'linked');
+  assert.equal(factionMemberships(joinFaction(linked, npc, f), npc).length, 1);
+  const left = leaveFaction(j, npc, f);
+  assert.deepEqual(factionMemberships(left, npc), []);
+  assert.ok(!getEntity(left, f).relationships.some((r) => r.to === npc), 'gone from both ends');
+});
+
+test('players join the Party faction automatically, renamed or not', () => {
+  let c = ensurePartyForName(defaultCampaign());
+  c = updateEntityForParty(c, PARTY_ID_FOR_MEMBERS, { name: 'Crew of the Wren' });
+  let pc; ({ campaign: c, id: pc } = createEntity(c, { type: 'npc', name: 'Ash' }));
+  c = addEntityTag(c, pc, 'character');
+  let npc; ({ campaign: c, id: npc } = createEntity(c, { type: 'npc', name: 'Bystander' }));
+  const out = ensurePartyMemberships(c);
+  assert.deepEqual(factionMemberships(out, pc).map((m) => m.faction.id), [PARTY_ID_FOR_MEMBERS]);
+  assert.deepEqual(factionMemberships(out, npc), [], 'only players');
+  assert.equal(ensurePartyMemberships(out), out, 'nothing to do once it holds');
+});
+
+test('one scene per turn step: a turn stamped by id and one by number are the same turn', () => {
+  const { c } = timelineEditFixture();
+  const byId = c.scenes[0].storyRef;
+  const { turnId, ...byNumber } = byId;
+  const dup = { ...c, scenes: [c.scenes[0], { ...c.scenes[1], storyRef: byNumber, spansSteps: ['r1', 'r1', 'r3'] }] };
+  const out = SS.oneScenePerStep(dup);
+  assert.deepEqual(out.scenes[1].spansSteps, ['r3'], 'the duplicate step goes, and a step listed twice is kept once at most');
+  const alone = { ...c, scenes: [{ ...c.scenes[1], storyRef: byNumber, spansSteps: ['r3', 'r3'] }] };
+  assert.deepEqual(SS.oneScenePerStep(alone).scenes[0].spansSteps, ['r3']);
+});
+
+test('every Encounter in a scene: orphans are found, and one can be assigned or given a new scene in time order', () => {
+  const { c, e1, e2 } = timelineEditFixture();
+  // e2 (Ambush) has no scene; e1 is in sB.
+  assert.deepEqual(TE.orphanEncounters(c).map((o) => o.id), [e2]);
+  const gone = { ...c, scenes: c.scenes.filter((s) => s.id !== 'sB') };
+  assert.deepEqual(TE.orphanEncounters(gone).map((o) => o.id), [e1, e2], 'a missing scene orphans it too, oldest first');
+  const assigned = TE.settleStoryRecord(c, e2, 'scene:sA');
+  assert.deepEqual(TE.orphanEncounters(assigned), []);
+  const made = TE.settleStoryRecord(c, e2, 'new-scene');
+  assert.deepEqual(TE.orphanEncounters(made), []);
+  const sc = made.scenes.find((s) => s.id === getEntity(made, e2).sceneId);
+  assert.equal(sc.summary, 'Ambush');
+  assert.equal(sc.storyRef.turnId, 'T2', 'filed where the Encounter was played');
+  assert.deepEqual(made.scenes.map((s) => s.number), [1, 2, 3]);
+  assert.equal(made.scenes[2].id, sc.id, 'placed by when it happened');
+  assert.equal(getEntity(made, e2).sceneNumber, 3);
+  // An Encounter earlier than the scenes goes first, and the rest renumber.
+  const early = updateEntity(c, e2, { createdAt: '2026-01-01T00:00:00Z' });
+  const first = TE.settleStoryRecord(early, e2, 'new-scene');
+  assert.equal(first.scenes[0].summary, 'Ambush');
+  assert.equal(getEntity(first, e1).sceneNumber, 3);
+});

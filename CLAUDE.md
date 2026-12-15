@@ -417,6 +417,15 @@ built; 13c–13k are roadmap only. `PROGRESS.md` has the full ledger;
   replaces the old claim — it doesn't sit alongside it as a second "valid"
   option.
 
+## Prompt/response log (required)
+
+`design/prompt_output/prompt_output_YYYY-MM-DD.md` is a committed copy of
+every prompt and its final reply, mid-turn messages included. A Stop hook in
+`.claude/settings.json` runs `node scripts/prompt-output.js` after every
+turn. Don't remove the hook. Commit the changed day files along with the work.
+The script keeps the entries of sessions whose transcripts have been cleaned
+up, so re-running it never loses an entry.
+
 ## Testing posture
 
 Every new capability lands as a pure domain function with unit tests first,
