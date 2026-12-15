@@ -220,4 +220,36 @@ commit and deploy
 
 #### Response
 
-Updating the prompt log once more and rerunning the tests, then committing everything except the deleted screenshot:
+I committed everything, pushed it to `main` and deployed it to dev. Dev is serving version 0.176.0 (`87916d0`).
+
+- **Prompt log:** the new day files and the log hook ([.claude/settings.json](.claude/settings.json)) are in the same commit, so the log will update after every turn in later sessions too.
+- **Tests:** all 1,112 passed just before the commit.
+- **Not deployed to production.**
+- **Your screenshot:** the deleted file is still left out of the commit and still unstaged.
+
+### 18. Prompt (18:22)
+
+turnsteps are still duplicated in the timeline, see 'design\test_screenshots_ignore\Screenshot 2026-12-14 181900.png' While artifacts from older design, these should still be checked each load of the panel in case of errors or manual editing.
+
+#### Response
+
+I fixed the duplicated turn steps in your screenshot; it's built and tested but not committed yet.
+
+**Cause:** the duplicates were partly cleaned up already. The check had cleared Scenes 2 and 3's step lists, so Scene 1 was the only one holding "Preparation Stage 1/7". But the Timeline labelled each scene from the step it was first recorded at, not the steps it actually plays. So all three still showed the step.
+
+**Fix:**
+- **Label:** a scene now shows a step label only if it plays that step. The label comes from the cleaned-up view, so it's right even before the fix is saved.
+- **When it checks:** the duplicate check (and the question about Encounters in no scene) now runs every time the Timeline is shown. That covers opening it, switching to its tab, and a campaign opening on it, including when it sits in a Storyboard position. Before, it only ran when you opened it from the nav.
+- **Scenes 2 and 3 after the fix:** they keep their "+ Add a turn step…" pickers, so you can give each its own step.
+
+**Checked:** in a browser test with three scenes stamped at the same step, only Scene 1 showed the step label. Scenes 2 and 3 were saved with no step, and there were no errors. All 1,112 tests pass.
+
+Say "commit and deploy" when you want it on dev.
+
+### 19. Prompt (18:27)
+
+commit and deploy
+
+#### Response
+
+_(no text reply)_

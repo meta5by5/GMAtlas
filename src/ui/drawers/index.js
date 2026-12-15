@@ -15,7 +15,7 @@ import { ORACLE_TABLE_SOURCES, ORACLE_GROUPS_FANTASY } from '../../data/oracleGr
 import { referenceDocSource } from '../../domain/permissions.js';
 import { oracleLinkTagsFor } from '../../data/entityFieldOracleLinks.js';
 import { campaignHistory, timelineEntityIds, TIMELINE_KINDS } from '../../domain/factionChanges.js';
-import { storyMode, storyTimeline, activeTurnWorkflows, actGuidance, listActs, stepTitleAndDetails, firstLine } from '../../domain/storyStructure.js';
+import { storyMode, storyTimeline, activeTurnWorkflows, actGuidance, listActs, stepTitleAndDetails, firstLine, sceneSteps, oneScenePerStep } from '../../domain/storyStructure.js';
 import { STORY_STRUCTURE_CHOICES } from '../../data/storyStructures.js';
 import { STORY_OPENING } from '../../data/storyStructures.js';
 import { STORY_LOOP_LEVELS } from '../../data/storyLoop.js';
@@ -5721,6 +5721,12 @@ function colony(doc, ui = {}) {
   // (made with no scene) hangs off its step directly.
   const playedHtml = (list) => (list.length
     ? `<ol class="timeline-subtree">${list.map((e) => (e.kind === 'scene' ? node(e) : encounterNode(e, true))).join('')}</ol>` : '');
+  // A scene is labelled with a turn step only if it plays it: a later scene
+  // that gave the step up to an earlier one (one scene per step) shows none.
+  // Read from the campaign as the rule leaves it, so the label is right even
+  // before the Timeline's check has saved the fix.
+  const stepScenes = new Map(((oneScenePerStep(doc).scenes) || []).map((x) => [x && x.id, x]));
+  const playsStep = (sc, ref) => !(ref && ref.stepId) || sceneSteps(stepScenes.get(sc && sc.id) || sc).includes(ref.stepId);
   const stepNode = (s, g) => {
     const src = stepSrc(s);
     const key = `step:${g.id}:${s.item.id}`;
@@ -5740,7 +5746,7 @@ function colony(doc, ui = {}) {
       ${e.encounters.length ? toggle(sk) : ''}
       ${editing ? `${handle('scene', e.id)}<span class="timeline-label">Scene ${esc(String(e.number || ''))}:</span>${nameInput('scene', e.id, sc.summary || e.label, 'scene')}${moveSelect('scene', e.id)}${del('scene', e.id, 'scene')}`
     : `<span class="timeline-label">Scene ${esc(String(e.number || ''))}: ${esc(e.label)}</span>`}
-      <div class="timeline-step-meta"><span class="dim small">${esc(day(e.at))}</span><span class="small"><b>${nums(esc(src))}</b>${stepTip(s.ref)}</span></div>
+      <div class="timeline-step-meta"><span class="dim small">${esc(day(e.at))}</span>${playsStep(sc, s.ref) ? `<span class="small"><b>${nums(esc(src))}</b>${stepTip(s.ref)}</span>` : ''}</div>
       ${placeHtml(e.id)}
       ${coversHtml(e.id)}
       ${e.encounters.length ? kids(sk, `<ul class="timeline-branches">${e.encounters.map((x) => encounterNode(x, true)).join('')}</ul>`) : ''}

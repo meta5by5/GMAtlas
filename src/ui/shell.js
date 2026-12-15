@@ -10542,6 +10542,22 @@ function flashFocus(el) {
 // layout stays as it was. It's done by the next render, not here: right
 // after a campaign is made or switched to, the render is what first sees
 // the new campaign's profile, and it would drop a tab opened any earlier.
+// Each time the Timeline is shown (opened, switched to, or on screen when a
+// campaign opens), it is checked: a turn step held by more than one scene of
+// its Campaign Turn stays in the first (one scene per step), and an Encounter
+// in no scene is asked about. Old data, errors and hand edits all get caught.
+let timelineCheckQueued = false;
+function checkTimelineSoon() {
+  if (timelineCheckQueued) return;
+  timelineCheckQueued = true;
+  setTimeout(() => {
+    timelineCheckQueued = false;
+    const d0 = store.get();
+    if (oneScenePerStep(d0) !== d0) store.update((d) => oneScenePerStep(d));
+    promptOrphanEncounters();
+  }, 0);
+}
+
 let showTimelineOnRender = false;
 function showCampaignDefaultPanel() {
   showTimelineOnRender = true;
@@ -10554,7 +10570,7 @@ function applyCampaignDefaultPanel(profile) {
   const slot = BUILTIN_POSITION_IDS.find((sl) => resolvePositionContentId(profile, sl) === 'colony');
   // In a Storyboard position it's already on screen on desktop; on phone and
   // tablet that position is a tab, so make it the active one.
-  if (slot) { if (isCompactTab()) { activeDrawer = slot; drawerCollapsed = false; } return; }
+  if (slot) { if (isCompactTab()) { activeDrawer = slot; drawerCollapsed = false; } checkTimelineSoon(); return; }
   drawerCollapsed = false;
   openDrawerTab('colony');
 }
@@ -10588,11 +10604,7 @@ function openDrawerTab(id) {
   // Unconditional, not inside the "newly added" guard below, so re-focusing
   // an already-pinned other tab ends routing too, not just opening a new one.
   endOracleRoutingUnlessKept(id);
-  // Opening the Timeline scans for a turn step held by more than one scene
-  // of its Campaign Turn and keeps it in the first (one scene per step).
-  if (id === 'colony') { const d0 = store.get(); if (oneScenePerStep(d0) !== d0) store.update((d) => oneScenePerStep(d)); }
-  // ...and for an Encounter in no scene, which it asks the GM to place.
-  if (id === 'colony') setTimeout(() => promptOrphanEncounters(), 0);
+  if (id === 'colony') checkTimelineSoon();
   if (!openDrawers.includes(id)) {
     openDrawers = [...openDrawers, id];
     if (id === 'oracle') oracleFilter = '';
@@ -15358,6 +15370,7 @@ function renderDrawerBody() {
   // openDrawerTab's own "genuinely new" guard) so switching straight from
   // an already-pinned tab, not just opening it fresh, also resets it.
   if (switchedDrawer && activeDrawer === 'colony') {
+    checkTimelineSoon();
     setSectionsCollapsed(CAMPAIGN_SECTION_KEYS.filter((sec) => !CAMPAIGN_GUIDE_KEYS.has(sec.key)), true);
     setSectionsCollapsed(CAMPAIGN_SECTION_KEYS.filter((sec) => CAMPAIGN_GUIDE_KEYS.has(sec.key)), false);
   }
