@@ -184,21 +184,48 @@ const NEXT_TURN = {
 
 /** Where a scene is, for the line under it on the Timeline: its Location
  *  records (`[{ id, name }]`, each shown as a link) and the description
- *  WHERE gave it. Null when there is nothing to say, or when the scene is
- *  in the same place as the scene before it (same Locations, no new
- *  description). */
+ *  WHERE gave it. A scene with an Encounter is where its first Encounter
+ *  takes place. Without one: null when there is nothing to say, or when the
+ *  scene is in the same place as the scene before it (same Locations, no
+ *  new description). */
 export function sceneLocation(campaign, sceneId) {
   const scenes = (campaign && campaign.scenes) || [];
   const i = scenes.findIndex((s) => s && s.id === sceneId);
   if (i < 0) return null;
   const sc = scenes[i];
+  const text = String(sc.place || '').trim();
+  const places = (list) => list.map((id) => ({ id, name: getEntity(campaign, id).name || 'Unnamed' }));
+  // The scene's first Encounter says where it is (direct request,
+  // 2026-12-20): the pin shows that Encounter's Location.
+  const first = sceneEncounters(campaign, sceneId)[0];
+  if (first) {
+    const mine = encounterLocationIds(campaign, first);
+    return mine.length || text ? { places: places(mine), text } : null;
+  }
   const prev = i > 0 ? scenes[i - 1] : null;
   const ids = (s) => ((s && s.locationIds) || []).filter((id) => getEntity(campaign, id));
   const mine = ids(sc);
-  const text = String(sc.place || '').trim();
   const sameLocations = !!prev && mine.length === ids(prev).length && mine.every((id) => ids(prev).includes(id));
   if (!text && (!mine.length || sameLocations)) return null;
-  return { places: mine.map((id) => ({ id, name: getEntity(campaign, id).name || 'Unnamed' })), text };
+  return { places: places(mine), text };
+}
+
+/** The Encounters played in scene `sceneId`, oldest first. */
+export function sceneEncounters(campaign, sceneId) {
+  return (((campaign && campaign.entities) || {}).items || [])
+    .filter((e) => e && e.type === 'conflict' && e.sceneId === sceneId)
+    .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+}
+
+/** The Locations an Encounter takes place at: its own list, else its
+ *  "takes place at" links, else its one locationId. */
+export function encounterLocationIds(campaign, enc) {
+  const ok = (id) => { const x = getEntity(campaign, id); return !!x && x.type === 'location'; };
+  const own = (Array.isArray(enc.locationIds) ? enc.locationIds : []).filter(ok);
+  if (own.length) return own;
+  const linked = (enc.relationships || []).filter((r) => r && (r.label === 'takes place at' || r.type === 'located_at')).map((r) => r.to).filter(ok);
+  if (linked.length) return [...new Set(linked)];
+  return enc.locationId && ok(enc.locationId) ? [enc.locationId] : [];
 }
 
 /** The scene being played on `slot`: the latest scene filed in its current

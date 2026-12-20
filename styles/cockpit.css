@@ -1857,8 +1857,15 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .hexcrawl-starchart .hex-shape-outline { stroke: rgba(120, 165, 230, 0.38); stroke-width: 1; }
 .hexcrawl-starchart .hex-shape-outline.active { stroke: var(--accent); stroke-width: 2.5; }
 .hexcrawl-starchart .hex-geo-glyph { opacity: 1; }
-.timeline-covers { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); margin-top: var(--sp-1); }
-.timeline-covers-step { display: inline-flex; align-items: center; gap: 2px; }
+.timeline-scene-steps { display: flex; flex-direction: column; gap: 2px; margin-top: var(--sp-1); }
+.timeline-scene-step { display: flex; align-items: center; gap: var(--sp-1); }
+/* An NPC's biography, right of its thumbnail. */
+.entity-bio { flex: 1 1 auto; min-width: 0; border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-2); display: flex; flex-direction: column; gap: var(--sp-1); }
+.entity-bio-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.entity-bio-row { display: flex; align-items: center; gap: var(--sp-2); }
+.entity-bio-label { color: var(--text-dim); min-width: 8em; }
+.entity-bio-value { font-weight: 600; }
+.entity-bio .five-leagues-type-origin-row { flex-wrap: wrap; }
 .timeline-add-step { margin-top: var(--sp-1); }
 .timeline-add-step select { max-width: 100%; font-size: var(--fs-xs); }
 .hex-star-body { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: none; object-fit: contain; pointer-events: none; }

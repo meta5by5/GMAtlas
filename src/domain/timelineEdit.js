@@ -508,3 +508,13 @@ export function addEncounterToScene(campaign, encId, ref) {
   enc.sceneNumber = sc.number;
   return next;
 }
+
+/** The scene (other than `sceneId`) that already has description `text`,
+ *  or null: a scene description is used once (direct request, 2026-12-20).
+ *  Compared without case or extra spaces. */
+export function sceneSummaryTakenBy(campaign, sceneId, text) {
+  const norm = (t) => String(t || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  const want = norm(text);
+  if (!want) return null;
+  return ((campaign && campaign.scenes) || []).find((s) => s && s.id !== sceneId && norm(s.summary) === want) || null;
+}

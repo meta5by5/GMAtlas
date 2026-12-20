@@ -21,6 +21,7 @@ import { STORY_OPENING } from '../../data/storyStructures.js';
 import { STORY_LOOP_LEVELS } from '../../data/storyLoop.js';
 import { nextBeatOptions, encounterReadiness, findTurnStep, plainStepText, plainStepTitle, sceneLocation, freeTurnSteps } from '../../domain/nextBeat.js';
 import { canMoveStoryItem } from '../../domain/timelineEdit.js';
+import { mapPlacesFor } from '../../domain/mapPlaces.js';
 import { imagesAwaitingSource, imagesMissingNoSource } from '../../domain/imageTransfer.js';
 import { factionSettings } from '../../domain/factionTurn.js';
 import { factionLensGraph, factionHealthCheck } from '../../domain/factionLens.js';
@@ -594,6 +595,8 @@ function inspector(doc, e, ui) {
           </span>
           ${overviewOpen ? `<div class="rich-field">${richToolbarHTML(ovKey, ovToolbarCollapsed, { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-entity-field="overview" data-placeholder="What the party knows.">${buildMentionEditorHTML(doc, e.overview)}</div></div>` : ''}
         </div>`;
+      const bio = entityBioHtml(e, doc, ui);
+      if (bio) return `<div class="inspector-photo-row">${entityPhotoHtml(doc, e, ui)}${bio}</div><div class="inspector-overview-below">${overviewHtml}</div>`;
       return ovBelow
         ? `<div class="inspector-photo-row">${entityPhotoHtml(doc, e, ui)}</div><div class="inspector-overview-below">${overviewHtml}</div>`
         : `<div class="inspector-photo-row">${entityPhotoHtml(doc, e, ui)}<div class="inspector-photo-fields">${overviewHtml}</div></div>`;
@@ -2331,8 +2334,7 @@ function characterSheetWeaponsAndGearHtml(group, gi, doc, ui = {}) {
 // per-row Notes toggle (fiveLeaguesItemsSectionHtml).
 function fiveLeaguesCharacterSheetExtrasHtml(e, group, gi, doc, ui) {
   return `
-    ${fiveLeaguesTypeAndOriginRowHtml(e, doc, ui)}
-    ${fiveLeaguesBackgroundSectionHtml(e)}
+    ${hasEntityBio(e) ? '' : `${fiveLeaguesTypeAndOriginRowHtml(e, doc, ui)}${fiveLeaguesBackgroundSectionHtml(e)}`}
     ${fiveLeaguesSkillsSectionHtml(e)}
     ${fiveLeaguesArmorSectionHtml(e)}
     ${fiveLeaguesItemsSectionHtml(group, gi, e, ui)}
@@ -2413,6 +2415,39 @@ function fiveLeaguesTypeAndOriginRowHtml(e, doc, ui) {
   </div>
   ${openKey === typeInfoKey && typePanel ? `<div class="five-leagues-info-panel">${typePanel}</div>` : ''}
   ${openKey === originInfoKey && originPanel ? `<div class="five-leagues-info-panel">${originPanel}</div>` : ''}`;
+}
+
+// An NPC's biography beside its thumbnail (direct request, 2026-12-20):
+// Character Type, Origin and Background in one box, read as labels until
+// its pencil is pressed, which shows the same pickers the sheet had.
+// Five Leagues is the one ruleset that has them.
+function hasEntityBio(e) {
+  return e.type === 'npc' && (e.statblocks || []).some((g) => g && g.ruleset === 'fiveleagues' && !g.archived);
+}
+
+function entityBioHtml(e, doc, ui) {
+  if (!hasEntityBio(e)) return '';
+  const editing = ui.entityBioEditing instanceof Set && ui.entityBioEditing.has(e.id);
+  const head = `<div class="entity-bio-head"><span class="field-label-static">Biography</span><button type="button" class="icon-btn${editing ? ' active' : ''}" data-entity-bio-edit="${esc(e.id)}" aria-pressed="${editing}" title="${editing ? 'Done' : 'Edit the biography'}" aria-label="${editing ? 'Done' : 'Edit the biography'}">${uiIcon(editing ? 'check' : 'pencil')}</button></div>`;
+  if (editing) return `<div class="entity-bio is-editing">${head}${fiveLeaguesTypeAndOriginRowHtml(e, doc, ui)}${fiveLeaguesBackgroundSectionHtml(e)}</div>`;
+  const openKey = (ui && ui.fiveLeaguesInfoOpen) || null;
+  const type = e.fiveLeaguesCharacterType ? findFiveLeaguesCharacterType(e.fiveLeaguesCharacterType) : null;
+  const origin = e.fiveLeaguesOrigin ? findFiveLeaguesOrigin(e.fiveLeaguesOrigin) : null;
+  const bg = e.fiveLeaguesBackground ? findFiveLeaguesBackground(e.fiveLeaguesBackground) : null;
+  const row = (label, value, key, about) => `<div class="entity-bio-row"><span class="entity-bio-label">${esc(label)}</span><span class="entity-bio-value${value ? '' : ' dim'}">${esc(value ? value.label : 'None')}</span>${value ? `<button type="button" class="icon-btn five-leagues-info-toggle ${openKey === key ? 'open' : ''}" data-fiveleagues-info-toggle="${esc(key)}" title="${esc(about)}" aria-label="${esc(about)}">?</button>` : ''}</div>`;
+  const typeKey = `${e.id}::characterType`;
+  const originKey = `${e.id}::origin`;
+  const bgKey = `${e.id}::background`;
+  const skill = origin && origin.skillExpertise ? ` · Skill expertise: +1 [${esc(origin.skillExpertise)}] Proficiency Tests` : '';
+  const panel = openKey === typeKey && type ? `<p class="dim small">${esc(type.text)}</p>`
+    : openKey === originKey && origin ? `<p class="dim small">Background: ${esc(origin.background)}${skill}</p><ul class="five-leagues-origin-traits">${origin.traits.map((t) => `<li><b>${esc(t.name)}</b> — ${esc(t.text)}</li>`).join('')}</ul>`
+    : openKey === bgKey && bg ? `<p class="dim small">${esc(bg.text)}</p>` : '';
+  return `<div class="entity-bio">${head}
+    ${row('Character Type', type, typeKey, 'About this Character Type')}
+    ${row('Origin', origin, originKey, 'About this Origin')}
+    ${row('Background', bg, bgKey, 'About this Background')}
+    ${panel ? `<div class="five-leagues-info-panel">${panel}</div>` : ''}
+  </div>`;
 }
 
 // Backgrounds (pp.19-23) — which ones are selectable depends on both the
@@ -5575,7 +5610,14 @@ function colony(doc, ui = {}) {
   const placeHtml = (sceneId) => {
     const at = sceneLocation(doc, sceneId);
     if (!at) return '';
-    const links = at.places.map((p) => `<a href="#" class="timeline-place-link" data-open-entity="${esc(p.id)}" title="Open ${esc(p.name)}">${esc(p.name)}</a>`).join(', ');
+    // The pin opens the map at the place (direct request, 2026-12-20); a
+    // Location on no map opens its record.
+    const links = at.places.map((p) => {
+      const m = mapPlacesFor(doc, p.id)[0];
+      return m
+        ? `<a href="#" class="timeline-place-link" data-map-open="map:${esc(m.mapType)}:${esc(m.mapId)}${m.focus ? `:${esc(m.focus)}` : ''}" title="Show ${esc(p.name)} on ${esc(m.mapName || 'the map')}">${esc(p.name)}</a>`
+        : `<a href="#" class="timeline-place-link" data-open-entity="${esc(p.id)}" title="${esc(p.name)} is on no map yet: open its record">${esc(p.name)}</a>`;
+    }).join(', ');
     return `<div class="timeline-place small">${uiIcon('map-pin')} ${links}${links && at.text ? '<span class="dim"> · </span>' : ''}${at.text ? `<span class="dim">${esc(at.text)}</span>` : ''}</div>`;
   };
   // A logged turn step names the scene it happened in (nextBeat.js
@@ -5585,7 +5627,9 @@ function colony(doc, ui = {}) {
     const j = !s.item.unlogged && (doc.journal || []).find((x) => x.id === s.item.id);
     const sc = j && j.sceneId ? (doc.scenes || []).find((x) => x.id === j.sceneId) : null;
     if (!sc || (s.encounters || []).some((e) => e.kind === 'scene' && e.id === sc.id)) return '';
-    return `<div class="dim small">in Scene ${esc(String(sc.number || ''))}${sc.summary ? `: ${esc(firstLine(sc.summary))}` : ''}</div>${placeHtml(sc.id)}`;
+    // The scene's description shows once, on the scene (direct request,
+    // 2026-12-20).
+    return `<div class="dim small">in Scene ${esc(String(sc.number || ''))}</div>`;
   };
   // A scene played over several steps lists them, each with its tooltip.
   // A scene in a Campaign Turn can take any step of that turn no scene plays
@@ -5595,27 +5639,35 @@ function colony(doc, ui = {}) {
     if (!r || r.kind !== 'turn' || !r.slot || sc.inactive) return '';
     const free = freeTurnSteps(doc, r.slot, r);
     if (!free.length) return '';
-    return `<div class="timeline-add-step small"><select data-scene-add-step="${esc(sc.id)}" aria-label="Add a turn step to this scene" title="Add a turn step no scene plays yet; play moves on past it">
-      <option value="">＋ Add a turn step…</option>
+    // A ＋ first; the list shows only once it's pressed (direct request,
+    // 2026-12-20).
+    if (ui.timelineAddStepFor !== sc.id) return `<div class="timeline-add-step small"><button type="button" class="icon-btn" data-scene-add-step-open="${esc(sc.id)}" title="Add campaign turn step" aria-label="Add campaign turn step">${uiIcon('plus')}</button></div>`;
+    return `<div class="timeline-add-step small"><select data-scene-add-step="${esc(sc.id)}" aria-label="Add a campaign turn step to this scene" title="Add a turn step no scene plays yet; play moves on past it">
+      <option value="">Add campaign turn step…</option>
       ${free.map((st) => `<option value="${esc(st.id)}">${esc(plainStepTitle(stepTitleAndDetails(st.text).title || st.text) || 'Step')}</option>`).join('')}
-    </select></div>`;
+    </select><button type="button" class="icon-btn" data-scene-add-step-open="" title="Cancel" aria-label="Cancel">${uiIcon('x')}</button></div>`;
   };
   const coversHtml = (sceneId) => {
     const sc = (doc.scenes || []).find((x) => x.id === sceneId);
     return coversLineHtml(sc) + addStepHtml(sc);
   };
+  // Every step a scene plays, one per row (direct request, 2026-12-20).
+  // Read from the campaign as the one-scene-per-step rule leaves it, so a
+  // step given up to an earlier scene isn't listed even before the
+  // Timeline's check has saved the fix.
+  const stepScenes = new Map(((oneScenePerStep(doc).scenes) || []).map((x) => [x && x.id, x]));
   const coversLineHtml = (sc) => {
-    const ids = sc && Array.isArray(sc.spansSteps) ? sc.spansSteps : [];
-    // Under a step, one step is that step; a scene filed elsewhere names even one.
-    const atStep = sc && sc.storyRef && sc.storyRef.kind === 'turn';
-    if (ids.length < (atStep ? 2 : 1)) return '';
+    const ids = sc ? sceneSteps(stepScenes.get(sc.id) || sc) : [];
+    if (!ids.length) return '';
     const own = sc.storyRef && sc.storyRef.slot;
     const slots = [...new Set([own, ...flows.map((w) => w.slot)].filter(Boolean))];
-    const items = ids.map((id) => {
+    const rows = ids.map((id) => {
       const f = slots.map((sl) => findTurnStep(doc, sl, id)).find(Boolean);
-      return f ? `<span class="timeline-covers-step">${esc(plainStepTitle(stepTitleAndDetails(f.step.text).title || f.step.text))}${helpTip(plainStepText(f.step.text))}</span>` : '';
+      if (!f) return '';
+      const where = `${f.group.label || 'Step'} ${f.index + 1}/${f.total}`;
+      return `<div class="timeline-scene-step small"><b>${nums(esc(where))}</b> ${esc(plainStepTitle(stepTitleAndDetails(f.step.text).title || f.step.text))}${helpTip(plainStepText(f.step.text))}</div>`;
     }).filter(Boolean);
-    return items.length ? `<div class="timeline-covers small"><span class="dim">Covers ${items.length} step${items.length === 1 ? '' : 's'}:</span> ${items.join('')}</div>` : '';
+    return rows.length ? `<div class="timeline-scene-steps">${rows.join('')}</div>` : '';
   };
   const targets = [];
   if (editing) {
@@ -5659,6 +5711,19 @@ function colony(doc, ui = {}) {
     ? `<button type="button" class="chip sm timeline-reopen" data-tl-reopen="${esc(e.id)}" title="Reopen this Encounter and continue the story from it">${esc(e.status)} ${uiIcon('rotate-ccw')}</button>`
     : `<span class="chip sm">${esc(e.status)}</span>`);
   const dim = (on) => (on ? ' timeline-inactive' : '');
+  // A scene description is shown once (direct request, 2026-12-20): a later
+  // scene with the same one shows just its number.
+  const repeatScene = new Set();
+  {
+    const seenSummary = new Set();
+    const norm = (t) => String(t || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    for (const x of (doc.scenes || []).slice().sort((p, q) => (Number(p.number) || 0) - (Number(q.number) || 0))) {
+      const k = norm(x && x.summary);
+      if (!k) continue;
+      if (seenSummary.has(k)) repeatScene.add(x.id); else seenSummary.add(k);
+    }
+  }
+  const sceneTitle = (id, number, label) => `<span class="timeline-label">Scene ${esc(String(number || ''))}${repeatScene.has(id) || !label ? '' : `: ${esc(label)}`}</span>`;
   // The dot shows how an Encounter stands by its shape: a check (a wax seal in
   // fantasy) once complete, a filled dot while active. The chip beside it says
   // it in words.
@@ -5684,7 +5749,7 @@ function colony(doc, ui = {}) {
       ${dot(key, esc(String(it.number || '•')))}
       ${it.encounters.length ? toggle(key) : ''}
       ${editing ? `${handle('scene', it.id)}<span class="timeline-label">Scene ${esc(String(it.number || ''))}:</span>${nameInput('scene', it.id, sc.summary || it.label, 'scene')}${moveSelect('scene', it.id)}${del('scene', it.id, 'scene')}`
-    : `<span class="timeline-label">Scene ${esc(String(it.number || ''))}: ${esc(it.label)}</span>`}
+    : sceneTitle(it.id, it.number, it.label)}
       <span class="dim small">${esc(day(it.at))}</span>
       ${placeHtml(it.id)}
       ${coversHtml(it.id)}
@@ -5721,12 +5786,6 @@ function colony(doc, ui = {}) {
   // (made with no scene) hangs off its step directly.
   const playedHtml = (list) => (list.length
     ? `<ol class="timeline-subtree">${list.map((e) => (e.kind === 'scene' ? node(e) : encounterNode(e, true))).join('')}</ol>` : '');
-  // A scene is labelled with a turn step only if it plays it: a later scene
-  // that gave the step up to an earlier one (one scene per step) shows none.
-  // Read from the campaign as the rule leaves it, so the label is right even
-  // before the Timeline's check has saved the fix.
-  const stepScenes = new Map(((oneScenePerStep(doc).scenes) || []).map((x) => [x && x.id, x]));
-  const playsStep = (sc, ref) => !(ref && ref.stepId) || sceneSteps(stepScenes.get(sc && sc.id) || sc).includes(ref.stepId);
   const stepNode = (s, g) => {
     const src = stepSrc(s);
     const key = `step:${g.id}:${s.item.id}`;
@@ -5745,8 +5804,8 @@ function colony(doc, ui = {}) {
       ${dot(sk, esc(String(e.number || '•')))}
       ${e.encounters.length ? toggle(sk) : ''}
       ${editing ? `${handle('scene', e.id)}<span class="timeline-label">Scene ${esc(String(e.number || ''))}:</span>${nameInput('scene', e.id, sc.summary || e.label, 'scene')}${moveSelect('scene', e.id)}${del('scene', e.id, 'scene')}`
-    : `<span class="timeline-label">Scene ${esc(String(e.number || ''))}: ${esc(e.label)}</span>`}
-      <div class="timeline-step-meta"><span class="dim small">${esc(day(e.at))}</span>${playsStep(sc, s.ref) ? `<span class="small"><b>${nums(esc(src))}</b>${stepTip(s.ref)}</span>` : ''}</div>
+    : sceneTitle(e.id, e.number, e.label)}
+      <div class="timeline-step-meta"><span class="dim small">${esc(day(e.at))}</span></div>
       ${placeHtml(e.id)}
       ${coversHtml(e.id)}
       ${e.encounters.length ? kids(sk, `<ul class="timeline-branches">${e.encounters.map((x) => encounterNode(x, true)).join('')}</ul>`) : ''}

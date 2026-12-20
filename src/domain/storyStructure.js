@@ -403,22 +403,15 @@ function stepTurnOf(campaign, s, stepId) {
   return j ? sameTurnKey(campaign, j.storyRef) : '';
 }
 
-// Two stamps of one turn can differ only in having turnId; compare loosely.
-function sameTurn(a, b) {
-  if (!a || !b || a.kind !== 'turn' || b.kind !== 'turn') return false;
-  if (a.turnId && b.turnId) return a.turnId === b.turnId;
-  return a.slot === b.slot && Math.max(1, Number(a.turn) || 1) === Math.max(1, Number(b.turn) || 1);
-}
-
 /** The scene step `stepId` of Campaign Turn `ref` (a turn stamp, or
  *  {slot, turn}) is played in, or null. A scene set aside doesn't hold it. */
 export function stepOwner(campaign, ref, stepId) {
-  const want = { kind: 'turn', ...ref };
+  const wantKey = sameTurnKey(campaign, { kind: 'turn', ...ref });
   for (const s of campaign.scenes || []) {
     if (!s || s.inactive || !sceneSteps(s).includes(stepId)) continue;
-    if (s.storyRef && s.storyRef.kind === 'turn') { if (sameTurn(s.storyRef, want)) return s; continue; }
-    const j = (campaign.journal || []).find((x) => x && x.sceneId === s.id && x.storyRef && x.storyRef.stepId === stepId);
-    if (j && sameTurn(j.storyRef, want)) return s;
+    // Same test oneScenePerStep keeps to, so a step offered as free is one
+    // the cleanup lets the scene keep.
+    if (stepTurnOf(campaign, s, stepId) === wantKey) return s;
   }
   return null;
 }

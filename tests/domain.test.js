@@ -17562,3 +17562,39 @@ test('Add to Scene: an Encounter joins the scene being played at the step, or a 
   assert.equal(fresh.scenes.length, c.scenes.length + 1, 'a new scene when the latest was set aside');
   assert.equal(TE.addEncounterToScene(c, 'nope', ref), c);
 });
+
+test('stepOwner: a scene stamped by turn id and one by number share their turn (2026-12-15)', () => {
+  const c = {
+    story: { turns: [{ id: 'T1', slot: 'w', number: 2 }] },
+    scenes: [
+      { id: 'sA', number: 1, storyRef: { kind: 'turn', slot: 'w', turnId: 'T1', stepId: 'x' }, spansSteps: ['x', 'y'] },
+      { id: 'sB', number: 2, storyRef: { kind: 'turn', slot: 'w', turn: 2, stepId: 'z' }, spansSteps: ['z'] },
+    ],
+    journal: [],
+  };
+  assert.equal(SS.stepOwner(c, c.scenes[1].storyRef, 'y').id, 'sA');
+  assert.equal(SS.stepOwner(c, { slot: 'w', turn: 2 }, 'x').id, 'sA');
+  assert.equal(SS.stepOwner(c, { slot: 'w', turn: 3 }, 'x'), null);
+  assert.equal(SS.oneScenePerStep(c), c);
+});
+
+test('sceneLocation: a scene is where its first Encounter takes place (2026-12-20)', async () => {
+  const NB = await import('../src/domain/nextBeat.js');
+  const c = {
+    scenes: [{ id: 's1', number: 1, locationIds: ['L2'] }],
+    entities: { items: [
+      { id: 'L1', type: 'location', name: 'Dock' }, { id: 'L2', type: 'location', name: 'Bar' }, { id: 'L3', type: 'location', name: 'Mine' },
+      { id: 'e2', type: 'conflict', sceneId: 's1', createdAt: '2026-01-02', locationIds: ['L3'] },
+      { id: 'e1', type: 'conflict', sceneId: 's1', createdAt: '2026-01-01', relationships: [{ to: 'L1', label: 'takes place at', type: 'located_at' }] },
+    ] },
+  };
+  assert.deepEqual(NB.sceneLocation(c, 's1').places.map((p) => p.name), ['Dock']);
+});
+
+test('sceneSummaryTakenBy: a scene description is used once (2026-12-20)', async () => {
+  const TE = await import('../src/domain/timelineEdit.js');
+  const c = { scenes: [{ id: 'a', number: 1, summary: 'The crew rests' }, { id: 'b', number: 2, summary: 'Repairs' }] };
+  assert.equal(TE.sceneSummaryTakenBy(c, 'b', '  the CREW rests ').id, 'a');
+  assert.equal(TE.sceneSummaryTakenBy(c, 'a', 'The crew rests'), null);
+  assert.equal(TE.sceneSummaryTakenBy(c, 'b', 'Something new'), null);
+});

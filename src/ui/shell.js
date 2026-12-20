@@ -25,7 +25,7 @@ import { BUILD } from '../core/buildInfo.js';
 import { CONTEXT_QUESTIONS } from '../core/schema.js';
 import { continueStory, restartStory, applyStoryShift, rollOracle, addNote, setJournalDraft, submitJournalDraft, editNote, patchContext, editContextText, logRoll, generateNpc, deepenNpc, drawSuggestionLenses, suggestNextWithLens, drawSuggestedOracles, drawFactionActivityOracles, drawConsequenceOracles, updateSceneField, rollNpcSceneField, editNpcSceneField, rollLocationSensoryField, editLocationSensoryField, rollLocationFantasyField, editLocationFantasyField, rollWhereDetailField, addContextEntity, removeContextEntity } from '../domain/session.js';
 import { breadcrumbTrail, storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure, stepTitleAndDetails, linkStoryRecords, oneScenePerStep, currentTurnRecord } from '../domain/storyStructure.js';
-import { storyItemRecords, settleStoryRecord, orphanEncounters, addEncounterToScene, moveStoryItem, canMoveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, laterStoryItems, reopenEncounter } from '../domain/timelineEdit.js';
+import { storyItemRecords, settleStoryRecord, orphanEncounters, addEncounterToScene, moveStoryItem, canMoveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, laterStoryItems, reopenEncounter, sceneSummaryTakenBy } from '../domain/timelineEdit.js';
 import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor, placeSceneActor, sceneActorCandidates } from '../domain/scenes.js';
 import { buildStoryOptions, gatherSceneContext, composeNarrativeDraft } from '../domain/copilot.js';
 import { applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved, startStepEncounter } from '../domain/encounters.js';
@@ -2118,6 +2118,8 @@ let timelineBrief = new Set(); // ephemeral — Timeline items folded to their t
 let nextBeatOpen = false; // the Timeline's "What happens next…" choices are showing
 let timelineByDate = false; // the Timeline shows Journal entries by in-world date (W4)
 let timelineFiltersOpen = false; // the Timeline's 🔍 shows its filters; closed by default
+let timelineAddStepFor = ''; // the scene whose ＋ Add campaign turn step list is showing
+const entityBioEditing = new Set(); // NPCs whose Biography box is being edited
 const MOVE_REFUSED = "Can't move that there: a turn step stays in its Campaign Turn and in one scene";
 function hookEncounterStore() {
   if (encounterStoreHooked) return;
@@ -3872,6 +3874,12 @@ function onClick(ev) {
   }
   if (hit('[data-entity-generate-toggle]')) { entityGenerateOpen = !entityGenerateOpen; return render(); }
   if (hit('[data-tl-filters-toggle]')) { timelineFiltersOpen = !timelineFiltersOpen; return render(); }
+  // A scene's ＋ shows its Add campaign turn step list; ✕ hides it.
+  const addStepOpen = hit('[data-scene-add-step-open]');
+  if (addStepOpen) { timelineAddStepFor = addStepOpen.dataset.sceneAddStepOpen || ''; return renderDrawerBody(); }
+  // An NPC's Biography box: the pencil turns its labels into pickers.
+  const bioEdit = hit('[data-entity-bio-edit]');
+  if (bioEdit) { const id = bioEdit.dataset.entityBioEdit; if (entityBioEditing.has(id)) entityBioEditing.delete(id); else entityBioEditing.add(id); return renderDrawerBody(); }
   if (hit('[data-entity-filters-toggle]')) {
     entityFiltersOpen = !entityFiltersOpen;
     render();
@@ -9229,6 +9237,9 @@ function onChange(ev) {
   if (tlRename) {
     const [kind, id] = tlRename.dataset.tlRename.split('::');
     if (!String(t.value).trim()) { toast('A name cannot be empty'); return renderDrawerBody(); }
+    // A scene description is used once (direct request, 2026-12-20).
+    const taken = kind === 'scene' ? sceneSummaryTakenBy(store.get(), id, t.value) : null;
+    if (taken) { toast(`Scene ${taken.number || ''} already has that description`); return renderDrawerBody(); }
     return store.update((d) => renameStoryItem(d, kind, id, t.value));
   }
   // A turn step no scene plays yet, added to this scene (direct request,
@@ -9237,6 +9248,7 @@ function onChange(ev) {
   if (addStep) {
     const stepId = t.value;
     if (!stepId) return;
+    timelineAddStepFor = '';
     store.update((d) => withTurnStepListsOverlay(d, (c) => addStepToScene(c, addStep.dataset.sceneAddStep, stepId)));
     const sc = (store.get().scenes || []).find((s) => s.id === addStep.dataset.sceneAddStep);
     if (!sc || !(sc.spansSteps || []).includes(stepId)) { renderDrawerBody(); return toast('That step already has its scene'); }
@@ -15113,7 +15125,7 @@ function buildDrawerUi() {
   return {
     encounterFormHtml, timelineKinds, timelineEntityId, timelineCollapsed, timelineBrief, timelineEditing, timelineByDate, timelineFiltersOpen, nextBeatOpen,
     oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleResult, oracleListTab, oracleRouteToNavigator: oracleRoutingActive(), navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView, graphSceneId, graphSelectedId, graphTypes,
-    fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen,
+    fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen, entityBioEditing, timelineAddStepFor,
     entitySearch, entityTypeFilter, entityGroupBy, entityTagFilters, entityTagListOpen, entityFiltersOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),
     enhancementDraft, expandedEnhancements, basesOfInfluenceToggled, expandedConflictDepth, expandedSceneFields, collapsedToolbars, expandedPartyMembers, expandedPartyStatField, collapsedOverview, expandedRelationships, collapsedEntityTags, expandedContracts, tradeLocationTagFilter, mechanicsScanning, tocScanning, tocOfferOpen, tocLibrary: store.getAppConfig().tocLibrary || {}, canScanToc: canScanToc(), lensPickerOpen, lensDraw, whyLensPickerOpen, whyLensDraw, suggestedOracleEntries, dismissedStoryOptionIds, selectedStoryOptionIds, expandedDashboardSections, expandedSceneNpcs, expandedLocationDetails, expandedFactionsNearby, collapsedActorGroups, inspirationDrafts, refDocBlobKeys, refDocBlobKeysLoaded, expandedWhatConflicts,
     factionsActive: isModuleVisible(store.getActiveProfile(), 'faction-events'),
