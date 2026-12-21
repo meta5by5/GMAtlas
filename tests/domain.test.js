@@ -17598,3 +17598,57 @@ test('sceneSummaryTakenBy: a scene description is used once (2026-12-20)', async
   assert.equal(TE.sceneSummaryTakenBy(c, 'a', 'The crew rests'), null);
   assert.equal(TE.sceneSummaryTakenBy(c, 'b', 'Something new'), null);
 });
+
+test('turn steps under Encounters: create, move, a new one for a step (2026-12-20)', async () => {
+  const NB = await import('../src/domain/nextBeat.js');
+  const base = defaultCampaign();
+  let c = { ...base,
+    turnStepLists: [{ id: 'L', groups: [{ id: 'g', label: 'Pre-Battle', steps: [{ id: 'a', text: 'Recovery' }, { id: 'b', text: 'Repairs' }, { id: 'c', text: 'Scouting' }] }] }],
+    turnStepSlotAssignments: { w: 'L' },
+    scenes: [{ id: 's1', number: 1, summary: 'Camp', storyRef: { kind: 'turn', slot: 'w', turn: 1, stepId: 'a' }, spansSteps: ['a', 'b'], protagonistIds: [], antagonistIds: [], bystanderIds: [], assetIds: [], locationIds: [] }],
+  };
+  assert.deepEqual(NB.looseSceneSteps(c, 's1'), ['a', 'b']);
+  const r = NB.encounterForSceneSteps(c, 's1');
+  c = r.campaign;
+  const enc = c.entities.items.find((e) => e.id === r.id);
+  assert.equal(enc.name, 'Recovery & Repairs');
+  assert.equal(enc.sceneId, 's1');
+  assert.equal(enc.storyRef.stepId, 'a');
+  assert.deepEqual(NB.looseSceneSteps(c, 's1'), []);
+  // a separate Encounter for one step takes it from the first
+  const r2 = NB.encounterForSceneSteps(c, 's1', ['b']);
+  c = r2.campaign;
+  assert.equal(NB.sceneStepEncounters(c, 's1').get('b'), r2.id);
+  assert.deepEqual(c.entities.items.find((e) => e.id === r.id).turnStepIds, ['a']);
+  // and moves back
+  c = NB.assignStepToEncounter(c, 's1', 'b', r.id);
+  assert.equal(NB.sceneStepEncounters(c, 's1').get('b'), r.id);
+  assert.deepEqual(c.entities.items.find((e) => e.id === r2.id).turnStepIds, []);
+  // a step the scene doesn't play can't be given
+  assert.equal(NB.assignStepToEncounter(c, 's1', 'c', r.id), c);
+});
+
+test('encounter status: one Active at a time, set from the record (2026-12-20)', async () => {
+  const EN = await import('../src/domain/encounters.js');
+  const base = defaultCampaign();
+  const enc = (id, status, createdAt, extra = {}) => ({ id, type: 'conflict', name: id, status, createdAt, tags: [], relationships: [], statblocks: [], ...extra });
+  let c = { ...base, context: { ...base.context, encounter: { id: 'a', status: 'active' } },
+    entities: { ...base.entities, items: [enc('a', 'active', '1'), enc('b', 'complete', '2'), enc('t', 'active', '3', { campaignTurnId: 'T' })] } };
+  c = EN.setEncounterStatus(c, 'b', 'active');
+  const st = (x) => c.entities.items.find((e) => e.id === x).status;
+  assert.equal(st('b'), 'active');
+  assert.equal(st('a'), 'inactive');
+  assert.equal(st('t'), 'active'); // a Campaign Turn record is not an Encounter on the Timeline
+  assert.equal(c.context.encounter.status, 'inactive');
+  c = EN.setEncounterStatus(c, 'b', 'complete');
+  assert.equal(st('b'), 'complete');
+  assert.equal(EN.setEncounterStatus(c, 'b', 'bogus'), c);
+  // two Active: the newest stays, unless the Composer holds the other
+  let d = { ...c, entities: { ...c.entities, items: c.entities.items.map((e) => (e.id === 'a' || e.id === 'b' ? { ...e, status: 'active' } : e)) } };
+  const one = EN.oneActiveEncounter({ ...d, context: { ...d.context, encounter: {} } });
+  assert.equal(one.entities.items.find((e) => e.id === 'b').status, 'active');
+  assert.equal(one.entities.items.find((e) => e.id === 'a').status, 'inactive');
+  const held = EN.oneActiveEncounter(d);
+  assert.equal(held.entities.items.find((e) => e.id === 'a').status, 'active');
+  assert.equal(EN.oneActiveEncounter(one), one);
+});

@@ -19,9 +19,10 @@ import { storyMode, storyTimeline, activeTurnWorkflows, actGuidance, listActs, s
 import { STORY_STRUCTURE_CHOICES } from '../../data/storyStructures.js';
 import { STORY_OPENING } from '../../data/storyStructures.js';
 import { STORY_LOOP_LEVELS } from '../../data/storyLoop.js';
-import { nextBeatOptions, encounterReadiness, findTurnStep, plainStepText, plainStepTitle, sceneLocation, freeTurnSteps } from '../../domain/nextBeat.js';
+import { nextBeatOptions, encounterReadiness, findTurnStep, plainStepText, plainStepTitle, sceneLocation, freeTurnSteps, sceneStepEncounters, sceneEncounters } from '../../domain/nextBeat.js';
 import { canMoveStoryItem } from '../../domain/timelineEdit.js';
 import { mapPlacesFor } from '../../domain/mapPlaces.js';
+import { ENCOUNTER_STATES } from '../../domain/encounters.js';
 import { imagesAwaitingSource, imagesMissingNoSource } from '../../domain/imageTransfer.js';
 import { factionSettings } from '../../domain/factionTurn.js';
 import { factionLensGraph, factionHealthCheck } from '../../domain/factionLens.js';
@@ -601,6 +602,7 @@ function inspector(doc, e, ui) {
         ? `<div class="inspector-photo-row">${entityPhotoHtml(doc, e, ui)}</div><div class="inspector-overview-below">${overviewHtml}</div>`
         : `<div class="inspector-photo-row">${entityPhotoHtml(doc, e, ui)}<div class="inspector-photo-fields">${overviewHtml}</div></div>`;
     })()}
+    ${e.type === 'conflict' && !e.campaignTurnId && !e.storyActId ? encounterStatusSwitch(e) : ''}
     ${e.type === 'conflict' && ui.encounterFormHtml ? ui.encounterFormHtml(doc, e.id, ui) : ''}
     ${characterSheetSectionHtml(e, doc, ui)}
     ${inactiveStatblocksHtml(e, doc)}
@@ -1527,6 +1529,16 @@ function enhancementsSection(e, ui) {
 function entityPhotoBadges(e) {
   return `<label class="icon-btn photo-edit-btn file-btn" title="Upload a photo" aria-label="Upload a photo">${uiIcon('pencil')}<input type="file" accept="image/*" data-entity-photo-upload="${esc(e.id)}" hidden></label>
         <button type="button" class="icon-btn photo-edit-btn photo-link-badge" data-entity-photo-link="${esc(e.id)}" title="Photo from a link (https, or a Google Drive share link): downloaded to the Gallery" aria-label="Photo from a link">${uiIcon('link')}</button>`;
+}
+
+// An Encounter's status, set here (direct request, 2026-12-20): Active,
+// Inactive or Complete. Only one Encounter is Active; making this one Active
+// sets the other aside. The Timeline shows it as the same icon.
+function encounterStatusSwitch(e) {
+  return `<div class="encounter-status-switch" role="group" aria-label="Encounter status">
+    <span class="field-label-static">Status</span>
+    ${ENCOUNTER_STATES.map((st) => `<button type="button" class="chip sm${e.status === st.id ? ' active' : ''}" data-encounter-status="${esc(e.id)}::${st.id}" aria-pressed="${e.status === st.id}" title="${esc(st.tip)}">${uiIcon(st.icon)} ${esc(st.label)}</button>`).join('')}
+  </div>`;
 }
 
 function entityPhotoHtml(doc, e, ui = {}) {
@@ -5651,23 +5663,48 @@ function colony(doc, ui = {}) {
     const sc = (doc.scenes || []).find((x) => x.id === sceneId);
     return coversLineHtml(sc) + addStepHtml(sc);
   };
-  // Every step a scene plays, one per row (direct request, 2026-12-20).
   // Read from the campaign as the one-scene-per-step rule leaves it, so a
   // step given up to an earlier scene isn't listed even before the
   // Timeline's check has saved the fix.
   const stepScenes = new Map(((oneScenePerStep(doc).scenes) || []).map((x) => [x && x.id, x]));
-  const coversLineHtml = (sc) => {
-    const ids = sc ? sceneSteps(stepScenes.get(sc.id) || sc) : [];
-    if (!ids.length) return '';
+  // Every step a scene plays, one per row (direct request, 2026-12-20). A
+  // step an Encounter of the scene plays is listed under that Encounter; the
+  // rest under the scene. When the scene plays several, each step can move
+  // to another of its Encounters, or to a new one of its own.
+  const sceneStepIds = (sc) => (sc ? sceneSteps(stepScenes.get(sc.id) || sc) : []);
+  const stepRowHtml = (sc, id, here) => {
     const own = sc.storyRef && sc.storyRef.slot;
     const slots = [...new Set([own, ...flows.map((w) => w.slot)].filter(Boolean))];
-    const rows = ids.map((id) => {
-      const f = slots.map((sl) => findTurnStep(doc, sl, id)).find(Boolean);
-      if (!f) return '';
-      const where = `${f.group.label || 'Step'} ${f.index + 1}/${f.total}`;
-      return `<div class="timeline-scene-step small"><b>${nums(esc(where))}</b> ${esc(plainStepTitle(stepTitleAndDetails(f.step.text).title || f.step.text))}${helpTip(plainStepText(f.step.text))}</div>`;
-    }).filter(Boolean);
+    const f = slots.map((sl) => findTurnStep(doc, sl, id)).find(Boolean);
+    if (!f) return '';
+    const where = `${f.group.label || 'Step'} ${f.index + 1}/${f.total}`;
+    const others = sceneEncounters(doc, sc.id).filter((e) => e.id !== here);
+    const move = sceneStepIds(sc).length > 1
+      ? `<select class="timeline-step-move" data-tl-step-encounter="${esc(sc.id)}::${esc(id)}" aria-label="Move this turn step to another Encounter" title="Move this turn step to another Encounter, or give it one of its own">
+          <option value="">Move to…</option>
+          ${others.map((e) => `<option value="${esc(e.id)}">${esc(e.name || 'Encounter')}</option>`).join('')}
+          <option value="new">A new Encounter for this step</option>
+        </select>` : '';
+    // The step's title in bold, then where it is in its list, then its text as
+    // a tooltip (direct request, 2026-12-20).
+    return `<div class="timeline-scene-step small"><b>${esc(plainStepTitle(stepTitleAndDetails(f.step.text).title || f.step.text))}</b> - ${nums(esc(where))}${helpTip(plainStepText(f.step.text))}${move}</div>`;
+  };
+  const stepRowsHtml = (sc, ids, here) => {
+    const rows = ids.map((id) => stepRowHtml(sc, id, here)).filter(Boolean);
     return rows.length ? `<div class="timeline-scene-steps">${rows.join('')}</div>` : '';
+  };
+  // The scene's own rows: the steps none of its Encounters plays.
+  const coversLineHtml = (sc) => {
+    if (!sc) return '';
+    const taken = sceneStepEncounters(doc, sc.id);
+    return stepRowsHtml(sc, sceneStepIds(sc).filter((id) => !taken.has(id)), '');
+  };
+  // An Encounter's rows: the steps of its scene it plays.
+  const encStepsHtml = (sceneId, encId) => {
+    const sc = (doc.scenes || []).find((x) => x.id === sceneId);
+    if (!sc) return '';
+    const taken = sceneStepEncounters(doc, sceneId);
+    return stepRowsHtml(sc, sceneStepIds(sc).filter((id) => taken.get(id) === encId), encId);
   };
   const targets = [];
   if (editing) {
@@ -5707,9 +5744,17 @@ function colony(doc, ui = {}) {
   // An Encounter's status. Complete or Inactive is a button that reopens it
   // to retell the story from there (direct request, 2026-11-27:
   // reopenEncounter, timelineEdit.js); Active is just shown.
-  const statusChip = (e) => (e.status === 'complete' || e.status === 'inactive'
-    ? `<button type="button" class="chip sm timeline-reopen" data-tl-reopen="${esc(e.id)}" title="Reopen this Encounter and continue the story from it">${esc(e.status)} ${uiIcon('rotate-ccw')}</button>`
-    : `<span class="chip sm">${esc(e.status)}</span>`);
+  // An Encounter's status is an icon (direct request, 2026-12-20), set on its
+  // record. Complete or Inactive reopens it when pressed, to retell the
+  // story from there (reopenEncounter, timelineEdit.js).
+  const statusChip = (e) => {
+    const st = ENCOUNTER_STATES.find((x) => x.id === e.status);
+    const label = st ? st.label : String(e.status || '');
+    if (e.status === 'complete' || e.status === 'inactive') {
+      return `<button type="button" class="icon-btn timeline-status timeline-status-${esc(e.status)} timeline-reopen" data-tl-reopen="${esc(e.id)}" title="${esc(label)}. Press to reopen it and continue the story from it" aria-label="${esc(label)}: reopen">${uiIcon(st.icon)}</button>`;
+    }
+    return `<span class="timeline-status timeline-status-${esc(e.status)}" title="${esc(st ? st.tip : label)}" aria-label="${esc(label)}" role="img">${uiIcon(st ? st.icon : 'circle')}</span>`;
+  };
   const dim = (on) => (on ? ' timeline-inactive' : '');
   // A scene description is shown once (direct request, 2026-12-20): a later
   // scene with the same one shows just its number.
@@ -5731,7 +5776,7 @@ function colony(doc, ui = {}) {
   const encDot = (e, open) => (e.status === 'complete' ? uiIcon('check') : e.status === 'active' ? '' : open);
   // Turn and step numbers line up (mono in sci-fi).
   const nums = (html) => html.replace(/\d+(?:\/\d+)?/g, '<span class="timeline-num">$&</span>');
-  const encounterNode = (e, branch) => `
+  const encounterNode = (e, branch, steps = '') => `
     <li class="timeline-node timeline-encounter ${branch ? 'timeline-branch' : ''}${done(e)}${dim(e.status === 'inactive')}${isBrief(`enc:${e.id}`)}">
       ${dot(`enc:${e.id}`, encDot(e, '◆'))}
       ${editing ? `${handle('encounter', e.id)}${nameInput('encounter', e.id, e.label, 'Encounter')}<a href="#" class="icon-btn" data-open-entity="${esc(e.id)}" title="Open this encounter">${uiIcon('external-link')}</a>${moveSelect('encounter', e.id)}${del('encounter', e.id, 'Encounter')}`
@@ -5740,6 +5785,7 @@ function colony(doc, ui = {}) {
     // An Encounter played straight in an act: its name on top, its status
     // and date under it, as a turn step's Encounter shows.
     : `<div class="timeline-step-meta">${e.status ? statusChip(e) : ''}<span class="dim small">${esc(day(e.at))}</span></div>`}
+      ${steps}
     </li>`;
   const node = (it) => {
     if (it.kind === 'scene') {
@@ -5753,7 +5799,7 @@ function colony(doc, ui = {}) {
       <span class="dim small">${esc(day(it.at))}</span>
       ${placeHtml(it.id)}
       ${coversHtml(it.id)}
-      ${it.encounters.length ? kids(key, `<ul class="timeline-branches">${it.encounters.map((e) => encounterNode(e, true)).join('')}</ul>`) : ''}
+      ${it.encounters.length ? kids(key, `<ul class="timeline-branches">${it.encounters.map((e) => encounterNode(e, true, encStepsHtml(it.id, e.id))).join('')}</ul>`) : ''}
     </li>`;
     }
     if (it.kind === 'campaign-turn') {
@@ -5808,7 +5854,7 @@ function colony(doc, ui = {}) {
       <div class="timeline-step-meta"><span class="dim small">${esc(day(e.at))}</span></div>
       ${placeHtml(e.id)}
       ${coversHtml(e.id)}
-      ${e.encounters.length ? kids(sk, `<ul class="timeline-branches">${e.encounters.map((x) => encounterNode(x, true)).join('')}</ul>`) : ''}
+      ${e.encounters.length ? kids(sk, `<ul class="timeline-branches">${e.encounters.map((x) => encounterNode(x, true, encStepsHtml(e.id, x.id))).join('')}</ul>`) : ''}
     </li>`;
         }
         return `<li class="timeline-node timeline-turn-step timeline-step-encounter${done(e)}${dim(e.status === 'inactive')}${isBrief(`enc:${e.id}`)}"${drop(target)}>

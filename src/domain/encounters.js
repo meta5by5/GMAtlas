@@ -620,3 +620,47 @@ export function encounterFormView(campaign, id) {
 export function composerHoldsUnsaved(campaign) {
   return !composerEncounterFields(campaign).id && composerHoldsAnything(campaign);
 }
+
+// --- One active Encounter (direct request, 2026-12-20) ----------------------
+// Of the Encounters on the Timeline (not the Campaign Turn and act records,
+// which are Encounter-type too) only one is Active; the others are Complete
+// or Inactive. The GM sets it on the Encounter's record.
+
+export const ENCOUNTER_STATES = [
+  { id: 'active', label: 'Active', icon: 'play', tip: 'Active: being played now. Only one Encounter is.' },
+  { id: 'inactive', label: 'Inactive', icon: 'pause', tip: 'Inactive: set aside, not concluded.' },
+  { id: 'complete', label: 'Complete', icon: 'circle-check', tip: 'Complete: concluded.' },
+];
+
+const isPlayEncounter = (e) => !!e && e.type === 'conflict' && !e.campaignTurnId && !e.storyActId;
+
+/** Sets Encounter `id`'s status ('active', 'inactive' or 'complete').
+ *  Making it Active makes every other Active Encounter Inactive. The
+ *  Composer's copy follows when it holds one of them. */
+export function setEncounterStatus(campaign, id, status) {
+  const target = getEntity(campaign, id);
+  if (!isPlayEncounter(target) || !ENCOUNTER_STATES.some((s) => s.id === status)) return campaign;
+  const changed = new Map();
+  const items = campaign.entities.items.map((e) => {
+    if (e.id === id) { changed.set(e.id, status); return e.status === status ? e : { ...e, status }; }
+    if (status === 'active' && isPlayEncounter(e) && e.status === 'active') { changed.set(e.id, 'inactive'); return { ...e, status: 'inactive' }; }
+    return e;
+  });
+  let next = { ...campaign, entities: { ...campaign.entities, items } };
+  const held = next.context && next.context.encounter;
+  if (held && held.id && changed.has(held.id)) next = { ...next, context: { ...next.context, encounter: { ...held, status: changed.get(held.id) } } };
+  return next;
+}
+
+/** Keeps at most one Encounter Active: the one the Composer holds if it is
+ *  Active, else the newest; the rest become Inactive. Unchanged when it
+ *  already holds. */
+export function oneActiveEncounter(campaign) {
+  const items = (campaign && campaign.entities && campaign.entities.items) || [];
+  const active = items.filter((e) => isPlayEncounter(e) && e.status === 'active');
+  if (active.length < 2) return campaign;
+  const heldId = campaign.context && campaign.context.encounter && campaign.context.encounter.id;
+  const keep = active.find((e) => e.id === heldId)
+    || active.slice().sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0];
+  return setEncounterStatus(campaign, keep.id, 'active');
+}

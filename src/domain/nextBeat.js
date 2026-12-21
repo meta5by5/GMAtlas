@@ -109,6 +109,13 @@ export function nextBeatOptions(campaign) {
         { id: 'play', label: style === 'battle' ? 'Play the battle' : 'Play a scene at this step', detail: 'A new scene and its Encounter. Pick this again to give the step more scenes.', recommended: style !== 'summary' },
         { id: 'summary', label: 'Sum up this step', detail: 'Tell it in one line, then move on to the next step.', recommended: style === 'summary' },
       ];
+      // The scene being played can give its turn steps an Encounter
+      // (direct request, 2026-12-20).
+      const playing = activeSceneFor(campaign, w.slot);
+      const loose = playing ? looseSceneSteps(campaign, playing.id) : [];
+      if (loose.length) {
+        options.splice(1, 0, { id: 'encounter-for-steps', label: 'Create an Encounter for these steps', detail: `Scene ${playing.number || ''}'s ${loose.length === 1 ? 'turn step goes' : `${loose.length} turn steps go`} under a new Encounter.`, recommended: false });
+      }
       if (stretch) {
         options.push({ id: 'stretch', label: `One long scene: ${stretch.label}`, detail: `Covers ${stretch.steps.length} steps in one scene and its Encounter.`, recommended: false });
       }
@@ -410,6 +417,12 @@ export function startNextBeat(campaign, choice, { slot = '', summary = '', genre
     return { campaign: next, encounterId: null, sceneId: scene.id };
   }
 
+  if (choice === 'encounter-for-steps') {
+    const playing = slot ? activeSceneFor(campaign, slot) : null;
+    if (!playing) return { campaign, encounterId: null, sceneId: null };
+    const r = encounterForSceneSteps(campaign, playing.id);
+    return { campaign: r.campaign, encounterId: r.id, sceneId: playing.id };
+  }
   if (choice !== 'play' && choice !== 'stretch') return { campaign, encounterId: null, sceneId: null };
   const stretch = choice === 'stretch' && cur ? stretchAt(slot, cur.step.id) : null;
   let next = continueStory(campaign, { toJournal: false, genrePack });
@@ -455,4 +468,74 @@ export function startNextBeat(campaign, choice, { slot = '', summary = '', genre
     next = advanceTurnStep(advanceTo(next, slot, stretch.steps[stretch.steps.length - 1]), slot);
   }
   return { campaign: next, encounterId: made.id, sceneId: scene.id };
+}
+
+// --- A scene's turn steps under its Encounters (direct request, 2026-12-20)
+// An Encounter can play some of its scene's turn steps: `turnStepIds` on the
+// Encounter. Each step of a scene is under at most one of the scene's
+// Encounters (the oldest that lists it); the rest stay with the scene.
+// Steps the scene no longer plays are ignored, never deleted.
+
+/** stepId -> the id of the Encounter of scene `sceneId` that plays it. */
+export function sceneStepEncounters(campaign, sceneId) {
+  const sc = ((campaign && campaign.scenes) || []).find((s) => s && s.id === sceneId);
+  const mine = new Set(sceneSteps(sc));
+  const out = new Map();
+  for (const e of sceneEncounters(campaign, sceneId)) {
+    for (const id of Array.isArray(e.turnStepIds) ? e.turnStepIds : []) if (mine.has(id) && !out.has(id)) out.set(id, e.id);
+  }
+  return out;
+}
+
+/** The turn steps of scene `sceneId` no Encounter of it plays, in order. */
+export function looseSceneSteps(campaign, sceneId) {
+  const sc = ((campaign && campaign.scenes) || []).find((s) => s && s.id === sceneId);
+  const taken = sceneStepEncounters(campaign, sceneId);
+  return sceneSteps(sc).filter((id) => !taken.has(id));
+}
+
+// Every Encounter of the scene stops playing `stepIds`; `encId` (if given)
+// then plays them.
+function giveSteps(campaign, sceneId, stepIds, encId) {
+  const drop = new Set(stepIds);
+  const items = ((campaign.entities && campaign.entities.items) || []).map((e) => {
+    if (!e || e.type !== 'conflict' || e.sceneId !== sceneId) return e;
+    const had = Array.isArray(e.turnStepIds) ? e.turnStepIds : [];
+    const kept = had.filter((id) => !drop.has(id));
+    const next = e.id === encId ? [...new Set([...kept, ...stepIds])] : kept;
+    return next.length === had.length && next.every((id, i) => id === had[i]) ? e : { ...e, turnStepIds: next };
+  });
+  return { ...campaign, entities: { ...campaign.entities, items } };
+}
+
+// A name for an Encounter that plays these steps of `slot`.
+function stepsName(campaign, slot, stepIds) {
+  const titles = stepIds.map((id) => findTurnStep(campaign, slot, id)).filter(Boolean)
+    .map((f) => plainStepTitle(stepTitleAndDetails(f.step.text).title || f.step.text)).filter(Boolean);
+  return titles.length ? titles.join(' & ') : '';
+}
+
+/** A new Encounter in scene `sceneId` playing `stepIds` (default: the
+ *  scene's steps no Encounter plays yet), named from those steps. Needs
+ *  the overlaid document. Returns { campaign, id } (id null when there are
+ *  no steps to give it). */
+export function encounterForSceneSteps(campaign, sceneId, stepIds = null) {
+  const sc = ((campaign && campaign.scenes) || []).find((s) => s && s.id === sceneId);
+  const want = (stepIds || looseSceneSteps(campaign, sceneId)).filter((id) => sceneSteps(sc).includes(id));
+  if (!sc || !want.length) return { campaign, id: null };
+  const slot = (sc.storyRef && sc.storyRef.slot) || '';
+  const name = stepsName(campaign, slot, want) || firstLine(sc.summary) || 'New Encounter';
+  const made = startStepEncounter(campaign, { name, sceneId });
+  let next = made.campaign;
+  next = { ...next, entities: { ...next.entities, items: next.entities.items.map((e) => (e.id === made.id ? { ...e, storyRef: sc.storyRef ? { ...sc.storyRef } : e.storyRef } : e)) } };
+  return { campaign: giveSteps(next, sceneId, want, made.id), id: made.id };
+}
+
+/** Moves step `stepId` of scene `sceneId` to Encounter `encId` of the same
+ *  scene. Unchanged when either isn't in the scene. */
+export function assignStepToEncounter(campaign, sceneId, stepId, encId) {
+  const sc = ((campaign && campaign.scenes) || []).find((s) => s && s.id === sceneId);
+  const enc = getEntity(campaign, encId);
+  if (!sc || !sceneSteps(sc).includes(stepId) || !enc || enc.type !== 'conflict' || enc.sceneId !== sceneId) return campaign;
+  return giveSteps(campaign, sceneId, [stepId], encId);
 }

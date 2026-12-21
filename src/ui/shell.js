@@ -28,8 +28,8 @@ import { breadcrumbTrail, storyRefNow, stampNewStoryItems, storyItemIds, startAc
 import { storyItemRecords, settleStoryRecord, orphanEncounters, addEncounterToScene, moveStoryItem, canMoveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, laterStoryItems, reopenEncounter, sceneSummaryTakenBy } from '../domain/timelineEdit.js';
 import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor, placeSceneActor, sceneActorCandidates } from '../domain/scenes.js';
 import { buildStoryOptions, gatherSceneContext, composeNarrativeDraft } from '../domain/copilot.js';
-import { applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved, startStepEncounter } from '../domain/encounters.js';
-import { nextBeatOptions, startNextBeat, narrateSteps, sceneForLoggedStep, currentStepHeldBy, nextFreeStep, advanceToFreeStep, addStepToScene, plainStepTitle } from '../domain/nextBeat.js';
+import { applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved, startStepEncounter, setEncounterStatus, oneActiveEncounter } from '../domain/encounters.js';
+import { nextBeatOptions, startNextBeat, narrateSteps, sceneForLoggedStep, currentStepHeldBy, nextFreeStep, advanceToFreeStep, addStepToScene, plainStepTitle, assignStepToEncounter, encounterForSceneSteps } from '../domain/nextBeat.js';
 import { listEncounters, composerPrompt, wizardResultTarget, applyWizardResult, npcNameFromOracleText, oracleResultBody, saveComposerEncounter, newComposerEncounter, setComposerEncounterField, addComposerSessionHook, removeComposerSessionHook, addComposerFaction, loadEncounterIntoComposer, encounterFieldOraclePaths, composerEncounterFields, composerSnapshot, composerHoldsAnything, activeSceneEncounterId } from '../domain/encounters.js';
 import { renameEntityEverywhere, setEntityAliases, setEntityVisibility, setPlaceKind } from '../domain/wiki.js';
 import { isRedLinkSpan } from './drawers/wiki.js';
@@ -2142,7 +2142,8 @@ function hookEncounterStore() {
       // Then each Campaign Turn's own record and the links to it, and each
       // turn step in only one scene of its turn.
       // Players are always members of the Party faction (ensurePartyMemberships).
-      const stamped = ensurePartyMemberships(linkStoryRecords(oneScenePerStep(stampNewStoryItems(storyIds, syncCurrentEncounter(before, out), ref))));
+      // Only one Encounter is Active (oneActiveEncounter).
+      const stamped = ensurePartyMemberships(oneActiveEncounter(linkStoryRecords(oneScenePerStep(stampNewStoryItems(storyIds, syncCurrentEncounter(before, out), ref)))));
       if (storyEncounterSlot && ((stamped.entities && stamped.entities.items) || []).some((e) => e.type === 'conflict' && !e.campaignTurnId && !e.storyActId && !storyIds.entityIds.has(e.id))) storyEncounterSlot = '';
       return stamped;
     }, opts);
@@ -2932,6 +2933,14 @@ function onClick(ev) {
   // A Complete or Inactive Encounter's status on the Timeline reopens it,
   // to retell the story from there (direct request, 2026-11-27). What came
   // after it is set aside or deleted, asked in the inline prompt.
+  // An Encounter's status, from its record (direct request, 2026-12-20).
+  const encStatus = hit('[data-encounter-status]');
+  if (encStatus) {
+    const [id, status] = encStatus.dataset.encounterStatus.split('::');
+    const before = (store.get().entities.items || []).filter((e) => e.type === 'conflict' && !e.campaignTurnId && !e.storyActId && e.status === 'active' && e.id !== id).map((e) => e.name || 'Encounter');
+    store.update((d) => setEncounterStatus(d, id, status));
+    return toast(status === 'active' && before.length ? `Active. ${before.join(', ')} set aside as Inactive` : `Encounter ${status}`);
+  }
   const tlReopen = hit('[data-tl-reopen]');
   if (tlReopen) {
     const id = tlReopen.dataset.tlReopen;
@@ -9254,6 +9263,23 @@ function onChange(ev) {
     if (!sc || !(sc.spansSteps || []).includes(stepId)) { renderDrawerBody(); return toast('That step already has its scene'); }
     return toast(`Added to Scene ${sc.number || ''}`.trim());
   }
+  // A scene's turn step moves to another of its Encounters, or to a new
+  // Encounter of its own (direct request, 2026-12-20).
+  const stepEnc = t.closest('[data-tl-step-encounter]');
+  if (stepEnc) {
+    const [sceneId, stepId] = stepEnc.dataset.tlStepEncounter.split('::');
+    const to = t.value;
+    if (!to) return;
+    if (to === 'new') {
+      if (composerHoldsUnsaved(store.get()) && !window.confirm('Make a new Encounter for this step? This replaces the unsaved Encounter Composer. Save it first if you want to keep it.')) return renderDrawerBody();
+      let made = null;
+      store.update((d) => withTurnStepListsOverlay(d, (c) => { const r = encounterForSceneSteps(c, sceneId, [stepId]); made = r.id; return r.campaign; }));
+      return toast(made ? 'New Encounter for this step' : 'That step is not in this scene');
+    }
+    store.update((d) => assignStepToEncounter(d, sceneId, stepId, to));
+    const e = (store.get().entities.items || []).find((x) => x.id === to);
+    return toast(`Moved to ${(e && e.name) || 'the Encounter'}`);
+  }
   const tlMove = t.closest('[data-tl-move]');
   if (tlMove && t.value) {
     const [kind, id] = tlMove.dataset.tlMove.split('::');
@@ -10475,6 +10501,8 @@ function runNextBeat(choice, anchorRect, summary = '', stepChoice = '') {
   }
   if ((choice === 'play' || choice === 'stretch') && composerHoldsUnsaved(d0)
     && !window.confirm('Start a new scene? This replaces the unsaved Encounter Composer. Save it first if you want to keep it.')) return;
+  if (choice === 'encounter-for-steps' && composerHoldsUnsaved(d0)
+    && !window.confirm('Make a new Encounter for these steps? This replaces the unsaved Encounter Composer. Save it first if you want to keep it.')) return;
   if (choice === 'next-turn' && !window.confirm('Do you want to start the next Campaign Turn?')) return;
   if (slot) storyEncounterSlot = slot;
   let made = null;
@@ -10487,7 +10515,7 @@ function runNextBeat(choice, anchorRect, summary = '', stepChoice = '') {
   if (made) {
     showComposerTab('who');
     revealComposerEncounter();
-    return toast('New scene. Fill in its Encounter: scene details, a place and NPCs.');
+    return toast(choice === 'encounter-for-steps' ? 'New Encounter for these steps. Fill in its details.' : 'New scene. Fill in its Encounter: scene details, a place and NPCs.');
   }
   return toast({ summary: 'Scene summed up', 'next-step': 'Moved on to the next step', 'next-turn': 'Next Campaign Turn started', 'next-act': 'Next act started' }[choice] || 'Done');
 }

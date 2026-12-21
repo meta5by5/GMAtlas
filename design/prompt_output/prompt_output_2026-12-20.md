@@ -30,4 +30,68 @@ commit and deploy
 
 #### Response
 
+The Timeline and NPC Biography changes are committed as `0f59c4d` (version 0.178.0), pushed to `main` and deployed; dev is now serving 0.178.0.
+
+- **Tests:** all 1,116 passed just before the commit.
+- **Prompt log:** the 12-14, 12-15 and 12-20 day files are updated and included in the commit.
+- **Also in this commit:** the 12-15 fix for the "Add a turn step" list, which hadn't been committed yet.
+
+Production is untouched, and your deleted `assets/Screenshot_20261014_205844_Firefox.jpg` is still left out.
+
+### 3. Prompt (18:36)
+
+on timeline add option under 'Playa scene at this step' to 'create an encounter for these steps' for the current scene and put the turnsteps for that scene under the encounter. If there are multiple turnsteps for the scene, then add ability to reassign the turnstep to another encounter or create a separate encounter for the turnstep.
+
+#### Response
+
+You can now give a scene's turn steps their own Encounter from the Timeline, and move a step between Encounters. 1,117 tests pass and I checked it in headless Edge with no page errors. Nothing is committed or deployed yet.
+
+- **New choice:** under "What happens next…", "Create an Encounter for these steps" now sits right under "Play a scene at this step". It shows only while the scene being played has steps no Encounter holds yet. It makes one Encounter in that scene, named after the steps (for example "Recovery & Repairs"), and opens it to fill in.
+- **Steps under the Encounter:** the Timeline now shows each step in its own row under the Encounter that plays it. Steps no Encounter has yet stay under the scene.
+- **Reassigning:** when a scene plays more than one step, each step row has a "Move to…" list. It offers the scene's other Encounters and "A new Encounter for this step".
+
+In the check, I put two steps in Scene 1 and used the new choice, and both steps moved under "Recovery & Repairs". I then moved Repairs to the existing "Ambush" Encounter, then gave it a new Encounter of its own.
+
+**Things to know:**
+- Making a new Encounter, either way, replaces whatever is unsaved in the Encounter Composer, as "Play a scene" does. It asks first if there's something unsaved.
+- I put the new choice in the "What happens next…" list at the bottom of the Timeline, which is where "Play a scene at this step" lives.
+
+The new rules are in [nextBeat.js](src/domain/nextBeat.js); the Timeline rows are in [drawers/index.js](src/ui/drawers/index.js). Say when to commit and deploy.
+
+### 4. Prompt (18:51)
+
+Display the turn steps as the title first (in bold) then the name of the turnstep then the tooltip... such as <b>Local Events</b> - Preparation Stage 1/7 (i)
+
+#### Response
+
+Turn step rows on the Timeline now read as you described: the step's name in bold, a dash, where it sits in its list, then the ⓘ tooltip. For example: **Repairs** - Pre-Battle Steps 2/6 ⓘ. The "Move to…" list still comes after them.
+
+The 1,117 tests pass, and the browser check shows the new order. The change is in [drawers/index.js](src/ui/drawers/index.js). Still not committed or deployed; say when.
+
+### 5. Prompt (18:58)
+
+Add button on Encounter entity with options to 'active', 'inactive' and 'complete' to conclude encounter. This would be tied to the current label shown on timeline for 'active' listed after the encounter title. Only have one encounter on timeline be active. Others are complete or inactive. Replace the box description that appear to be a button that already shows this state on the encounter row in Timeline with icons suitable for each state. However the 'active'/'inactive' is calculated should be manageable from the encounter entity record.
+
+#### Response
+
+The Encounter record now has a Status switch with Active, Inactive and Complete, and only one Encounter can be Active at a time. On the Timeline, the status boxes after each Encounter's name are now icons. The 1,118 tests pass and the browser check had no page errors. Nothing is committed or deployed yet.
+
+- **Status switch on the record:** it sits above the Encounter's form, showing the current state. Making one Encounter Active sets whichever was Active before to Inactive, and the message says so ("Active. Heist set aside as Inactive"). The status picker inside the Composer stays and does the same thing.
+- **One Active at a time:** this is checked on every save. If two end up Active, one stays Active and the other becomes Inactive. The one kept is the Encounter open in the Composer, or failing that the newest.
+- **Timeline icons:** ▶ for Active (in the accent colour), ⏸ for Inactive, and a circled check for Complete, each with a tooltip.
+
+In the browser check, two Encounters both started as Active, and the older one was set aside straight away. Making it Active from its record set the other aside, and marking it Complete changed its Timeline icon to the check.
+
+**Decisions for you:**
+- **What happens to existing campaigns:** the first save after this will set aside every Active Encounter but one. Campaign Turn and act records are left alone.
+- **Reopening from the Timeline:** pressing a Complete or Inactive icon still reopens that Encounter to continue the story from it, as the old box did. It's now a plain icon rather than a box. If you'd rather it did nothing, say so.
+
+The rules are in [encounters.js](src/domain/encounters.js); the switch and icons are in [drawers/index.js](src/ui/drawers/index.js). Say when to commit and deploy.
+
+### 6. Prompt (20:13)
+
+commit and deploy
+
+#### Response
+
 _(no text reply)_
