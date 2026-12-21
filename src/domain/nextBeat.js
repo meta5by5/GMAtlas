@@ -13,7 +13,7 @@ import { getEntity } from './entities.js';
 import { getCurrentTurnStep, advanceTurnStep, startNextStarshipCampaignTurn, startNextWarbandCampaignTurn, startNextColonyCampaignTurn } from './turnSteps.js';
 import { storyMode, activeTurnWorkflows, campaignTurnFor, currentAct, nextActTemplate, startAct, stepTitleAndDetails, firstLine, stepOwner, sceneSteps } from './storyStructure.js';
 import { continueStory, addNote } from './session.js';
-import { startStepEncounter } from './encounters.js';
+import { startStepEncounter, sceneEncounters, encounterLocationIds, encounterPlaceText } from './encounters.js';
 import { formatTurnAdvanceNote } from './colony.js';
 import { STORY_LOOP, BEAT_STYLE_LABEL, STEP_NARRATION } from '../data/storyLoop.js';
 
@@ -204,10 +204,13 @@ export function sceneLocation(campaign, sceneId) {
   const places = (list) => list.map((id) => ({ id, name: getEntity(campaign, id).name || 'Unnamed' }));
   // The scene's first Encounter says where it is (direct request,
   // 2026-12-20): the pin shows that Encounter's Location.
+  // A scene has no location of its own: what it was given is copied into
+  // that Encounter once, and the scene follows it (sceneLocationsFromEncounters).
   const first = sceneEncounters(campaign, sceneId)[0];
   if (first) {
     const mine = encounterLocationIds(campaign, first);
-    return mine.length || text ? { places: places(mine), text } : null;
+    const own = encounterPlaceText(first) || (first.placeFromScene ? '' : text);
+    return mine.length || own ? { places: places(mine), text: own } : null;
   }
   const prev = i > 0 ? scenes[i - 1] : null;
   const ids = (s) => ((s && s.locationIds) || []).filter((id) => getEntity(campaign, id));
@@ -215,24 +218,6 @@ export function sceneLocation(campaign, sceneId) {
   const sameLocations = !!prev && mine.length === ids(prev).length && mine.every((id) => ids(prev).includes(id));
   if (!text && (!mine.length || sameLocations)) return null;
   return { places: places(mine), text };
-}
-
-/** The Encounters played in scene `sceneId`, oldest first. */
-export function sceneEncounters(campaign, sceneId) {
-  return (((campaign && campaign.entities) || {}).items || [])
-    .filter((e) => e && e.type === 'conflict' && e.sceneId === sceneId)
-    .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
-}
-
-/** The Locations an Encounter takes place at: its own list, else its
- *  "takes place at" links, else its one locationId. */
-export function encounterLocationIds(campaign, enc) {
-  const ok = (id) => { const x = getEntity(campaign, id); return !!x && x.type === 'location'; };
-  const own = (Array.isArray(enc.locationIds) ? enc.locationIds : []).filter(ok);
-  if (own.length) return own;
-  const linked = (enc.relationships || []).filter((r) => r && (r.label === 'takes place at' || r.type === 'located_at')).map((r) => r.to).filter(ok);
-  if (linked.length) return [...new Set(linked)];
-  return enc.locationId && ok(enc.locationId) ? [enc.locationId] : [];
 }
 
 /** The scene being played on `slot`: the latest scene filed in its current

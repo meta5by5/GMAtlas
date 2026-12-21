@@ -19,10 +19,10 @@ import { storyMode, storyTimeline, activeTurnWorkflows, actGuidance, listActs, s
 import { STORY_STRUCTURE_CHOICES } from '../../data/storyStructures.js';
 import { STORY_OPENING } from '../../data/storyStructures.js';
 import { STORY_LOOP_LEVELS } from '../../data/storyLoop.js';
-import { nextBeatOptions, encounterReadiness, findTurnStep, plainStepText, plainStepTitle, sceneLocation, freeTurnSteps, sceneStepEncounters, sceneEncounters } from '../../domain/nextBeat.js';
+import { nextBeatOptions, encounterReadiness, findTurnStep, plainStepText, plainStepTitle, sceneLocation, freeTurnSteps, sceneStepEncounters } from '../../domain/nextBeat.js';
 import { canMoveStoryItem } from '../../domain/timelineEdit.js';
 import { mapPlacesFor } from '../../domain/mapPlaces.js';
-import { ENCOUNTER_STATES } from '../../domain/encounters.js';
+import { ENCOUNTER_STATES, sceneEncounters } from '../../domain/encounters.js';
 import { imagesAwaitingSource, imagesMissingNoSource } from '../../domain/imageTransfer.js';
 import { factionSettings } from '../../domain/factionTurn.js';
 import { factionLensGraph, factionHealthCheck } from '../../domain/factionLens.js';
@@ -5679,7 +5679,8 @@ function colony(doc, ui = {}) {
     if (!f) return '';
     const where = `${f.group.label || 'Step'} ${f.index + 1}/${f.total}`;
     const others = sceneEncounters(doc, sc.id).filter((e) => e.id !== here);
-    const move = sceneStepIds(sc).length > 1
+    // Only in the Timeline's edit mode (direct request, 2026-12-20).
+    const move = editing && sceneStepIds(sc).length > 1
       ? `<select class="timeline-step-move" data-tl-step-encounter="${esc(sc.id)}::${esc(id)}" aria-label="Move this turn step to another Encounter" title="Move this turn step to another Encounter, or give it one of its own">
           <option value="">Move to…</option>
           ${others.map((e) => `<option value="${esc(e.id)}">${esc(e.name || 'Encounter')}</option>`).join('')}

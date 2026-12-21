@@ -138,6 +138,17 @@ recording it, and tidied several panels:
    entity tab and the active entity are kept equal (choosing or closing a
    tab sets the active entity), so the Entity view itself is unchanged. The
    tab strip wraps to at most two rows, then scrolls.
+8. **A scene's location is its Encounter's.** A scene has no location of
+   its own: its first Encounter (oldest by `createdAt`) says where it is,
+   and the Timeline's pin shows that. What the scene was given before
+   (`scene.locationIds` from WHERE, `scene.place` text) fills that
+   Encounter's empty Locations and site description once (marked by
+   `placeFromScene`). After that the store wrapper copies the Encounter's
+   onto the scene on every save (`sceneLocationsFromEncounters`), so editing
+   the Encounter's location updates the scene. The Composer's own scene is
+   skipped while the Composer holds a different Encounter, since its lists
+   are the Composer's then. A scene with no Encounter still shows its own
+   place until one is made.
 
 ## Consequences
 

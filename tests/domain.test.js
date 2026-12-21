@@ -17591,6 +17591,44 @@ test('sceneLocation: a scene is where its first Encounter takes place (2026-12-2
   assert.deepEqual(NB.sceneLocation(c, 's1').places.map((p) => p.name), ['Dock']);
 });
 
+test('sceneLocationsFromEncounters: the scene place fills its Encounter once, then follows it (2026-12-20)', async () => {
+  const EN = await import('../src/domain/encounters.js');
+  const NB = await import('../src/domain/nextBeat.js');
+  const base = defaultCampaign();
+  let c = { ...base,
+    context: { ...base.context, encounter: { id: 'eLive' } },
+    scenes: [
+      { id: 's1', number: 1, place: 'A smoky dockside bar', locationIds: ['L1'] },
+      { id: 's2', number: 2, place: 'Held by the Composer', locationIds: ['L2'] },
+    ],
+    entities: { ...base.entities, items: [
+      { id: 'L1', type: 'location', name: 'Dock', relationships: [] }, { id: 'L2', type: 'location', name: 'Mine', relationships: [] }, { id: 'L3', type: 'location', name: 'Spire', relationships: [] },
+      { id: 'e1', type: 'conflict', name: 'Brawl', sceneId: 's1', createdAt: '2026-01-01', relationships: [] },
+      { id: 'e2', type: 'conflict', name: 'Other', sceneId: 's2', createdAt: '2026-01-02', relationships: [] },
+    ] },
+  };
+  c = EN.sceneLocationsFromEncounters(c);
+  const e1 = c.entities.items.find((e) => e.id === 'e1');
+  assert.deepEqual(e1.locationIds, ['L1']);
+  assert.equal(e1.siteDescription, 'A smoky dockside bar');
+  assert.ok((e1.relationships || []).some((r) => r.to === 'L1' && r.label === 'takes place at'));
+  // The Composer's scene, holding another Encounter, is left alone.
+  assert.equal(c.entities.items.find((e) => e.id === 'e2').siteDescription, undefined);
+  assert.equal(c.scenes[1].place, 'Held by the Composer');
+  // Editing the Encounter's location updates the scene and its pin.
+  c = { ...c, entities: { ...c.entities, items: c.entities.items.map((e) => (e.id === 'e1' ? { ...e, locationIds: ['L3'], locationId: 'L3', relationships: [], siteDescription: 'The spire top', surroundings: 'Wind' } : e)) } };
+  c = EN.sceneLocationsFromEncounters(c);
+  assert.deepEqual(c.scenes[0].locationIds, ['L3']);
+  assert.equal(c.scenes[0].place, 'The spire top — Wind');
+  assert.deepEqual(NB.sceneLocation(c, 's1'), { places: [{ id: 'L3', name: 'Spire' }], text: 'The spire top — Wind' });
+  // Cleared on the Encounter stays cleared: the scene's old place is not used again.
+  c = { ...c, entities: { ...c.entities, items: c.entities.items.map((e) => (e.id === 'e1' ? { ...e, locationIds: [], locationId: '', siteDescription: '', surroundings: '' } : e)) } };
+  c = EN.sceneLocationsFromEncounters(c);
+  assert.equal(c.scenes[0].place, '');
+  assert.equal(NB.sceneLocation(c, 's1'), null);
+  assert.equal(EN.sceneLocationsFromEncounters(c), c);
+});
+
 test('sceneSummaryTakenBy: a scene description is used once (2026-12-20)', async () => {
   const TE = await import('../src/domain/timelineEdit.js');
   const c = { scenes: [{ id: 'a', number: 1, summary: 'The crew rests' }, { id: 'b', number: 2, summary: 'Repairs' }] };

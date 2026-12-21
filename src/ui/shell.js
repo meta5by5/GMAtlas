@@ -28,7 +28,7 @@ import { breadcrumbTrail, storyRefNow, stampNewStoryItems, storyItemIds, startAc
 import { storyItemRecords, settleStoryRecord, orphanEncounters, addEncounterToScene, moveStoryItem, canMoveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, laterStoryItems, reopenEncounter, sceneSummaryTakenBy } from '../domain/timelineEdit.js';
 import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor, placeSceneActor, sceneActorCandidates } from '../domain/scenes.js';
 import { buildStoryOptions, gatherSceneContext, composeNarrativeDraft } from '../domain/copilot.js';
-import { applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved, startStepEncounter, setEncounterStatus, oneActiveEncounter } from '../domain/encounters.js';
+import { applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved, startStepEncounter, setEncounterStatus, oneActiveEncounter, sceneLocationsFromEncounters } from '../domain/encounters.js';
 import { nextBeatOptions, startNextBeat, narrateSteps, sceneForLoggedStep, currentStepHeldBy, nextFreeStep, advanceToFreeStep, addStepToScene, plainStepTitle, assignStepToEncounter, encounterForSceneSteps } from '../domain/nextBeat.js';
 import { listEncounters, composerPrompt, wizardResultTarget, applyWizardResult, npcNameFromOracleText, oracleResultBody, saveComposerEncounter, newComposerEncounter, setComposerEncounterField, addComposerSessionHook, removeComposerSessionHook, addComposerFaction, loadEncounterIntoComposer, encounterFieldOraclePaths, composerEncounterFields, composerSnapshot, composerHoldsAnything, activeSceneEncounterId } from '../domain/encounters.js';
 import { renameEntityEverywhere, setEntityAliases, setEntityVisibility, setPlaceKind } from '../domain/wiki.js';
@@ -2142,8 +2142,9 @@ function hookEncounterStore() {
       // Then each Campaign Turn's own record and the links to it, and each
       // turn step in only one scene of its turn.
       // Players are always members of the Party faction (ensurePartyMemberships).
-      // Only one Encounter is Active (oneActiveEncounter).
-      const stamped = ensurePartyMemberships(oneActiveEncounter(linkStoryRecords(oneScenePerStep(stampNewStoryItems(storyIds, syncCurrentEncounter(before, out), ref)))));
+      // Only one Encounter is Active (oneActiveEncounter). A scene's location
+      // is its first Encounter's (sceneLocationsFromEncounters).
+      const stamped = ensurePartyMemberships(sceneLocationsFromEncounters(oneActiveEncounter(linkStoryRecords(oneScenePerStep(stampNewStoryItems(storyIds, syncCurrentEncounter(before, out), ref))))));
       if (storyEncounterSlot && ((stamped.entities && stamped.entities.items) || []).some((e) => e.type === 'conflict' && !e.campaignTurnId && !e.storyActId && !storyIds.entityIds.has(e.id))) storyEncounterSlot = '';
       return stamped;
     }, opts);

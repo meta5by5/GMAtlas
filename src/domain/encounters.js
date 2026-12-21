@@ -652,6 +652,81 @@ export function setEncounterStatus(campaign, id, status) {
   return next;
 }
 
+/** The Encounters played in scene `sceneId`, oldest first. */
+export function sceneEncounters(campaign, sceneId) {
+  return (((campaign && campaign.entities) || {}).items || [])
+    .filter((e) => e && e.type === 'conflict' && e.sceneId === sceneId)
+    .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+}
+
+/** The Locations an Encounter takes place at: its own list, else its
+ *  "takes place at" links, else its one locationId. */
+export function encounterLocationIds(campaign, enc) {
+  const ok = (id) => { const x = getEntity(campaign, id); return !!x && x.type === 'location'; };
+  const own = (Array.isArray(enc.locationIds) ? enc.locationIds : []).filter(ok);
+  if (own.length) return own;
+  const linked = (enc.relationships || []).filter((r) => r && (r.label === 'takes place at' || r.type === 'located_at')).map((r) => r.to).filter(ok);
+  if (linked.length) return [...new Set(linked)];
+  return enc.locationId && ok(enc.locationId) ? [enc.locationId] : [];
+}
+
+/** An Encounter's place in words: its site description and surroundings. */
+export function encounterPlaceText(enc) {
+  return [text(enc && enc.siteDescription), text(enc && enc.surroundings)].filter(Boolean).join(' — ');
+}
+
+// --- A scene's location is its Encounter's (direct request, 2026-12-20) -----
+// A scene has no location of its own. Its first Encounter says where it is.
+// What the scene was given before that Encounter existed (WHERE's Locations
+// and description, kept as scene.locationIds and scene.place) fills in the
+// Encounter's empty location fields once; after that the scene copies the
+// Encounter's, so editing the Encounter's location updates the scene. The
+// scene the Composer works in is left alone while the Composer holds another
+// Encounter (or an unsaved one): that scene's lists are the Composer's.
+
+/** Seeds each scene's first Encounter from the scene once, then copies the
+ *  Encounter's Locations and place text back onto the scene. Unchanged
+ *  when nothing differs. */
+export function sceneLocationsFromEncounters(campaign) {
+  const scenes = (campaign && campaign.scenes) || [];
+  if (!scenes.length) return campaign;
+  const live = currentScene(campaign);
+  const heldId = campaign.context && campaign.context.encounter && campaign.context.encounter.id;
+  let next = campaign;
+  let newScenes = null;
+  scenes.forEach((sc, i) => {
+    if (!sc) return;
+    const lead = sceneEncounters(next, sc.id)[0];
+    if (!lead) return;
+    const isLive = live && sc.id === live.id;
+    if (isLive && heldId !== lead.id) return;
+    if (lead.placeFromScene !== sc.id) {
+      const patch = { placeFromScene: sc.id };
+      const sceneLocs = (sc.locationIds || []).filter((id) => { const x = getEntity(next, id); return x && x.type === 'location'; });
+      const fill = !encounterLocationIds(next, lead).length && sceneLocs.length;
+      if (fill) { patch.locationIds = sceneLocs; patch.locationId = sceneLocs[0]; }
+      const words = text(sc.place);
+      const fillWords = !encounterPlaceText(lead) && words;
+      if (fillWords) patch.siteDescription = words;
+      next = updateEntity(next, lead.id, patch);
+      if (fill) for (const id of sceneLocs) next = addRelationship(next, lead.id, id, 'takes place at', 'located_at');
+      // The Composer holds this Encounter: its WHERE shows the same words.
+      if (fillWords && heldId === lead.id && isLive) {
+        const ctx = next.context || {};
+        next = { ...next, context: { ...ctx, where: { ...(ctx.where || {}), siteDescription: words } } };
+      }
+    }
+    const rec = getEntity(next, lead.id);
+    const locs = encounterLocationIds(next, rec);
+    const words = encounterPlaceText(rec);
+    const same = JSON.stringify(sc.locationIds || []) === JSON.stringify(locs) && text(sc.place) === words;
+    if (same) return;
+    newScenes = newScenes || (next.scenes || []).slice();
+    newScenes[i] = { ...newScenes[i], locationIds: locs, place: words };
+  });
+  return newScenes ? { ...next, scenes: newScenes } : next;
+}
+
 /** Keeps at most one Encounter Active: the one the Composer holds if it is
  *  Active, else the newest; the rest become Inactive. Unchanged when it
  *  already holds. */

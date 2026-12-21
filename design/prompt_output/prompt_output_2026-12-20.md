@@ -94,4 +94,50 @@ commit and deploy
 
 #### Response
 
-_(no text reply)_
+I committed version 0.179.0 as `3fddddf`, pushed it to `main` and deployed it to dev; https://dev.gmatlas.online is now serving 0.179.0. All 1,118 tests passed before the commit. Production wasn't touched.
+
+The commit covers the three changes since 0.178.0:
+- **Encounters for turn steps:** the "Create an Encounter for these steps" option, the turn steps shown under their Encounter, and the list on each step to move it to another Encounter or a new one.
+- **Step row format:** each row reads as the step's title in bold, then the group and its number, then the tooltip.
+- **Encounter status:** the Active / Inactive / Complete switch on the Encounter record, only one Encounter Active at a time, and icons in place of the status boxes on the Timeline.
+
+The prompt log for today is included in the commit. The deleted screenshot in `assets/` was left out of it, as before.
+
+### 7. Prompt (22:42)
+
+Leave out and forget the deleted file
+
+#### Response
+
+I won't bring the deleted screenshot up again. It will stay out of every commit without comment, here and in later sessions, since I've saved that to memory. The file itself is left as it is: still deleted on your computer, and not restored.
+
+### 8. Prompt (22:54)
+
+The move dropdown for turnsteps should just show in edit mode.
+
+#### Response
+
+The "Move to…" list on turn steps now only shows in the Timeline's edit mode. Outside edit mode each step is just its row: the title in bold, then its group and number, then the tooltip.
+
+The tests pass. In a browser check, a scene with two steps showed no move lists until I pressed Edit, then one on each step. Moving a step to another Encounter and to a new Encounter both still worked in edit mode, with no page errors.
+
+The change is one line in [drawers/index.js](src/ui/drawers/index.js#L5682). It isn't committed or deployed; say when you want that.
+
+### 9. Prompt (23:00)
+
+In screenshot the location pin pulls from somewhere but as a location it should relate to the location of the encounter. If it is generated elsewhere, then that should prepopulate the location of the encounter which should sync and update the originating location info if edited as it is connected to the encounter. There cannot be a scene location separate from the encounter
+
+#### Response
+
+A scene no longer has a location of its own. The pin under a scene on the Timeline now shows its first Encounter's Locations and site description, nothing else.
+
+I didn't see the screenshot. I'm assuming the stray pin text was the scene's own saved place, which comes from WHERE's site description when the scene was made.
+
+- **Fills in the Encounter once:** when a scene already has a place (WHERE's Locations or its description) and its first Encounter has none, those fill in the Encounter's empty Location and site description. This happens once per Encounter. If you later clear the Encounter's location, it stays cleared.
+- **Then the scene follows the Encounter:** on every save the scene copies the Encounter's Locations and place text. Editing the Encounter's location updates the scene and its pin.
+- **Exception while you're working in the Composer:** if the Composer holds a different Encounter, or an unsaved one, the scene it's working in is left alone.
+- **Scenes with no Encounter:** they still show their own place until an Encounter is made. Then it moves into that Encounter. If you'd rather such scenes show no pin at all, I can change that.
+
+The 1,119 tests pass, including a new one for this, and the browser check had no page errors. A scene with "A smoky dockside bar" at Dockside filled in its empty Encounter: Location Dockside plus a "takes place at" link, and that site description. The pin read "Dockside · A smoky dockside bar". Changing the Encounter to The Spire / "Top of the spire" changed both the scene and the pin to match, and the Encounter record showed the new text.
+
+The rules are in [encounters.js](src/domain/encounters.js) (`sceneLocationsFromEncounters`), and the decision is written up in [composer-encounters-and-panels.md](design/adr/composer-encounters-and-panels.md). This and the edit-mode-only Move list are both uncommitted and not deployed; say when you want that.
