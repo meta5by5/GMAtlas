@@ -2,7 +2,7 @@
 
 ## Session c09e8834-7d22-4ed1-993a-fca916d10541
 
-### 1. Prompt (10:47)
+### 1. Prompt (09:47)
 
 connect to my code session for gmatlas
 

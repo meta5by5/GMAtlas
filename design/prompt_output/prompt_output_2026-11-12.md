@@ -2,7 +2,7 @@
 
 ## Session 43364e2d-f97c-4906-8f76-fb5b33358c67
 
-### 1. Prompt (07:56)
+### 1. Prompt (06:56)
 
 the battlemap does not show the selected image when in maximized mode.
 
@@ -18,7 +18,7 @@ Hexcrawl also maximizes correctly in the browser, showing its empty state with P
 
 This is uncommitted on `main` as v0.103.1. Should I commit, merge into server, deploy to dev and push, as before?
 
-### 2. Prompt (22:29)
+### 2. Prompt (21:29)
 
 Move all functionality of the Composer to the Encounter entity form such that all links to composer or treatment as a separate panel are supported through the Encounter entity form. The use of Composer as a unique panel is just a standalone instance of the encounter entity form in Cast (which is now using the full funcitonality of the Composer. Change all existing references of Composer to Encounter. Use the term 'Encounter Composer' when creating a brand new encounter record using the wizard.  Change the button '+ Save as Encounter' to just a save icon but use the text as a hover tooltip. Change the wizard button to just use the stars and remove the wand. Change the clipboard icon to a double overlapping white box that is the common copy icon for apps. Change the CSS text color used for 'Step x of y...' to a darker color that stands out for the fantasy CSS (which is presently a color very similar to the background).
 
@@ -26,7 +26,7 @@ Move all functionality of the Composer to the Encounter entity form such that al
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 3. Prompt (22:32)
+### 3. Prompt (21:32)
 
 Update the authentication to remain signed in after code validation to prevent re-signing if closing and reopening the browser for a given user. If not logged in, have the browser starting page ask to login before showing available campaigns. Also include a play-offline option that takes to a set of campaigns stored in offline mode.
 
@@ -34,7 +34,7 @@ Update the authentication to remain signed in after code validation to prevent r
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 4. Prompt (22:33)
+### 4. Prompt (21:33)
 
 when done, commit, deploy to dev only.
 
@@ -42,7 +42,7 @@ when done, commit, deploy to dev only.
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 5. Prompt (22:45)
+### 5. Prompt (21:45)
 
 for the five leagues statblock: change button '+ Add from Weapon category' to just an icon of crossed swords. Change '+ custom weapon' to an anvil icon. Whenc reating directly from the Cast panel, make the five leagues bestiary character sheet the default assigned when creating an NPC when the five leagues is the assigned profile. When creating a NPC from the Party panel, default the character sheet to Five leagues character sheet when the profile is 'five leagues'. Do this same default statblock matching approach for each game system so the first statblock on the entity record matches the game system.
 
@@ -50,7 +50,7 @@ for the five leagues statblock: change button '+ Add from Weapon category' to ju
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 6. Prompt (23:01)
+### 6. Prompt (22:01)
 
 format the numeric trackers on the party panel such as gold marks to use the same layout format as luck on the five leagues character sheet used in the NPC entity editor. Have the three trackers on Party tab of Party panel be on the same row like luck, will and XP on the character sheet.
 
@@ -58,7 +58,7 @@ format the numeric trackers on the party panel such as gold marks to use the sam
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 7. Prompt (23:02)
+### 7. Prompt (22:02)
 
 move the Add weapon and custom weapon buttons to the same row as the Weapons section title on the NPC entity editor.
 
@@ -99,7 +99,7 @@ Two loose ends:
 - **"Continue with Google/Discord" from the startup screen** finishes on the Sync page rather than the campaign list. Email codes and passkeys return correctly.
 - **One sync test check** ("sync is off, offers to turn it on") fails on `server`. It was already failing before any of today's changes.
 
-### 8. Prompt (23:11)
+### 8. Prompt (22:11)
 
 commit and deploy to dev. then fix the one sync test check that failed.
 

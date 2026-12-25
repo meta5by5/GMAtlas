@@ -183,8 +183,8 @@ export const WIKI_RECORD_SECTIONS = {
     },
     {
       id: 'faction-conflict-sides',
-      title: 'Sides',
-      fields: [['sides', 'Sides', 'items']],
+      title: 'Participants',
+      fields: [['sides', 'Participants', 'items'], ['conflictBackground', 'Conflict Background', 'long']],
     },
     {
       id: 'faction-conflict-pressure',

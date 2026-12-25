@@ -2,7 +2,7 @@
 
 ## Session 23d510f7-e2cc-4521-8239-c9f9c21314ce
 
-### 1. Prompt (01:02)
+### 1. Prompt (00:02)
 
 Assure the location pin shown under the scene matches what is in the location related to the first encounter related to the scene. The location pin must link to the map location. Revise timeline so the same scene description can only be used once. Remove descriptions for turnsteps such as 'covers two steps' and just display each turnstep assigned on a separate row. Do not display the turnstep dropdown by default. Show a '+' with tooltip for 'add campaign turn step' which would then show the dropdown. Move character type, origin and background to the right of thumbnail for npc entities. Put them in a box that has an edit pencil button and have the fields be readonly by default and presented as labels giving biography of thumbnail
 
@@ -24,7 +24,7 @@ All six changes are in. The 1,116 tests pass, and a browser check showed each on
 
 Most changes are in [drawers/index.js](src/ui/drawers/index.js), plus [nextBeat.js](src/domain/nextBeat.js) for the location rule and [timelineEdit.js](src/domain/timelineEdit.js) for the repeated-description check. Say when to commit and deploy, and I'll update the version number then.
 
-### 2. Prompt (01:21)
+### 2. Prompt (00:21)
 
 commit and deploy
 
@@ -38,7 +38,7 @@ The Timeline and NPC Biography changes are committed as `0f59c4d` (version 0.178
 
 Production is untouched, and your deleted `assets/Screenshot_20261014_205844_Firefox.jpg` is still left out.
 
-### 3. Prompt (18:36)
+### 3. Prompt (17:36)
 
 on timeline add option under 'Playa scene at this step' to 'create an encounter for these steps' for the current scene and put the turnsteps for that scene under the encounter. If there are multiple turnsteps for the scene, then add ability to reassign the turnstep to another encounter or create a separate encounter for the turnstep.
 
@@ -58,7 +58,7 @@ In the check, I put two steps in Scene 1 and used the new choice, and both steps
 
 The new rules are in [nextBeat.js](src/domain/nextBeat.js); the Timeline rows are in [drawers/index.js](src/ui/drawers/index.js). Say when to commit and deploy.
 
-### 4. Prompt (18:51)
+### 4. Prompt (17:51)
 
 Display the turn steps as the title first (in bold) then the name of the turnstep then the tooltip... such as <b>Local Events</b> - Preparation Stage 1/7 (i)
 
@@ -68,7 +68,7 @@ Turn step rows on the Timeline now read as you described: the step's name in bol
 
 The 1,117 tests pass, and the browser check shows the new order. The change is in [drawers/index.js](src/ui/drawers/index.js). Still not committed or deployed; say when.
 
-### 5. Prompt (18:58)
+### 5. Prompt (17:58)
 
 Add button on Encounter entity with options to 'active', 'inactive' and 'complete' to conclude encounter. This would be tied to the current label shown on timeline for 'active' listed after the encounter title. Only have one encounter on timeline be active. Others are complete or inactive. Replace the box description that appear to be a button that already shows this state on the encounter row in Timeline with icons suitable for each state. However the 'active'/'inactive' is calculated should be manageable from the encounter entity record.
 
@@ -88,7 +88,7 @@ In the browser check, two Encounters both started as Active, and the older one w
 
 The rules are in [encounters.js](src/domain/encounters.js); the switch and icons are in [drawers/index.js](src/ui/drawers/index.js). Say when to commit and deploy.
 
-### 6. Prompt (20:13)
+### 6. Prompt (19:13)
 
 commit and deploy
 
@@ -103,7 +103,7 @@ The commit covers the three changes since 0.178.0:
 
 The prompt log for today is included in the commit. The deleted screenshot in `assets/` was left out of it, as before.
 
-### 7. Prompt (22:42)
+### 7. Prompt (21:42)
 
 Leave out and forget the deleted file
 
@@ -111,7 +111,7 @@ Leave out and forget the deleted file
 
 I won't bring the deleted screenshot up again. It will stay out of every commit without comment, here and in later sessions, since I've saved that to memory. The file itself is left as it is: still deleted on your computer, and not restored.
 
-### 8. Prompt (22:54)
+### 8. Prompt (21:54)
 
 The move dropdown for turnsteps should just show in edit mode.
 
@@ -123,7 +123,7 @@ The tests pass. In a browser check, a scene with two steps showed no move lists 
 
 The change is one line in [drawers/index.js](src/ui/drawers/index.js#L5682). It isn't committed or deployed; say when you want that.
 
-### 9. Prompt (23:00)
+### 9. Prompt (22:00)
 
 In screenshot the location pin pulls from somewhere but as a location it should relate to the location of the encounter. If it is generated elsewhere, then that should prepopulate the location of the encounter which should sync and update the originating location info if edited as it is connected to the encounter. There cannot be a scene location separate from the encounter
 
@@ -141,3 +141,17 @@ I didn't see the screenshot. I'm assuming the stray pin text was the scene's own
 The 1,119 tests pass, including a new one for this, and the browser check had no page errors. A scene with "A smoky dockside bar" at Dockside filled in its empty Encounter: Location Dockside plus a "takes place at" link, and that site description. The pin read "Dockside · A smoky dockside bar". Changing the Encounter to The Spire / "Top of the spire" changed both the scene and the pin to match, and the Encounter record showed the new text.
 
 The rules are in [encounters.js](src/domain/encounters.js) (`sceneLocationsFromEncounters`), and the decision is written up in [composer-encounters-and-panels.md](design/adr/composer-encounters-and-panels.md). This and the edit-mode-only Move list are both uncommitted and not deployed; say when you want that.
+
+### 10. Prompt (23:10)
+
+Commit and push when done
+
+#### Response
+
+I committed version 0.180.0 as `2d20dc5` and pushed it to `main`; all 1,119 tests passed first. It isn't deployed to dev, since you asked only for commit and push.
+
+The commit has both changes since the last deploy:
+- **Scene location:** a scene's location now comes from its first Encounter.
+- **Move to… list:** a turn step's "Move to…" list shows only in the Timeline's edit mode.
+
+It also includes the updated build notes, the decision record and today's prompt log.

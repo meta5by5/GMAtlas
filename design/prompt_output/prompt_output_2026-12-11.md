@@ -2,24 +2,7 @@
 
 ## Session 23d510f7-e2cc-4521-8239-c9f9c21314ce
 
-### 1. Prompt (00:13)
-
-commit and deploy
-
-#### Response
-
-I've committed and deployed the changes to dev, and dev.gmatlas.online is serving the new version, 0.171.0.
-
-- **Commit:** `def6e4e` is pushed to `main`. Before committing, I bumped the version to 0.171.0 in Settings › Build and added a changelog entry. All 1,092 tests pass.
-- **What's in it:**
-  - A logged turn step joins the scene being played.
-  - A scene's place on the Timeline links to its Location records by title.
-  - The Party Roster's headline fields show one per row.
-- **Left out:** the deleted screenshot (`assets/Screenshot_20261014_205844_Firefox.jpg`) is still uncommitted.
-
-Production hasn't been touched.
-
-### 2. Prompt (23:13)
+### 1. Prompt (22:13)
 
 Edit Wiki entry by displaying the entity form fields in the wiki itself (i.e. Encounter entity template) without redirecting to main campaign selection. Update the entity record as if the entity editor was used. Keep the user in the wiki until user specifically navigates back to campaign.
 

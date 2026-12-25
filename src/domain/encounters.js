@@ -141,6 +141,9 @@ export function composerFactionIds(campaign) {
     for (const { faction } of factionsInRegion(campaign, loc.id, { maxDepth: 6 })) add(faction.id);
   }
   for (const id of [...(scene.protagonistIds || []), ...(scene.antagonistIds || []), ...(scene.bystanderIds || [])]) {
+    // A faction cast as a Protagonist or Antagonist is in play itself.
+    const self = getEntity(campaign, id);
+    if (self && self.type === 'faction') { add(id); continue; }
     const f = getEntityFaction(campaign, id);
     if (f && f.id && getEntity(campaign, f.id)) add(f.id);
   }

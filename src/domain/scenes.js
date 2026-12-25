@@ -484,7 +484,8 @@ export function sceneActorRole(scene, npcId) {
  *  (dragging its thumbnail is how it changes role). The same list serves
  *  every group and the header's "Add NPC". */
 export function sceneActorCandidates(npcs, scene) {
-  return (npcs || []).filter((n) => n && n.type === 'npc' && !sceneActorRole(scene, n.id));
+  // NPCs, and factions (a Protagonist or Antagonist can be one; 2026-12-24).
+  return (npcs || []).filter((n) => n && (n.type === 'npc' || n.type === 'faction') && !sceneActorRole(scene, n.id));
 }
 
 /** Adds an NPC to one Actor group, unless it is already in any of the three

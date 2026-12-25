@@ -2,7 +2,7 @@
 
 ## Session 23d510f7-e2cc-4521-8239-c9f9c21314ce
 
-### 1. Prompt (17:50)
+### 1. Prompt (16:50)
 
 Do not assign the same turn step in a campaign step to more than one scene. Allow reassignment if the scene or turn-step is deleted manually. Do not allow reassignment or moving of a turn-step to another campaign turn.
 
@@ -35,7 +35,7 @@ I've made the three changes. All 1,094 tests pass, and the earlier browser check
 
 Do you want me to commit and deploy this together with the wiki editing change?
 
-### 2. Prompt (19:03)
+### 2. Prompt (18:03)
 
 commit and deploy
 

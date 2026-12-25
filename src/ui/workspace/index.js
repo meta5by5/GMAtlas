@@ -14,6 +14,8 @@ import { contextSummary } from '../../domain/context.js';
 import { listThreads, THREAD_STATUSES, THREAD_STATUS_LABELS, THREAD_PRIORITIES } from '../../domain/threads.js';
 import { ACTIVITIES } from '../../domain/activities.js';
 import { imageSrc } from '../imageSrc.js';
+import { realmForLocation, anyRealm } from '../../domain/placeTree.js';
+import { isSciFiPlaces } from '../../data/locationGroups.js';
 import { isSameDistrict, getEntity, listEntities, LOCATION_OBJECT_TYPES, getSystemForLocation, getStarForLocation, getHexZoneForLocation, getEntityFaction, listMovingFactions } from '../../domain/entities.js';
 import { getCurrentWhereLocations, factionsInRegion, factionPresenceReasons } from '../../domain/factionTurnEngine.js';
 import { standing, stanceLabel } from '../../domain/factionProfile.js';
@@ -627,12 +629,22 @@ function locationDetailBody(doc, ui, loc) {
 // nothing else gets one. Each thumbnail also expands (locationDetailBody)
 // to reveal Location type + Sights/Smells/Sounds; every entry's "✕"
 // (data-scene-location-remove) drops it from the curated list.
+// Whether places are grouped the fantasy way (realms, not star systems).
+function isFantasyPlaces(doc) {
+  return !isSciFiPlaces(doc && doc.settings);
+}
+
 function whereLocationHierarchyBlock(doc, ui) {
   const whereLocations = getCurrentWhereLocations(doc);
   if (!(doc.scenes || []).length) return '<div class="ws-placeholder">Continue Story (Advisor) to start a scene — Location tracking is per scene.</div>';
   const primary = whereLocations[0] || null;
-  const system = primary ? getSystemForLocation(doc, primary.id) : null;
+  // A fantasy campaign's Realm is the place tagged as a world (or realm,
+  // plane), found up from the Location (direct request, 2026-12-24): taking
+  // the tag off unlinks it, and with no realm at all the row is not shown.
+  const realms = isFantasyPlaces(doc);
+  const system = primary ? (realms ? realmForLocation(doc, primary.id) : getSystemForLocation(doc, primary.id)) : null;
   const star = primary ? getStarForLocation(doc, primary.id) : null;
+  const hideSystemRow = realms && !anyRealm(doc);
   // Direct follow-up request: "all scifi terms should be genre specific...
   // reference to 'Star' is only for scifi genre" — System/Star are sci-fi
   // astronomy vocabulary; a fantasy/D&D 5e campaign reads the same #system/
@@ -646,7 +658,9 @@ function whereLocationHierarchyBlock(doc, ui) {
   // to be reachable from the very first, fully-empty state too, not only
   // once a Location Details anchor already exists.
   let systemRow;
-  if (system) {
+  if (hideSystemRow) {
+    systemRow = '';
+  } else if (system) {
     const hz = getHexZoneForLocation(doc, system.id);
     const zoneHex = [hz.zone ? `(${esc(hz.zone)})` : '', hz.hex ? esc(hz.hex) : ''].filter(Boolean).join(' ');
     // The System's own name moved off the thumbnail (direct follow-up
@@ -1082,10 +1096,16 @@ function navigatorNeedsBlock(doc) {
   const hasFactions = !!listMovingFactions(doc).length;
   const att = hasFactions ? factionAttention(doc) : { items: [], count: 0 };
   const due = hasFactions ? factionTurnDue(doc) : {};
-  if (!att.items.length && !due.due) return '<p class="nav-calm dim small">Nothing is waiting for you.</p>';
+  // The last Faction Turn had nobody move, so some factions grew on their
+  // own (factionTurn.js quietDevelopmentActions; direct request, 2026-12-24).
+  const runs = ((doc.factions && doc.factions.runs) || []).filter((r) => r.status !== 'superseded' && r.status !== 'discarded');
+  const last = runs[runs.length - 1];
+  const grew = hasFactions && last && last.quietDevelopment;
+  if (!att.items.length && !due.due && !grew) return '<p class="nav-calm dim small">Nothing is waiting for you.</p>';
   return `<div class="nav-needs">
     ${att.items.length ? `<div class="fx-nav-watch"><div class="dim small">Needs you ${attentionBadge(att)}</div>${att.items.map((i) => `<div class="fx-row small">${impactChip(i.impact)} ${esc(i.title)}</div>`).join('')}<button type="button" class="btn ghost sm" data-fx-open-review>Review (${att.count})</button></div>` : ''}
     ${due.due ? `<div class="fx-due small due">◆ Faction Turn due · ${esc(due.reason)}</div>` : ''}
+    ${grew ? `<div class="fx-nav-watch"><div class="small">◆ Factions are evolving on their own: no faction moved, so ${esc(last.actions.map((a) => (getEntity(doc, a.factionId) || {}).name || 'a faction').join(', '))} grew.</div><div class="dim small">Give them associations as they change: allies and rivals, the places they hold, the people who serve them.</div><button type="button" class="btn ghost sm" data-fx-open-web>${uiIcon('link')} Open the factions</button></div>` : ''}
   </div>`;
 }
 

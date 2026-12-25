@@ -29,6 +29,7 @@ export const CAMPAIGN_SYNC_POLICY = {
   story: 'gm', // the story's Acts (domain/storyStructure.js)
   journal: 'gm',
   journalDraft: 'local',
+  journalTrash: 'local', // undo for deleted entries (domain/journalTrash.js)
   timeline: 'gm',
   threads: 'gm',
   foreshadowing: 'gm',
@@ -74,6 +75,9 @@ export const APP_CONFIG_SYNC_POLICY = {
   profiles: 'account',
   turnStepLists: 'account',
   tocLibrary: 'account',
+  // Rulebook descriptions quote the book: kept on this device only
+  // (ui/rulebookScan.js).
+  rulebookTerms: 'local',
   // Self-attested book ownership: follows the user (roadmap section 4.5).
   licenses: 'account',
   licensesVersion: 'local',

@@ -14,7 +14,7 @@
 import { getEntity } from './entities.js';
 import { setStatblockField, addStatblockWeapon } from './statblocks.js';
 import { findFiveLeaguesOrigin } from '../data/fiveLeaguesOrigins.js';
-import { findFiveLeaguesArmorType, findFiveLeaguesWeapon, findFiveLeaguesWeaponTrait, findFiveLeaguesItem } from '../data/fiveLeaguesCharacter.js';
+import { FIVE_LEAGUES_SKILLS, findFiveLeaguesArmorType, findFiveLeaguesWeapon, findFiveLeaguesWeaponTrait, findFiveLeaguesItem } from '../data/fiveLeaguesCharacter.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 
@@ -563,4 +563,25 @@ export function entityHasFiveLeaguesCounterAttack(entity) {
 export function entityHasFiveLeaguesParry(entity) {
   if (entity && entity.fiveLeaguesArmor && entity.fiveLeaguesArmor.shield) return true;
   return anyFiveLeaguesWeaponTraitTextMatches(entity, 'parry');
+}
+
+/** A character's skills, by name (direct request, 2026-12-24): Five Leagues
+ *  skills, then any field of a "skills" character-sheet group that has a
+ *  value other than 0. In the order the sheet keeps them. */
+export function characterSkillNames(entity) {
+  if (!entity) return [];
+  const out = [];
+  for (const k of entity.fiveLeaguesSkills || []) {
+    const s = FIVE_LEAGUES_SKILLS.find((x) => x.key === k);
+    out.push(s ? s.label : String(k));
+  }
+  for (const g of entity.statblocks || []) {
+    for (const f of (g && g.fields) || []) {
+      if (String(f.section || '').toLowerCase() !== 'skills') continue;
+      const v = String(f.value == null ? '' : f.value).trim();
+      if (!v || /^[+-]?0$/.test(v)) continue;
+      out.push(`${f.key} ${v}`);
+    }
+  }
+  return [...new Set(out)];
 }

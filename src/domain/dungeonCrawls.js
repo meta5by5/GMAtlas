@@ -15,6 +15,7 @@ import { SITE_THEME_DETAILS } from '../data/placeDetails.js';
 import { DUNGEON_TILE_GRID_SIZE } from '../data/dungeonCrawlDressing.js';
 import { DUNGEON_CONTENT_GROUP, DUNGEON_CONTENT_ORACLE_PATHS, DUNGEON_ENCOUNTER_GUIDANCE } from '../data/dungeonContentOracles.js';
 import { tablesWithOverrides, getTable } from './oracles.js';
+import { getEntity, updateEntity } from './entities.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 
@@ -90,6 +91,28 @@ function createPlainDungeonMap(campaign, name, pack) {
   });
   d.activeId = id;
   return { campaign: next, id };
+}
+
+/** A dungeon map's name (direct request, 2026-12-24): a map linked to a
+ *  Location is named by it, not by a name of its own. Its ground floor shows
+ *  the Location's name; any other floor, the Location's then the floor's. */
+export function dungeonMapName(campaign, map) {
+  if (!map) return '';
+  const loc = map.locationEntityId ? getEntity(campaign, map.locationEntityId) : null;
+  if (!loc) return map.name || 'New Map';
+  const place = loc.name || 'Unnamed';
+  return (map.floorIndex || 0) === 0 ? place : `${place} · ${map.name || floorLabel(map.floorIndex)}`;
+}
+
+/** Renames a dungeon map: the linked Location itself for a linked ground
+ *  floor (that is where its name lives), else the map. */
+export function renameDungeonMapOrPlace(campaign, id, name) {
+  const m = getDungeonMap(campaign, id);
+  const v = String(name || '').trim();
+  if (!m || !v) return campaign;
+  const loc = m.locationEntityId ? getEntity(campaign, m.locationEntityId) : null;
+  if (loc && (m.floorIndex || 0) === 0) return updateEntity(campaign, loc.id, { name: v });
+  return renameDungeonMap(campaign, id, v);
 }
 
 export function renameDungeonMap(campaign, id, name) {
@@ -690,7 +713,7 @@ export function dungeonContentJournalText(campaign, mapId, x, y, categoryKey) {
   const c = DUNGEON_CONTENT_CATEGORIES.find((k) => k.key === categoryKey);
   const lines = (r.details || []).map((d) => `${d.label}: ${d.text}`);
   if (r.rules) lines.push(`${r.rules}: ${r.note || ''}`.trim());
-  return [`${m.name || 'Dungeon'}, tile (${x},${y}): ${c ? c.label : categoryKey}`, ...lines].join('\n');
+  return [`${dungeonMapName(campaign, m) || 'Dungeon'}, tile (${x},${y}): ${c ? c.label : categoryKey}`, ...lines].join('\n');
 }
 
 /** Where a tile's rolled content shows, turned with the tile: one entry per
@@ -884,4 +907,44 @@ export function pickRandomDungeonArchetype(archetypes = DUNGEON_CRAWL_ARCHETYPES
  *  the corner-touch rotate control. */
 export function pickRandomDungeonRotation(rng = Math.random) {
   return [0, 90, 180, 270][Math.floor(rng() * 4)];
+}
+
+// --- Tile content on the Location record (direct request, 2026-12-24) --------
+// A tile's rolled Secrets, Obstacles, Traps and the rest are kept on the
+// Location the tile belongs to, one field per kind (`dungeonContent[kind]`):
+// the room's own page when it has one, else the dungeon's Location.
+
+/** The Location a tile's content goes to, or null: the room's page, else
+ *  the map's Location. */
+export function dungeonContentPlaceId(campaign, mapId, x, y) {
+  const m = getDungeonMap(campaign, mapId);
+  if (!m) return null;
+  const room = dungeonRoomLocationId(m, x, y);
+  if (room && getEntity(campaign, room)) return room;
+  return m.locationEntityId && getEntity(campaign, m.locationEntityId) ? m.locationEntityId : null;
+}
+
+/** Adds one kind of a tile's rolled content to its Location's field for that
+ *  kind (a new paragraph; the same text is not added twice). Unchanged when
+ *  there is nothing rolled or no Location. */
+export function addDungeonContentToPlace(campaign, mapId, x, y, categoryKey) {
+  const id = dungeonContentPlaceId(campaign, mapId, x, y);
+  const body = dungeonContentJournalText(campaign, mapId, x, y, categoryKey);
+  if (!id || !body) return campaign;
+  const e = getEntity(campaign, id);
+  const held = { ...((e && e.dungeonContent) || {}) };
+  const now = String(held[categoryKey] || '').trim();
+  if (now.split('\n\n').includes(body)) return campaign;
+  held[categoryKey] = now ? `${now}\n\n${body}` : body;
+  return updateEntity(campaign, id, { dungeonContent: held });
+}
+
+/** Sets one kind's text on a Location by hand. */
+export function setPlaceDungeonContent(campaign, id, categoryKey, value) {
+  const e = getEntity(campaign, id);
+  if (!e || !DUNGEON_CONTENT_CATEGORIES.some((c) => c.key === categoryKey)) return campaign;
+  const held = { ...(e.dungeonContent || {}) };
+  const v = String(value == null ? '' : value);
+  if (v.trim()) held[categoryKey] = v; else delete held[categoryKey];
+  return updateEntity(campaign, id, { dungeonContent: held });
 }

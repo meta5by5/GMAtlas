@@ -22,9 +22,9 @@ const lower = (s) => String(s || '').trim().toLowerCase();
 
 /** What kind of place a Location is (roadmap decision 3.3). Optional: a
  *  location without one is just a location. */
-export const PLACE_KINDS = ['region', 'hex', 'site', 'building', 'floor', 'dungeon', 'level', 'room', 'other'];
+export const PLACE_KINDS = ['realm', 'region', 'hex', 'site', 'building', 'floor', 'dungeon', 'level', 'room', 'other'];
 export const PLACE_KIND_LABEL = {
-  region: 'Region', hex: 'Hex', site: 'Site', building: 'Building', floor: 'Floor',
+  realm: 'Realm', region: 'Region', hex: 'Hex', site: 'Site', building: 'Building', floor: 'Floor',
   dungeon: 'Dungeon', level: 'Level', room: 'Room', other: 'Other',
 };
 

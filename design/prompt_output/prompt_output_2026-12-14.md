@@ -2,7 +2,7 @@
 
 ## Session 23d510f7-e2cc-4521-8239-c9f9c21314ce
 
-### 1. Prompt (17:21)
+### 1. Prompt (16:21)
 
 The active scene should always start as the selected asset and centered in the Graph window.
 
@@ -10,7 +10,7 @@ The active scene should always start as the selected asset and centered in the G
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 2. Prompt (17:23)
+### 2. Prompt (16:23)
 
 The faction entity page has a default icon that should be replaceable with a faction graphic.
 
@@ -18,7 +18,7 @@ The faction entity page has a default icon that should be replaceable with a fac
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 3. Prompt (17:27)
+### 3. Prompt (16:27)
 
 The default "The Party" faction should allow itself to be renamed, but default to 'The Party' and hide the all attribute sections other than 'Identity', 'Motivation & Behavior', 'Resources' and 'Relationships'.
 
@@ -26,7 +26,7 @@ The default "The Party" faction should allow itself to be renamed, but default t
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 4. Prompt (17:29)
+### 4. Prompt (16:29)
 
 The entities key on the Graph should not change in appearance but have each entity be a link that filters all entries to that type. Relationships through adjoining entity types that are not in the search filter should be implicitly maintained as dotted lines between the visible entities.
 
@@ -34,7 +34,7 @@ The entities key on the Graph should not change in appearance but have each enti
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 5. Prompt (17:31)
+### 5. Prompt (16:31)
 
 The Entities panel should include a sorting option to group by Faction, location, or encounter and show the relationships as subitems grouped by entity type.
 
@@ -42,7 +42,7 @@ The Entities panel should include a sorting option to group by Faction, location
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 6. Prompt (17:40)
+### 6. Prompt (16:40)
 
 The active document in Guide should have collapse and close buttons for the textbox adjacent, right aligned and to the left of the collapse arrow for the text editor. this should default to collapsed when opened to allow the list of Guide documents to be seen more easily on a mobile device.revise the buttons to just their icons on the gallery for upload, link and google drive. also, group all the search and informational details above the images on Gallery into a collapseable group that is collapsed by default and the arrow is to the left of the X close button on the title row.
 
@@ -50,7 +50,7 @@ The active document in Guide should have collapse and close buttons for the text
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 7. Prompt (17:43)
+### 7. Prompt (16:43)
 
 When uploading thumbnails for entity records, auto-add the entity type as a tag. double tapping or double click an image should open it for preview in the Gallery.
 
@@ -58,7 +58,7 @@ When uploading thumbnails for entity records, auto-add the entity type as a tag.
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 8. Prompt (17:43)
+### 8. Prompt (16:43)
 
 reduce the spacing/padding between tiles by 50% on the dungeon crawl window.
 
@@ -66,7 +66,7 @@ reduce the spacing/padding between tiles by 50% on the dungeon crawl window.
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 9. Prompt (17:49)
+### 9. Prompt (16:49)
 
 The breadcrumb items should each be linked to their entity records. If timeline entries are removed that have encounters, conflicts or Locations, prompt the user to delete them. If yes, first ask to delete them all or one at a time. Then list each one individually if instructed to delete them, assign to another scene, or leave unassigned (orphaned).
 
@@ -74,7 +74,7 @@ The breadcrumb items should each be linked to their entity records. If timeline 
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 10. Prompt (17:50)
+### 10. Prompt (16:50)
 
 Remove Encounter link from the top nav and move Entities link from right nav to replace it.
 
@@ -82,7 +82,7 @@ Remove Encounter link from the top nav and move Entities link from right nav to 
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 11. Prompt (17:51)
+### 11. Prompt (16:51)
 
 cancel that previous command, 'Remove Encounter link from the top nav and move Entities link from right nav to replace it.'
 
@@ -90,7 +90,7 @@ cancel that previous command, 'Remove Encounter link from the top nav and move E
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 12. Prompt (17:55)
+### 12. Prompt (16:55)
 
 Move Wiki, graph, gallery and Docs to the top nav (if enabled by the profile) in that order left to right, and move the party, timeline, and journal below Entities in right nav.
 
@@ -149,7 +149,7 @@ All your requests from this stretch are built. The Entities-to-top-nav change is
 - **New campaigns:** the Party faction is only added when a campaign loads, so a brand-new campaign has no Party faction until the page is reloaded. That was already the case; I left it alone.
 - **Other places the emblem shows:** I only added the badges to the faction's page in the Factions panel. Say if the emblem shows somewhere else you meant.
 
-### 13. Prompt (18:04)
+### 13. Prompt (17:04)
 
 The icons in the timeline should also be buttons to collapse the detail under the item and show just the title of that item. A Party faction should be created by default in a new campaign. Players should automatically be added to that faction, regardless if it is renamed. The factions show either the badge (default) or the thumbnail icon (emblem?) wherever the faction is listed and an icon is used, such as an Encounter record or Relationships list. Also, add a faction memberships section to the NPC entity record that would display the relationships, allow addition/removal of faction relationships which would also be reflected in the relationships throughout.
 
@@ -157,7 +157,7 @@ The icons in the timeline should also be buttons to collapse the detail under th
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 14. Prompt (18:08)
+### 14. Prompt (17:08)
 
 Timeline must scan and remove duplicate turnstage entries for a campaign turn when opening the panel to enforce the rule that a turnstep is only added to one scene per turn.
 
@@ -165,7 +165,7 @@ Timeline must scan and remove duplicate turnstage entries for a campaign turn wh
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 15. Prompt (18:10)
+### 15. Prompt (17:10)
 
 Each encounter must be part of a scene in the timeline. If orphaned or there is found to be an orphan upon opening of the panel, prompt the user to assign the encounter to a scene or create a new scene.
 
@@ -173,7 +173,7 @@ Each encounter must be part of a scene in the timeline. If orphaned or there is 
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 16. Prompt (18:12)
+### 16. Prompt (17:12)
 
 the prompt output functionality must continue and needs to be populated back to the last entry, design\prompt_output\prompt_output_2026-12-06.md, and this functionality must be enforced across sessions whenever editing this app.
 
@@ -214,7 +214,7 @@ All four requests are built, and the prompt log is current through today and now
 
 Your deleted screenshot is still left out.
 
-### 17. Prompt (18:16)
+### 17. Prompt (17:16)
 
 commit and deploy
 
@@ -227,7 +227,7 @@ I committed everything, pushed it to `main` and deployed it to dev. Dev is servi
 - **Not deployed to production.**
 - **Your screenshot:** the deleted file is still left out of the commit and still unstaged.
 
-### 18. Prompt (18:22)
+### 18. Prompt (17:22)
 
 turnsteps are still duplicated in the timeline, see 'design\test_screenshots_ignore\Screenshot 2026-12-14 181900.png' While artifacts from older design, these should still be checked each load of the panel in case of errors or manual editing.
 
@@ -246,7 +246,7 @@ I fixed the duplicated turn steps in your screenshot; it's built and tested but 
 
 Say "commit and deploy" when you want it on dev.
 
-### 19. Prompt (18:27)
+### 19. Prompt (17:27)
 
 commit and deploy
 
@@ -258,7 +258,7 @@ I made a mistake: the fix commit (`a4cda3b`) also picked up your screenshot in `
 
 Production is untouched, and your deleted `assets/Screenshot_20261014_205844_Firefox.jpg` is still left out of the commits.
 
-### 20. Prompt (18:49)
+### 20. Prompt (17:49)
 
 <ide_opened_file>The user opened the file c:\Dev\GMAtlas\design\test_screenshots_ignore\Screenshot 2026-12-14 184739.png in the IDE. This may or may not be related to the current task.</ide_opened_file>
 
@@ -282,7 +282,7 @@ I made both Navigator changes; they're built and tested but not committed.
 
 Say "commit and deploy" when you want it on dev.
 
-### 21. Prompt (21:12)
+### 21. Prompt (20:12)
 
 commit and deploy
 
@@ -291,3 +291,16 @@ commit and deploy
 The Navigator changes are committed (`2cdc130`), pushed to `main` and live on dev: dev is serving version 0.177.0. All 1,113 tests passed just before the commit.
 
 Production is untouched, and your deleted `assets/Screenshot_20261014_205844_Firefox.jpg` is still left out of the commits.
+
+### 22. Prompt (23:15)
+
+When adding a turnstep to timeline, filter out the used turnsteps as options since error message already states it is used. Also, the turnstep must display in the scene entry but now only shows if two turnsteps are selected for the same scene.
+
+#### Response
+
+I fixed both Timeline problems: a turn step another scene already plays no longer appears in a scene's "＋ Add a turn step…" list, and a scene now shows its step even when it plays only one. All 1,114 tests pass, and I checked both fixes in headless Edge with no page errors.
+
+- **Steps already in use:** two parts of the app decided "this step is already used" in different ways. When a scene had been saved with the turn's id and another with only the turn's number, they disagreed about whether the two scenes were in the same turn. So the list offered a step that the clean-up then took back out, and you got the error message instead. Both now use the same check ([storyStructure.js](src/domain/storyStructure.js)). In the browser check, the step Scene 1 already played wasn't offered, and the one I added there dropped out of the list straight after.
+- **The step on the scene entry:** the "Covers … step" line used to appear only when a scene played two or more steps. It now appears whenever a scene plays at least one, including a scene that only has the step it was started at ([drawers/index.js](src/ui/drawers/index.js)). The browser check showed "Covers 1 step: Recovery", then "Covers 2 steps" after I added Repairs.
+
+I also added a test for the case where one scene is saved with the turn's id and another with its number. Nothing is committed or deployed yet; say when, and I'll update the version number then too.

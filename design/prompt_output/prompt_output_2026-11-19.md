@@ -2,7 +2,7 @@
 
 ## Session 43364e2d-f97c-4906-8f76-fb5b33358c67
 
-### 1. Prompt (21:59)
+### 1. Prompt (20:59)
 
 Rename Campaign panel to Timeline and place it where Adviser is within the top nav. Move Adviser to the bottom of the right nav and display only for teh admin (me)
 

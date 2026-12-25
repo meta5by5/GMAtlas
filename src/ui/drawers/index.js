@@ -19,10 +19,13 @@ import { storyMode, storyTimeline, activeTurnWorkflows, actGuidance, listActs, s
 import { STORY_STRUCTURE_CHOICES } from '../../data/storyStructures.js';
 import { STORY_OPENING } from '../../data/storyStructures.js';
 import { STORY_LOOP_LEVELS } from '../../data/storyLoop.js';
-import { nextBeatOptions, encounterReadiness, findTurnStep, plainStepText, plainStepTitle, sceneLocation, freeTurnSteps, sceneStepEncounters } from '../../domain/nextBeat.js';
+import { nextBeatOptions, encounterReadiness, findTurnStep, plainStepText, plainStepTitle, freeTurnSteps, sceneStepEncounters } from '../../domain/nextBeat.js';
 import { canMoveStoryItem } from '../../domain/timelineEdit.js';
 import { mapPlacesFor } from '../../domain/mapPlaces.js';
-import { ENCOUNTER_STATES, sceneEncounters } from '../../domain/encounters.js';
+import { termText } from '../rulebookText.js';
+import { RULEBOOK_TERM_SETS } from '../../data/rulebookTerms.js';
+import { flatPlaceTree, placeKindOf, placeParent, parentChoices, PARENT_KINDS } from '../../domain/placeTree.js';
+import { ENCOUNTER_STATES, sceneEncounters, encounterLocationIds, encounterPlaceText } from '../../domain/encounters.js';
 import { imagesAwaitingSource, imagesMissingNoSource } from '../../domain/imageTransfer.js';
 import { factionSettings } from '../../domain/factionTurn.js';
 import { factionLensGraph, factionHealthCheck } from '../../domain/factionLens.js';
@@ -83,9 +86,9 @@ import { STARCHART_BODIES } from '../../data/starchartArt.js';
 import { isSciFiPlaces } from '../../data/locationGroups.js';
 import { HEXCRAWL_GEOGRAPHY_ICONS, findHexcrawlGeography, HEXCRAWL_THREAT_ICONS, findHexcrawlThreat, HEXCRAWL_STARCHART_GEOGRAPHY_ICONS, HEXCRAWL_STARCHART_THREAT_ICONS, SURFACE_VARIANTS } from '../../data/hexcrawlIcons.js';
 import {
-  listDungeonMaps, getActiveDungeonMap, getDungeonTile, computeDungeonAppendCells, computeMergeRectangle, dungeonNeedsEntrance,
+  listDungeonMaps, getActiveDungeonMap, dungeonMapName, getDungeonTile, computeDungeonAppendCells, computeMergeRectangle, dungeonNeedsEntrance,
   listDungeonFloors, floorLabel, DUNGEON_GRID_SIZE, canRollDungeonContent, dungeonContentDots, dungeonContentPresentOn, isDungeonContentPresent,
-  dungeonTileHasSecrets, dungeonTileRoomRole, dungeonRoomLocationId,
+  dungeonTileHasSecrets, dungeonTileRoomRole, dungeonRoomLocationId, dungeonContentPlaceId,
 } from '../../domain/dungeonCrawls.js';
 import { entitiesHere, hexDungeons, dungeonHexes } from '../../domain/mapPlaces.js';
 import { currentSessionNumber, journalSessions, journalSessionNumbers, sessionAttendeeChoices, inWorldTimeline } from '../../domain/journal.js';
@@ -102,7 +105,7 @@ import {
   FIVE_LEAGUES_GEAR_LOCATIONS, FIVE_LEAGUES_ITEM_CATALOG,
 } from '../../data/fiveLeaguesCharacter.js';
 import { FIVE_LEAGUES_SPELLS } from '../../data/fiveLeaguesSpells.js';
-import { listFiveLeaguesSelfWeapons, parseFiveLeaguesWeaponDamage } from '../../domain/fiveLeagues.js';
+import { listFiveLeaguesSelfWeapons, parseFiveLeaguesWeaponDamage, characterSkillNames } from '../../domain/fiveLeagues.js';
 import { findFiveLeaguesEnemyTrait } from '../../data/fiveLeaguesEnemyTraits.js';
 import { findLocationTypeIcon } from '../../data/locationTypeIcons.js';
 import { getSector, listTouchedSectors, adjacentSectors, deriveSectorIcon, generateMissionHooks, gridSizeOf, countInvestigationSites, MAX_INVESTIGATION_SITES, worldTrackerAttentionItems } from '../../domain/worldTracker.js';
@@ -269,8 +272,12 @@ export function entities(doc, ui) {
     const otherHtml = other.length ? `<h4 class="entity-list-group-head">Not linked to a ${esc(kindLabel)} <span class="dim small">${other.length}</span></h4>${other.map(rowHtml).join('')}` : '';
     return (groupHtml || `<p class="dim small">No ${esc(kindLabel)} records yet.</p>`) + otherHtml;
   };
+  // Locations as a tree (direct request, 2026-12-24): realm, region, site,
+  // then a building's floors and rooms or a dungeon's levels and rooms, each
+  // under the place it is in (domain/placeTree.js).
+  const treeRow = ({ entity, depth }) => `<div class="entity-tree-row" style="--tree-depth:${depth}">${depth ? '<span class="entity-tree-branch" aria-hidden="true"></span>' : ''}${rowHtml(entity)}</div>`;
   const listBody = groupBy ? groupedBody() : typeFilter === 'location'
-    ? groupLocationList(doc, items).map((g) => `<h4 class="entity-list-group-head">${esc(g.label)} <span class="dim small">${g.items.length}</span></h4>${g.items.map(rowHtml).join('')}`).join('')
+    ? `<div class="entity-tree">${flatPlaceTree(doc, items).map(treeRow).join('')}</div>`
     : items.map(rowHtml).join('');
   // Search, type chips and tags are hidden behind the head's magnifying
   // glass (ui.entityFiltersOpen) until the GM asks for them.
@@ -530,6 +537,17 @@ function inspector(doc, e, ui) {
     const grouped = placeGroups.map((g) => `<div class="rel-group"><div class="rel-group-head dim small">${esc(g.label)}</div>${g.items.map(({ rel }) => relRowHtml(rel)).join('')}</div>`).join('');
     const restHtml = rest.map(({ rel }) => relRowHtml(rel)).join('');
     rels = grouped + (grouped && restHtml ? `<div class="rel-group"><div class="rel-group-head dim small">Everything else</div>${restHtml}</div>` : restHtml);
+    // Where it is on the maps (direct request, 2026-12-24): each map link is a
+    // relationship row; removing it unlinks the place on that map.
+    const onMaps = mapPlacesFor(doc, e.id);
+    if (onMaps.length) {
+      const row = (p) => `<div class="rel-row rel-map-row">
+          <button type="button" class="entity-chip" data-map-open="map:${esc(p.mapType)}:${esc(p.mapId)}${p.focus ? `:${esc(p.focus)}` : ''}" title="Show it on ${esc(p.mapName || 'the map')}">${uiIcon(p.mapType === 'hexcrawl' ? 'hexagon' : 'map')} ${esc(p.mapName || 'Map')}</button>
+          <span class="dim small">${esc(p.label)}</span>
+          <button type="button" class="btn ghost sm rel-unlink" data-map-place-unlink="${esc(e.id)}|${esc(p.kind)}|${esc(p.mapId)}|${esc(p.focus || '')}|${p.corner === undefined ? '' : p.corner}" title="Unlink it from this map">${uiIcon('x')} Remove</button>
+        </div>`;
+      rels = `<div class="rel-group"><div class="rel-group-head dim small">On the maps</div>${onMaps.map(row).join('')}</div>` + rels;
+    }
   } else {
     rels = (e.relationships || []).map(relRowHtml).join('');
   }
@@ -624,6 +642,7 @@ function inspector(doc, e, ui) {
     ${worldProfileSection(doc, e, ui)}
     ${worldDemographicsSection(doc, e, ui)}
     ${dungeonCrawlLinksSection(doc, e)}
+    ${placeDungeonContentSection(doc, e)}
     ${relBlockHtml}
     ${entityConfigurationSectionHtml(doc, e, ui)}`;
 }
@@ -688,6 +707,13 @@ function npcSection(e) {
 // mechanism" pattern the Trade drawer's Contracts already use) — opt-in
 // per faction, not auto-created, so a faction nobody's tracking doesn't
 // clutter the WHY question's thread list.
+// A faction's home is its Home base in a fantasy campaign, its Homeworld
+// otherwise (direct request, 2026-12-24).
+function homeBaseLabel(doc) {
+  const s = (doc && doc.settings) || {};
+  return isFantasyGenre(s.statRuleset === 'ironsworn' ? 'fantasy' : s.genrePack) ? 'Home base' : 'Homeworld';
+}
+
 function factionSection(doc, e, ui) {
   if (e.type !== 'faction') return '';
   const track = getPressureTrack(doc, e.id);
@@ -830,10 +856,12 @@ function factionConflictSection(doc, e) {
       <label class="field-label">What is at stake <input data-entity-field="stakes" value="${esc(e.stakes || '')}" placeholder="Who controls the refinery by winter?"></label>
       <label class="field-label">Origin <input data-entity-field="origin" value="${esc(e.origin || '')}" placeholder="How it started"></label>
       <div class="statblock-head">
-        <span class="field-label-static">Sides</span>
-        <button type="button" class="icon-btn" data-entity-picker-open="faction-conflict-side:${esc(e.id)}" title="Add a faction as a side" aria-label="Add a faction as a side">${uiIcon('plus')}</button>
+        <span class="field-label-static">Participants ${helpTip('The factions taking part. Not always two sides at war: a quest has the faction that grants it, even a village asking for help, and whoever stands in the way.')}</span>
+        <button type="button" class="icon-btn" data-entity-picker-open="faction-conflict-side:${esc(e.id)}" title="Add a participating faction" aria-label="Add a participating faction">${uiIcon('plus')}</button>
       </div>
-      ${sides || '<p class="dim small">No sides yet. Add the factions in this struggle with ＋.</p>'}
+      ${sides || '<p class="dim small">No participants yet. Add the factions taking part with ＋.</p>'}
+      <label class="field-label">Conflict Background ${helpTip('The story behind it: how it came about, who asked for help and why. It is part of its wiki page.')}
+        <textarea class="oracle-field-textarea" rows="3" data-entity-field="conflictBackground" placeholder="How it came to this, and who is asking for help">${esc(e.conflictBackground || '')}</textarea></label>
       <span class="field-label-static">Pressure <span class="dim small">(0 none – 3 severe)</span></span>
       <div class="conflict-row">${pressure}</div>
       ${others.length ? `<label class="field-label">Branched from <select data-entity-field="parentConflictId"><option value="">— none —</option>${others.map((c) => `<option value="${esc(c.id)}" ${c.id === e.parentConflictId ? 'selected' : ''}>${esc(c.name || 'Unnamed')}</option>`).join('')}</select></label>` : ''}
@@ -936,7 +964,7 @@ function basesOfInfluenceHtml(doc, e, ui, locations) {
   const open = toggled.has(e.id) ? !dataDefaultOpen : dataDefaultOpen;
   const chips = bases.map((b) => {
     const l = locations.find((x) => x.id === b.locationId);
-    const homeworldBtn = b.locationId !== e.homeworldId ? ` <button type="button" class="icon-btn" data-faction-base-homeworld="${esc(e.id)}::${esc(b.locationId)}" title="Make Homeworld">${uiIcon('house')}</button>` : '';
+    const homeworldBtn = b.locationId !== e.homeworldId ? ` <button type="button" class="icon-btn" data-faction-base-homeworld="${esc(e.id)}::${esc(b.locationId)}" title="Make ${esc(homeBaseLabel(doc))}">${uiIcon('house')}</button>` : '';
     return `<span class="chip sm">${esc(l ? l.name : 'unknown')} (${b.hp}/${b.maxHp} HP)${homeworldBtn} <button type="button" class="icon-btn" data-faction-base-remove="${esc(e.id)}::${esc(b.locationId)}" title="Remove Base of Influence">${uiIcon('x')}</button></span>`;
   }).join('');
   return `
@@ -1004,7 +1032,7 @@ export function factionTurnSectionHtml(doc, e, ui = {}) {
         <span class="thread-name">Seizing ${esc(seizeLoc ? seizeLoc.name : 'a world')} <span class="dim small">— ${e.seizeProgress.remainingHp} HP resistance remains</span></span>
         <span class="thread-actions"><button class="btn ghost sm" data-faction-fa-siege="${esc(e.id)}">${uiIcon('play')} Press the Siege</button></span>
       </div>` : ''}
-      <label class="field-label">${fieldLabelRow('Homeworld', 'faction', 'homeworldId')}
+      <label class="field-label">${fieldLabelRow(homeBaseLabel(doc), 'faction', 'homeworldId')}
         <select data-faction-field="${esc(e.id)}::homeworldId">
           <option value="">— unset —</option>
           ${locations.map((l) => `<option value="${esc(l.id)}" ${e.homeworldId === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}
@@ -1045,7 +1073,7 @@ export function factionTurnSectionHtml(doc, e, ui = {}) {
         <option value="">— buy an asset —</option>
         ${assetOptions.map((a) => `<option value="${esc(a.statType)}::${esc(a.id)}">${esc(a.name)} (${a.statType} ${a.rating}, ${a.cost} RP)</option>`).join('')}
       </select>
-      ${!e.homeworldId ? '<p class="dim small">Set a Homeworld above before buying assets.</p>' : ''}
+      ${!e.homeworldId ? `<p class="dim small">Set a ${esc(homeBaseLabel(doc))} above before buying assets.</p>` : ''}
     </div>
     ${factionTurnHistoryHtml(doc, e, focusEventId)}`;
 }
@@ -1119,6 +1147,18 @@ function placeDetailsSection(doc, e, ui = {}) {
         <option value="" ${!e.placeKind ? 'selected' : ''}>—</option>
         ${PLACE_KINDS.map((k) => `<option value="${k}" ${e.placeKind === k ? 'selected' : ''}>${esc(PLACE_KIND_LABEL[k])}</option>`).join('')}
       </select></label>`;
+  // The place it is inside (direct request, 2026-12-24): a site lists
+  // regions, a region lists realms, a room lists floors and levels (placeTree.js).
+  const kindNow = placeKindOf(e);
+  const parent = placeParent(doc, e.id);
+  const choices = kindNow === 'realm' ? [] : parentChoices(doc, e.id);
+  const wantKinds = PARENT_KINDS[kindNow];
+  const parentLabel = wantKinds && wantKinds.length ? wantKinds.map((k) => PLACE_KIND_LABEL[k]).join(' or ') : 'Inside';
+  const parentSelect = kindNow === 'realm' ? '' : `<label class="field-label">${esc(parentLabel)} ${helpTip('The place this one is inside. It is kept as its Located at link, and the Entities list shows Locations as a tree by it.')}
+      <select data-place-parent="${id}">
+        <option value="">— none —</option>
+        ${(parent && !choices.some((c) => c.id === parent.id) ? [parent, ...choices] : choices).map((c) => `<option value="${esc(c.id)}" ${parent && parent.id === c.id ? 'selected' : ''}>${esc(c.name || 'Unnamed')}${placeKindOf(c) ? ` (${esc(PLACE_KIND_LABEL[placeKindOf(c)] || placeKindOf(c))})` : ''}</option>`).join('')}
+      </select></label>`;
   const themeRow = fields.some((f) => f.key === 'siteTheme')
     ? `<label class="field-label">Theme ${helpTip('The theme decides what this place is like: its floors, rooms, senses, encounters, treasure and story hooks. A dungeon map linked to this place uses the same theme.')}
         <select data-place-theme="${id}">
@@ -1150,8 +1190,8 @@ function placeDetailsSection(doc, e, ui = {}) {
     : '';
   return `
     <div class="faction-card">
-      ${partySectionHeaderHtml(key, 'Place details', false, `<button type="button" class="btn ghost sm" data-place-fill="${id}" title="Roll every empty detail that fits this place">${uiIcon('dices')} Fill in empty details</button>`)}
-      <div class="place-details-head">${kindSelect}${themeRow}</div>
+      ${partySectionHeaderHtml(key, 'Place details', false, `<button type="button" class="btn ghost sm" data-place-fill="${id}" title="Roll every empty detail that fits this place">${uiIcon('dices')} Fill in empty details</button><button type="button" class="btn ghost sm" data-place-journal="${id}" title="Add this place's description (its Overview and details) to the Journal">${uiIcon('book-open')} Add to Journal</button>`)}
+      <div class="place-details-head">${kindSelect}${parentSelect}${themeRow}</div>
       ${objectType}
       ${fields.filter((f) => f.roll && f.key !== 'siteTheme').map(row).join('')}
       ${story}
@@ -1370,6 +1410,23 @@ function worldDemographicsSection(doc, e, ui = {}) {
 // several floors all share the same locationEntityId by design
 // (createDungeonFloorBelowStairs), and each is its own real map worth
 // jumping straight to.
+// A Location's dungeon content (direct request, 2026-12-24): Secrets,
+// Obstacles, Traps and the rest, one field each, filled from its tiles' rolls
+// (dungeonCrawls.js addDungeonContentToPlace) or typed here. Shown for a place
+// on a dungeon map, or one that already holds some.
+function placeDungeonContentSection(doc, e) {
+  if (e.type !== 'location') return '';
+  const held = e.dungeonContent || {};
+  const onDungeon = mapPlacesFor(doc, e.id).some((p) => p.mapType === 'dungeoncrawl');
+  if (!onDungeon && !Object.keys(held).length) return '';
+  const id = esc(e.id);
+  return `<div class="faction-card">
+      <span class="field-label-static">Dungeon content ${helpTip('What its tiles rolled, one field for each kind. Add from a tile in Dungeon Crawl, or type here.')}</span>
+      ${DUNGEON_CONTENT_CATEGORIES.map((c) => `<label class="field-label">${esc(c.label)}
+        <textarea class="oracle-field-textarea" rows="${held[c.key] ? 3 : 1}" data-place-dungeon-content="${id}::${c.key}" placeholder="${esc(c.description)}">${esc(held[c.key] || '')}</textarea></label>`).join('')}
+    </div>`;
+}
+
 function dungeonCrawlLinksSection(doc, e) {
   if (e.type !== 'location') return '';
   const maps = ((doc.dungeonCrawls && doc.dungeonCrawls.maps) || []).filter((m) => m.locationEntityId === e.id);
@@ -1378,7 +1435,7 @@ function dungeonCrawlLinksSection(doc, e) {
     <div class="faction-card">
       <span class="field-label-static">Dungeon Maps</span>
       <span class="entity-chip-row">
-        ${maps.map((m) => `<button type="button" class="entity-chip" data-open-dungeoncrawl-map="${esc(m.id)}" title="Open ${esc(m.name)} in Dungeon Crawl">${uiIcon('map')} ${esc(m.name)}</button>`).join('')}
+        ${maps.map((m) => `<button type="button" class="entity-chip" data-open-dungeoncrawl-map="${esc(m.id)}" title="Open ${esc(dungeonMapName(doc, m))} in Dungeon Crawl">${uiIcon('map')} ${esc(dungeonMapName(doc, m))}</button>`).join('')}
       </span>
     </div>`;
 }
@@ -2303,7 +2360,7 @@ function characterSheetWeaponsAndGearHtml(group, gi, doc, ui = {}) {
           <span class="statblock-weapon-name-head">Weapon</span><span>Rng</span><span>Shots</span><span>Dmg</span>
         </div>
         <div class="statblock-weapon-list">${weaponCards}</div>
-        <datalist id="${traitsListId}">${FIVE_LEAGUES_WEAPON_TRAITS.map((t) => `<option value="${esc(t.label)}">`).join('')}</datalist>
+        <datalist id="${traitsListId}">${FIVE_LEAGUES_WEAPON_TRAITS.map((t) => `<option value="${esc(t.label)}" label="${esc(t.label)}: ${esc(termText('weapon-trait', t.key, t.text))}">`).join('')}</datalist>
       </div>
       ${gearFieldHtml}`;
   }
@@ -2392,7 +2449,7 @@ function fiveLeaguesTypeAndOriginRowHtml(e, doc, ui) {
   const originOptions = availableOrigins.map((o) => `<option value="${esc(o.key)}" ${o.key === currentOrigin ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
   const originInfoKey = `${e.id}::origin`;
 
-  const typePanel = type ? `<p class="dim small">${esc(type.text)}</p>` : '';
+  const typePanel = type ? `<p class="dim small">${esc(termText('type', type.key, type.text))}</p>` : '';
   // Most origins get a single bracketed skill ("+1 [Speech]"); Deep Kin's
   // own Compendium text grants +1 to three skills at once, and Elriki's
   // own text is explicit that it gets no skill bonus at all (skillExpertise
@@ -2402,7 +2459,7 @@ function fiveLeaguesTypeAndOriginRowHtml(e, doc, ui) {
   const originPanel = origin ? `
     <p class="dim small">Background: ${esc(origin.background)}${skillExpertiseText}</p>
     <ul class="five-leagues-origin-traits">
-      ${origin.traits.map((t) => `<li><b>${esc(t.name)}</b> — ${esc(t.text)}</li>`).join('')}
+      ${origin.traits.map((t) => `<li><b>${esc(t.name)}</b> — ${esc(termText('trait', origin.key + ':' + t.name, t.text))}</li>`).join('')}
     </ul>` : '';
 
   return `<div class="five-leagues-type-origin-row">
@@ -2451,9 +2508,9 @@ function entityBioHtml(e, doc, ui) {
   const originKey = `${e.id}::origin`;
   const bgKey = `${e.id}::background`;
   const skill = origin && origin.skillExpertise ? ` · Skill expertise: +1 [${esc(origin.skillExpertise)}] Proficiency Tests` : '';
-  const panel = openKey === typeKey && type ? `<p class="dim small">${esc(type.text)}</p>`
-    : openKey === originKey && origin ? `<p class="dim small">Background: ${esc(origin.background)}${skill}</p><ul class="five-leagues-origin-traits">${origin.traits.map((t) => `<li><b>${esc(t.name)}</b> — ${esc(t.text)}</li>`).join('')}</ul>`
-    : openKey === bgKey && bg ? `<p class="dim small">${esc(bg.text)}</p>` : '';
+  const panel = openKey === typeKey && type ? `<p class="dim small">${esc(termText('type', type.key, type.text))}</p>`
+    : openKey === originKey && origin ? `<p class="dim small">Background: ${esc(origin.background)}${skill}</p><ul class="five-leagues-origin-traits">${origin.traits.map((t) => `<li><b>${esc(t.name)}</b> — ${esc(termText('trait', origin.key + ':' + t.name, t.text))}</li>`).join('')}</ul>`
+    : openKey === bgKey && bg ? `<p class="dim small">${esc(termText('background', bg.key, bg.text))}</p>` : '';
   return `<div class="entity-bio">${head}
     ${row('Character Type', type, typeKey, 'About this Character Type')}
     ${row('Origin', origin, originKey, 'About this Origin')}
@@ -2486,7 +2543,7 @@ function fiveLeaguesBackgroundSectionHtml(e) {
       </select>
     </label>
     ${forced ? `<p class="dim small">Mystics must select the Mystic background, regardless of origin (p.21).</p>` : ''}
-    ${bg && !forced ? `<p class="dim small">${esc(bg.text)}</p>` : ''}
+    ${bg && !forced ? `<p class="dim small">${esc(termText('background', bg.key, bg.text))}</p>` : ''}
   </div>`;
 }
 
@@ -2531,7 +2588,7 @@ function fiveLeaguesArmorSectionHtml(e) {
   const bodyInfo = currentBody ? findFiveLeaguesArmorType(currentBody) : null;
   const improvements = Array.isArray(armor.improvements) ? armor.improvements : [];
   const improvementChips = FIVE_LEAGUES_ARMOR_TRAITS.map((t) => `
-    <label class="five-leagues-chip" title="${esc(t.text)}">
+    <label class="five-leagues-chip" title="${esc(termText('armor-trait', t.key, t.text))}">
       <input type="checkbox" data-entity-five-leagues-armor-improvement="${esc(e.id)}::${esc(t.key)}" ${improvements.includes(t.key) ? 'checked' : ''}>
       ${esc(t.label)}
     </label>`).join('');
@@ -2905,6 +2962,7 @@ function journal(doc, ui = {}) {
     <button class="btn ghost recap-toggle" data-recap-toggle>${recapOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')} Previously on…</button>
     ${recapOpen ? recapPanel(doc) : ''}
     ${journalSessionBar(doc, ui)}
+    ${(doc.journalTrash || []).length ? `<div class="journal-undo-row"><button type="button" class="btn ghost sm" data-journal-undo-delete title="Put back the last deleted entry (the last ${(doc.journalTrash || []).length} can be undone)">${uiIcon('undo-2')} Undo delete <span class="dim small">${(doc.journalTrash || []).length}</span></button></div>` : ''}
     <div class="drawer-note">
       <span class="field-label-row">${richToolbarToggleHTML('journal:new', toolbarCollapsed(doc, ui, 'journal:new'))}</span>
       <div class="rich-field">${richToolbarHTML('journal:new', toolbarCollapsed(doc, ui, 'journal:new'), { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-journal-input data-placeholder="Add a note, ruling, or clue… (drag an entity here, or type @, to mention it)">${buildMentionEditorHTML(doc, doc.journalDraft || '')}</div></div>
@@ -4287,7 +4345,37 @@ function licensesSection(doc, ui) {
       ${sectionHeadRow('h3', 'Licenses', 'settings-licenses')}
       ${helpBody('settings-licenses', "Each license is granted by owning its sourcebook, and stands on its own — a Compendium never needs its core book. Tick the ones you own (applies to every campaign on this install); open licenses need no tick. Owning a license turns nothing on: a campaign gets a license's rules, Turn Steps, and sourcebooks in its Docs library only once its profile designates that game system — as its Module for Profile, or in the Rules Constitution (Modules tab). Load stores a sourcebook in this install for offline use; a content pack's Import adds its lifeforms/locations to the current campaign.", ui)}
     </div>
-    ${gameSystemActivationSection(doc, ui)}`;
+    ${gameSystemActivationSection(doc, ui)}
+    ${rulebookTermsSection(ui)}`;
+}
+
+// Rulebook descriptions (direct request, 2026-12-24): for each ruleset with
+// character terms (data/rulebookTerms.js), whether its rulebook has been
+// read for their descriptions, how many were found, and the log of the
+// ones that weren't (ui/rulebookScan.js). ui.rulebookTerms is
+// appConfig.rulebookTerms.
+function rulebookTermsSection(ui) {
+  const library = (ui && ui.rulebookTerms) || {};
+  const rows = Object.entries(RULEBOOK_TERM_SETS).map(([id, set]) => {
+    const entry = library[id];
+    const total = set.terms().length;
+    const status = !entry ? '<span class="dim small">Not read yet: it is read when a campaign on this rules profile opens (served over http).</span>'
+      : entry.failure ? `<span class="small rulebook-terms-failed">${esc(entry.failure)}</span>`
+      : `<span class="small">${Object.keys(entry.mapped || {}).length} of ${total} described from ${esc(entry.docTitle || 'the rulebook')}</span>`;
+    const errorItems = ((entry && entry.errors) || []).map((x) => '<li><b>' + esc(x.label || x.key) + '</b> (' + esc(x.kind) + '): ' + esc(x.reason) + (x.page ? ' · nearest PDF page ' + x.page : '') + '</li>').join('');
+    const errors = entry && (entry.errors || []).length
+      ? `<details class="rulebook-terms-log"><summary class="small">${entry.errors.length} not found</summary><ul class="small">${errorItems}</ul></details>`
+      : '';
+    return `<div class="rulebook-terms-row">
+        <div><b>${esc(set.label)}</b> ${status}${entry && entry.scannedAt ? ` <span class="dim small">· ${esc(String(entry.scannedAt).slice(0, 10))}</span>` : ''}</div>
+        ${errors}
+        <button type="button" class="btn ghost sm" data-rulebook-scan="${esc(id)}" title="Read the rulebook again for its descriptions of character types, origins, traits and backgrounds">${uiIcon('book-open')} ${entry ? 'Read again' : 'Read the rulebook'}</button>
+      </div>`;
+  }).join('');
+  return `<div class="settings-group">
+      <h3>Rulebook descriptions ${helpTip('Tooltips for character types, origins, traits and backgrounds quote the rulebook. Each rules profile’s rulebook is read once, the first time a campaign on it opens; what could not be matched is listed here and keeps the short summary.')}</h3>
+      ${rows || '<p class="dim small">No rules profile has character terms to look up yet.</p>'}
+    </div>`;
 }
 
 // Trade Economy Model (docs/adr/0013-trade-economy-types.md): a Location's
@@ -4946,8 +5034,16 @@ export function partyMemberCard(e, doc, ui, opts = {}) {
         ${partyMemberHeadlineCounters(doc, e)}
         <button class="icon-btn" data-party-member-remove="${esc(e.id)}" title="Remove from Party" aria-label="Remove from Party">${uiIcon('x')}</button>
       </div>
+      ${open ? partyMemberSkillsLine(e) : ''}
       ${open ? partyMemberStatblocks(e, doc, ui, opts) : ''}
     </div>`;
+}
+
+// A party member's skills, as one line separated by semicolons (direct
+// request, 2026-12-24).
+function partyMemberSkillsLine(e) {
+  const skills = characterSkillNames(e);
+  return skills.length ? `<p class="party-member-skills small"><span class="dim">Skills:</span> ${esc(skills.join('; '))}</p>` : '';
 }
 
 // Direct follow-up request: "the weapon selection is important... Display
@@ -5615,13 +5711,16 @@ function colony(doc, ui = {}) {
     const said = found ? plainStepText(found.step.text) : '';
     return said ? helpTip(said) : '';
   };
-  // Where a scene is, on its own line under its situation, only when it
-  // moved (scenes.js scenePlace).
   // Each Location is a link to its record, by its name; the description
-  // follows (nextBeat.js sceneLocation).
-  const placeHtml = (sceneId) => {
-    const at = sceneLocation(doc, sceneId);
-    if (!at) return '';
+  // follows. The pin is the Encounter's (direct request, 2026-12-24): each Encounter
+  // shows where it takes place, under its name; a scene shows none of its own.
+  const placeHtml = (encId) => {
+    const rec = getEntity(doc, encId);
+    if (!rec || rec.type !== 'conflict') return '';
+    const ids = encounterLocationIds(doc, rec);
+    const words = encounterPlaceText(rec);
+    if (!ids.length && !words) return '';
+    const at = { places: ids.map((id) => ({ id, name: (getEntity(doc, id) || {}).name || 'Unnamed' })), text: words };
     // The pin opens the map at the place (direct request, 2026-12-20); a
     // Location on no map opens its record.
     const links = at.places.map((p) => {
@@ -5786,6 +5885,7 @@ function colony(doc, ui = {}) {
     // An Encounter played straight in an act: its name on top, its status
     // and date under it, as a turn step's Encounter shows.
     : `<div class="timeline-step-meta">${e.status ? statusChip(e) : ''}<span class="dim small">${esc(day(e.at))}</span></div>`}
+      ${placeHtml(e.id)}
       ${steps}
     </li>`;
   const node = (it) => {
@@ -5794,13 +5894,11 @@ function colony(doc, ui = {}) {
       const sc = (doc.scenes || []).find((x) => x.id === it.id) || {};
       return `<li class="timeline-node timeline-scene${dim(sc.inactive)}${isBrief(key)}"${drop(`scene::${it.id}`)}>
       ${dot(key, esc(String(it.number || '•')))}
-      ${it.encounters.length ? toggle(key) : ''}
       ${editing ? `${handle('scene', it.id)}<span class="timeline-label">Scene ${esc(String(it.number || ''))}:</span>${nameInput('scene', it.id, sc.summary || it.label, 'scene')}${moveSelect('scene', it.id)}${del('scene', it.id, 'scene')}`
     : sceneTitle(it.id, it.number, it.label)}
       <span class="dim small">${esc(day(it.at))}</span>
-      ${placeHtml(it.id)}
       ${coversHtml(it.id)}
-      ${it.encounters.length ? kids(key, `<ul class="timeline-branches">${it.encounters.map((e) => encounterNode(e, true, encStepsHtml(it.id, e.id))).join('')}</ul>`) : ''}
+      ${it.encounters.length ? (`<ul class="timeline-branches">${it.encounters.map((e) => encounterNode(e, true, encStepsHtml(it.id, e.id))).join('')}</ul>`) : ''}
     </li>`;
     }
     if (it.kind === 'campaign-turn') {
@@ -5849,13 +5947,11 @@ function colony(doc, ui = {}) {
           const sc = (doc.scenes || []).find((x) => x.id === e.id) || {};
           return `<li class="timeline-node timeline-turn-step timeline-step-encounter timeline-scene${dim(sc.inactive)}${isBrief(sk)}"${drop(`scene::${e.id}`)}>
       ${dot(sk, esc(String(e.number || '•')))}
-      ${e.encounters.length ? toggle(sk) : ''}
       ${editing ? `${handle('scene', e.id)}<span class="timeline-label">Scene ${esc(String(e.number || ''))}:</span>${nameInput('scene', e.id, sc.summary || e.label, 'scene')}${moveSelect('scene', e.id)}${del('scene', e.id, 'scene')}`
     : sceneTitle(e.id, e.number, e.label)}
       <div class="timeline-step-meta"><span class="dim small">${esc(day(e.at))}</span></div>
-      ${placeHtml(e.id)}
       ${coversHtml(e.id)}
-      ${e.encounters.length ? kids(sk, `<ul class="timeline-branches">${e.encounters.map((x) => encounterNode(x, true, encStepsHtml(e.id, x.id))).join('')}</ul>`) : ''}
+      ${e.encounters.length ? (`<ul class="timeline-branches">${e.encounters.map((x) => encounterNode(x, true, encStepsHtml(e.id, x.id))).join('')}</ul>`) : ''}
     </li>`;
         }
         return `<li class="timeline-node timeline-turn-step timeline-step-encounter${done(e)}${dim(e.status === 'inactive')}${isBrief(`enc:${e.id}`)}"${drop(target)}>
@@ -5866,6 +5962,7 @@ function colony(doc, ui = {}) {
         ${e.status ? statusChip(e) : ''}
         <span class="small"><b>${nums(esc(src))}</b>${stepTip(s.ref)}</span>
       </div>
+      ${placeHtml(e.id)}
     </li>`;
       }).join('');
     }
@@ -7766,11 +7863,11 @@ function dungeoncrawl(doc, ui = {}) {
   // dropdown and an icon showing Merge for merging the tiles." — those
   // four, in that exact order; Floor/+New/Delete (not part of that
   // explicit sequence) trail after Merge rather than breaking it up.
-  const mapOptions = maps.map((m) => `<option value="${esc(m.id)}" ${m.id === active.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('');
+  const mapOptions = maps.map((m) => `<option value="${esc(m.id)}" ${m.id === active.id ? 'selected' : ''}>${esc(dungeonMapName(doc, m))}</option>`).join('');
   return `${head}
     <div class="battlemap-toolbar">
       <select data-dungeoncrawl-select title="Switch map">${mapOptions}</select>
-      <button type="button" class="icon-btn" data-dungeoncrawl-rename-open="${esc(active.id)}" title="Rename map">${uiIcon('pencil')}</button>
+      <button type="button" class="icon-btn" data-dungeoncrawl-rename-open="${esc(active.id)}" title="${linkedLocation && !(active.floorIndex || 0) ? 'Rename this dungeon (renames its Location, where its name lives)' : 'Rename map'}" aria-label="Rename">${uiIcon('pencil')}</button>
       <select data-dungeoncrawl-dressing-arm title="Pick a dungeon-dressing object, then click a placed Tile to drop it on its 12x12 grid">
         <option value="">＋ Dressing…</option>
         ${dressingOptions}
@@ -8134,7 +8231,13 @@ function dungeonContentLegendHtml(doc, tile, mapId, x, y) {
       return `<li>${reroll}${npcChip}</li>`;
     }).join('');
     const rules = r.rules ? `<li class="dim small">${esc(r.rules)}: ${esc(r.note || '')}</li>` : '';
-    const journal = `<li><button type="button" class="btn ghost sm" data-dungeoncrawl-content-journal="${mapId},${x},${y},${c.key}">${uiIcon('book-open')} Add ${esc(c.label)} to Journal</button></li>`;
+    // Kept on the Location the tile belongs to (direct request, 2026-12-24);
+    // the Journal only when the tile has no Location yet.
+    const placeId = dungeonContentPlaceId(doc, mapId, x, y);
+    const place = placeId ? getEntity(doc, placeId) : null;
+    const journal = place
+      ? `<li><button type="button" class="btn ghost sm" data-dungeoncrawl-content-place="${mapId},${x},${y},${c.key}" title="Add it to ${esc(place.name || 'its Location')}'s record, under ${esc(c.label)}">${uiIcon('map-pin')} Add ${esc(c.label)} to ${esc(place.name || 'its Location')}</button></li>`
+      : `<li><button type="button" class="btn ghost sm" data-dungeoncrawl-content-journal="${mapId},${x},${y},${c.key}" title="This tile has no Location yet: link one to keep this on its record">${uiIcon('book-open')} Add ${esc(c.label)} to Journal</button></li>`;
     return `<ul class="dc-content-details">${lines}${rules}${journal}</ul>`;
   };
   return `<div class="dc-content-legend">

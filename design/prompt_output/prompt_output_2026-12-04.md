@@ -2,42 +2,7 @@
 
 ## Session 43364e2d-f97c-4906-8f76-fb5b33358c67
 
-### 1. Prompt (00:19)
-
-doesn't move using firefox on android.
-
-#### Response
-
-_(Sent while this turn was still running; answered together with the next prompt, below.)_
-
-### 2. Prompt (00:20)
-
-also the +- buttons do not zoom for the hexcrawl
-
-#### Response
-
-I've put a likely fix for the hex map on dev (version 0.160.0), but I can't promise it works on your phone.
-
-**What I found:** I ran Firefox at phone size here on the copy on dev. Dragging, pinching and the +/− buttons all work. Since the buttons fail on your phone too, I think touch isn't the problem. Your phone probably makes the move but doesn't redraw the map. This panel had the same kind of Firefox-on-Android bug before.
-
-**What I changed:**
-- Firefox now draws the map on its own layer, so it should redraw right away when you pan or zoom.
-- A zoom number, like **100%**, now sits between − and +.
-
-**What I checked:** all tests pass, and in Firefox at phone size the map still drags and pinches. The zoom number changes with the buttons and with a pinch. I haven't checked a real phone.
-
-**Please try this on your phone:**
-1. Close the GMAtlas tab and open dev again.
-2. Check that Settings → Build says **0.160.0**.
-3. Tap **+** a few times, then try dragging and pinching the map.
-
-If it still fails, tell me whether the **%** number changes when you tap **+**:
-- **The number changes but the map doesn't:** your phone isn't redrawing the map. I'll focus on that.
-- **The number stays at 100%:** your taps aren't reaching the app, which points to something else.
-
-Nothing is pushed, and your deleted screenshot is still left out of the commits.
-
-### 3. Prompt (16:02)
+### 1. Prompt (15:02)
 
 The pinch zoom and touch drag both use a non-standard approach where you pinch or drag but then need to touch the window again to actually execute the move. Also, sci-fi star chart paths need to be direct lines instead of the wavy curves used for rivers in the fantasy hexmap. Same functionality just different appearance.
 
@@ -45,7 +10,7 @@ The pinch zoom and touch drag both use a non-standard approach where you pinch o
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 4. Prompt (16:04)
+### 2. Prompt (15:04)
 
 Hexcrawl encounters must open the encounter when clicked, but are opening the encounter selection window instead after an encounter has already been assigned.
 
@@ -53,7 +18,7 @@ Hexcrawl encounters must open the encounter when clicked, but are opening the en
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 5. Prompt (16:06)
+### 3. Prompt (15:06)
 
 The Faction "The Party" should be included as a default facion reflecting the players and not have a separate relationship standing since it refernces itself.
 
@@ -88,7 +53,7 @@ All tests pass. Nothing is pushed, and your deleted screenshot is still left out
 2. Drag and pinch the hex map. Does it now move while your finger moves?
 3. Open the campaign where you made "The Party", and check that it now shows only once.
 
-### 6. Prompt (20:23)
+### 4. Prompt (19:23)
 
 Hexcrawl and Dungeon Crawl must resize to cover multiple sections in the same way as Battlemap.
 
@@ -116,7 +81,7 @@ Hexcrawl and Dungeon Crawl can now widen across the screen the same way Battlema
 
 Nothing is pushed, and your deleted screenshot is still left out of the commits.
 
-### 7. Prompt (20:36)
+### 5. Prompt (19:36)
 
 Replace the tooltip icon under Dynamic Content Key on Hexcrawl with a statement to roll a 1d6 for each content type where a 6 has a positive result and another 1d6 is then rolled to determine the placement according to the location of that number of the same color. This randomizess the presence and placement of the content on the tile.
 
@@ -132,7 +97,7 @@ It's on dev as version 0.164.0, and all tests pass. I checked that the new line 
 
 Nothing is pushed, and your deleted screenshot is still left out of the commits.
 
-### 8. Prompt (20:37)
+### 6. Prompt (19:37)
 
 Redraw each GM version of the tiles to have the content reference numbers be only 20% opaque so as to help maintain perspective of the overall layout in the tile.
 
@@ -147,7 +112,7 @@ I redrew all 13 GM dungeon tiles so the numbered content boxes are 20% opaque. I
 
 Nothing is pushed, and your deleted screenshot is still left out of the commits.
 
-### 9. Prompt (20:41)
+### 7. Prompt (19:41)
 
 If possible, add a button that automates the calculation of each content type and then places a small dot of that color on GM tile and the tile of the main dungeon grid. Then the GM tile does not need the color coded numbers and can just have a full sized version of the tile. When the automation places the various content icons/dots on the tile, they cannot be edited, but the button to re-roll and generate a different set of results is possible.
 

@@ -2,7 +2,7 @@
 
 ## Session 43364e2d-f97c-4906-8f76-fb5b33358c67
 
-### 1. Prompt (17:17)
+### 1. Prompt (16:17)
 
 start G7
 
@@ -38,7 +38,7 @@ G8 starts with art for places and terrain, then emblems and placeholder pictures
 
 Say **"start G8"** when you're ready.
 
-### 2. Prompt (18:06)
+### 2. Prompt (17:06)
 
 start G8
 
@@ -74,7 +74,7 @@ G9 tests the whole look: keyboard only, phone, tablet, desktop, large text, moti
 
 Say **"start G9"** when you're ready.
 
-### 3. Prompt (19:09)
+### 3. Prompt (18:09)
 
 start G9
 
@@ -122,7 +122,7 @@ G9 is done, and so is the whole graphic design plan (G0 to G9). It's live on dev
 
 Try dev on your phone. If it looks right, the next step is pushing the work, which I'll do only when you say so.
 
-### 4. Prompt (20:55)
+### 4. Prompt (19:55)
 
 leave out of save. draw replacements of fantasy art.
 
@@ -162,7 +162,7 @@ The old art also stays in git history, so anyone who can see the project's histo
 
 Look at the Hexcrawl and Dungeon Crawl panels on dev, and tell me if you want any drawing changed.
 
-### 5. Prompt (21:41)
+### 5. Prompt (20:41)
 
 a finger press and drag on mobile does not move the hexcrawl map. pinch does not zoom. Also, the 44px standard is about 20% too tall for most buttons and should be reduced to save space..
 
@@ -204,3 +204,38 @@ Nothing is pushed, and your deleted screenshot is still left out.
 If it still doesn't move, tell me:
 - which phone and browser you use
 - whether the map stays still, moves a little then stops, or the whole page moves instead
+
+### 6. Prompt (23:19)
+
+doesn't move using firefox on android.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 7. Prompt (23:20)
+
+also the +- buttons do not zoom for the hexcrawl
+
+#### Response
+
+I've put a likely fix for the hex map on dev (version 0.160.0), but I can't promise it works on your phone.
+
+**What I found:** I ran Firefox at phone size here on the copy on dev. Dragging, pinching and the +/− buttons all work. Since the buttons fail on your phone too, I think touch isn't the problem. Your phone probably makes the move but doesn't redraw the map. This panel had the same kind of Firefox-on-Android bug before.
+
+**What I changed:**
+- Firefox now draws the map on its own layer, so it should redraw right away when you pan or zoom.
+- A zoom number, like **100%**, now sits between − and +.
+
+**What I checked:** all tests pass, and in Firefox at phone size the map still drags and pinches. The zoom number changes with the buttons and with a pinch. I haven't checked a real phone.
+
+**Please try this on your phone:**
+1. Close the GMAtlas tab and open dev again.
+2. Check that Settings → Build says **0.160.0**.
+3. Tap **+** a few times, then try dragging and pinching the map.
+
+If it still fails, tell me whether the **%** number changes when you tap **+**:
+- **The number changes but the map doesn't:** your phone isn't redrawing the map. I'll focus on that.
+- **The number stays at 100%:** your taps aren't reaching the app, which points to something else.
+
+Nothing is pushed, and your deleted screenshot is still left out of the commits.

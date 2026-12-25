@@ -4123,6 +4123,10 @@ input[type="number"] { -moz-appearance: textfield; }
 .wiki-topic-toggle { display: flex; align-items: center; gap: 4px; width: 100%; background: none; border: 0; border-top: 1px solid var(--border); color: var(--text); padding: 4px 0; cursor: pointer; text-align: left; font: inherit; }
 .wiki-topic > .wiki-list { padding-left: 18px; }
 .entity-list-group-head { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--text-dim); margin: 8px 0 2px; }
+/* Locations as a tree (placeTree.js): each level indented, a line to its parent. */
+.entity-tree-row { position: relative; padding-left: calc(var(--tree-depth, 0) * var(--sp-4)); }
+.entity-tree-row > .entity-list-row { width: 100%; }
+.entity-tree-branch { position: absolute; left: calc(var(--tree-depth, 0) * var(--sp-4) - var(--sp-3)); top: 0; bottom: 50%; width: var(--sp-2); border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); pointer-events: none; }
 .wiki-page-actions .btn.active, .wiki-index-bar .btn.active { border-color: var(--accent); color: var(--accent); }
 /* The full record: a card per section, every field shown, unset ones {none}. */
 .wiki-section { scroll-margin-top: 5rem; }

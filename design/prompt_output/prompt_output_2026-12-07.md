@@ -2,7 +2,7 @@
 
 ## Session 43364e2d-f97c-4906-8f76-fb5b33358c67
 
-### 1. Prompt (21:22)
+### 1. Prompt (20:22)
 
 clear
 
@@ -14,7 +14,7 @@ Nothing is waiting on you except one question: which rows have the edit, resize 
 
 ## Session 23d510f7-e2cc-4521-8239-c9f9c21314ce
 
-### 2. Prompt (21:22)
+### 2. Prompt (20:22)
 
 <pasted_content id="ed24">
 Swap planetfall button with timeline button.
@@ -82,7 +82,7 @@ I also added a short design note for the new stored fields (`design/adr/dungeon-
 
 To see the new tile drawings, open `C:\Users\bstep\AppData\Local\Temp\claude\d6c0c8ab8aa4cf8a\23d510f7-e2cc-4521-8239-c9f9c21314ce\scratchpad\sheet-a.png` (stone set) and `C:\Users\bstep\AppData\Local\Temp\claude\d6c0c8ab8aa4cf8a\23d510f7-e2cc-4521-8239-c9f9c21314ce\scratchpad\sheet-b2.png` (cavern set).
 
-### 3. Prompt (22:43)
+### 3. Prompt (21:43)
 
 are there any pending design steps?
 
@@ -119,7 +119,7 @@ Fixing that list would be a small doc edit to `design/adr/GMAtlas-Design-Constit
 
 For the full priority order, the master plan is `requirements/functional-requirements-v3.md`, which lists each feature's gaps in order. I can read it and tell you which gap comes next, or update the out-of-date list. Which would help?
 
-### 4. Prompt (22:44)
+### 4. Prompt (21:44)
 
 build the next wiki step
 

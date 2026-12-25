@@ -171,3 +171,22 @@ export function fillPlaceDetails(campaign, id, { rng = Math.random, genrePack } 
   }
   return next;
 }
+
+/** A Location's description as one Journal entry (direct request,
+ *  2026-12-24): its name, Overview, then each place detail that is filled
+ *  in. '' when there is nothing but the name. */
+export function placeJournalText(campaign, id) {
+  const e = getEntity(campaign, id);
+  if (!e || e.type !== 'location') return '';
+  const plain = (v) => String(v == null ? '' : v).replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li)>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\n{3,}/g, '\n\n').trim();
+  const lines = [];
+  const overview = plain(e.overview);
+  if (overview) lines.push(overview);
+  for (const f of placeDetailFields(campaign, id)) {
+    if (f.key === 'siteTheme') continue;
+    const v = plain(e[f.key]);
+    if (v) lines.push(`${f.label}: ${v}`);
+  }
+  if (!lines.length) return '';
+  return [`@[${e.name || 'Unnamed'}]`, ...lines].join('\n');
+}

@@ -2,7 +2,7 @@
 
 ## Session 43364e2d-f97c-4906-8f76-fb5b33358c67
 
-### 1. Prompt (09:45)
+### 1. Prompt (08:45)
 
 authentication works. please start next phase to move forward to getting campaign data to sync and a fully realised online app.
 
@@ -10,7 +10,7 @@ authentication works. please start next phase to move forward to getting campaig
 
 Failed to authenticate: OAuth session expired and could not be refreshed
 
-### 2. Prompt (09:46)
+### 2. Prompt (08:46)
 
 authentication works. please start next phase to move forward to getting campaign data to sync and a fully realised online app.
 
@@ -49,7 +49,7 @@ The design decisions are in `design/adr/personal-sync.md`, and the server README
 
 **Deploying** adds a database change and a new type of server object, so I've left it for you to approve. It's `git push origin main server`, then `cd server; npm.cmd run migrate:remote; npm.cmd run deploy`. Want me to run it?
 
-### 3. Prompt (10:50)
+### 3. Prompt (09:50)
 
 have the recovery key get emailed to the user account email. Have the sync enabled by default. Have the sie logo/title offer a dropdown for account information, login and settings instead of a separate settings button. once applied and tested, commit and deploy.
 
@@ -57,7 +57,7 @@ have the recovery key get emailed to the user account email. Have the sync enabl
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 4. Prompt (10:52)
+### 4. Prompt (09:52)
 
 configure source code management to have the current deployment to a dev site at dev.gmatlas.online and then a production release at gmatlas.online. when deploying code as is being done now, only deploy that to dev instance until specific production release.
 
@@ -99,7 +99,7 @@ I've made all three changes, committed and pushed both branches, and deployed to
 3. Set the Resend email key for production.
 4. Merge `server` into `main` by pull request.
 
-### 5. Prompt (15:18)
+### 5. Prompt (14:18)
 
 <ide_opened_file>The user opened the file c:\Dev\GMAtlas\server\wrangler.toml in the IDE. This may or may not be related to the current task.</ide_opened_file>
 
@@ -135,7 +135,7 @@ Production is set up apart from two steps that need you: the production email ke
 
 I haven't released, because you haven't asked for a production release. The setup status is recorded in `server/README.md`.
 
-### 6. Prompt (15:47)
+### 6. Prompt (14:47)
 
 <ide_opened_file>The user opened the file c:\Dev\GMAtlas\requirements\sysadmin-info.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
 
@@ -180,7 +180,7 @@ That message is the release script working as intended: you ran it from the `ser
 
 Once you've merged on GitHub, I can run step 2 and check the live site for you. If you'd rather skip the pull request, I can merge `server` into `main` locally and push. That would break the project rule in `CLAUDE.md` that server work reaches `main` by pull request, so I'd only do it if you say so.
 
-### 7. Prompt (15:50)
+### 7. Prompt (14:50)
 
 <pasted_content id="3111">
 >> npm.cmd run release:check
@@ -215,7 +215,7 @@ The `server/` folder, including `server/package.json` with the release scripts, 
 
 Once you've merged, tell me and I can run the pull, the checks and the release for you, then check gmatlas.online.
 
-### 8. Prompt (15:52)
+### 8. Prompt (14:52)
 
 PS C:\Dev\GMAtlas\server> npm.cmd run release:check
 npm error Missing script: "release:check"
@@ -241,7 +241,7 @@ gmatlas.online is live with release `prod-20261107-2154`.
 
 Your checkout is on `main`. Run `git checkout server` before your next piece of server work.
 
-### 9. Prompt (16:11)
+### 9. Prompt (15:11)
 
 sync appears to work but settings indicating campaign configuration (like storyboard positions) and turn steps are not
 
@@ -272,7 +272,7 @@ Storyboard positions and turn steps now sync, but only on dev.dev.gmatlas.online
 
 **To get it on gmatlas.online:** try it on dev first. When you're happy, ask for a production release. That means merging `server` into `main` (2 commits) and running the release, which I can do the same way as last time.
 
-### 10. Prompt (16:31)
+### 10. Prompt (15:31)
 
 continue to build the server features per plan
 
@@ -301,7 +301,7 @@ The S2 sync features are built and deployed to dev.gmatlas.online. The only S2 i
 
 **Next in the plan:** S1's admin panel (users, entitlements, feature flags, audit log), which the `sync.devices` gate depends on. After that come S1's smaller leftovers: a per-IP limit on sign-in code requests, passkey and OAuth sign-in, and moving third-party PDF loading to "import my copy". Then S3, transferring documents between your devices without uploading them. Shall I start on the admin panel?
 
-### 11. Prompt (16:54)
+### 11. Prompt (15:54)
 
 yes. start s1
 
@@ -350,7 +350,7 @@ Admin v1 is built and live on dev only, at https://dev.gmatlas.online/admin.html
 
 Shall I carry on in that order?
 
-### 12. Prompt (17:17)
+### 12. Prompt (16:17)
 
 yes
 
@@ -398,7 +398,7 @@ The remaining S1 items are built and live on dev.gmatlas.online: the per-IP sign
 - Merge `server` into `main` and do a production release. S1 and S2 are both complete apart from Apple sign-in.
 - Start S3: moving sourcebooks between your own devices without uploading them, which fits the import change.
 
-### 13. Prompt (19:16)
+### 13. Prompt (18:16)
 
 merge server into main and then start S3
 
@@ -440,7 +440,7 @@ I merged `server` into `main` and built S3, which lets a file added on one of yo
 
 Want me to turn the feature on for your account on dev, or move on to S4, the store and billing?
 
-### 14. Prompt (20:43)
+### 14. Prompt (19:43)
 
 turn on
 
@@ -461,7 +461,7 @@ No relay server is set up, so the two devices have to be able to reach each othe
 
 To turn it off again: admin page › Feature flags › Device-to-device document transfer, remove your override.
 
-### 15. Prompt (22:38)
+### 15. Prompt (21:38)
 
 The import files in Docs opens and selects the file, but does not upload it.
 
@@ -481,7 +481,7 @@ I've fixed it, and the fix is live on dev.gmatlas.online.
 
 The fix is committed on `main` (04c054f) and merged into `server`. I haven't pushed either branch, so GitHub Pages doesn't have it yet. Production is untouched.
 
-### 16. Prompt (22:52)
+### 16. Prompt (21:52)
 
 selecting a file says it is imported to the reference library, but nothing shows in the Docs.
 
@@ -489,7 +489,7 @@ selecting a file says it is imported to the reference library, but nothing shows
 
 Adding a test case: import a file named like a sourcebook this campaign doesn't use, and check it shows up in Docs.
 
-### 17. Prompt (22:54)
+### 17. Prompt (21:54)
 
 selecting a file says it is imported to the reference library, but nothing shows in the Docs. I reloaded the app after doing a commit and same behavior
 

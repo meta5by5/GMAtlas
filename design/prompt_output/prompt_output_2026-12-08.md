@@ -2,7 +2,7 @@
 
 ## Session 23d510f7-e2cc-4521-8239-c9f9c21314ce
 
-### 1. Prompt (16:22)
+### 1. Prompt (15:22)
 
 why doesn't the app link the dungeon to the hex? It also could occupy one of the encounter links in the hex if not be listed as the primary location in the hex.
 
@@ -10,7 +10,7 @@ why doesn't the app link the dungeon to the hex? It also could occupy one of the
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 2. Prompt (16:25)
+### 2. Prompt (15:25)
 
 go ahead and commit to dev so it can be tested online. then start w4
 
@@ -40,7 +40,7 @@ Both pieces of work are live on **dev.gmatlas.online**: dungeons now sit in hexe
 
 The roadmap calls for a review stop here before W5 (Navigation: a Ctrl/Cmd+K quick search box and a recently-viewed list).
 
-### 3. Prompt (18:10)
+### 3. Prompt (17:10)
 
 the wiki page created has fields that don't show on the entity record, do not fit the genre, or list visibility to players or GM only which is not a selection on the record. Only genre-relevant and available fields should be displayed on either entity record or the wiki. The user needs an easy visibility selection for GM. The wiki should not display unpopulated fields. The entity record must also have a link to the wiki page.
 
@@ -67,7 +67,7 @@ Wiki pages now show only the fields that are filled in and that the entity recor
 
 The changes aren't committed yet. Say the word and I'll commit them and deploy to dev like last time.
 
-### 4. Prompt (19:57)
+### 4. Prompt (18:57)
 
 commit and deploy to dev
 
@@ -79,7 +79,7 @@ The wiki changes are committed on main and live on https://dev.gmatlas.online. I
 - **Left out:** the deleted Firefox screenshot, since you didn't ask me to commit that.
 - **If you don't see the changes:** do a hard refresh (Ctrl+Shift+R). The browser may still be holding the old version.
 
-### 5. Prompt (21:05)
+### 5. Prompt (20:05)
 
 design\Screenshot 2026-12-08 210100.png shows the CSS needs to force the details below the addition of a place description. The place name should also be a link to the map location for circular access between records. Also, 
 
@@ -125,7 +125,7 @@ The themes are fantasy dungeon types for now. Town-style or sci-fi site themes w
 
 Your screenshot in `design/` is untracked, so I'll leave it out of the commit unless you want it in. Want me to commit and deploy to dev?
 
-### 6. Prompt (22:45)
+### 6. Prompt (21:45)
 
 commit and deploy to dev
 
@@ -133,7 +133,7 @@ commit and deploy to dev
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 7. Prompt (22:45)
+### 7. Prompt (21:45)
 
 <pasted_content id="ed24">
 Need a button after the last entry labeled "what happens next..." to add a timeline entry that starts a workflow that starts with Encounter record defined in Encounter panel.
@@ -179,3 +179,27 @@ The "What happens next…" button and the Wiki setting are both built. All 1,079
 - I tested the Wiki button opening a new tab, but I didn't click the new setting in Settings itself.
 
 The design note is [what-happens-next.md](design/adr/what-happens-next.md). Want me to commit and deploy this to dev?
+
+### 8. Prompt (23:03)
+
+Commit and start w5
+
+#### Response
+
+I committed the earlier work (b232193) and built W5. All 1,083 tests pass and I tried it in a browser with no errors. W5 isn't committed or deployed yet; its changes are only staged.
+
+**Ctrl/Cmd+K search** (the search box the app already had):
+- Pages now come first, closest match first: exact name, then names that start with what you typed, then other names, tags and page text.
+- When a page matched on something other than its name, the result says why, such as "also known as The Grey Lady".
+- New filters: kind of page, tag, and GM only or shared with players.
+- Enter opens the top result, and the arrow keys move through the list.
+
+**The wiki's own view** has a "Go to a page" box at the top of the left-hand list. Ctrl/Cmd+K jumps to it, and Enter opens the top page. In Player View it only finds shared pages, and it never searches GM notes or other names, so nothing hidden shows up.
+
+**Recently viewed:** with nothing typed, both boxes list the last eight pages you opened. The list isn't saved, so it empties when the app reloads, and it starts over when you switch campaign.
+
+**Connections:** every wiki page has a new section with a small graph of the page and what it links to. "Two steps out" adds what those pages link to, and clicking a circle opens that page. In Player View, hidden pages are left out, and the graph doesn't go through them to reach pages beyond.
+
+In the browser, Enter in the search box opened a page; I didn't check that it was the right one.
+
+Want me to commit W5 and deploy it to dev?

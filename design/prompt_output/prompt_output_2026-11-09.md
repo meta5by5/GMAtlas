@@ -2,7 +2,7 @@
 
 ## Session 43364e2d-f97c-4906-8f76-fb5b33358c67
 
-### 1. Prompt (12:54)
+### 1. Prompt (11:54)
 
 The wiki page needs to present all top-level sections in a menu in the left nav. The pages for each entity must show an attractively laid out page of all the fields for the record, including the empty records (which display a result as {none}. If this feature and other functionality built into this version can be ported over to the open source wiki called VitePress where data can be uploaded and formated in template fashion for entity records and encounters, then implement that platform as a replacement to this one. It is located here: https://github.com/vuejs/vitepress However do not introduce a widely different coding toolset to manage. If that is the case, just enhance the current wiki design with edits mentioned above.
 
@@ -35,7 +35,7 @@ I also updated the build notes (v0.99.6), the wiki roadmap (including why VitePr
 
 Should I commit this on `main`, merge it into `server` and deploy to dev? The earlier commits on both branches are still unpushed.
 
-### 2. Prompt (15:06)
+### 2. Prompt (14:06)
 
 yes
 
@@ -53,7 +53,7 @@ The left nav and full record pages are committed and live on dev. The new bundle
 
 Should I push `main` and `server`? Or, once your triage is settled, I can start W3 (linking hexes, dungeon rooms and buildings to their pages).
 
-### 3. Prompt (15:13)
+### 3. Prompt (14:13)
 
 The resequencing up-down arrows for statblocks in NPC entities must reorder the statblock for that record (but ar not working right now). Also, replace the 'Entity' in the NPC title that formats like 'Entity - {npc name}' to just be 'NPC' or 'PC' if a player. Also, add an edit pencil to the right egde of that row and make that title row be used for the Name field instead of displaying it and having an editable field with the same info on the next line. 
 
@@ -84,7 +84,7 @@ If the entity editor is shown in a Storyboard position instead of the side panel
 
 Should I commit, merge into `server` and deploy to dev like last time?
 
-### 4. Prompt (15:33)
+### 4. Prompt (14:33)
 
 yes
 
@@ -98,7 +98,7 @@ Merged into `server` and deployed: dev.gmatlas.online now runs v0.107.0 with the
 
 I'm back on `main` with a clean working tree. Say if you want `server` pushed.
 
-### 5. Prompt (15:38)
+### 5. Prompt (14:38)
 
 fix the edit pencil button on the NPC entity so the name is readonly or in edit mode with save icon. Right now it is just in edit mode and the pencil icon does nothing. Also, move the Read and Trashcan icons to the title row between the pencil and the 'X'. Change the Read button to remove the text 'Read' and just be the book icon. Then when removing the '+' in the weapon row, resize the fields back to filling the row and not leave the space empty where the '+' was.
 
@@ -121,7 +121,7 @@ The ＋ column only appears while at least one row is blank. Once every row is f
 
 Should I commit, merge into `server` and deploy to dev?
 
-### 6. Prompt (15:48)
+### 6. Prompt (14:48)
 
 also on the NPC entity statblock for Five Parsecs, change Luck and XP to work the same as the Luck & XP on Five Leagues statblock. Let's universally call that field design a 'number textfield' so it can be applied everywhere in the same way if mentioned to be the format. Also, change the button layout such that the +- buttons have no vertical padding and are close to the textbox.
 
@@ -135,7 +135,7 @@ Five Parsecs Luck and XP now work like Five Leagues' Luck & XP: a number box you
 
 These changes, together with the earlier title-row work (✎/💾, 📖 and 🗑 in the title row, and the weapon column fix), are all uncommitted on `main` as v0.99.9. Should I commit, merge into `server` and deploy to dev?
 
-### 7. Prompt (15:52)
+### 7. Prompt (14:52)
 
 Import all the equipment and weapons from the lists in the rulesbooks for Five Parsecs from Home v3, Five Parsecs Compendium, Planetfall, Five Leagues and Five Leaugues Compendium. Add tags appropriate to the lists they came from (e.g., #gear, #weapon) where the weapons are assigned #melee and #ranged as appropriate and each list is associated with the corresponding rulebook so it is only available for import when that rulebook is active and part of the campaign.
 
@@ -169,7 +169,7 @@ The packs are written by [scripts/build-equipment-packs.js](scripts/build-equipm
 
 Should I commit, merge into `server` and deploy to dev?
 
-### 8. Prompt (19:20)
+### 8. Prompt (18:20)
 
 yes
 
@@ -185,7 +185,7 @@ Dev (https://dev.gmatlas.online) is now running v0.108.0, which has the equipmen
 
 Neither branch is pushed yet; pushing `main` also redeploys the GitHub Pages copy of the app. Do you want me to push both? I'm back on `main`.
 
-### 9. Prompt (19:35)
+### 9. Prompt (18:35)
 
 <ide_opened_file>The user opened the file c:\Dev\GMAtlas\scripts\build-equipment-packs.js in the IDE. This may or may not be related to the current task.</ide_opened_file>
 
@@ -195,7 +195,7 @@ yes
 
 Both branches are pushed to GitHub. `main` is at `feb4443`, which starts the redeploy of the GitHub Pages copy of the app. `server` is at `daa7fce` and also carries the server commits that hadn't been pushed before. Nothing went to production.
 
-### 10. Prompt (21:18)
+### 10. Prompt (20:18)
 
 apply the tab format of the Encounter wizard as the default layout. The goal of the wizard was to guide the user with prompts and oracle suggestions through the encounter process. Revise the wizard to do that. In composer remove the '+' after the icons for add NPC and Faction so just the icon is shown. Update the Profile Name '5PFH' to 'Five Parsecs' and set the Module for Profile to 'Five Parsecs from Home' as the default. Then update the Party Roster headline fields to default to 'Speed, Combat, Tough' and change the Statblock templates for 'Five Parsecs from Home' and 'Planetfall Lifeform' and 'Five Parsecs from Home Lifeform / Enemy' for the field 'Toughness' to 'Tough'
 
@@ -203,7 +203,7 @@ apply the tab format of the Encounter wizard as the default layout. The goal of 
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 11. Prompt (21:23)
+### 11. Prompt (20:23)
 
 for each Source data pack, update the 'Import' button to 'Remove' and remove all matching records if selected. This is in case multiple rulesets are activated, but the user decides to reduce the number of active rulesets or supplements.
 
@@ -211,7 +211,7 @@ for each Source data pack, update the 'Import' button to 'Remove' and remove all
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 12. Prompt (21:24)
+### 12. Prompt (20:24)
 
 Move the functionality of the Starship section under the Party tab of Party Panel to the Starship tab so it no longer sits under Party.
 
@@ -219,7 +219,7 @@ Move the functionality of the Starship section under the Party tab of Party Pane
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 13. Prompt (21:28)
+### 13. Prompt (20:28)
 
 Change the Rules profile 'Five Leagues (Storyboard)' to just 'Five Leagues from the Borderlands'
 
@@ -227,7 +227,7 @@ Change the Rules profile 'Five Leagues (Storyboard)' to just 'Five Leagues from 
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 14. Prompt (21:35)
+### 14. Prompt (20:35)
 
 Change the 'Generate Mission' to 'Generate Quest' on the Navigator for fantasy genres.
 
@@ -235,7 +235,7 @@ Change the 'Generate Mission' to 'Generate Quest' on the Navigator for fantasy g
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 15. Prompt (21:36)
+### 15. Prompt (20:36)
 
 Remove 'Advance Faction Turns' if factions are not active for the campaign.
 
@@ -273,7 +273,7 @@ Everything you asked for this round is built and working. It's all uncommitted o
 
 Should I commit, merge into `server` and deploy to dev?
 
-### 16. Prompt (21:42)
+### 16. Prompt (20:42)
 
 yes
 
@@ -281,7 +281,7 @@ yes
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 17. Prompt (21:42)
+### 17. Prompt (20:42)
 
 Treat the Composer as the editor for Encounters. i.e. an Encounter Builder. Add all the fields in Composer to the Encounter entity so the entity record handles the cumulative data. Replace the 'Involved' dropdown selecting with the factions list functionality in Composer. Add the encounter entity fields that are not in Composer to the Composer in a logical grouped layout with appropriate oracle suggestions. The Composer is to be the dynamic wizard to make an encounter. When saved to an Encounter record, it should be the same information but without all the oracles and tips. Add a button to the encounter entity record that populates the record into the Composer.
 
@@ -321,7 +321,7 @@ The Composer is now the Encounter builder, and saving, loading back and editing 
 
 The previous batch (v0.109.0 on dev) is committed and merged, but neither branch is pushed yet. Should I commit this, merge into `server`, deploy to dev and push both branches?
 
-### 18. Prompt (22:27)
+### 18. Prompt (21:27)
 
 Regarding 'Loading replaces the current scene', prompt the user before replacing the content.
 
@@ -338,7 +338,7 @@ All 887 tests pass (1 new). The browser run confirms the question appears, Cance
 
 This sits uncommitted on `main` (v0.102.0) along with the Encounter builder. The previous batch is committed but neither branch is pushed. Should I commit, merge into `server`, deploy to dev and push both branches?
 
-### 19. Prompt (22:29)
+### 19. Prompt (21:29)
 
 yes
 

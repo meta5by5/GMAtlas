@@ -2,31 +2,7 @@
 
 ## Session 23d510f7-e2cc-4521-8239-c9f9c21314ce
 
-### 1. Prompt (00:03)
-
-Commit and start w5
-
-#### Response
-
-I committed the earlier work (b232193) and built W5. All 1,083 tests pass and I tried it in a browser with no errors. W5 isn't committed or deployed yet; its changes are only staged.
-
-**Ctrl/Cmd+K search** (the search box the app already had):
-- Pages now come first, closest match first: exact name, then names that start with what you typed, then other names, tags and page text.
-- When a page matched on something other than its name, the result says why, such as "also known as The Grey Lady".
-- New filters: kind of page, tag, and GM only or shared with players.
-- Enter opens the top result, and the arrow keys move through the list.
-
-**The wiki's own view** has a "Go to a page" box at the top of the left-hand list. Ctrl/Cmd+K jumps to it, and Enter opens the top page. In Player View it only finds shared pages, and it never searches GM notes or other names, so nothing hidden shows up.
-
-**Recently viewed:** with nothing typed, both boxes list the last eight pages you opened. The list isn't saved, so it empties when the app reloads, and it starts over when you switch campaign.
-
-**Connections:** every wiki page has a new section with a small graph of the page and what it links to. "Two steps out" adds what those pages link to, and clicking a circle opens that page. In Player View, hidden pages are left out, and the graph doesn't go through them to reach pages beyond.
-
-In the browser, Enter in the search box opened a page; I didn't check that it was the right one.
-
-Want me to commit W5 and deploy it to dev?
-
-### 2. Prompt (16:10)
+### 1. Prompt (15:10)
 
 commit w5 and deploy to dev and prod.
 
@@ -40,7 +16,7 @@ W5 is committed (8dd0e5d) and live on both dev and production. Both sites report
 
 The release won't run with uncommitted changes, so I set aside two that weren't mine: the deleted `assets/Screenshot_20261014_205844_Firefox.jpg` and your `design/Screenshot 2026-12-08 210100.png`. Both are back as they were, still uncommitted.
 
-### 3. Prompt (18:02)
+### 2. Prompt (17:02)
 
 what is left to build in the roadmap?
 

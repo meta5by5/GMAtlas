@@ -2,7 +2,7 @@
 
 ## Session 43364e2d-f97c-4906-8f76-fb5b33358c67
 
-### 1. Prompt (19:23)
+### 1. Prompt (18:23)
 
 On the timeline panel, only add encounters, campaign step changes and turn steps to the timeline.  Everything else goes in journal as usual. Rename Cast to Entities. On the Entities panel, avoid accidental linking and make scrolling primary while making linking possible through a deliberate activation of the linking feature. Activate entity linking by long press or double click of the entity record in Cast list to highlight it before dragging to form a link. Just a touch will allow scrolling.
 
@@ -10,7 +10,7 @@ On the timeline panel, only add encounters, campaign step changes and turn steps
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 2. Prompt (19:28)
+### 2. Prompt (18:28)
 
 Add an export option to package all the thumbnails and images that go with entity records so that nothing is lost when exporting content. Also have an export/import images only to sync manually when images are not part of the sync process. Also, send a sync command to devices to upload the same file from the same location if pulling data from a location other than the local device. Example is uploading a picture from gdrive to a phone and the desktop receives command and performs upload of same file.
 
@@ -18,7 +18,7 @@ Add an export option to package all the thumbnails and images that go with entit
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 3. Prompt (19:36)
+### 3. Prompt (18:36)
 
 Change term 'FacCreds' to 'resource points' (RP).
 
@@ -26,7 +26,7 @@ Change term 'FacCreds' to 'resource points' (RP).
 
 The commit message is ready; waiting for the smoke run to finish before committing.
 
-### 4. Prompt (19:50)
+### 4. Prompt (18:50)
 
 <task-notification>
 <task-id>bbfs8v63c</task-id>
@@ -75,7 +75,7 @@ The part to read closely is the third: a desktop can't silently grab a file a ph
 
 The design notes are [timeline-scope.md](design/adr/timeline-scope.md), [entity-link-gesture.md](design/adr/entity-link-gesture.md) and [image-transfer.md](design/adr/image-transfer.md), and the help pages are updated. Today's prompt/response log is committed (2ec29b3).
 
-### 5. Prompt (22:14)
+### 5. Prompt (21:14)
 
 add Google Drive sign-in so devices fetch Drive files directly and start the D1 phase for wiki roadmap
 
@@ -83,7 +83,7 @@ add Google Drive sign-in so devices fetch Drive files directly and start the D1 
 
 Nothing else registers help keys, so nothing more is needed there. I'll pick up once the smoke suite reports back.
 
-### 6. Prompt (22:28)
+### 6. Prompt (21:28)
 
 <task-notification>
 <task-id>bkbm3ak69</task-id>

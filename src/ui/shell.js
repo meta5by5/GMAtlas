@@ -28,7 +28,7 @@ import { breadcrumbTrail, storyRefNow, stampNewStoryItems, storyItemIds, startAc
 import { storyItemRecords, settleStoryRecord, orphanEncounters, addEncounterToScene, moveStoryItem, canMoveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, laterStoryItems, reopenEncounter, sceneSummaryTakenBy } from '../domain/timelineEdit.js';
 import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor, placeSceneActor, sceneActorCandidates } from '../domain/scenes.js';
 import { buildStoryOptions, gatherSceneContext, composeNarrativeDraft } from '../domain/copilot.js';
-import { applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved, startStepEncounter, setEncounterStatus, oneActiveEncounter, sceneLocationsFromEncounters } from '../domain/encounters.js';
+import { applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved, startStepEncounter, setEncounterStatus, oneActiveEncounter, sceneLocationsFromEncounters, encounterLocationIds } from '../domain/encounters.js';
 import { nextBeatOptions, startNextBeat, narrateSteps, sceneForLoggedStep, currentStepHeldBy, nextFreeStep, advanceToFreeStep, addStepToScene, plainStepTitle, assignStepToEncounter, encounterForSceneSteps } from '../domain/nextBeat.js';
 import { listEncounters, composerPrompt, wizardResultTarget, applyWizardResult, npcNameFromOracleText, oracleResultBody, saveComposerEncounter, newComposerEncounter, setComposerEncounterField, addComposerSessionHook, removeComposerSessionHook, addComposerFaction, loadEncounterIntoComposer, encounterFieldOraclePaths, composerEncounterFields, composerSnapshot, composerHoldsAnything, activeSceneEncounterId } from '../domain/encounters.js';
 import { renameEntityEverywhere, setEntityAliases, setEntityVisibility, setPlaceKind } from '../domain/wiki.js';
@@ -99,7 +99,7 @@ import {
 } from '../domain/hexcrawls.js';
 import { isSciFiPlaces } from '../data/locationGroups.js';
 import {
-  listDungeonMaps, getDungeonMap, getActiveDungeonMap, createDungeonMap, renameDungeonMap, deleteDungeonMap,
+  listDungeonMaps, getDungeonMap, getActiveDungeonMap, createDungeonMap, renameDungeonMap, renameDungeonMapOrPlace, dungeonMapName, dungeonContentPlaceId, addDungeonContentToPlace, setPlaceDungeonContent, deleteDungeonMap,
   setActiveDungeonMap, getDungeonTile, placeDungeonTile, removeDungeonTile, setDungeonTileNotes,
   computeDungeonAppendCells, pickRandomDungeonRotation,
   pickDungeonArchetypeForMap, rollDungeonTileSecrets, setDungeonTileSecrets, setDungeonMapTheme, rollDungeonFloorPlan,
@@ -112,8 +112,12 @@ import { DUNGEON_CRAWL_ARCHETYPES, DUNGEON_CRAWL_ENTRANCE_ARCHETYPE, DUNGEON_CRA
 import { DUNGEON_TILE_GRID_SIZE } from '../data/dungeonCrawlDressing.js';
 import { DUNGEON_THEMES } from '../data/dungeonThemes.js';
 import { startSession, addEvent, setJournalEntryMeta, toggleSessionAttendee, currentSessionNumber } from '../domain/journal.js';
-import { rollPlaceDetail, editPlaceDetail, fillPlaceDetails, setSiteTheme } from '../domain/placeDetails.js';
-import { placeDungeonInHex, hexDungeons,makeHexPage, linkDungeonPage, makeDungeonFloorPage, makeDungeonRoomPage, linkDungeonRoom, linkBattlemapBuilding, makeBattlemapFloorPage, addBuildingFloor } from '../domain/mapPlaces.js';
+import { rollPlaceDetail, editPlaceDetail, fillPlaceDetails, setSiteTheme, placeJournalText } from '../domain/placeDetails.js';
+import { setPlaceParent, isRealm } from '../domain/placeTree.js';
+import { deleteJournalEntry, undoJournalDelete } from '../domain/journalTrash.js';
+import { maybeScanRulebookTerms, scanRulebookTerms } from './rulebookScan.js';
+import { setRulebookTermResolver } from './rulebookText.js';
+import { placeDungeonInHex, hexDungeons,makeHexPage, linkDungeonPage, makeDungeonFloorPage, makeDungeonRoomPage, linkDungeonRoom, linkBattlemapBuilding, makeBattlemapFloorPage, addBuildingFloor, unlinkMapPlace } from '../domain/mapPlaces.js';
 import { setDungeonRoomLocation } from '../domain/dungeonCrawls.js';
 import { setBattlemapLocation } from '../domain/battlemaps.js';
 
@@ -2168,6 +2172,8 @@ export function mountShell(el) {
   root = el;
   shellRoot = el;
   setBlobResolver(store.blobDataUrl);
+  // Tooltips quote the rulebook once it has been read (ui/rulebookText.js).
+  setRulebookTermResolver(() => ({ library: store.getAppConfig().rulebookTerms || {}, rulesetId: ((store.get() || {}).settings || {}).statRuleset || '' }));
   store.subscribe(() => fetchLinkedImages());
   fetchLinkedImages();
   if (driveConfig().ready && driveOriginOk()) preloadDrive();
@@ -2559,6 +2565,16 @@ function onClick(ev) {
     return renderDrawerBody();
   }
   if (hit('[data-fx-open-history]')) { factionsTab = 'history'; return openFactionsPanel(''); }
+  const rulebookScanBtn = hit('[data-rulebook-scan]');
+  if (rulebookScanBtn) {
+    const id = rulebookScanBtn.dataset.rulebookScan;
+    toast('Reading the rulebook…');
+    scanRulebookTerms(store, id)
+      .then((entry) => { render(); toast(entry && entry.failure ? entry.failure : `Rulebook descriptions: ${Object.keys((entry && entry.mapped) || {}).length} found, ${((entry && entry.errors) || []).length} not found`); })
+      .catch((err) => toast(String((err && err.message) || err)));
+    return;
+  }
+  if (hit('[data-fx-open-web]')) { factionsTab = 'web'; factionsDetailId = ''; return openFactionsPanel(''); }
   // Conflicts (F5): open, pressure, ladder moves, branch, asks; fates.
   const fxConfOpen = hit('[data-fx-conflict-open]');
   if (fxConfOpen) {
@@ -3832,7 +3848,8 @@ function onClick(ev) {
     return store.update((d) => toggleSessionAttendee(d, entryId, memberId));
   }
   const del = hit('[data-journal-del]');
-  if (del) return store.update((d) => { d.journal = d.journal.filter((j) => j.id !== del.dataset.journalDel); return d; });
+  if (del) { store.update((d) => deleteJournalEntry(d, del.dataset.journalDel)); return toast('Entry deleted. Undo is at the top of the Journal'); }
+  if (hit('[data-journal-undo-delete]')) { store.update((d) => undoJournalDelete(d)); return toast('Entry restored'); }
   const editToggle = hit('[data-journal-edit-toggle]');
   if (editToggle) {
     const id = editToggle.dataset.journalEditToggle;
@@ -4407,7 +4424,7 @@ function onClick(ev) {
   if (dcRenameOpen) {
     const id = dcRenameOpen.dataset.dungeoncrawlRenameOpen;
     const current = getDungeonMap(store.get(), id);
-    return openInlinePrompt('dungeoncrawl-rename', { label: 'Map name', value: current ? current.name : '', meta: { id }, anchorRect: dcRenameOpen.getBoundingClientRect() });
+    return openInlinePrompt('dungeoncrawl-rename', { label: current && current.locationEntityId && !(current.floorIndex || 0) ? 'Dungeon name (its Location)' : 'Map name', value: current ? ((current.floorIndex || 0) ? current.name : dungeonMapName(store.get(), current)) : '', meta: { id }, anchorRect: dcRenameOpen.getBoundingClientRect() });
   }
   const dcRemove = hit('[data-dungeoncrawl-remove]');
   if (dcRemove) {
@@ -4676,6 +4693,18 @@ function onClick(ev) {
   if (dcRerollLine) {
     const [mapId, x, y, category, ...rest] = dcRerollLine.dataset.dungeoncrawlRerollLine.split(',');
     return store.update((d) => rerollDungeonContentLine(d, mapId, Number(x), Number(y), category, rest.join(',')));
+  }
+  const dcContentPlace = hit('[data-dungeoncrawl-content-place]');
+  if (dcContentPlace) {
+    const [mapId, x, y, category] = dcContentPlace.dataset.dungeoncrawlContentPlace.split(',');
+    const before = store.get();
+    const placeId = dungeonContentPlaceId(before, mapId, Number(x), Number(y));
+    const place = placeId ? getEntity(before, placeId) : null;
+    if (!place) return;
+    const after = addDungeonContentToPlace(before, mapId, Number(x), Number(y), category);
+    if (after === before) return toast(`Already on ${place.name || 'its Location'}`);
+    store.update((d) => addDungeonContentToPlace(d, mapId, Number(x), Number(y), category));
+    return toast(`Added to ${place.name || 'its Location'}`);
   }
   const dcContentJournal = hit('[data-dungeoncrawl-content-journal]');
   if (dcContentJournal) {
@@ -5091,6 +5120,19 @@ function onClick(ev) {
   // An NPC's Faction memberships: ✕ leaves the faction (the relationship goes).
   const factionLeave = hit('[data-faction-leave]');
   if (factionLeave) { const active = store.get().entities.activeId; return store.update((d) => leaveFaction(d, active, factionLeave.dataset.factionLeave)); }
+  const placeJournal = hit('[data-place-journal]');
+  if (placeJournal) {
+    const text = placeJournalText(store.get(), placeJournal.dataset.placeJournal);
+    if (!text) return toast('Nothing to add yet: write its Overview or fill in a detail');
+    store.update((d) => addNote(d, text, 'Location'));
+    return toast('Added to Journal');
+  }
+  const mapPlaceUnlink = hit('[data-map-place-unlink]');
+  if (mapPlaceUnlink) {
+    const [entityId, kind, mapId, focus, corner] = mapPlaceUnlink.dataset.mapPlaceUnlink.split('|');
+    store.update((d) => unlinkMapPlace(d, entityId, { kind, mapId, focus, corner: corner === '' ? undefined : Number(corner) }));
+    return toast('Unlinked from the map');
+  }
   const unlink = hit('[data-entity-unlink]');
   if (unlink) { const active = store.get().entities.activeId; return store.update((d) => removeRelationship(d, active, unlink.dataset.entityUnlink)); }
   // WHO's ✕ on any "Factions active nearby" thumbnail (direct follow-up
@@ -7513,10 +7555,14 @@ function onClick(ev) {
       // setSceneSystem below, but silently fail to show up as a candidate
       // for any OTHER scene's System picker later.
       if (picker.entityType === 'party-vehicle') return addEntityTag(created.campaign, newId, 'vehicle');
-      if (picker.entityType === 'system') return addEntityTag(created.campaign, newId, 'system');
+      if (picker.entityType === 'system') return addEntityTag(created.campaign, newId, isSciFiPlaces(store.get().settings) ? 'system' : 'world');
       // Party's ＋: the new NPC is born a Character — #character plus the active
       // profile's character sheet (store.get().settings: this mutator sees the raw doc).
       if (picker.mode === 'party-add-character') return applyNewNpcRoleStatblock(created.campaign, newId, 'character', store.get().settings);
+      if (createType === 'faction') {
+        const home = encounterHomeFor(store.get(), picker);
+        if (home) return updateEntity(created.campaign, newId, { homeworldId: home });
+      }
       return created.campaign;
     });
     if (newId) commitEntityPickerPick({ ...picker, justCreated: true }, newId);
@@ -8279,13 +8325,41 @@ function fileImageSource(file, dim) {
 
 // A link's bytes, when the site allows this page to read them (many image
 // hosts do; Google Drive usually doesn't). Rejects otherwise.
-async function fetchImageBlob(url) {
+async function fetchImageBlob(url, depth = 0) {
   const res = await fetch(url, { mode: 'cors', credentials: 'omit', redirect: 'follow' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const blob = await res.blob();
+  // A link to a web page: its preview picture (og:image), when it names one
+  // (direct request, 2026-12-24).
+  if (/^text\/html/.test(blob.type || '') && depth === 0) {
+    const pic = pagePreviewImage(await blob.text(), res.url || url);
+    if (pic) return fetchImageBlob(pic, 1);
+  }
   if (!/^image\//.test(blob.type || '')) throw new Error('not an image');
   if (blob.size > 20 * 1024 * 1024) throw new Error('over 20 MB');
   return blob;
+}
+
+// The picture a web page names for its link previews, as an https URL, or ''.
+function pagePreviewImage(html, pageUrl) {
+  const m = String(html || '').match(/<meta[^>]+(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image)["'][^>]*>/i);
+  const c = m && m[0].match(/content=["']([^"']+)["']/i);
+  if (!c) return '';
+  try { const u = new URL(c[1].replace(/&amp;/g, '&'), pageUrl); return u.protocol === 'https:' ? u.toString() : ''; } catch { return ''; }
+}
+
+// Whether a link shows as a picture at all (an <img> can show what a page
+// isn't allowed to read).
+function linkShowsAsImage(url) {
+  return new Promise((resolve) => {
+    if (typeof Image === 'undefined') return resolve(true);
+    const img = new Image();
+    const done = (ok) => { clearTimeout(t); resolve(ok); };
+    const t = setTimeout(() => done(false), 15000);
+    img.onload = () => done(img.naturalWidth > 0);
+    img.onerror = () => done(false);
+    img.src = url;
+  });
 }
 
 // Adds an image from a pasted link: saved here when the site allows it,
@@ -8313,7 +8387,9 @@ function addImageFromLink(raw, entityId) {
       if (driveId && driveConnected()) return driveDownloadImage(driveId).then((r) => keep(r.blob));
       throw err;
     })
-    .catch(() => {
+    .catch(async () => {
+      // Not readable here: shown from the link, but only if it is a picture.
+      if (!driveId && !(await linkShowsAsImage(url))) return toast('That link isn’t a picture: copy the image’s own address (right-click the picture, Copy image address) and paste that.');
       add({ mimeType: 'image/*' });
       toast(driveId && !driveConnected()
         ? 'Google Drive won’t hand that picture over without signing in: connect Google Drive (Settings › General) to download it. For now it’s shown from the link.'
@@ -9085,6 +9161,13 @@ function onChange(ev) {
   // Place details on a Location record (domain/placeDetails.js).
   const placeThemeSel = t.closest('[data-place-theme]');
   if (placeThemeSel) return store.update((d) => setSiteTheme(d, placeThemeSel.dataset.placeTheme, t.value));
+  const placeParentSel = t.closest('[data-place-parent]');
+  if (placeParentSel) return store.update((d) => setPlaceParent(d, placeParentSel.dataset.placeParent, t.value));
+  const placeDc = t.closest('[data-place-dungeon-content]');
+  if (placeDc) {
+    const [locId, kind] = placeDc.dataset.placeDungeonContent.split('::');
+    return store.update((d) => setPlaceDungeonContent(d, locId, kind, t.value));
+  }
   const placeField = t.closest('[data-place-field]');
   if (placeField) {
     const [locId, field] = placeField.dataset.placeField.split('::');
@@ -12831,7 +12914,7 @@ function commitInlinePrompt() {
     store.update((d) => { const r = startSession(d, { inWorldDate: value }); number = r.number; return r.campaign; });
     toast(`Session ${number} started. New entries belong to it.`);
   } else if (kind === 'dungeoncrawl-rename') {
-    store.update((d) => renameDungeonMap(d, meta.id, value));
+    store.update((d) => renameDungeonMapOrPlace(d, meta.id, value));
   } else if (kind === 'battlemap-icon-note') {
     store.update((d) => updateBattlemapIcon(d, meta.mapId, meta.iconId, { note: value }));
   } else if (kind === 'sector-corner-label') {
@@ -13749,6 +13832,9 @@ function renderCampaign() {
   renderDiceRollOverlay();
   syncBattlemapVideos();
   syncRememberedTocs();
+  // A rules profile whose rulebook was never read for its character terms
+  // is read once, in the background (ui/rulebookScan.js).
+  maybeScanRulebookTerms(store, toast);
 
   if (window.scrollX !== scrollX || window.scrollY !== scrollY) window.scrollTo(scrollX, scrollY);
   // A re-render just after revealComposerEncounter (the save it started
@@ -14000,9 +14086,23 @@ function commitEntityPickerPick(picker, id) {
 // 'hexcrawl-location'/'colony-encounter' aren't listed — they already had
 // their own bespoke create row before this request (a plain create isn't
 // enough for colony-encounter, which needs to roll stats too).
+// Where a faction made while assigning factions to an Encounter starts its
+// Home base (direct request, 2026-12-24): the Encounter's first Location.
+// The Encounter is the record the picker was opened from (its form, or an
+// Encounter's own Conflict list), else the Composer's for WHERE's faction link.
+function encounterHomeFor(doc, picker) {
+  if (!picker) return '';
+  const encId = picker.encounterScope || (picker.entityType === 'conflict-faction' ? picker.scope : '');
+  const rec = encId ? getEntity(doc, encId) : null;
+  if (rec && rec.type === 'conflict') return encounterLocationIds(doc, rec)[0] || '';
+  if (picker.entityType === 'where-faction-link') return (composerSnapshot(doc).locations[0] || {}).id || '';
+  return '';
+}
+
 const ENTITY_PICKER_CREATE_TYPE = {
   'where-faction-link': 'faction',
-  'composer-faction': 'faction',
+  // 'composer-faction' (the Encounter's faction +) only picks from the list
+  // (direct request, 2026-12-24).
   'conflict-faction': 'faction',
   'faction-conflict-side': 'faction',
   'fx-face': 'npc',
@@ -14024,7 +14124,7 @@ const ENTITY_PICKER_CREATE_TYPE = {
 };
 function entityPickerCreateType(picker) {
   if (!picker) return null;
-  if (picker.entityType === 'hexcrawl-location' || picker.entityType === 'colony-encounter' || picker.entityType === 'hexcrawl-vertex-conflict' || picker.entityType === 'turnstep-map') return null;
+  if (picker.entityType === 'hexcrawl-location' || picker.entityType === 'colony-encounter' || picker.entityType === 'hexcrawl-vertex-conflict' || picker.entityType === 'turnstep-map' || picker.entityType === 'composer-faction') return null;
   if (Object.prototype.hasOwnProperty.call(ENTITY_PICKER_CREATE_TYPE, picker.entityType)) return ENTITY_PICKER_CREATE_TYPE[picker.entityType];
   // The catch-all NPC-role pickers (protagonist/antagonist/bystander,
   // renderEntityPickerOverlay's own final else branch) all create an npc.
@@ -14171,7 +14271,8 @@ function renderEntityPickerOverlay() {
       .filter((l) => !excludeIds.has(l.id) && !(l.tags || []).includes('star') && !(l.tags || []).includes('system'));
     emptyMessage = 'No other Location entities yet — add one in Entities first.';
   } else if (entityPicker.entityType === 'system') {
-    candidates = listEntities(doc, ['location']).filter((l) => (l.tags || []).includes('system'));
+    // A fantasy Realm is a place tagged as a world (placeTree.js isRealm).
+    candidates = listEntities(doc, ['location']).filter((l) => (isSciFiPlaces(doc.settings) ? (l.tags || []).includes('system') : isRealm(l)));
     // Direct follow-up request: "all scifi terms should be genre
     // specific... reference to 'Star' is only for scifi genre" — "System"
     // reads as a Realm for a fantasy/D&D 5e campaign (locationHierarchyTerms,
@@ -14224,9 +14325,12 @@ function renderEntityPickerOverlay() {
     candidates = listEntities(doc, ['conflict']).filter((c) => c.id !== currentLinkedId);
     emptyMessage = 'No Encounter entities yet — create one below.';
   } else if (entityPicker.entityType === 'composer-faction') {
-    const inPlay = new Set(composerSnapshot(doc).factions.map((f) => f.id));
+    // The Encounter it was opened from (a record's form, else the Composer's),
+    // so a faction taken off that record, the Party too, is offered again.
+    const view = entityPicker.encounterScope ? encounterFormView(doc, entityPicker.encounterScope) : doc;
+    const inPlay = new Set(composerSnapshot(view).factions.map((f) => f.id));
     candidates = listEntities(doc, ['faction']).filter((f) => !inPlay.has(f.id));
-    emptyMessage = 'No other Faction entities yet — create one below.';
+    emptyMessage = 'Every faction is already on this Encounter. Make new ones in Factions.';
   } else if (entityPicker.entityType === 'fx-face') {
     const fx = getEntity(doc, entityPicker.scope);
     const faces = new Set((fx && fx.faceIds) || []);
@@ -14311,8 +14415,13 @@ function renderEntityPickerOverlay() {
     // 2026-11-25): every NPC whatever its tags — Protagonists used to show
     // only #character NPCs and Antagonists only the rest — except one
     // already in any group of this Encounter (it's in once, under one role).
-    candidates = sceneActorCandidates(listEntities(doc, ['npc']), pickerActorScene(doc));
-    emptyMessage = 'No available NPCs — everyone is already in this Encounter, or create a new one below.';
+    // A faction can be a Protagonist or an Antagonist too (direct request,
+    // 2026-12-24), listed after the NPCs with its flag.
+    const withFactions = entityPicker.mode === 'protagonist' || entityPicker.mode === 'antagonist';
+    const npcs = sceneActorCandidates(listEntities(doc, ['npc']), pickerActorScene(doc));
+    const factions = withFactions ? sceneActorCandidates(listEntities(doc, ['faction']), pickerActorScene(doc)).map((f) => ({ ...f, pickIcon: 'flag' })) : [];
+    candidates = [...npcs, ...factions];
+    emptyMessage = withFactions ? 'No available NPCs or factions — everyone is already in this Encounter, or create a new NPC below.' : 'No available NPCs — everyone is already in this Encounter, or create a new one below.';
   }
   candidates = candidates
     .filter((n) => !query || (n.name || '').toLowerCase().includes(query))
@@ -15156,7 +15265,7 @@ function buildDrawerUi() {
     oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleResult, oracleListTab, oracleRouteToNavigator: oracleRoutingActive(), navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView, graphSceneId, graphSelectedId, graphTypes,
     fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen, entityBioEditing, timelineAddStepFor,
     entitySearch, entityTypeFilter, entityGroupBy, entityTagFilters, entityTagListOpen, entityFiltersOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),
-    enhancementDraft, expandedEnhancements, basesOfInfluenceToggled, expandedConflictDepth, expandedSceneFields, collapsedToolbars, expandedPartyMembers, expandedPartyStatField, collapsedOverview, expandedRelationships, collapsedEntityTags, expandedContracts, tradeLocationTagFilter, mechanicsScanning, tocScanning, tocOfferOpen, tocLibrary: store.getAppConfig().tocLibrary || {}, canScanToc: canScanToc(), lensPickerOpen, lensDraw, whyLensPickerOpen, whyLensDraw, suggestedOracleEntries, dismissedStoryOptionIds, selectedStoryOptionIds, expandedDashboardSections, expandedSceneNpcs, expandedLocationDetails, expandedFactionsNearby, collapsedActorGroups, inspirationDrafts, refDocBlobKeys, refDocBlobKeysLoaded, expandedWhatConflicts,
+    enhancementDraft, expandedEnhancements, basesOfInfluenceToggled, expandedConflictDepth, expandedSceneFields, collapsedToolbars, expandedPartyMembers, expandedPartyStatField, collapsedOverview, expandedRelationships, collapsedEntityTags, expandedContracts, tradeLocationTagFilter, mechanicsScanning, tocScanning, tocOfferOpen, tocLibrary: store.getAppConfig().tocLibrary || {}, rulebookTerms: store.getAppConfig().rulebookTerms || {}, canScanToc: canScanToc(), lensPickerOpen, lensDraw, whyLensPickerOpen, whyLensDraw, suggestedOracleEntries, dismissedStoryOptionIds, selectedStoryOptionIds, expandedDashboardSections, expandedSceneNpcs, expandedLocationDetails, expandedFactionsNearby, collapsedActorGroups, inspirationDrafts, refDocBlobKeys, refDocBlobKeysLoaded, expandedWhatConflicts,
     factionsActive: isModuleVisible(store.getActiveProfile(), 'faction-events'),
     composerWizardStep, composerTab, composerWizardResults, composerWizardOffset, composerWizardTargets, composerWizardOffer: composerWizardOffer(), guideReorderMode, guideDocView, shadowdarkImportResult,
     wikiReadIds, wikiPlayerView, wikiRedLinkPick, wikiSettingsOpen, wikiGraphDepth, wikiSearch, wikiType, wikiTopicsOpen, weaponPick,

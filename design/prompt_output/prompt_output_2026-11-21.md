@@ -2,7 +2,7 @@
 
 ## Session 43364e2d-f97c-4906-8f76-fb5b33358c67
 
-### 1. Prompt (20:30)
+### 1. Prompt (19:30)
 
 <ide_selection>The user selected the lines 161 to 161 from c:\Dev\GMAtlas\design\FACTION-ROADMAP.md:
 Confirm that factions should not wait for the Advisor to return.
@@ -92,7 +92,7 @@ I've applied these to the design only. No code has changed yet.
 
 The roadmap opens with five more questions, each with a recommendation. The most consequential is whether to add a separate "Conflict" entity type for faction conflicts, which I recommend. The first build steps are F0 (data foundation) and F1 (faction records and the Factions panel). I can also build the peek popover first, since it improves Cast, the Graph and the Timeline on its own.
 
-### 2. Prompt (21:04)
+### 2. Prompt (20:04)
 
 Use the requirement that routine work needs no confirmation. Also, create the Conflict entity type.
 
@@ -116,7 +116,7 @@ The wiki page for a Conflict lists all of these fields. All wording is original.
 
 What's left for Conflicts comes in later phases: escalation that moves on its own, and Conflicts proposed automatically from tension between factions.
 
-### 3. Prompt (23:02)
+### 3. Prompt (22:02)
 
 continue
 
@@ -153,7 +153,7 @@ Every simulated-browser check passes on `server`, including sign-in, sync and th
 
 Next is phase F1: the faction profile fields and the Factions panel, including an editor for this link detail. The four open questions at the top of the roadmap still need your answers, but none of them blocks F1.
 
-### 4. Prompt (23:42)
+### 4. Prompt (22:42)
 
 continue
 

@@ -2,7 +2,7 @@
 
 ## Session 23d510f7-e2cc-4521-8239-c9f9c21314ce
 
-### 1. Prompt (11:12)
+### 1. Prompt (10:12)
 
 Any page refresh must save draft content in textfield (such as journal) so it isnt lost upon refresh
 
@@ -32,7 +32,7 @@ I haven't run a reload test in the wiki's own editor. It uses the same code, so 
 
 The main code is in `src/ui/fieldDrafts.js` and `src/domain/fieldDrafts.js`, plus small changes in `src/core/store.js` and `src/ui/shell.js`. Do you want me to commit and deploy it to dev?
 
-### 2. Prompt (13:28)
+### 2. Prompt (12:28)
 
 Entity thumbnail must have a pencil icon and just the chain-link icon (no 'link' text) so either sources can be used. When using url link, it must download the image to the Gallery and display that image as thumbnail.
 
@@ -67,7 +67,7 @@ If you're still seeing another campaign's images after this, tell me where they 
 
 The turn-step rules are written up in `design/adr/what-happens-next.md`. Do you want me to commit and deploy all of this to dev, together with the refresh fix?
 
-### 3. Prompt (14:19)
+### 3. Prompt (13:19)
 
 commit and deploy
 
@@ -77,7 +77,7 @@ All three changes, plus the fix that keeps typing through a page refresh, are co
 
 All 1,099 tests pass. The deleted screenshot is still left out of the commits, and production hasn't been touched.
 
-### 4. Prompt (15:29)
+### 4. Prompt (14:29)
 
 add a switch on the oracle panel that toogles the opening of a separate panel in an adjacent section that shows the available random list and the row highlighted that was selected as the oracle response. The other oracle functionality remains unchanged. The user can scroll through the list and select an alternate row instead of the oracle selection and the official outcome will be revised wherever the oracle value is placed.
 
@@ -102,7 +102,7 @@ All tests pass (1,101, including two new ones). In a headless browser check:
 
 The main work is `pickOracleRow` in [shell.js](src/ui/shell.js), the list in [drawers/index.js](src/ui/drawers/index.js), and new functions in [oracles.js](src/domain/oracles.js) and [session.js](src/domain/session.js). Nothing is committed or deployed yet; say if you want that.
 
-### 5. Prompt (18:57)
+### 5. Prompt (17:57)
 
 If the oracle roll was a group of oracle lists as a batch roll, then display the list results on the seprate panel in tables on different tabs.
 
@@ -123,7 +123,7 @@ I haven't checked in a browser that a batch roll sent to the Scene Summary is ch
 
 The changes are in [drawers/index.js](src/ui/drawers/index.js), [shell.js](src/ui/shell.js) and [cockpit.css](styles/cockpit.css). Nothing is committed or deployed yet.
 
-### 6. Prompt (19:00)
+### 6. Prompt (18:00)
 
 commit and deploy
 
@@ -134,7 +134,7 @@ The Oracle table list is committed and live on dev at https://dev.gmatlas.online
 - **Commit:** `92d59d8`, pushed to `main`. All 1,101 tests passed before committing.
 - **Not touched:** production, and the deleted screenshot is still left out of the commit.
 
-### 7. Prompt (19:59)
+### 7. Prompt (18:59)
 
 Add a copy button to the oracle list panel to copy the latest results. Also add a journal book button that copies the results to memory and into a new journal entry and move focus to the journal. Both buttons are in the top right corner of the title row of oracle list panel
 
@@ -157,7 +157,7 @@ All 1,101 tests pass, and a headless browser check with a batch roll confirmed:
 
 The changes are in [drawers/index.js](src/ui/drawers/index.js), [shell.js](src/ui/shell.js) and [cockpit.css](styles/cockpit.css). Nothing is committed or deployed yet.
 
-### 8. Prompt (22:15)
+### 8. Prompt (21:15)
 
 commit and deploy
 

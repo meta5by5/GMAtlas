@@ -2,7 +2,7 @@
 
 ## Session 43364e2d-f97c-4906-8f76-fb5b33358c67
 
-### 1. Prompt (15:31)
+### 1. Prompt (14:31)
 
 allow zoom in & out from 25% - 250% for dungeon crawl and make the window fit the size of the DM's map tile. Also make every tile have the various random encounter optiosn since some have them and some appear not to. Also, increase the chance from 6 to 5-6for encounters, obstacles and traps. Also add oracle options for each of the content options with a robust set of options for each. Use the NPCs list for Encounters and follow the rulset guidance for encounter selection.
 
@@ -54,7 +54,7 @@ All four changes are done and live on dev as version 0.167.0.
 
 Nothing is pushed, and your deleted screenshot is still left out of the commits.
 
-### 2. Prompt (16:12)
+### 2. Prompt (15:12)
 
 revise to use oracle buttons that roll (or re-roll) and give option to add to journal. Also, update the standard button height to reduce the top and bottom padding so the button is 25% shorter (I think 44px is standard, so go with 32px).
 
@@ -62,7 +62,7 @@ revise to use oracle buttons that roll (or re-roll) and give option to add to jo
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 3. Prompt (16:15)
+### 3. Prompt (15:15)
 
 Revise the GM dungeon tile view to have the frame resize with the image size up to the width of 1080px for every large monitors. Then when zooming, the image frame will resize and not require scrolling up to the 1080px. then when the image is larger than the frame, allow click and drag to reposition the picture.
 
@@ -70,7 +70,7 @@ Revise the GM dungeon tile view to have the frame resize with the image size up 
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 4. Prompt (16:16)
+### 4. Prompt (15:16)
 
 If possible, allow moving the entire dungeoncrawl frame to a separate window that is still connected to the main browser for accessing images, oracles, etc.
 
@@ -78,7 +78,7 @@ If possible, allow moving the entire dungeoncrawl frame to a separate window tha
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 5. Prompt (16:19)
+### 5. Prompt (15:19)
 
 wherever rrows have icons for edit, resize, close or whatever, group close instead of spread them evenly across the row. Also, on Party panel, update the 5LFB statblocksto just say "Combat" and "Tough" for 'cobat skill' and 'toughness' accordingly. also narrow the left and right padding so all six fields fit on one row.
 
@@ -86,7 +86,7 @@ wherever rrows have icons for edit, resize, close or whatever, group close inste
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 6. Prompt (16:20)
+### 6. Prompt (15:20)
 
 update the combat roll targets to follow the gamesystem rules and present results for usecases where options for cover and distance are a factor.
 

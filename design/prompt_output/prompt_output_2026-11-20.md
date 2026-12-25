@@ -2,7 +2,7 @@
 
 ## Session 43364e2d-f97c-4906-8f76-fb5b33358c67
 
-### 1. Prompt (20:34)
+### 1. Prompt (19:34)
 
 create a design plan to build a robust ad easy to use ttrpg faction system in GMAtlas with the best and most supported features, techniques, workflows and desireable UI features ever published on the internet that uses the architecture in GMAtlas to build relationships and form creative and dynamic conflicts that engage and challenge the player while minimizing the user interaction with the system. Preface the document with the list of additional questions and design choice suggestions that need input or tailoring.
 

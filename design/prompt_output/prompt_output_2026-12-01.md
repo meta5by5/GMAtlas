@@ -2,7 +2,7 @@
 
 ## Session 43364e2d-f97c-4906-8f76-fb5b33358c67
 
-### 1. Prompt (22:30)
+### 1. Prompt (21:30)
 
 fix the starchart graphics to have transparent backgrounds and be prominent on a black background. create high quality graphics for the graphics. include hi-res planets and moons and suns of the various types represented in Starforged.
 
@@ -10,7 +10,7 @@ fix the starchart graphics to have transparent backgrounds and be prominent on a
 
 Failed to authenticate: OAuth session expired and could not be refreshed
 
-### 2. Prompt (22:31)
+### 2. Prompt (21:31)
 
 fix the starchart graphics to have transparent backgrounds and be prominent on a black background. create high quality graphics for the graphics. include hi-res planets and moons and suns of the various types represented in Starforged.
 
@@ -18,7 +18,7 @@ fix the starchart graphics to have transparent backgrounds and be prominent on a
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 3. Prompt (22:33)
+### 3. Prompt (21:33)
 
 take concepts and inspiration from requirements\css-initial-concept.md and develop a high quality sci-fi and fantasy graphic design spec and roadmap.
 
@@ -59,7 +59,7 @@ My earlier header change hid **＋ New Map** and **ⓘ** when Hexcrawl was maxim
 
 For the sci-fi and fantasy design spec, please save the concept file again or paste its text here. I didn't want to guess at your ideas.
 
-### 4. Prompt (23:09)
+### 4. Prompt (22:09)
 
 requirements\css-initial-concept.md
 
@@ -86,7 +86,7 @@ I did use the time to read the current sci-fi and fantasy styles. Four things th
 
 Once I have your text, I'll write one document in `design/`. It will cover colors, fonts, backgrounds, panels, icons and motion for both genres, then a step-by-step build plan.
 
-### 5. Prompt (23:10)
+### 5. Prompt (22:10)
 
 try again
 
@@ -131,7 +131,7 @@ I suggest starting with **G0 to G2**: safety checks, then colors, then fonts. Th
 
 If those all work for you, say **"start G0"** and I'll begin.
 
-### 6. Prompt (23:23)
+### 6. Prompt (22:23)
 
 start G0
 
@@ -169,3 +169,47 @@ The pictures come from a desktop browser set to each width, not from a real phon
 This is the first step you'll see. Sci-fi changes from navy to graphite, and fantasy gets cleaner paper and darker ink.
 
 Say **"start G1"** when you're ready.
+
+### 7. Prompt (23:17)
+
+start G1
+
+#### Response
+
+G1 is done: both genres have their new colors. It's live on dev (v0.149.0). Nothing is pushed.
+
+## What changed
+
+| | Before | Now |
+|---|---|---|
+| **Sci-fi** | Navy blue | Dark gray, with light blue and amber |
+| **Fantasy** | Brown parchment | Cleaner paper, dark ink, deep red |
+
+- **Text is easier to read:** every main text color now passes the standard readability test on every background, in both genres.
+- **Text boxes:** most have a clearer edge.
+- **Lists:** the row you point at and the row you select each have their own color.
+- **Stars:** in sci-fi, they moved from behind your work to the start screen. Star charts stay black.
+- **Links:** plain links now match the genre instead of showing browser blue.
+
+Both color bugs from G0 are fixed: the navy hexes and the blue guide link.
+
+Maps, the dice picture and PDF pages keep their own colors on purpose.
+
+## Checks
+
+- **Tests:** all pass on main and server. New ones will fail if a color becomes hard to read, or if someone adds a fixed color where it doesn't belong.
+- **Pictures:** I retook all 72. Every screen opened, with no errors and no sideways scrolling. I looked closely at four desktop screens in each genre.
+- **Click-through checks:** I ran 12, and 11 pass. The other tests Five Leagues weapons without owning the license, so it can't find the button it needs. It gave no result before G1 either.
+- **Not checked:** I haven't seen it on a real phone.
+
+## Still to come
+
+- A few text boxes are still plain gray or white (G3).
+- Open tabs can cover a panel's title (G5).
+- The last phone header button still sits under the dice (G5).
+
+## Next: G2, fonts
+
+G2 replaces the hard-to-read fantasy fonts with Cinzel and Alegreya, adds new sci-fi fonts, and cuts 56 text sizes down to seven.
+
+Say **"start G2"** when you're ready.

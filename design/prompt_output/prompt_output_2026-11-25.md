@@ -2,7 +2,7 @@
 
 ## Session 43364e2d-f97c-4906-8f76-fb5b33358c67
 
-### 1. Prompt (08:12)
+### 1. Prompt (07:12)
 
 Move the Relationships section above Configuration on all Entity types, have the section be expanded by default, and display each relationship as an thumbnail with name to the right and a dropdown arrow that then displays the relationship type and comment. Also, have the Overview be expanded by default (but the text editor options are collapsed), right align the oracle button to be adjacent to the text editor dropdown  arrow, and move the field below the thumbnail if the text is longer than 10 words. Then narrow the left & right padding on the statblock fields to get all fields on one row.
 
@@ -10,7 +10,7 @@ Move the Relationships section above Configuration on all Entity types, have the
 
 Failed to authenticate: OAuth session expired and could not be refreshed
 
-### 2. Prompt (08:13)
+### 2. Prompt (07:13)
 
 Move the Relationships section above Configuration on all Entity types, have the section be expanded by default, and display each relationship as an thumbnail with name to the right and a dropdown arrow that then displays the relationship type and comment. Also, have the Overview be expanded by default (but the text editor options are collapsed), right align the oracle button to be adjacent to the text editor dropdown  arrow, and move the field below the thumbnail if the text is longer than 10 words. Then narrow the left & right padding on the statblock fields to get all fields on one row.
 
@@ -36,7 +36,7 @@ All the entity record changes are in, on every entity type. They're committed on
 
 The Entities help page is updated, and today's log is committed.
 
-### 3. Prompt (08:35)
+### 3. Prompt (07:35)
 
 Update the entities with 'star' tags to also include 'system' within the two content packs for Hostile. Update the Ironsworn-Starforged and 'Five Parsecs - Planetfall 1.2' sourcebooks to be visible to all scifi genre.
 
@@ -44,7 +44,7 @@ Update the entities with 'star' tags to also include 'system' within the two con
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 4. Prompt (08:37)
+### 4. Prompt (07:37)
 
 push a 1-time update to existing sci-fi campaigns to update the entities with 'star' tags to also include 'system' (if not already having that tag) within the two content packs for Hostile.
 
@@ -73,7 +73,7 @@ Hostile stars now carry the `system` tag, including in existing sci-fi campaigns
 - On `main`, the older simulated-browser checks pass except the eight that already failed.
 - **One check is broken on `server` and needs a look: the default-campaign sync check (`default-smoke`)** now fails on syncing and sign-in, with an error setting a name. It fails the same way on the `server` commit from before today's change, so it isn't caused by this work, and it passed in the earlier session. Want me to dig into it?
 
-### 5. Prompt (11:44)
+### 5. Prompt (10:44)
 
 verify and correct all NPC lookups since selecting '+' for Protagonists & Antagonists (but DO work for Bystanders) as well as the head icon do not display all NPCs on the Encounter panel on a phone device. IT may be the 'character' tag? But any/all NPCs should come up in the list
 
@@ -81,7 +81,7 @@ verify and correct all NPC lookups since selecting '+' for Protagonists & Antago
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 6. Prompt (11:47)
+### 6. Prompt (10:47)
 
 Also, once an NPC is added to an encounter, it cannot be added to the same encounter under a different NPC type. My test of the CyberDrift campaign on my phone allowed me to add the same NPC as both Antagonist and Bystander while other PNCs, like my characters, were not even visible for selection.
 

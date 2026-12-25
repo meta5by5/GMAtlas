@@ -2,7 +2,7 @@
 
 ## Session 43364e2d-f97c-4906-8f76-fb5b33358c67
 
-### 1. Prompt (11:45)
+### 1. Prompt (10:45)
 
 <task-notification>
 <task-id>bszog3qfl</task-id>
@@ -27,7 +27,7 @@ It's on `main`, merged into `server`, and live on dev as v0.131.0; nothing is pu
 
 **Collapsing:** every turn, turn step, scene, act and the Opening that has something under it gets a ▾/▸ button before its label. It uses the existing icon button, with no new styles. What you collapse is remembered until you close the app, not saved with the campaign.
 
-### 2. Prompt (16:33)
+### 2. Prompt (15:33)
 
 How are Scenes created and added to the timeline and how do you edit or delete the scene? I have deleted the entire Journal and all encounters in Entities but the two scenes are still showing. This maybe an orphan of old architecture, but I cannot find how to delete it, or how to see where Acts and Scenes are managed. Everything in Timeline should be editable, all entries should be able to change the Timeline to edit mode and reorgnaize the branches of scenes, encounters, and other details below that which would revise the relationship records.
 
@@ -62,7 +62,7 @@ Things to know:
 
 All tests pass: 996 on main, and 1007 plus the 43 server tests on server. A new simulated-browser check covers renaming, moving with **Move to…**, dragging, and deleting two scenes and an Encounter, and the older Timeline checks still pass. Drag-and-drop was only simulated, so it hasn't been tried with a real mouse.
 
-### 3. Prompt (16:49)
+### 3. Prompt (15:49)
 
 On Navigator for Encounters at this step... "＋ New Encounter for this step" the alert says it is created, but does not activate and no entry for Encounter is added to Entities. This should create the Encounter, map it to the Turn Step (Scene) and activate the editor
 
@@ -83,7 +83,7 @@ To keep an Encounter under the right step, I changed one wider behaviour: an Enc
 
 All tests pass (1008 app tests on server, plus the 43 server tests). A new simulated-browser check of the button passes. I updated one older check that expected the old click-then-save behaviour, and the rest of the related checks still pass.
 
-### 4. Prompt (16:59)
+### 4. Prompt (15:59)
 
 The new encounter is added to the Encounter editor but the editor must come to the top as visible and active to add the details.
 
@@ -99,7 +99,7 @@ At first the name field was being focused and then lost a moment later, when the
 
 All tests pass (1008 app tests and 43 server tests). In the simulated browser, the name field ends up focused and stays focused, both at desktop width and at phone width, where the Composer tab becomes the active one. The other related checks still pass. The smooth scroll itself can't be seen in the simulated browser, so I haven't seen it on a real screen.
 
-### 5. Prompt (19:20)
+### 5. Prompt (18:20)
 
 Rearrange the turn step layout in the Timeline from the current format requirements\Untitled0.png to requirements\Untitled.png. Also, when creating the Encounter record, the step title is inserted as title, but the description of step number and step details go into the overview.
 
@@ -119,7 +119,7 @@ Many Starship steps have no " — " in their text. For those, the whole sentence
 
 All tests pass on main and server, including two new ones for the naming and overview. The simulated-browser check confirms the new name, the overview and the new Timeline row, with no console errors. I haven't looked at it on a real screen.
 
-### 6. Prompt (20:24)
+### 6. Prompt (19:24)
 
 Remove the 'Turn #:' from the footnote.  The node for campaign turn should be a conflict record. The turn steps and encounters link back to the conflict.
 
@@ -142,7 +142,7 @@ Each Campaign Turn is now its own Encounter-type record, and the Encounters and 
 
 All tests pass on main and server, including a new one covering the records and links. The simulated-browser checks pass, with no console errors. Not yet tried on a real device.
 
-### 7. Prompt (21:53)
+### 7. Prompt (20:53)
 
 Make the title 'Adventure begins' and move the 'Camapign turn #' into the overview for the first encounter
 
@@ -159,7 +159,7 @@ On the Timeline, the turn's own row still says "Campaign Turn 1"; clicking it op
 
 All tests pass on main and server, and the simulated-browser checks pass. Not yet tried on a real device.
 
-### 8. Prompt (22:02)
+### 8. Prompt (21:02)
 
 The timeline changes applies to all genr÷ and acts-scene as well as campaign turn.
 
@@ -187,7 +187,7 @@ Acts and Scenes now work like Campaign Turns, in every genre: the Opening and ea
 
 All tests pass on main and server, including a new one for Acts and the Opening. The simulated-browser checks confirm both records exist, the Encounters link back, and both headings open their records, with no console errors. Not yet tried on a real device.
 
-### 9. Prompt (22:19)
+### 9. Prompt (21:19)
 
 The new scene button under warband campaign should generate different results each click but is the same for each scene... also this does not appear to merge with the timeline. So this needs to be fixed
 
@@ -206,7 +206,7 @@ If you've filled in the place under WHERE, that place is used instead of the rol
 
 All tests pass on main and server, including a new one checking that titles vary in both the sci-fi and fantasy tables. A new simulated-browser check of the Warband case passes: three different titles, all three merged into the step, no console errors. Not yet tried on a real device.
 
-### 10. Prompt (22:36)
+### 10. Prompt (21:36)
 
 When clicking 'new scene' validate the scene summary and prompt user if it hasnt changed since last scene since the same details would not happen in two different scenes
 
@@ -222,7 +222,7 @@ If you close the box with ✕ instead, the scene keeps the repeated summary. You
 
 All tests pass on main and server, including a new one for the repeat check. A new simulated-browser check forces two identical scenes and confirms the box opens, refuses the same text, saves a different one, and stays closed for a scene that differs, with no console errors. The other Timeline and Warband checks still pass. Not yet tried on a real device.
 
-### 11. Prompt (23:01)
+### 11. Prompt (22:01)
 
 What is the workflow that adds a prefix statement appended to the 'scene summary'? Seems the button sshould make the scne from the scene summary only and the summary should be already compiled with all the information. Where does the scene location get set that makes up the summary and where should the rest of the summary statement be determined and assembled into the summary?
 
@@ -266,7 +266,7 @@ That's a real change to how scenes are made, so I'll wait for your go-ahead. I a
 - **The fixed prefix:** should "The party's aim right now:" stay, or should the objective go in unlabelled?
 - **The box after a new scene:** should it clear for the next scene, or keep its text so you can edit it forward?
 
-### 12. Prompt (23:17)
+### 12. Prompt (22:17)
 
 Move all help text to tooltip icons such as 'Told in Campaign Turns...'
 
@@ -274,7 +274,7 @@ Move all help text to tooltip icons such as 'Told in Campaign Turns...'
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 13. Prompt (23:25)
+### 13. Prompt (22:25)
 
 Make the entity editor entity title textfield 80% the width of the panel when put into edit mode so the text is visible for editing.
 
@@ -282,7 +282,7 @@ Make the entity editor entity title textfield 80% the width of the panel when pu
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 14. Prompt (23:26)
+### 14. Prompt (22:26)
 
 give a list of fantasy fonts other than what is being used in the CSS now for fantasy genre since some characters are hard to read.
 
@@ -290,7 +290,7 @@ give a list of fantasy fonts other than what is being used in the CSS now for fa
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 15. Prompt (23:32)
+### 15. Prompt (22:32)
 
 make the hexcrawl location icons have opaque backgrounds a 10% gray background color to stand out from the terrain image in the hex.
 
@@ -337,7 +337,7 @@ The new layouts can't be measured in the simulated browser, so I haven't seen th
 
 My pick is Alegreya for body text with Cinzel for titles; EB Garamond with Almendra is a more storybook option. Tell me which pair and I'll swap it in.
 
-### 16. Prompt (23:35)
+### 16. Prompt (22:35)
 
 Update the 'anyone, anywhere' filtter on timeline to show options that exist in the listed timeline and related entities
 
@@ -359,7 +359,7 @@ The Timeline's "Anyone, anywhere" filter now lists only entities that appear in 
 
 All tests pass on main and server, including a new one for the filter. A new simulated-browser check confirms the list contains a scene's character, an Encounter and the faction linked to it. It leaves out an unrelated NPC, an unused Location and "Adventure begins", with no console errors. Not yet tried on a real device.
 
-### 17. Prompt (23:37)
+### 17. Prompt (22:37)
 
 move the tooltip icon to the left adjacent to the X on same row as header on the Hexcrawl panel. Make the '+ new Map' a '+' icon also on the header row on Hexcrawl. Make the active map appear selected in the list of open maps on the row of maps of Hexcrawl. Then move the 'x' to close the current map to the active map button in the menu and remove the redundant reference to the active map so that row isn't needed. The end goal is to have the header row, the row of open maps and then the map itself leading with the map formatting dropdowns and the map iself below that.
 
@@ -377,7 +377,7 @@ The Hexcrawl panel now reads in the order you asked: header row, then the row of
 
 All tests pass on main and server. A new simulated-browser check confirms the header holds ＋ with the ⓘ right beside ✕ and the active tab is selected with its own ✎ and ✕. It also confirms the name row is gone, the order is tabs → tools → map, and switching tabs works, with no console errors. The other Hexcrawl, maximize and layout checks still pass. I haven't seen it on a real screen.
 
-### 18. Prompt (23:43)
+### 18. Prompt (22:43)
 
 Also, the timeline entries show 'now' and 'active' buttons that do not appear to do anything, and do not appear to have any way to change their state to something like 'inactive', 'complete' or otherwise as appropriate. What are these buttons for? How are they updated? what other functionality is affected or affects them?
 
@@ -411,7 +411,7 @@ Both are display-only labels. Neither is a button, and nothing on the Timeline c
 
 Tell me which of these you want and I'll build them.
 
-### 19. Prompt (23:46)
+### 19. Prompt (22:46)
 
 The hexes in hexcrawl show a + in the middle for selecting a location but should only be visible with the Encounter button is active. Also the dropdown arrow on the Encounter button does not appear to do anything, which if intended should then not have a dropdown arrow and just appear as a button.
 
@@ -427,7 +427,7 @@ I updated the panel's ⓘ help and the help site's Maps page to say where linkin
 
 All tests pass on main and server. The new Hexcrawl browser check confirms there's no centre ＋ by default, the ＋ appears when Encounter is turned on and goes away when it's turned off, and the button has no arrow, with no console errors. The other Hexcrawl checks still pass. I haven't seen it on a real screen.
 
-### 20. Prompt (23:49)
+### 20. Prompt (22:49)
 
 update the 'active' field to 'complete' when a subsequent turn step is added to the timeline. Allow a past status button to be reactivated which then prompts user if the future events should be deactivated or deleted to retell the story and continue from the earlier scene.
 
@@ -435,7 +435,7 @@ update the 'active' field to 'complete' when a subsequent turn step is added to 
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 21. Prompt (23:51)
+### 21. Prompt (22:51)
 
 When activating the encounter button, do not show the '+' in hexes unless a mouseove event as was the case previously.
 
@@ -443,7 +443,7 @@ When activating the encounter button, do not show the '+' in hexes unless a mous
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 22. Prompt (23:56)
+### 22. Prompt (22:56)
 
 Update the Hexcrawl for scifi genre to have two modes: starchart and regular planetary surface (i.e. the same as fantasy). Add a location filter that only allows planetary and terrestrial locations to be placed on terrestrial maps and only planets, systems, and other stellar objects to be placed only on start chart hex maps. Once set, it cannot be changed after a location is placed due to the filter dependency. So a scifi campaign would have only one starchart per sector and could have many hex maps for planetary locations.
 

@@ -2,7 +2,7 @@
 
 ## Session 43364e2d-f97c-4906-8f76-fb5b33358c67
 
-### 1. Prompt (16:48)
+### 1. Prompt (15:48)
 
 <ide_opened_file>The user opened the file c:\Dev\GMAtlas\design\server-build-details.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
 
@@ -16,7 +16,7 @@ The change is one CSS rule in [cockpit.css:3822](styles/cockpit.css#L3822), and 
 
 It isn't committed or deployed yet. Say if you want it on dev.
 
-### 2. Prompt (17:06)
+### 2. Prompt (16:06)
 
 Use Metamorphous font for headers and titles in the fantasy genre css. Use Lancelot for general text and journal except for tooltips, turn steps, and oracle titles. However, use your judgement to balance the fonts so they are distinctive and align to content vs. guidance.
 
@@ -44,7 +44,7 @@ The rules are in [genre-fantasy.css](styles/genre-fantasy.css). I also added the
 
 Do you want it committed and deployed to dev?
 
-### 3. Prompt (17:12)
+### 3. Prompt (16:12)
 
 use the same font as for turn steps description for the tooltip shown in background in the text field for scene summary that includes 'WHO/WHERE'
 
@@ -56,7 +56,7 @@ I applied this to every placeholder in the fantasy look, not just Scene Summary.
 
 The rule is in [genre-fantasy.css](styles/genre-fantasy.css). Nothing is committed or deployed yet; say the word and I'll commit and deploy to dev.
 
-### 4. Prompt (17:13)
+### 4. Prompt (16:13)
 
 also use that font for for numbers and similar contents in textboxes such as statblocks
 
@@ -75,7 +75,7 @@ The check also turned up an existing layout bug. In the Five Leagues bestiary's 
 
 Still not committed or deployed; that's waiting on your go-ahead.
 
-### 5. Prompt (19:02)
+### 5. Prompt (18:02)
 
 make authentication happen before showing the available campaigns considering the campaigns are tied to user account or free version. Give option to login to the account of the browser, or login as new user or go to free version.
 

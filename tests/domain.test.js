@@ -13662,7 +13662,8 @@ function fcCampaign() {
 
 test('Conflict entity: its own type and label, separate from the Encounter', () => {
   assert.ok(FC.ENTITY_TYPES.includes('faction-conflict'));
-  assert.equal(FC.entityTypeLabel('faction-conflict', 'fantasy'), 'Conflict');
+  assert.equal(FC.entityTypeLabel('faction-conflict', 'sci-fi-generic'), 'Conflict');
+  assert.equal(FC.entityTypeLabel('faction-conflict', 'fantasy'), 'Quest', 'a fantasy Conflict is a Quest (2026-12-24)');
   assert.equal(FC.entityTypeLabel('conflict', 'sci-fi-generic'), 'Encounter', 'the Encounter keeps its type and label');
   assert.equal(FC_STAGES.length, 7);
   const { c, fc } = fcCampaign();
@@ -17689,4 +17690,127 @@ test('encounter status: one Active at a time, set from the record (2026-12-20)',
   const held = EN.oneActiveEncounter(d);
   assert.equal(held.entities.items.find((e) => e.id === 'a').status, 'active');
   assert.equal(EN.oneActiveEncounter(one), one);
+});
+
+// --- 2026-12-24 batch: places, map links, journal undo, skills, quiet turns,
+// rulebook descriptions ---------------------------------------------------------
+
+test('placeTree: realm > region > site > dungeon > level > room, parents by kind, no cycles (2026-12-24)', async () => {
+  const PT = await import('../src/domain/placeTree.js');
+  const E = await import('../src/domain/entities.js');
+  let c = defaultCampaign();
+  const mk = (name, extra = {}) => { const r = E.createEntity(c, { type: 'location', name }); c = E.updateEntity(r.campaign, r.id, extra); return r.id; };
+  const realm = mk('Aerth', { tags: ['world'] });
+  const region = mk('Fenmoor', { placeKind: 'region' });
+  const site = mk('Old Keep', { placeKind: 'site' });
+  const dungeon = mk('Under-Keep', { placeKind: 'dungeon' });
+  const level = mk('Level 1', { placeKind: 'level' });
+  const room = mk('Crypt', { placeKind: 'room' });
+  assert.equal(PT.placeKindOf(E.getEntity(c, realm)), 'realm');
+  assert.deepEqual(PT.parentChoices(c, site).map((x) => x.id), [region], 'a site lists regions');
+  assert.deepEqual(PT.parentChoices(c, region).map((x) => x.id), [realm], 'a region lists realms');
+  c = PT.setPlaceParent(c, region, realm);
+  c = PT.setPlaceParent(c, site, region);
+  c = PT.setPlaceParent(c, dungeon, site);
+  c = PT.setPlaceParent(c, level, dungeon);
+  c = PT.setPlaceParent(c, room, level);
+  assert.equal(PT.placeParent(c, room).id, level);
+  assert.equal(PT.setPlaceParent(c, realm, room), c, 'never inside its own room');
+  const flat = PT.flatPlaceTree(c, E.listEntities(c, ['location']));
+  assert.deepEqual(flat.map((x) => [x.entity.name, x.depth]), [['Aerth', 0], ['Fenmoor', 1], ['Old Keep', 2], ['Under-Keep', 3], ['Level 1', 4], ['Crypt', 5]]);
+  assert.equal(PT.realmForLocation(c, room).id, realm);
+  c = E.updateEntity(c, realm, { tags: [] });
+  assert.equal(PT.realmForLocation(c, room), null, 'the World tag gone, the realm is unlinked');
+  assert.equal(PT.anyRealm(c), false);
+  // Moving keeps one parent.
+  const other = mk('Greywater', { placeKind: 'region' });
+  c = PT.setPlaceParent(c, site, other);
+  assert.equal(PT.placeParent(c, site).id, other);
+  assert.equal((E.getEntity(c, site).relationships || []).filter((r) => r.type === 'located_at').length, 1);
+});
+
+test('unlinkMapPlace: removing a map link unlinks the place on that map (2026-12-24)', async () => {
+  const MP = await import('../src/domain/mapPlaces.js');
+  const E = await import('../src/domain/entities.js');
+  let c = defaultCampaign();
+  const r = E.createEntity(c, { type: 'location', name: 'Keep' }); c = r.campaign;
+  c = { ...c, hexcrawls: { activeId: 'h1', maps: [{ id: 'h1', name: 'Borderlands', hexes: { '2,3': { locationEntityId: r.id, threats: [null, null, null, null, null, null], vertexPlaces: [null, null, null, null, null, null] } } }] },
+    dungeonCrawls: { activeId: 'd1', maps: [{ id: 'd1', name: 'Map', floorGroupId: 'd1', floorIndex: 0, locationEntityId: r.id, tiles: {} }] } };
+  const places = MP.mapPlacesFor(c, r.id);
+  assert.deepEqual(places.map((p) => p.kind).sort(), ['dungeon', 'hex']);
+  assert.equal(places.find((p) => p.kind === 'dungeon').mapName, 'Keep', 'a linked dungeon is named by its Location');
+  c = MP.unlinkMapPlace(c, r.id, places.find((p) => p.kind === 'hex'));
+  c = MP.unlinkMapPlace(c, r.id, places.find((p) => p.kind === 'dungeon'));
+  assert.deepEqual(MP.mapPlacesFor(c, r.id), []);
+});
+
+test('dungeon content goes to the Location record; the name is the Location\'s (2026-12-24)', async () => {
+  const DC = await import('../src/domain/dungeonCrawls.js');
+  const E = await import('../src/domain/entities.js');
+  let c = defaultCampaign();
+  const r = E.createEntity(c, { type: 'location', name: 'Sunken Vault' }); c = r.campaign;
+  c = { ...c, dungeonCrawls: { activeId: 'd1', maps: [{ id: 'd1', name: 'Old name', floorGroupId: 'd1', floorIndex: 0, locationEntityId: r.id, tiles: { '0,0': { archetypeKey: 'x', rotation: 0, content: { results: [{ category: 'traps', presence: 6, place: 2, gx: 3, gy: 4, details: [{ label: 'Trap', text: 'A pit' }] }] } } } }] } };
+  assert.equal(DC.dungeonMapName(c, DC.getDungeonMap(c, 'd1')), 'Sunken Vault');
+  c = DC.renameDungeonMapOrPlace(c, 'd1', 'Drowned Vault');
+  assert.equal(E.getEntity(c, r.id).name, 'Drowned Vault', 'renaming the dungeon renames its Location');
+  assert.equal(DC.dungeonContentPlaceId(c, 'd1', 0, 0), r.id);
+  c = DC.addDungeonContentToPlace(c, 'd1', 0, 0, 'traps');
+  assert.match(E.getEntity(c, r.id).dungeonContent.traps, /Trap: A pit/);
+  assert.equal(DC.addDungeonContentToPlace(c, 'd1', 0, 0, 'traps'), c, 'the same text is not added twice');
+  c = DC.setPlaceDungeonContent(c, r.id, 'traps', '');
+  assert.equal(E.getEntity(c, r.id).dungeonContent.traps, undefined);
+});
+
+test('journal undo keeps the last five deletions and puts entries back in place (2026-12-24)', async () => {
+  const JT = await import('../src/domain/journalTrash.js');
+  let c = { ...defaultCampaign(), journal: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => ({ id, text: id })) };
+  for (const id of ['b', 'c', 'd', 'e', 'f', 'g']) c = JT.deleteJournalEntry(c, id);
+  assert.equal(c.journalTrash.length, 5, 'only the last five');
+  assert.deepEqual(c.journal.map((j) => j.id), ['a']);
+  c = JT.undoJournalDelete(c); c = JT.undoJournalDelete(c);
+  assert.deepEqual(c.journal.map((j) => j.id), ['a', 'f', 'g']);
+  assert.equal(JT.deleteJournalEntry(c, 'nope'), c);
+});
+
+test('placeJournalText and characterSkillNames (2026-12-24)', async () => {
+  const PD = await import('../src/domain/placeDetails.js');
+  const FL = await import('../src/domain/fiveLeagues.js');
+  const E = await import('../src/domain/entities.js');
+  let c = defaultCampaign();
+  const r = E.createEntity(c, { type: 'location', name: 'Mill' }); c = E.updateEntity(r.campaign, r.id, { overview: '<p>An old <b>mill</b>.</p>' });
+  assert.equal(PD.placeJournalText(c, r.id).split('\n').slice(0, 2).join('|'), '@[Mill]|An old mill.');
+  assert.deepEqual(FL.characterSkillNames({ fiveLeaguesSkills: ['battlewise', 'crafting'], statblocks: [{ fields: [{ key: 'Arcana', section: 'skills', value: 2 }, { key: 'Stealth', section: 'skills', value: 0 }] }] }), ['Battlewise', 'Crafting', 'Arcana 2']);
+});
+
+test('a quiet Faction Turn: 1 to half the factions develop themselves (2026-12-24)', async () => {
+  const FT = await import('../src/domain/factionTurn.js');
+  const E = await import('../src/domain/entities.js');
+  let c = defaultCampaign();
+  const ids = [];
+  for (let i = 0; i < 6; i++) { const r = E.createEntity(c, { type: 'faction', name: `F${i}` }); c = r.campaign; ids.push(r.id); }
+  const fs = ids.map((id) => E.getEntity(c, id));
+  const acts = FT.quietDevelopmentActions(c, fs, { seed: 3 });
+  assert.ok(acts.length >= 1 && acts.length <= 3, `1 to 3 of 6, got ${acts.length}`);
+  assert.ok(acts.every((a) => FT.QUIET_DEVELOP_FAMILIES.includes(a.family) && a.development), 'only growth moves');
+  assert.ok(acts.every((a) => a.target.kind !== 'faction'), 'never aimed at another faction');
+});
+
+test('matchTermDescriptions finds the passage that matches, logs the rest (2026-12-24)', async () => {
+  const RT = await import('../src/domain/rulebookTerms.js');
+  const pages = [
+    { page: 3, text: 'Heroes and the Hero rule are mentioned here in passing.\n' },
+    { page: 9, text: 'Driven\nAs a rule, Humans are fiercely motivated. Humans are the only characters that can ever attain more than one point of Will. Next Trait\nSomething else entirely.' },
+  ];
+  const terms = [
+    { kind: 'trait', key: 'human:Driven', label: 'Driven', hint: 'The only origin that can ever attain more than one point of Will.' },
+    { kind: 'type', key: 'ghost', label: 'Ghost', hint: 'Spooky.' },
+  ];
+  const r = RT.matchTermDescriptions(pages, terms);
+  assert.equal(r.mapped['trait:human:Driven'].page, 9);
+  assert.match(r.mapped['trait:human:Driven'].text, /more than one point of Will\.$/);
+  assert.deepEqual(r.errors.map((e) => [e.label, e.reason]), [['Ghost', 'name not found in the rulebook']]);
+  const lib = RT.rememberRulebookTerms({}, RT.rulebookTermsEntry('fiveleagues', { docTitle: 'Book', ...r }));
+  assert.match(RT.rulebookTermText(lib, 'fiveleagues', 'trait', 'human:Driven', 'x'), /PDF page 9\)$/);
+  assert.equal(RT.rulebookTermText(lib, 'fiveleagues', 'type', 'ghost', 'shipped'), 'shipped');
+  assert.equal(RT.rulebookScanNeeded(lib, 'fiveleagues', {}), false);
 });

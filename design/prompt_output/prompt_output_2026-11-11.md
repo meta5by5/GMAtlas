@@ -2,7 +2,7 @@
 
 ## Session 43364e2d-f97c-4906-8f76-fb5b33358c67
 
-### 1. Prompt (19:04)
+### 1. Prompt (18:04)
 
 Remove the text from the buttons under the Scene Summary on Navigator and change the '+ send to journal' to  use the same arrow and book icon as for the 'add to journal' on the Journal tab.
 
@@ -23,7 +23,7 @@ The Advisor's inspiration cards have their own "＋ Send to Journal" button, whi
 
 This is uncommitted on `main` as v0.102.1.
 
-### 2. Prompt (20:51)
+### 2. Prompt (19:51)
 
 update the encounterwizard text to be different in appearance to distinguish guidance text from app text while still being suitable and appealing for the genre.
 
@@ -40,7 +40,7 @@ The colours and font are new shared settings in [tokens.css](styles/tokens.css),
 
 This joins the Scene Summary icon change, still uncommitted on `main` as v0.102.1. Should I commit both, merge into server, deploy to dev and push?
 
-### 3. Prompt (21:30)
+### 3. Prompt (20:30)
 
 update the font for scifi genre wizard text to courier or a better scifi computer monitor style font.
 
@@ -59,7 +59,7 @@ The rules are in [genre-scifi.css](styles/genre-scifi.css), which the app alread
 
 This is still uncommitted on `main`, along with the Scene Summary icons and the wizard's amber styling. Should I commit, merge into server, deploy to dev and push?
 
-### 4. Prompt (23:28)
+### 4. Prompt (22:28)
 
 Hexcrawl and Dungeon Crawl and Battlemap should always have a maximize button at the top of the panel that opens to cover both the left and center sections of the storyboard. When maximized in this way, default the right section to Party panel (whether closing all tabs to show the Party tab if it is set as the Right storyboard position, or open it to the active panel in the menu bar. when finished and ready to deploy, go ahead and commit, merge and deploy and push
 

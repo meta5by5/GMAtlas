@@ -17,8 +17,8 @@
 // the maps (mapPlacesFor), never stored on the page, so it can't go stale.
 
 import { createEntity, updateEntity, addRelationship, getEntity, getContainingLocation, listEntities } from './entities.js';
-import { getHexMap, getHex, setHexLocation, setHexThreat, setHexVertexPlace, nextOpenThreatVertex } from './hexcrawls.js';
-import { getDungeonMap, listDungeonMaps, setDungeonMapLocation, setDungeonMapTheme, setDungeonFloorPage, setDungeonRoomLocation, dungeonRoomLocationId, floorLabel } from './dungeonCrawls.js';
+import { getHexMap, getHex, setHexLocation, clearHexLocation, setHexThreat, setHexVertexPlace, nextOpenThreatVertex } from './hexcrawls.js';
+import { getDungeonMap, listDungeonMaps, dungeonMapName, setDungeonMapLocation, clearDungeonMapLocation, setDungeonMapTheme, setDungeonFloorPage, setDungeonRoomLocation, dungeonRoomLocationId, floorLabel } from './dungeonCrawls.js';
 import { getBattlemap, listBattlemaps, listBattlemapFloors, setBattlemapLocation, setBattlemapFloorPage, addBattlemapFloor } from './battlemaps.js';
 import { findDungeonCrawlArchetype } from '../data/dungeonCrawlTiles.js';
 import { fillPlaceDetails } from './placeDetails.js';
@@ -319,7 +319,7 @@ export function mapPlacesFor(campaign, entityId) {
     if (map.locationEntityId === entityId && !seenGroups.has(map.floorGroupId)) {
       seenGroups.add(map.floorGroupId);
       const top = dungeons.filter((x) => x.floorGroupId === map.floorGroupId).sort((a, b) => (b.floorIndex || 0) - (a.floorIndex || 0))[0];
-      out.push({ kind: 'dungeon', mapType: 'dungeoncrawl', mapId: top.id, mapName: top.name, label: 'Dungeon map', focus: '' });
+      out.push({ kind: 'dungeon', mapType: 'dungeoncrawl', mapId: top.id, mapName: dungeonMapName(campaign, top), label: 'Dungeon map', focus: '' });
     }
     if (map.levelEntityId === entityId) out.push({ kind: 'level', mapType: 'dungeoncrawl', mapId: map.id, mapName: map.name, label: floorLabel(map.floorIndex), focus: '' });
     for (const [k, t] of Object.entries(map.tiles || {})) {
@@ -338,6 +338,50 @@ export function mapPlacesFor(campaign, entityId) {
     if (map.floorEntityId === entityId) out.push({ kind: 'floor', mapType: 'battlemap', mapId: map.id, mapName: map.name, label: 'Floor map', focus: '' });
   }
   return out;
+}
+
+/** Unlinks one of mapPlacesFor's places from `entityId` on its map (direct
+ *  request, 2026-12-24: a Location's map links show among its relationships,
+ *  and removing one unlinks it on the map). Unchanged when it no longer
+ *  points at `entityId`. */
+export function unlinkMapPlace(campaign, entityId, place) {
+  if (!place || !entityId) return campaign;
+  const [a, b] = String(place.focus || '').split(',').map(Number);
+  switch (place.kind) {
+    case 'hex': {
+      const h = getHex(campaign, place.mapId, a, b);
+      return h && h.locationEntityId === entityId ? clearHexLocation(campaign, place.mapId, a, b) : campaign;
+    }
+    case 'hex-corner': {
+      const h = getHex(campaign, place.mapId, a, b);
+      const i = Number(place.corner);
+      return h && Array.isArray(h.vertexPlaces) && h.vertexPlaces[i] === entityId ? setHexVertexPlace(campaign, place.mapId, a, b, i, null) : campaign;
+    }
+    case 'dungeon': {
+      const m = getDungeonMap(campaign, place.mapId);
+      if (!m) return campaign;
+      let next = campaign;
+      for (const x of listDungeonMaps(campaign)) if (x.floorGroupId === m.floorGroupId && x.locationEntityId === entityId) next = clearDungeonMapLocation(next, x.id);
+      return next;
+    }
+    case 'level': {
+      const m = getDungeonMap(campaign, place.mapId);
+      return m && m.levelEntityId === entityId ? setDungeonFloorPage(campaign, place.mapId, null) : campaign;
+    }
+    case 'room': {
+      const m = getDungeonMap(campaign, place.mapId);
+      return m && dungeonRoomLocationId(m, a, b) === entityId ? setDungeonRoomLocation(campaign, place.mapId, a, b, null) : campaign;
+    }
+    case 'building': {
+      const m = getBattlemap(campaign, place.mapId);
+      return m && m.locationEntityId === entityId ? setBattlemapLocation(campaign, place.mapId, null) : campaign;
+    }
+    case 'floor': {
+      const m = getBattlemap(campaign, place.mapId);
+      return m && m.floorEntityId === entityId ? setBattlemapFloorPage(campaign, place.mapId, null) : campaign;
+    }
+    default: return campaign;
+  }
 }
 
 /** Who and what is in a place: every non-Location entity `located_at` it. */

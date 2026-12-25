@@ -2,7 +2,7 @@
 
 ## Session 43364e2d-f97c-4906-8f76-fb5b33358c67
 
-### 1. Prompt (07:18)
+### 1. Prompt (06:18)
 
 continue
 
@@ -38,7 +38,7 @@ Phase F2 (events and history) is built, along with the rest of F1. It's on dev a
 
 The design for recording and undoing changes is written up in [faction-change-sets.md](design/adr/faction-change-sets.md). Next is F3: the Faction Turn, where factions act on their own and you see a preview first.
 
-### 2. Prompt (14:49)
+### 2. Prompt (13:49)
 
 output all these prompts and responses to the log file as before for this session past and future..
 
@@ -46,7 +46,7 @@ output all these prompts and responses to the log file as before for this sessio
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 3. Prompt (14:49)
+### 3. Prompt (13:49)
 
 continue
 
@@ -54,7 +54,7 @@ continue
 
 The log works. Now the hook that keeps it updated after every reply:
 
-### 4. Prompt (20:39)
+### 4. Prompt (19:39)
 
 output all these prompts and responses to the log file as before for this session past and future..
 
@@ -62,7 +62,7 @@ output all these prompts and responses to the log file as before for this sessio
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 5. Prompt (20:39)
+### 5. Prompt (19:39)
 
 continue
 
@@ -70,7 +70,7 @@ continue
 
 _(no text reply)_
 
-### 6. Prompt (20:39)
+### 6. Prompt (19:39)
 
 continue
 
@@ -78,7 +78,7 @@ continue
 
 Writing the Stop hook now, so the log is rewritten after every reply.
 
-### 7. Prompt (20:40)
+### 7. Prompt (19:40)
 
 continue
 
@@ -86,7 +86,7 @@ continue
 
 I'm reading the F3 design (the Faction Turn pipeline). Next I'll check the spec's list of action families, then write the engine.
 
-### 8. Prompt (20:41)
+### 8. Prompt (19:41)
 
 Remind me about situation where I declined the settings hook, so I know if it wa important
 
@@ -94,7 +94,7 @@ Remind me about situation where I declined the settings hook, so I know if it wa
 
 _(no text reply)_
 
-### 9. Prompt (20:41)
+### 9. Prompt (19:41)
 
 Remind me about situation where I declined the settings hook, so I know if it wa important
 
@@ -122,7 +122,7 @@ One more thing: `.claude/logs/` isn't in `.gitignore`, so `git status` now shows
 
 Which option do you want? After that I'll go back to F3. I was partway through the design reading, and no F3 code is written yet.
 
-### 10. Prompt (20:42)
+### 10. Prompt (19:42)
 
 allow the hook, then continue with the faction coding
 
@@ -130,7 +130,7 @@ allow the hook, then continue with the faction coding
 
 _(no text reply)_
 
-### 11. Prompt (20:50)
+### 11. Prompt (19:50)
 
 allow the hook, then continue with the faction coding
 
@@ -185,7 +185,7 @@ F3, the Faction Turn, is built and on dev as v0.114.0. It's committed on `main` 
 
 The design is written up in [faction-turn-pipeline.md](design/adr/faction-turn-pipeline.md). Next is F4: the Review Queue, auto-applying quiet moves, and attention badges.
 
-### 12. Prompt (23:43)
+### 12. Prompt (22:43)
 
 add all prompts and responses to a design\log-history.md file. Then continue with the next faction development.
 

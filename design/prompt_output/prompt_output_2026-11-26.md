@@ -2,7 +2,7 @@
 
 ## Session 43364e2d-f97c-4906-8f76-fb5b33358c67
 
-### 1. Prompt (22:15)
+### 1. Prompt (21:15)
 
 continue]
 
@@ -10,7 +10,7 @@ continue]
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 2. Prompt (22:17)
+### 2. Prompt (21:17)
 
 <pasted_content id="3111">
 Faction relationship options are between other factions and not the party. Only the party faction affects the relationship with that faction. When clicking a faction under the faction record being edited, the other factions should not list how they are related to the party
@@ -26,7 +26,7 @@ Group locations by relationship type on wiki location page and the location enti
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 3. Prompt (22:28)
+### 3. Prompt (21:28)
 
 <pasted_content id="3111">
 Design a more clear guidance for using Navigator to present the structure for Acts and Scenes (for game systems with no story or encounter workflow), or Campaign Turns and Turn steps (as for 5PFH and 5LFB), or an integration of the two concepts (if such is possible to work smoothly together). The Current Timeline starts with an encounter that is not tied to Act or Scene and is unclear of its purpose in the story (though it can function to provide in media res). The association of turn steps (where campaign turns appear implied but not explicit) to scenes and encounters is unclear. Please help make a programmatic connection between turn steps and encounters where the steps would be performed. The Timeline should be very clear regarding workflow and how the story is being told such that the timeline itself can reveal the story and events. 
@@ -70,7 +70,7 @@ Everything you asked for since the last report is built, committed on `main`, me
 
 **The sync check that fails on `server`:** it's out of date, not a bug. Since "Sign in before campaigns" (ea7abc8, Nov 13), a campaign made while signed out belongs to the free version and is never uploaded on its own. The check makes one signed out and expects it to sync. I can rewrite the check to sign in first if you'd like.
 
-### 4. Prompt (22:53)
+### 4. Prompt (21:53)
 
 where locations have zones for scifi, map those to fantasy versions where zone=world (or plane or similar), system=kingdom or continent of the world, and planet=region such as a valley, mountain range or city.
 
@@ -94,7 +94,7 @@ Both genres use the same three levels, just named for the setting. A Location's 
 
 The tag lists are kept in one data file, `src/data/locationGroups.js`, so tell me if you want to add tags or rename a level.
 
-### 5. Prompt (23:10)
+### 5. Prompt (22:10)
 
 Starship is the default workflow for 5PFH and Planetfall, but both should be equally available if the campaign activates the optional Planetfall module. Also, correct about Five Leagues needing a license. IF one is not available, then default to Ironsworn for a fantasy genre campaign. Also, default Campaign Turn to 1 since the user begins with the first Campaign turn. There is no gameplay before turn 1.
 
@@ -102,7 +102,7 @@ Starship is the default workflow for 5PFH and Planetfall, but both should be equ
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 6. Prompt (23:17)
+### 6. Prompt (22:17)
 
 Reorganize timeline so that the campaign turn is the top node in the tree with turn steps under it and scenes under the turn step. When changing campaign turns, add a new node instead of just updating the informational mention of 'campaign turn #' above the tree. Also provide an explanation how acts and scenes are defined and generated in the UI as I don't see how the scenes were selected and association made for encounters and scenes
 
@@ -141,7 +141,7 @@ You're right that this wasn't visible before: scenes were created behind the sce
 
 To make this visible, the Story card now shows **Scene being played: Scene N … (at Campaign Turn 2, Daily Life 3/8)**, next to the ▶ New scene button. The Storyboard help page and the design record (`design/adr/story-structure.md`) explain the same rules.
 
-### 7. Prompt (23:51)
+### 7. Prompt (22:51)
 
 CHanging campaign turn is the same as starting a new Act. The reference to campaign turn # in Timeline does not update if it is a distinct record that is built upon by turn steps and encounters and not a reference to current state. Also, each of the nodes in the timeline should be collapseable with no change in the appearance CSS
 
