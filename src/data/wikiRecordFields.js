@@ -36,6 +36,8 @@ export const WIKI_COMMON_SECTION = {
 export const WIKI_RECORD_SECTIONS = {
   npc: [
     { id: 'npc', title: 'Character', fields: [['currentGoal', 'Current goal', 'text']] },
+    // Background details and traits (direct request, 2026-12-25; domain/battle.js).
+    { id: 'npc-background', title: 'Background & traits', fields: [['backgroundDetails', 'Background', 'items'], ['traits', 'Traits', 'list']] },
   ],
   faction: [
     {
@@ -153,6 +155,8 @@ export const WIKI_RECORD_SECTIONS = {
         ['sessionHooks', 'Session hooks', 'items'],
       ],
     },
+    // Battle Conditions and Results (direct request, 2026-12-25).
+    { id: 'conflict-battle', title: 'Battle', fields: [['battleConditions', 'Battle Conditions', 'items'], ['battleResults', 'Battle Results', 'items']] },
     {
       id: 'conflict-depth',
       title: 'Depth',

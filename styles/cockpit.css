@@ -4176,9 +4176,17 @@ input[type="number"] { -moz-appearance: textfield; }
 .statblock-weapons-head-actions .icon-btn { padding-block: 0; }
 /* Party tab number trackers: one row of number textfields, like Luck /
    Will / XP on a character sheet (direct request, 2026-11-12). */
-.party-tracker-numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-1); margin-bottom: var(--sp-2); }
-.party-tracker-number { width: auto; justify-content: space-between; gap: var(--sp-1); padding-inline: 0.35rem; }
-.party-tracker-number .statblock-key { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+/* One tracker per line, the label at full width (direct request, 2026-12-25). */
+.party-tracker-numbers { display: flex; flex-direction: column; gap: var(--sp-1); margin-bottom: var(--sp-2); }
+.party-tracker-number { width: auto; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: var(--sp-2); padding-inline: 0.35rem; }
+.party-tracker-number .statblock-key { min-width: 0; flex: 1 1 auto; white-space: normal; overflow-wrap: normal; }
+.party-tracker-number .num-stepper { display: inline-flex; align-items: center; gap: 2px; }
+.party-tracker-number .attr-val-input { width: 3.2rem; }
+.party-quests-count { min-width: 3.2rem; font-weight: 700; }
+.party-friend-list { display: flex; flex-direction: column; gap: var(--sp-2); }
+.party-friend-row { display: flex; flex-direction: column; gap: var(--sp-1); border-bottom: 1px solid var(--border); padding-bottom: var(--sp-2); }
+.party-friend-head { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; }
+.party-friend-head .icon-btn { margin-left: auto; }
 .party-tracker-number .number-row-input-wrap { flex: 0 0 auto; }
 
 /* Conflict entity (type 'faction-conflict'): the seven-stage ladder. The

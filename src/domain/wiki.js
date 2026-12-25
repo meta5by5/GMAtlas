@@ -508,10 +508,15 @@ function objectLines(campaign, obj) {
 
 // One line for an item in a list of records: its text/summary/name first,
 // then its other fields.
+// Keys a list row keeps for the app's own use, not for reading.
+const ITEM_BOOKKEEPING = new Set(['id', 'sourceRef', 'source', 'tableId', 'bookId', 'entityId', 'awardedAt']);
+
 function itemLine(campaign, item) {
   if (item === null || typeof item !== 'object') return String(item);
+  // A labelled row (a background detail) reads "Capabilities: Agility increase".
+  if (typeof item.label === 'string' && typeof item.text === 'string') return `${item.label}: ${item.text}`;
   const lead = ['text', 'summary', 'name', 'catalogId'].find((k) => typeof item[k] === 'string' && item[k].trim());
-  const rest = objectLines(campaign, Object.fromEntries(Object.entries(item).filter(([k]) => k !== lead)));
+  const rest = objectLines(campaign, Object.fromEntries(Object.entries(item).filter(([k]) => k !== lead && !ITEM_BOOKKEEPING.has(k))));
   return [lead ? item[lead] : '', ...rest].filter(Boolean).join(' · ');
 }
 

@@ -62,6 +62,10 @@ import { tablesWithOverrides, oraclePathsWithAnyTag, excludeFactionOracleTables 
 import { locationHierarchyTerms } from '../../data/genrePacks.js';
 import { ENCOUNTER_WIZARD_GUIDE } from '../../data/encounterWizardGuide.js';
 import { wizardOracleSuggestions, composerEncounterFields, composerFactionIds, ENCOUNTER_DETAIL_FIELDS } from '../../domain/encounters.js';
+import { battleRows, battleModifiers, BATTLE_SIDES, BATTLE_RESULT_KINDS } from '../../domain/battle.js';
+import { parseModifiers, formatModifier, sumModifiers, ROLL_STATS, MODIFIER_STAT_LABEL } from '../../domain/modifiers.js';
+import { campaignRulebookTables } from '../../domain/rulebookLibrary.js';
+import { glossaryTip, currentRulebookTables } from '../rulebookText.js';
 import { encounterReadiness } from '../../domain/nextBeat.js';
 
 const esc = (s) => String(s == null ? '' : s)
@@ -857,7 +861,62 @@ function howSectionBody(doc, ui) {
     <div class="shift-actions">
       <button class="chip" data-shift="Advance Time">${uiIcon('timer')} Advance Time</button>
     </div>
-    ${encounterFieldsBlock(doc, ['sessionHooks', 'lastDeescalationAttempt', 'gmNotes'])}`;
+    ${encounterFieldsBlock(doc, ['sessionHooks', 'lastDeescalationAttempt', 'gmNotes'])}
+    ${battleSectionsHtml(doc, ui)}`;
+}
+
+// Battle Conditions and Battle Results (direct request, 2026-12-25;
+// domain/battle.js): every combat modifier in play, gathered from the
+// enemies' traits, the party's backgrounds and the place, or picked from the
+// rulebook's glossary and tables; and how the fight ended. Each row is plain
+// text to work by hand; its modifiers show as badges and add up per side,
+// and the Combat Tracker rolls with them.
+function battleSectionsHtml(doc, ui) {
+  const encId = composerEncounterFields(doc).id;
+  if (!encId) return `<h4 class="field-label-static">Battle Conditions</h4><p class="dim small">Save the Encounter to track its Battle Conditions and Battle Results.</p>`;
+  const tables = campaignRulebookTables(doc, currentRulebookTables());
+  const tableSelect = (list, cats, re) => {
+    const pick = tables.filter((t) => cats.includes(t.category) && (!re || re.test(t.title)));
+    if (!pick.length) return '';
+    return '<select data-battle-roll-table="' + esc(encId) + '::' + list + '" aria-label="Roll a rulebook table into this list"><option value="">Roll a table…</option>'
+      + pick.map((t) => '<option value="' + esc(t.bookId + '::' + t.id) + '">' + esc(t.book + ' · ' + t.title) + '</option>').join('') + '</select>';
+  };
+  const term = (text) => String(text || '').replace(/^[^:]{1,40}:\s*/, '').replace(/\s*\(.*$/, '');
+  const rowHtml = (list, r) => {
+    const mods = parseModifiers(r.text);
+    const key = esc(encId) + '::' + list + '::' + esc(r.id);
+    const pickSel = list === 'conditions'
+      ? '<select data-battle-side="' + key + '" aria-label="Who it affects">' + BATTLE_SIDES.map((s) => '<option value="' + s.key + '"' + (r.side === s.key ? ' selected' : '') + '>' + esc(s.label) + '</option>').join('') + '</select>'
+      : '<select data-battle-kind="' + key + '" aria-label="Kind of result">' + BATTLE_RESULT_KINDS.map((k) => '<option value="' + k.key + '"' + (r.kind === k.key ? ' selected' : '') + '>' + esc(k.label) + '</option>').join('') + '</select>';
+    const friendBtn = list === 'results' && r.kind === 'friend'
+      ? '<button type="button" class="btn ghost sm" data-battle-friend="' + esc(encId) + '::' + esc(r.id) + '" title="Add to the Party\'s Friends">' + uiIcon('user-plus') + ' To Friends</button>' : '';
+    return '<div class="battle-row">'
+      + '<div class="battle-row-head">' + pickSel + ' ' + glossaryTip(term(r.text)) + ' ' + mods.map((m) => '<span class="chip sm mod-badge">' + esc(formatModifier(m)) + '</span>').join(' ') + friendBtn
+      + '<button type="button" class="icon-btn battle-row-remove" data-battle-remove="' + key + '" title="Remove" aria-label="Remove">' + uiIcon('x') + '</button></div>'
+      + '<textarea class="thread-name-input oracle-field-textarea" rows="1" data-battle-text="' + key + '">' + esc(r.text) + '</textarea></div>';
+  };
+  const conds = battleRows(doc, encId, 'conditions');
+  const results = battleRows(doc, encId, 'results');
+  const mods = battleModifiers(doc, encId);
+  const totals = (list) => {
+    const s = sumModifiers(list);
+    const parts = ROLL_STATS.concat(['initiative', 'morale', 'injury']).filter((k) => s[k]).map((k) => (s[k] > 0 ? '+' : '') + s[k] + ' ' + MODIFIER_STAT_LABEL[k]);
+    return parts.length ? parts.join(', ') : 'none';
+  };
+  return `
+    <div class="battle-section">
+      <div class="statblock-head"><h4>Battle Conditions ${helpTip("Everything that changes how this fight goes: the enemies' traits, the party's backgrounds, the place, the weather, any situational rule. Each line is plain text; the modifiers in it show as badges and the Combat Tracker adds them to its rolls for that side.")}</h4>
+        <button type="button" class="btn ghost sm" data-battle-gather="${esc(encId)}" title="Add the enemies' traits, the party's backgrounds and the place's conditions">${uiIcon('download')} Gather</button>
+        <button type="button" class="icon-btn" data-battle-open-glossary title="Look up a rule in the Glossary" aria-label="Look up a rule in the Glossary">${uiIcon('book-open')}</button></div>
+      <p class="small battle-totals"><span class="dim">Party:</span> ${esc(totals(mods.party))} · <span class="dim">Enemy:</span> ${esc(totals(mods.enemy))}</p>
+      <div class="battle-rows">${conds.map((r) => rowHtml('conditions', r)).join('') || '<p class="dim small">No conditions yet.</p>'}</div>
+      <div class="entity-add-row"><input class="doc-tag-input" data-battle-add="${esc(encId)}::conditions" placeholder="Add a condition, e.g. Fog: -1 to Hit…">${tableSelect('conditions', ['encounter', 'campaign'], /condition|weather|terrain|trait|feature|hazard|environment|deployment|notable|ploy|event/i)}</div>
+    </div>
+    <div class="battle-section">
+      <div class="statblock-head"><h4>Battle Results ${helpTip('How the fight ended: rewards, injuries, loot, and any Friend won. A Friend row can be added to the Party\'s Friends.')}</h4></div>
+      <div class="battle-rows">${results.map((r) => rowHtml('results', r)).join('') || '<p class="dim small">No results yet.</p>'}</div>
+      <div class="entity-add-row"><input class="doc-tag-input" data-battle-add="${esc(encId)}::results" placeholder="Add a result, e.g. Friend: the miller…">${tableSelect('results', ['injury', 'reward'], null)}</div>
+    </div>`;
 }
 
 // The Storyboard's two persistent panels (design/UX-ROADMAP.md Step 2;

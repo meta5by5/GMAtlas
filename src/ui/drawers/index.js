@@ -22,10 +22,13 @@ import { STORY_LOOP_LEVELS } from '../../data/storyLoop.js';
 import { nextBeatOptions, encounterReadiness, findTurnStep, plainStepText, plainStepTitle, freeTurnSteps, sceneStepEncounters } from '../../domain/nextBeat.js';
 import { canMoveStoryItem } from '../../domain/timelineEdit.js';
 import { mapPlacesFor } from '../../domain/mapPlaces.js';
-import { termText } from '../rulebookText.js';
+import { termText, currentGlossary, glossaryTip } from '../rulebookText.js';
 import { RULEBOOK_TERM_SETS } from '../../data/rulebookTerms.js';
 import { flatPlaceTree, placeKindOf, placeParent, parentChoices, PARENT_KINDS } from '../../domain/placeTree.js';
-import { ENCOUNTER_STATES, sceneEncounters, encounterLocationIds, encounterPlaceText } from '../../domain/encounters.js';
+import { ENCOUNTER_STATES, sceneEncounters, encounterLocationIds, encounterPlaceText, activeSceneEncounterId } from '../../domain/encounters.js';
+import { activeRulebooks, campaignRulebookTables, unlicensedRulebooks, rulebookTableStatus } from '../../domain/rulebookLibrary.js';
+import { GLOSSARY_CATEGORIES, searchGlossary, formatModifier, parseModifiers } from '../../domain/modifiers.js';
+import { entityTraits, backgroundDetails, entityModifiers } from '../../domain/battle.js';
 import { imagesAwaitingSource, imagesMissingNoSource } from '../../domain/imageTransfer.js';
 import { factionSettings } from '../../domain/factionTurn.js';
 import { factionLensGraph, factionHealthCheck } from '../../domain/factionLens.js';
@@ -50,7 +53,7 @@ import { buildGraph, computeLayout, labelsAbove, relationshipGraph, graphOfTypes
 import { imageSrc, hasLocalBlob } from '../imageSrc.js';
 import { BUILD } from '../../core/buildInfo.js';
 import { getDocument, listDocuments, listDocumentMentions, allDocumentTags, filterDocuments, listCampaignReferenceDocuments, missingDocuments } from '../../domain/documents.js';
-import { listPartyMembers, listPartyTrackers, gaugeWindow, listPartyHeadlineTracks } from '../../domain/party.js';
+import { listPartyMembers, listPartyTrackers, gaugeWindow, listPartyHeadlineTracks, listPartyFriends } from '../../domain/party.js';
 import { COLONY_FIELDS, getColonyFields, listCrewRows, listLifeformEncounters, CREW_ROLES, listColonyEncounters } from '../../domain/colony.js';
 import { lifeformEncounterRangeLabel } from '../../domain/lifeforms.js';
 import { getMarket, priceAt, listCargoManifest, listContracts } from '../../domain/trade.js';
@@ -634,6 +637,7 @@ function inspector(doc, e, ui) {
     </div>`}
     <hr class="field-divider">
     ${npcSection(e)}
+    ${npcBackgroundTraitsSection(doc, e, ui)}
     ${factionMembershipsSection(doc, e, ui)}
     ${factionSection(doc, e, ui)}
     ${conflictSection(doc, e, ui)}
@@ -1125,6 +1129,59 @@ function factionImpactSummary(provider, impact) {
   ];
   const stat = `${impact.hpDelta ? `${impact.hpDelta > 0 ? '+' : ''}${impact.hpDelta} HP ` : ''}${impact.facCredsDelta ? `${impact.facCredsDelta > 0 ? '+' : ''}${impact.facCredsDelta} RP` : ''}`;
   return `<p class="dim small">Impact of this turn: ${stat || 'no change'}${lines.length ? ` — ${lines.join('; ')}` : ''}</p>`;
+}
+
+// An NPC's background details and traits (direct request, 2026-12-25;
+// domain/battle.js). Background details are one line per background table
+// the NPC rolled on (Capabilities, Mentality, Possessions, Training in Five
+// Leagues; Background, Motivation, Class in Five Parsecs), rolled from the
+// rulebook's tables once they are read. Traits are the NPC's special rules,
+// each looked up in the rulebook glossary. The modifiers in both apply to
+// this NPC in every fight (the Combat Tracker) and are gathered into an
+// Encounter's Battle Conditions.
+function npcBackgroundTraitsSection(doc, e, ui = {}) {
+  if (e.type !== 'npc') return '';
+  const key = `entityBackgroundTraits:${e.id}`;
+  const open = !isPartySectionCollapsed(ui, key, true);
+  const traits = entityTraits(e);
+  const details = backgroundDetails(e);
+  const mods = entityModifiers(e, currentGlossary());
+  const title = `Background & traits${traits.length + details.length ? ` (${traits.length + details.length})` : ''}`;
+  if (!open) return `<div class="faction-card">${partySectionHeaderHtml(key, title, true)}</div>`;
+  const id = esc(e.id);
+  const own = (e.traits || []).map((t) => t.toLowerCase());
+  const traitChips = traits.map((t) => {
+    const removable = own.includes(t.toLowerCase());
+    return '<span class="chip sm">' + esc(t) + ' ' + glossaryTip(t) + (removable ? ' <button type="button" class="icon-btn" data-entity-trait-remove="' + id + '::' + esc(t) + '" title="Remove ' + esc(t) + '" aria-label="Remove ' + esc(t) + '">' + uiIcon('x') + '</button>' : '') + '</span>';
+  }).join(' ');
+  const bgLabel = e.fiveLeaguesBackground ? ((findFiveLeaguesBackground(e.fiveLeaguesBackground) || {}).label || '') : String(e.background || '');
+  const charTables = campaignRulebookTables(doc, ui.rulebookTables || {}).filter((t) => t.category === 'character');
+  const own_ = bgLabel ? charTables.filter((t) => t.title.toLowerCase().startsWith(bgLabel.toLowerCase() + ' background')) : [];
+  const detailRow = (d) => {
+    const dm = parseModifiers(d.text);
+    return '<div class="oracle-field-row">'
+      + '<span class="field-label-static">' + esc(d.label || 'Detail') + '</span>'
+      + (d.tableId ? '<button type="button" class="icon-btn" data-bg-detail-roll="' + id + '::' + esc(d.id) + '" title="Roll ' + esc(d.label) + ' again" aria-label="Roll ' + esc(d.label) + ' again">' + uiIcon('dices') + '</button>' : '')
+      + '<textarea class="thread-name-input oracle-field-textarea" rows="1" data-bg-detail-text="' + id + '::' + esc(d.id) + '">' + esc(d.text) + '</textarea>'
+      + dm.map((m) => '<span class="chip sm mod-badge">' + esc(formatModifier(m)) + '</span>').join('') + glossaryTip(d.text)
+      + '<button type="button" class="icon-btn" data-bg-detail-remove="' + id + '::' + esc(d.id) + '" title="Remove" aria-label="Remove">' + uiIcon('x') + '</button></div>';
+  };
+  const tableOptions = (own_.length ? own_ : charTables).map((t) => '<option value="' + esc(t.bookId + '::' + t.id) + '">' + esc(t.book + ' · ' + t.title) + '</option>').join('');
+  return `<div class="faction-card">${partySectionHeaderHtml(key, title, false)}
+    <h5 class="entity-group-sub-head">Background${bgLabel ? ': ' + esc(bgLabel) : ''} ${helpTip('One line per background table this character rolled on. Roll them from the rulebook once its tables are read (Settings › Licenses), or type them. Their modifiers count in every fight.')}</h5>
+    ${details.map(detailRow).join('') || '<p class="dim small">No background details yet.</p>'}
+    <div class="entity-add-row">
+      <input class="doc-tag-input" data-bg-detail-add="${id}" placeholder="Add a detail, e.g. Capabilities: Agility increase…">
+      ${tableOptions ? '<select data-bg-detail-roll-table="' + id + '" aria-label="Roll a background table"><option value="">Roll a table…</option>' + tableOptions + '</select>' : ''}
+      ${own_.length ? '<button type="button" class="btn ghost sm" data-bg-roll-all="' + id + '" title="Roll every ' + esc(bgLabel) + ' Background table">' + uiIcon('dices') + ' Roll all</button>' : ''}
+    </div>
+    <h5 class="entity-group-sub-head">Traits ${helpTip('The special rules this NPC fights with, as the rulebook names them (Brave, Counter Attack, Poison…). Each is looked up in the rulebook glossary; a Bestiary statblock\'s Traits field is listed here too.')}</h5>
+    <div class="entity-chips">${traitChips || '<span class="dim small">None yet.</span>'}</div>
+    <div class="entity-add-row"><input class="doc-tag-input" data-entity-trait-input="${id}" list="trait-terms-${id}" placeholder="Add a trait…">
+      <datalist id="trait-terms-${id}">${currentGlossary().filter((g) => g.category === 'encounter').slice(0, 300).map((g) => '<option value="' + esc(g.term) + '">').join('')}</datalist></div>
+    ${mods.some((m) => !m.permanent) ? '<p class="small"><span class="dim">In every fight:</span> ' + mods.filter((m) => !m.permanent).map((m) => esc(formatModifier(m))).join(', ') + '</p>' : ''}
+    ${mods.some((m) => m.permanent) ? '<p class="small"><span class="dim">On the character sheet:</span> ' + mods.filter((m) => m.permanent).map((m) => esc(formatModifier(m))).join(', ') + ' ' + helpTip('Permanent changes from the background: raise these on the character sheet. They are not added to the dice again.') + '</p>' : ''}
+  </div>`;
 }
 
 // A Location's place details (direct request, 2026-12-08;
@@ -3110,10 +3167,76 @@ function oracle(doc, ui) {
     ${routeBanner}
     <div class="oracle-tree">
       ${rows || '<p class="empty-state">No tables match that search.</p>'}
-    </div>`;
+    </div>
+    ${rulebookOracleSection(doc, ui, filter)}`;
   if (!tableView) return main;
   const rollTables = tablesWithOverrides(doc.oracles && doc.oracles.overrides, doc.settings && doc.settings.genrePack);
   return `<div class="oracle-split"><div class="oracle-split-main">${main}</div>${oracleTableViewHtml(rollTables, ui.oracleResult, ui.oracleListTab)}</div>`;
+}
+
+// The Rulebook section of the Oracle panel (direct request, 2026-12-25):
+// the roll tables read from the books in play (domain/rulebookLibrary.js),
+// filed by part of play and chapter, each rolled with its own ranges or
+// opened as a list to choose a row; and the Glossary, every rule that
+// gives a modifier, searchable. Nothing shows until a book has been read.
+function rulebookOracleSection(doc, ui, filter = '') {
+  const books = activeRulebooks(doc);
+  if (!books.length) return '';
+  const store = ui.rulebookTables || {};
+  const tab = ui.rbOracleTab === 'glossary' ? 'glossary' : 'tables';
+  const unread = books.filter((b) => !store[b.id] || store[b.id].failure);
+  const unreadNote = unread.length ? `<p class="dim small">${unread.map((b) => `<b>${esc(b.short)}</b>${store[b.id] && store[b.id].failure ? `: ${esc(store[b.id].failure)}` : ' not read yet'}`).join('; ')}. ${unread.map((b) => `<button type="button" class="btn ghost sm" data-rb-scan="${esc(b.id)}" ${(ui.rbScanning || new Set()).has(b.id) ? 'disabled' : ''}>${uiIcon('lock')} Unlock ${esc(b.short)}</button>`).join(' ')}</p>` : '';
+  const head = `<div class="statblock-head oracle-rb-head"><h4>${uiIcon('book-open')} Rulebook ${helpTip('Read from your own copy of each rulebook on this device, never sent anywhere. Roll a table with its own ranges, or open it to choose a row. The Glossary lists every rule that gives a modifier.')}</h4>
+    <div class="settings-tab-bar"><button type="button" class="btn ghost sm ${tab === 'tables' ? 'active' : ''}" data-rb-tab="tables">Tables</button><button type="button" class="btn ghost sm ${tab === 'glossary' ? 'active' : ''}" data-rb-tab="glossary">Glossary</button></div></div>`;
+  if (tab === 'glossary') return `<div class="oracle-rb">${head}${unreadNote}${rulebookGlossaryHtml(doc, ui)}</div>`;
+  const q = String(filter || '').trim().toLowerCase();
+  const tables = campaignRulebookTables(doc, store).filter((t) => !q || t.title.toLowerCase().includes(q) || t.rows.some((r) => r.text.toLowerCase().includes(q)));
+  const open = ui.rbOracleOpen || new Set();
+  const res = ui.rbOracleResult;
+  const tableHtml = (t) => {
+    const key = `${t.bookId}::${t.id}`;
+    const isOpen = open.has(key) || (q && tables.length <= 6);
+    const rowsHtml = isOpen ? `<ol class="oracle-rb-rows">${t.rows.map((r, i) => {
+      const range = r.min === r.max ? String(r.min) : r.min + '-' + r.max;
+      const on = res && res.key === key && res.rowIndex === i;
+      return '<li><button type="button" class="oracle-rb-row' + (on ? ' active' : '') + '" data-rb-table-pick="' + esc(key) + '::' + i + '" title="Choose this row"><span class="oracle-rb-range">' + esc(range) + '</span> ' + esc(r.text) + '</button></li>';
+    }).join('')}</ol>` : '';
+    return `<div class="oracle-rb-table">
+      <div class="oracle-rb-table-head">
+        <button type="button" class="party-section-toggle" data-rb-table-toggle="${esc(key)}">${isOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')} ${esc(t.title)}</button>
+        <span class="dim small">${esc(t.dice.toUpperCase())} · ${esc(t.book)} p.${t.page}${t.covers ? '' : ' · part of the table'}</span>
+        <button type="button" class="icon-btn" data-rb-table-roll="${esc(key)}" title="Roll ${esc(t.title)}" aria-label="Roll ${esc(t.title)}">${uiIcon('dices')}</button>
+      </div>${rowsHtml}</div>`;
+  };
+  const groups = GLOSSARY_CATEGORIES.map((c) => {
+    const list = tables.filter((t) => (t.category || 'other') === c.key);
+    if (!list.length) return '';
+    const bySection = new Map();
+    for (const t of list) { const s = t.book + ' · ' + (t.sectionLabel || 'Other'); if (!bySection.has(s)) bySection.set(s, []); bySection.get(s).push(t); }
+    return `<details class="oracle-rb-group" ${q ? 'open' : ''}><summary><b>${esc(c.label)}</b> <span class="dim small">${list.length}</span></summary>
+      ${[...bySection.entries()].map(([s, ts]) => '<h5 class="entity-group-sub-head">' + esc(s) + '</h5>' + ts.map(tableHtml).join('')).join('')}</details>`;
+  }).join('');
+  return `<div class="oracle-rb">${head}${unreadNote}${groups || (Object.keys(store).length ? '<p class="dim small">No rulebook tables match that search.</p>' : '')}</div>`;
+}
+
+// The Glossary: each rule that gives a modifier, searchable and by part of
+// play, with its modifiers as badges and where it is in the book.
+function rulebookGlossaryHtml(doc, ui) {
+  const all = currentGlossary();
+  const list = searchGlossary(all, ui.rbGlossaryQuery, { category: ui.rbGlossaryCategory || '' });
+  const shown = list.slice(0, 200);
+  const encId = activeSceneEncounterId(doc);
+  const rows = shown.map((g) => `<div class="oracle-rb-glossary-row">
+      <div><b>${esc(g.term)}</b> ${g.mods.map((m) => '<span class="chip sm mod-badge">' + esc(formatModifier(m)) + '</span>').join(' ')}
+        ${encId ? '<button type="button" class="icon-btn" data-battle-condition-add-glossary="' + esc(g.id) + '" title="Add to the current Encounter\'s Battle Conditions" aria-label="Add to Battle Conditions">' + uiIcon('plus') + '</button>' : ''}</div>
+      <div class="small">${esc(g.text)}</div>
+      <div class="dim small">${esc([g.book, g.table, g.page ? 'p.' + g.page : ''].filter(Boolean).join(' · '))}</div>
+    </div>`).join('');
+  return `<div class="oracle-rb-glossary-tools">
+      <input class="drawer-search" data-rb-glossary-query value="${esc(ui.rbGlossaryQuery || '')}" placeholder="Search the glossary…">
+      <select data-rb-glossary-category aria-label="Part of play"><option value="">All</option>${GLOSSARY_CATEGORIES.map((c) => '<option value="' + c.key + '"' + (ui.rbGlossaryCategory === c.key ? ' selected' : '') + '>' + esc(c.label) + '</option>').join('')}</select>
+    </div>
+    <div class="oracle-rb-glossary">${rows || '<p class="dim small">Nothing in the glossary matches.</p>'}${list.length > shown.length ? '<p class="dim small">' + (list.length - shown.length) + ' more: narrow the search.</p>' : ''}</div>`;
 }
 
 // The panel beside the Oracle panel: every row of the table the last roll
@@ -4346,7 +4469,31 @@ function licensesSection(doc, ui) {
       ${helpBody('settings-licenses', "Each license is granted by owning its sourcebook, and stands on its own — a Compendium never needs its core book. Tick the ones you own (applies to every campaign on this install); open licenses need no tick. Owning a license turns nothing on: a campaign gets a license's rules, Turn Steps, and sourcebooks in its Docs library only once its profile designates that game system — as its Module for Profile, or in the Rules Constitution (Modules tab). Load stores a sourcebook in this install for offline use; a content pack's Import adds its lifeforms/locations to the current campaign.", ui)}
     </div>
     ${gameSystemActivationSection(doc, ui)}
-    ${rulebookTermsSection(ui)}`;
+    ${rulebookTermsSection(ui)}
+    ${rulebookTablesLicenseSection(doc, ui)}`;
+}
+
+// The rulebooks' tables (direct request, 2026-12-25): per book in play,
+// whether it has been read, how many tables, and why not.
+function rulebookTablesLicenseSection(doc, ui) {
+  const books = activeRulebooks(doc);
+  const unowned = unlicensedRulebooks(doc);
+  if (!books.length && !unowned.length) return '';
+  const store = ui.rulebookTables || {};
+  const scanning = ui.rbScanning || new Set();
+  const rows = books.map((b) => {
+    const rec = store[b.id];
+    const state = rulebookTableStatus(rec);
+    const when = rec && rec.scannedAt ? esc(new Date(rec.scannedAt).toLocaleDateString()) : '';
+    const status = state === 'locked' ? '<span class="dim small">Locked: unlocks with your copy of the book, imported above.</span>'
+      : state === 'failed' ? `<span class="small rulebook-terms-failed">${esc(rec.failure)}</span>`
+      : state === 'licensed' ? `<span class="small">${uiIcon('check')} ${rec.tables.length} tables unlocked from your copy ${when}</span>`
+      : `<span class="small">${rec.tables.length} tables read from your copy ${when} ${helpTip('Your copy is a file GMAtlas does not know, so its tables were read from it directly, which can be less tidy than the tables GMAtlas ships.')}</span>`;
+    return `<div class="rulebook-terms-row"><b>${esc(b.label)}</b> ${status}
+      <button type="button" class="btn ghost sm" data-rb-scan="${esc(b.id)}" ${scanning.has(b.id) ? 'disabled' : ''}>${uiIcon('book-open')} ${scanning.has(b.id) ? 'Unlocking…' : state === 'licensed' || state === 'read' ? 'Unlock again' : 'Unlock the tables'}</button></div>`;
+  }).join('');
+  const locked = unowned.map((b) => `<div class="rulebook-terms-row"><b>${esc(b.label)}</b> <span class="dim small">${uiIcon('lock')} Own its license above to unlock its tables.</span></div>`).join('');
+  return `<div class="settings-group"><h4>Rulebook tables ${helpTip('GMAtlas ships the roll tables of these rulebooks locked. Own the book’s license and import your copy of its PDF, and they unlock on this device into the Oracle panel, with the modifiers in them in its Glossary. They never leave the device.')}</h4>${rows}${locked}</div>`;
 }
 
 // Rulebook descriptions (direct request, 2026-12-24): for each ruleset with
@@ -4867,6 +5014,41 @@ function partyTrackerNumberField(t) {
     </div>`;
 }
 
+// The Quests count (Five Leagues): how many Quests the Navigator lists.
+// Not a stored tracker: it counts them, and clicking it opens that list.
+function partyQuestsCounter(doc) {
+  const n = listContracts(doc).length;
+  return `<div class="statblock-row number-row number-row-compact party-tracker-number party-tracker-link">
+      <span class="statblock-key">Quests</span>
+      <button type="button" class="btn ghost sm party-quests-count" data-party-quests-open title="Open the Quests on the Navigator" aria-label="${n} Quests: open them on the Navigator">${n}</button>
+    </div>`;
+}
+
+// Friends (direct request, 2026-12-25): the Party's Friends, each awarded
+// as a result of an Encounter (the Encounter's Battle Results award them).
+function partyFriendsSection(doc, ui) {
+  const collapsed = isPartySectionCollapsed(ui, 'friends', true);
+  const friends = listPartyFriends(doc);
+  const head = partySectionHeaderHtml('friends', `Friends${friends.length ? ` (${friends.length})` : ''}`, collapsed);
+  if (collapsed) return head;
+  const rows = friends.map((f) => {
+    const linked = f.entityId ? getEntity(doc, f.entityId) : null;
+    const enc = f.encounterId ? getEntity(doc, f.encounterId) : null;
+    const name = linked
+      ? `<button type="button" class="entity-chip" data-open-entity="${esc(linked.id)}">${esc(linked.name || f.name || 'Unnamed')}</button>`
+      : `<b>${esc(f.name || 'Unnamed')}</b>`;
+    const from = enc ? ` <span class="dim small">from</span> <button type="button" class="entity-chip" data-open-entity="${esc(enc.id)}">${esc(enc.name || 'Encounter')}</button>` : '';
+    return `<div class="party-friend-row">
+      <div class="party-friend-head">${name}${from}
+        <button type="button" class="icon-btn" data-party-friend-remove="${esc(f.id)}" title="Remove this Friend" aria-label="Remove this Friend">${uiIcon('x')}</button></div>
+      <input type="text" class="party-friend-note" data-party-friend-note="${esc(f.id)}" value="${esc(f.note || '')}" placeholder="What they can do for the party…">
+    </div>`;
+  }).join('');
+  return `${head}
+    <div class="party-friend-list">${rows || '<p class="dim small">No Friends yet. An Encounter\'s Battle Results can award one.</p>'}</div>
+    <div class="entity-add-row"><input class="doc-tag-input" data-party-friend-input placeholder="Add a Friend…"></div>`;
+}
+
 // The "+ Tracker" creation form — a small inline group (name + type, no
 // popup) that replaces the old window.prompt() flow. The type select's
 // 'change' event re-renders this to swap in whichever type-specific field
@@ -5135,7 +5317,10 @@ function party(doc, ui = {}) {
   // (rename/remove) keeps the plain row for every tracker.
   const numberTracker = (t) => t.kind !== 'meter' && t.kind !== 'gauge';
   const numberTrackers = trackersEditOpen ? [] : trackers.filter(numberTracker);
-  const trackerRows = (numberTrackers.length ? `<div class="character-sheet-resources party-tracker-numbers">${numberTrackers.map(partyTrackerNumberField).join('')}</div>` : '')
+  // Five Leagues counts its Quests (the Navigator's Quests list); the count
+  // opens that list (direct request, 2026-12-25).
+  const questsCounter = !trackersEditOpen && isGameSystemActivated(doc, 'fiveleagues') ? partyQuestsCounter(doc) : '';
+  const trackerRows = (numberTrackers.length || questsCounter ? `<div class="character-sheet-resources party-tracker-numbers">${numberTrackers.map(partyTrackerNumberField).join('')}${questsCounter}</div>` : '')
     + trackers.filter((t) => trackersEditOpen || !numberTracker(t)).map((t) => partyTrackerRow(t, trackersEditOpen)).join('');
   const party_ = doc.party || {};
   const sharedGearKey = 'party:sharedGear';
@@ -5191,6 +5376,7 @@ function party(doc, ui = {}) {
     <div class="party-tracker-list">
       ${trackerRows || '<p class="ws-placeholder">No trackers yet — add one for credits, supply, or any shared resource.</p>'}
     </div>`}
+    ${partyFriendsSection(doc, ui)}
     ${partySectionHeaderHtml('sharedGear', 'Shared Gear', sharedGearCollapsed, richToolbarToggleHTML(sharedGearKey, toolbarCollapsed(doc, ui, sharedGearKey)))}
     ${sharedGearCollapsed ? '' : `<div class="rich-field">${richToolbarHTML(sharedGearKey, toolbarCollapsed(doc, ui, sharedGearKey), { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-party-field="sharedGear" data-placeholder="A shared toolkit, the ship's medkit, anything not tied to one character…">${buildMentionEditorHTML(doc, party_.sharedGear)}</div></div>`}
     ${partySectionHeaderHtml('sharedAssets', 'Shared Assets', sharedAssetsCollapsed, `<button class="icon-btn" data-entity-picker-open="party-shared-asset" title="Add a shared asset" aria-label="Add a shared asset">${uiIcon('plus')}</button>`)}
@@ -5613,7 +5799,8 @@ function warbandTabHtml(doc, ui = {}) {
 const COLONY_PANEL_TABS = [
   { id: 'colony', label: 'Colony', system: 'planetfall' },
   { id: 'starship', label: 'Starship', system: 'fivepfh' },
-  { id: 'warband', label: 'Warband', system: 'fiveleagues' },
+  // The Warband tab is gone (direct request, 2026-12-25): the Navigator
+  // walks the Five Leagues campaign turn.
 ];
 const COLONY_PANEL_TAB_RENDERERS = { colony: colonyTabHtml, starship: starshipTabHtml, warband: warbandTabHtml };
 /** The Party panel's tabs (direct request, 2026-11-08): Party always, then

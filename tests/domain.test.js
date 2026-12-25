@@ -3046,7 +3046,7 @@ test('ensurePartyFiveLeaguesTrackers auto-adds Gold Marks (currency), Enemy Thre
   camp.settings.licenses = { fiveleagues: true };
   camp = ensurePartyFiveLeaguesTrackers(camp);
   const names = listPartyTrackers(camp).map((t) => t.name).sort();
-  assert.deepEqual(names, ['Enemy Plans', 'Enemy Threat', 'Gold Marks']);
+  assert.deepEqual(names, ['Adventure Points', 'Enemy Plans', 'Enemy Threat', 'Gold Marks', 'Rations', 'Story Points']);
   assert.equal(listPartyTrackers(camp).find((t) => t.name === 'Gold Marks').kind, 'currency');
   assert.equal(listPartyTrackers(camp).find((t) => t.name === 'Enemy Threat').kind, 'counter');
   assert.equal(listPartyTrackers(camp).find((t) => t.name === 'Enemy Plans').kind, 'counter');
@@ -3055,7 +3055,7 @@ test('ensurePartyFiveLeaguesTrackers auto-adds Gold Marks (currency), Enemy Thre
 
   // Idempotent: re-running doesn't duplicate.
   camp = ensurePartyFiveLeaguesTrackers(camp);
-  assert.equal(listPartyTrackers(camp).length, 3);
+  assert.equal(listPartyTrackers(camp).length, 6);
 
   // A GM's own hand-added tracker (no moduleId) is never touched.
   camp = addPartyTracker(camp, { name: 'Homebrew Thing', kind: 'counter' });
@@ -3083,10 +3083,10 @@ test('listPartyTrackersForRuleset isolates just one ruleset\'s own trackers out 
   camp.settings.licenses = { fiveleagues: true };
   camp = ensurePartyFiveLeaguesTrackers(camp);
   camp = addPartyTracker(camp, { name: 'Homebrew Thing', kind: 'counter' });
-  assert.equal(listPartyTrackers(camp).length, 6, 'Momentum/Supply + Gold Marks/Enemy Threat/Enemy Plans + 1 custom');
+  assert.equal(listPartyTrackers(camp).length, 9, 'Momentum/Supply + Gold Marks/Enemy Threat/Enemy Plans/Story Points/Adventure Points/Rations + 1 custom');
 
   assert.deepEqual(listPartyTrackersForRuleset(camp, 'starforged').map((t) => t.name).sort(), ['Momentum', 'Supply']);
-  assert.deepEqual(listPartyTrackersForRuleset(camp, 'fiveleagues').map((t) => t.name).sort(), ['Enemy Plans', 'Enemy Threat', 'Gold Marks']);
+  assert.deepEqual(listPartyTrackersForRuleset(camp, 'fiveleagues').map((t) => t.name).sort(), ['Adventure Points', 'Enemy Plans', 'Enemy Threat', 'Gold Marks', 'Rations', 'Story Points']);
   assert.deepEqual(listPartyTrackersForRuleset(camp, 'fivepfh'), [], 'no dedicated Party Tracker auto-seed of its own yet');
   assert.deepEqual(listPartyTrackersForRuleset(camp, 'not-a-real-ruleset'), []);
 });
@@ -11860,7 +11860,7 @@ test('syncModuleTrackers removes a game system\'s Party Trackers once the profil
   let camp = defaultCampaign();
   const fl = { ...camp.settings, statRuleset: 'fiveleagues', licenses: { fiveleagues: true } };
   camp = syncModuleTrackers(camp, fl);
-  assert.deepEqual(listPartyTrackers(camp).map((t) => t.name).sort(), ['Enemy Plans', 'Enemy Threat', 'Gold Marks']);
+  assert.deepEqual(listPartyTrackers(camp).map((t) => t.name).sort(), ['Adventure Points', 'Enemy Plans', 'Enemy Threat', 'Gold Marks', 'Rations', 'Story Points']);
   camp = addPartyTracker(camp, { name: 'Homebrew', kind: 'counter' });
   const sf = { ...camp.settings, statRuleset: 'starforged', licenses: { fiveleagues: true } };
   camp = syncModuleTrackers(camp, sf);
@@ -17813,4 +17813,210 @@ test('matchTermDescriptions finds the passage that matches, logs the rest (2026-
   assert.match(RT.rulebookTermText(lib, 'fiveleagues', 'trait', 'human:Driven', 'x'), /PDF page 9\)$/);
   assert.equal(RT.rulebookTermText(lib, 'fiveleagues', 'type', 'ghost', 'shipped'), 'shipped');
   assert.equal(RT.rulebookScanNeeded(lib, 'fiveleagues', {}), false);
+});
+
+// --- Rulebook tables, modifiers, battle conditions (2026-12-25) -----------
+import { tablesOnPage, extractRulebookTables, rollRulebookTable, sectionsFromOutline, rulebookTablesRecord } from '../src/domain/rulebookTables.js';
+import { parseModifiers, formatModifier, sumModifiers, buildGlossary, glossaryLookup, rowTerm, tableCategory } from '../src/domain/modifiers.js';
+import { addBattleRow, updateBattleRow, removeBattleRow, battleRows, battleModifiers, gatherBattleConditions, figureCombatModifiers, entityTraits, setEntityTraits, setBackgroundDetail, backgroundDetails, entityModifiers, awardBattleFriend } from '../src/domain/battle.js';
+import { addPartyFriend, listPartyFriends, removePartyFriend, updatePartyFriend } from '../src/domain/party.js';
+import { campaignRulebookTables, campaignGlossary, activeRulebooks, unlicensedRulebooks, unreadRulebooks, rulebookTableStatus } from '../src/domain/rulebookLibrary.js';
+import { sealRulebook, openRulebook, fileLockSecret, tableLockSecret, lockTables, tableLockMaterial } from '../src/domain/rulebookLock.js';
+
+test('tablesOnPage reads a dice-headed table, a column-headed one with no die, wrapped rows, and "00" as 100', () => {
+  const page = [
+    'Townsfolk Background Tables', 'D20 Capabilities', '1-3 Agility increase', '4-7 Combat Skill increase',
+    '8-11 Speed increase', '12-14 Toughness increase', '15-17 Speed and Combat Skill', 'increase', '18-20 Agility and Speed increase',
+    'D20 Mentality', '1 +2 Will', '2-3 +1 Will', '4-20 +1 XP',
+    'Injury Table', 'ROLL RESULT EFFECTS', '1-5 Gruesome fate Dead.', '6-50 Serious injury Require 1D6', 'credits of surgery', '51-00 Knocked out No effect',
+    '122',
+  ].join('\n');
+  const t = tablesOnPage(page, 23);
+  assert.equal(t.length, 3);
+  assert.equal(t[0].title, 'Townsfolk Background: Capabilities');
+  assert.equal(t[0].die, 20);
+  assert.equal(t[0].rows[4].text, 'Speed and Combat Skill increase');
+  assert.ok(t[0].covers);
+  assert.equal(t[1].title, 'Townsfolk Background: Mentality', 'a subtable keeps its set name');
+  assert.equal(t[2].title, 'Injury Table');
+  assert.equal(t[2].die, 100, 'the die comes from the last row');
+  assert.equal(t[2].rows[1].text, 'Serious injury Require 1D6 credits of surgery', 'a "1D6" inside a row is not a new table');
+  assert.deepEqual([t[2].rows[2].min, t[2].rows[2].max], [51, 100]);
+  assert.equal(extractRulebookTables([{ page: 1, text: page }]).length, 3);
+});
+
+test('rollRulebookTable picks the row whose range holds the roll; sections come from the PDF outline', () => {
+  const table = { die: 20, dice: 'd20', rows: [{ min: 1, max: 10, text: 'Low' }, { min: 11, max: 20, text: 'High' }] };
+  assert.equal(rollRulebookTable(table, { rng: () => 0 }).text, 'Low');
+  assert.equal(rollRulebookTable(table, { rng: () => 0.99 }).text, 'High');
+  const sections = sectionsFromOutline([{ title: 'PART 1', depth: 0, page: 7 }, { title: 'CHARACTERS', depth: 1, page: 15 }, { title: 'ENCOUNTERS', depth: 1, page: 115 }], 236);
+  assert.deepEqual(sections.map((s) => [s.label, s.from, s.to]), [['Part 1', 7, 14], ['Characters', 15, 114], ['Encounters', 115, 236]]);
+  const rec = rulebookTablesRecord({ bookId: '5lfb', tables: [{ id: 'a', title: 'Foes Table', page: 120, rows: [] }], outline: [{ title: 'ENCOUNTERS', depth: 1, page: 115 }] }, { categoryOf: tableCategory });
+  assert.equal(rec.tables[0].sectionLabel, 'Encounters');
+  assert.equal(rec.tables[0].category, 'encounter');
+});
+
+test('parseModifiers reads the ways the books write a modifier, and sumModifiers adds them by stat', () => {
+  const f = (s) => parseModifiers(s).map(formatModifier);
+  assert.deepEqual(f('+1 to Hit'), ['+1 To Hit']);
+  assert.deepEqual(f('Combat Skill +1'), ['+1 Combat Skill']);
+  assert.deepEqual(f('-1 to all Brawling rolls'), ['-1 Melee']);
+  assert.deepEqual(f('Roll +1D6 credits'), ['+1D6 Credits']);
+  assert.deepEqual(f('Agility and Speed increase'), ['+1 Agility', '+1 Speed']);
+  assert.deepEqual(f('Alert: -1 to Seize the Initiative.'), ['-1 Initiative']);
+  assert.deepEqual(f('must make a modification of -5 when rolling for post-game injuries'), ['-5 Injury roll']);
+  assert.deepEqual(f('Armor 5+'), [], 'a target number is not a modifier');
+  const s = sumModifiers([...parseModifiers('+1 to Hit'), ...parseModifiers('+2 to Hit, -1 Armor'), ...parseModifiers('+1D6 credits')]);
+  assert.equal(s.hit, 3); assert.equal(s.armor, -1); assert.deepEqual(s.dice.credits, ['+1d6']);
+});
+
+test('buildGlossary keeps each table row with a modifier, named by its term, and glossaryLookup finds it', () => {
+  assert.equal(rowTerm('Gruesome fate Dead, and all carried equipment is damaged.'), 'Gruesome fate');
+  assert.equal(rowTerm('Agility and Combat Skill increase'), 'Agility and Combat Skill increase');
+  assert.equal(rowTerm('Military Brat +1 Combat Skill'), 'Military Brat');
+  const g = buildGlossary([{ id: 't', title: 'World Traits Table', page: 75, rows: [{ min: 1, max: 1, text: 'Haze During battle, visibility is reduced: -1 to Hit' }, { min: 2, max: 2, text: 'Quiet Nothing happens' }] }], { book: '5PFH' });
+  assert.equal(g.length, 2, 'a traits table keeps rows without a modifier too');
+  assert.equal(g[0].term, 'Haze');
+  assert.equal(g[0].mods[0].stat, 'hit');
+  assert.equal(glossaryLookup(g, 'haze').text.startsWith('Haze'), true);
+  assert.equal(glossaryLookup(g, 'Fog'), null);
+});
+
+test('the campaign glossary lists only the books its game systems use, with their shipped trait lists', () => {
+  const camp = defaultCampaign();
+  assert.deepEqual(activeRulebooks(camp).map((b) => b.id), []);
+  camp.settings.statRuleset = 'fiveleagues';
+  camp.settings.licenses = { fiveleagues: true };
+  assert.ok(activeRulebooks(camp).some((b) => b.id === '5lfb'));
+  const store = { '5lfb': { tables: [{ id: 'x', title: 'Foes Table', page: 120, category: 'encounter', rows: [{ min: 1, max: 6, text: 'Bandits +1 to Hit' }] }] } };
+  assert.equal(campaignRulebookTables(camp, store)[0].book, '5LFB');
+  const g = campaignGlossary(camp, store);
+  assert.ok(g.some((x) => x.term === 'Bandits'));
+  const gruesome = g.find((x) => x.term === 'Gruesome');
+  assert.ok(gruesome, 'the enemy traits catalog joins the glossary');
+  assert.equal(gruesome.mods[0].stat, 'injury');
+});
+
+test('Battle Conditions and Results rows: add, dedupe by source, edit, remove; modifiers add up per side', () => {
+  let camp = defaultCampaign();
+  camp.entities.items.push({ id: 'enc1', type: 'conflict', name: 'Ambush', tags: [], relationships: [] });
+  camp = addBattleRow(camp, 'enc1', 'conditions', { text: 'Fog: -1 to Hit', side: 'both' });
+  camp = addBattleRow(camp, 'enc1', 'conditions', { text: 'Ogre: Brute, +1 Combat Skill', side: 'enemy', sourceRef: 'trait:o:brute' });
+  camp = addBattleRow(camp, 'enc1', 'conditions', { text: 'again', side: 'enemy', sourceRef: 'trait:o:brute' });
+  assert.equal(battleRows(camp, 'enc1').length, 2, 'same source not added twice');
+  let mods = battleModifiers(camp, 'enc1');
+  assert.equal(sumModifiers(mods.party).hit, -1);
+  assert.equal(sumModifiers(mods.enemy).hit, -1);
+  assert.equal(sumModifiers(mods.enemy).combat, 1);
+  const fog = battleRows(camp, 'enc1')[0];
+  camp = updateBattleRow(camp, 'enc1', 'conditions', fog.id, { side: 'party', text: 'Fog: -2 to Hit' });
+  assert.equal(sumModifiers(battleModifiers(camp, 'enc1').party).hit, -2);
+  assert.equal(sumModifiers(battleModifiers(camp, 'enc1').enemy).hit || 0, 0);
+  camp = removeBattleRow(camp, 'enc1', 'conditions', fog.id);
+  assert.equal(battleRows(camp, 'enc1').length, 1);
+  camp = addBattleRow(camp, 'enc1', 'results', { text: 'Friend: the miller', kind: 'friend' });
+  const row = battleRows(camp, 'enc1', 'results')[0];
+  assert.equal(row.kind, 'friend');
+  camp = awardBattleFriend(camp, 'enc1', row.id);
+  assert.equal(listPartyFriends(camp)[0].name, 'the miller');
+  assert.equal(listPartyFriends(camp)[0].encounterId, 'enc1');
+});
+
+test('an NPC\'s traits and background details carry its modifiers, are gathered into Battle Conditions, and reach its rolls', () => {
+  let camp = defaultCampaign();
+  camp.entities.items.push(
+    { id: 'enc1', type: 'conflict', name: 'Ambush', tags: [], relationships: [] },
+    { id: 'ogre', type: 'npc', name: 'Ogre', tags: [], relationships: [], statblocks: [{ fields: [{ key: 'Traits', value: 'Brave, Poor Shot' }] }] },
+    { id: 'hero', type: 'npc', name: 'Brin', tags: ['character'], relationships: [], statblocks: [] },
+    { id: 'loc', type: 'location', name: 'Bog', tags: [], relationships: [], hazards: 'Deep mud: -1 Speed' },
+  );
+  camp = setEntityTraits(camp, 'ogre', ['Thick hide +1 Armor']);
+  assert.deepEqual(entityTraits(camp.entities.items.find((e) => e.id === 'ogre')), ['Thick hide +1 Armor', 'Brave', 'Poor Shot']);
+  camp = setBackgroundDetail(camp, 'hero', { label: 'Capabilities', text: 'Combat Skill increase' });
+  camp = setBackgroundDetail(camp, 'hero', { label: 'Training', text: '+1 to Hit with bows' });
+  camp = setBackgroundDetail(camp, 'hero', { label: 'Capabilities', text: 'Agility increase' });
+  const hero = camp.entities.items.find((e) => e.id === 'hero');
+  assert.equal(backgroundDetails(hero).length, 2, 'the same label is replaced, not added');
+  assert.deepEqual(entityModifiers(hero).map(formatModifier), ['+1 Agility', '+1 To Hit']);
+  assert.equal(entityModifiers(hero)[0].permanent, true, 'a background increase is a sheet change');
+  camp = gatherBattleConditions(camp, 'enc1', { antagonistIds: ['ogre'], protagonistIds: ['hero'], locationIds: ['loc'] }, []);
+  const rows = battleRows(camp, 'enc1');
+  assert.ok(rows.some((r) => r.text === 'Ogre: Brave' && r.side === 'enemy'));
+  assert.ok(rows.some((r) => r.source === 'background' && /To Hit|Hit/i.test(r.text)));
+  assert.ok(rows.some((r) => r.source === 'place' && r.text === 'Bog: Deep mud: -1 Speed'));
+  const n = rows.length;
+  camp = gatherBattleConditions(camp, 'enc1', { antagonistIds: ['ogre'], protagonistIds: ['hero'], locationIds: ['loc'] }, []);
+  assert.equal(battleRows(camp, 'enc1').length, n, 'gathering again adds nothing new');
+  const ogre = camp.entities.items.find((e) => e.id === 'ogre');
+  const m = figureCombatModifiers(camp, 'enc1', ogre, []);
+  assert.equal(m.side, 'enemy');
+  assert.equal(m.sums.armor, 1, 'its own trait');
+  const h = figureCombatModifiers(camp, 'enc1', camp.entities.items.find((e) => e.id === 'hero'), []);
+  assert.equal(h.side, 'party');
+  assert.equal(h.sums.hit, 1, 'its own background counts once, not again as the gathered row');
+  camp = addBattleRow(camp, 'enc1', 'conditions', { text: 'High ground: +1 to Hit', side: 'party' });
+  assert.equal(figureCombatModifiers(camp, 'enc1', camp.entities.items.find((e) => e.id === 'hero'), []).sums.hit, 2, 'a side-wide row adds to it');
+  assert.equal(figureCombatModifiers(camp, 'enc1', ogre, []).sums.hit || 0, 0, 'and not to the other side');
+});
+
+test('Party Friends: add by name or record (once), edit the note, remove', () => {
+  let camp = defaultCampaign();
+  camp.entities.items.push({ id: 'npc1', type: 'npc', name: 'Old Tam', tags: [], relationships: [] });
+  camp = addPartyFriend(camp, { name: 'The miller' });
+  camp = addPartyFriend(camp, { entityId: 'npc1' });
+  camp = addPartyFriend(camp, { entityId: 'npc1' });
+  assert.deepEqual(listPartyFriends(camp).map((f) => f.name), ['The miller', 'Old Tam']);
+  const id = listPartyFriends(camp)[0].id;
+  camp = updatePartyFriend(camp, id, { note: 'Grinds grain cheap' });
+  assert.equal(listPartyFriends(camp)[0].note, 'Grinds grain cheap');
+  camp = removePartyFriend(camp, id);
+  assert.equal(listPartyFriends(camp).length, 1);
+});
+
+test('the shipped rulebook tables open only with the book: its exact file or one of its tables as read', async () => {
+  const rows = (n, word) => Array.from({ length: 6 }, (_, i) => ({ min: i + 1, max: i + 1, text: `${word} result number ${i + 1} with enough words to count ${n}` }));
+  const tables = [
+    { id: 'a', title: 'Foes', die: 6, covers: true, page: 3, rows: rows(1, 'Bandit') },
+    { id: 'b', title: 'Loot', die: 6, covers: true, page: 4, rows: rows(2, 'Treasure') },
+  ];
+  const record = { bookId: 'bk', docTitle: 'Book', tables };
+  const file = new TextEncoder().encode('%PDF-1.7 the GM copy');
+  const lock = await sealRulebook(record, [
+    { kind: 'file', secret: await fileLockSecret(file) },
+    ...await Promise.all(lockTables(tables).map(async (t) => ({ kind: 'table', secret: await tableLockSecret(t) }))),
+  ]);
+  assert.ok(!JSON.stringify(lock).includes('Bandit'), 'no table text in the shipped lock');
+  const byFile = await openRulebook(lock, { fileBytes: file });
+  assert.equal(byFile.tables.length, 2);
+  assert.equal(byFile.source, 'licensed');
+  assert.equal(byFile.unlockedBy, 'file');
+  // Another copy of the edition: different bytes, the same table text, spaced differently.
+  const reread = [{ ...tables[1], rows: tables[1].rows.map((r) => ({ ...r, text: `  ${r.text.toUpperCase()} ` })) }];
+  assert.equal(tableLockMaterial(reread[0]), tableLockMaterial(tables[1]));
+  const byTable = await openRulebook(lock, { fileBytes: new TextEncoder().encode('%PDF other'), tables: reread });
+  assert.equal(byTable.unlockedBy, 'table');
+  assert.equal(byTable.tables[0].rows[0].text, tables[0].rows[0].text);
+  assert.equal(await openRulebook(lock, { fileBytes: new TextEncoder().encode('%PDF other'), tables: [{ rows: rows(9, 'Wrong') }] }), null);
+  assert.equal(await openRulebook(null, { fileBytes: file }), null);
+});
+
+test('rulebook tables are locked behind the book’s own license, and an old read is offered the shipped tables once', () => {
+  const camp = defaultCampaign();
+  camp.settings.statRuleset = 'fiveleagues';
+  camp.settings.licenses = { fiveleagues: true };
+  assert.ok(!activeRulebooks(camp).some((b) => b.id === '5lfb-compendium'), 'the Compendium needs its own license');
+  assert.ok(unlicensedRulebooks(camp).some((b) => b.id === '5lfb-compendium'));
+  assert.equal(campaignRulebookTables(camp, { '5lfb-compendium': { tables: [{ id: 'x', rows: [] }] } }).length, 0);
+  camp.settings.licenses['fiveleagues-compendium'] = true;
+  assert.ok(activeRulebooks(camp).some((b) => b.id === '5lfb-compendium'));
+  const ids = (store) => unreadRulebooks(camp, store).map((b) => b.id).filter((id) => id === '5lfb');
+  assert.deepEqual(ids({}), ['5lfb']);
+  assert.deepEqual(ids({ '5lfb': { tables: [] } }), ['5lfb'], 'a read from before the shipped tables tries the lock once');
+  assert.deepEqual(ids({ '5lfb': { tables: [], source: 'read', lockTried: true } }), []);
+  assert.deepEqual(ids({ '5lfb': { tables: [], source: 'licensed' } }), []);
+  assert.deepEqual(ids({ '5lfb': { failure: 'x', tables: [] } }), ['5lfb']);
+  assert.equal(rulebookTableStatus(null), 'locked');
+  assert.equal(rulebookTableStatus({ source: 'licensed', tables: [] }), 'licensed');
+  assert.equal(rulebookTableStatus({ tables: [] }), 'read');
+  assert.equal(rulebookTableStatus({ failure: 'x' }), 'failed');
 });

@@ -78,6 +78,7 @@ export const APP_CONFIG_SYNC_POLICY = {
   // Rulebook descriptions quote the book: kept on this device only
   // (ui/rulebookScan.js).
   rulebookTerms: 'local',
+  rulebookTables: 'local',
   // Self-attested book ownership: follows the user (roadmap section 4.5).
   licenses: 'account',
   licensesVersion: 'local',

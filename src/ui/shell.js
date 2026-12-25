@@ -28,7 +28,8 @@ import { breadcrumbTrail, storyRefNow, stampNewStoryItems, storyItemIds, startAc
 import { storyItemRecords, settleStoryRecord, orphanEncounters, addEncounterToScene, moveStoryItem, canMoveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, laterStoryItems, reopenEncounter, sceneSummaryTakenBy } from '../domain/timelineEdit.js';
 import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor, placeSceneActor, sceneActorCandidates } from '../domain/scenes.js';
 import { buildStoryOptions, gatherSceneContext, composeNarrativeDraft } from '../domain/copilot.js';
-import { applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved, startStepEncounter, setEncounterStatus, oneActiveEncounter, sceneLocationsFromEncounters, encounterLocationIds } from '../domain/encounters.js';
+import { applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved, startStepEncounter, setEncounterStatus, oneActiveEncounter, sceneLocationsFromEncounters, encounterLocationIds, currentScene } from '../domain/encounters.js';
+import { addBattleRow, updateBattleRow, removeBattleRow, gatherBattleConditions, awardBattleFriend, figureCombatModifiers, backgroundDetails, setBackgroundDetail, removeBackgroundDetail, setEntityTraits } from '../domain/battle.js';
 import { nextBeatOptions, startNextBeat, narrateSteps, sceneForLoggedStep, currentStepHeldBy, nextFreeStep, advanceToFreeStep, addStepToScene, plainStepTitle, assignStepToEncounter, encounterForSceneSteps } from '../domain/nextBeat.js';
 import { listEncounters, composerPrompt, wizardResultTarget, applyWizardResult, npcNameFromOracleText, oracleResultBody, saveComposerEncounter, newComposerEncounter, setComposerEncounterField, addComposerSessionHook, removeComposerSessionHook, addComposerFaction, loadEncounterIntoComposer, encounterFieldOraclePaths, composerEncounterFields, composerSnapshot, composerHoldsAnything, activeSceneEncounterId } from '../domain/encounters.js';
 import { renameEntityEverywhere, setEntityAliases, setEntityVisibility, setPlaceKind } from '../domain/wiki.js';
@@ -115,8 +116,12 @@ import { startSession, addEvent, setJournalEntryMeta, toggleSessionAttendee, cur
 import { rollPlaceDetail, editPlaceDetail, fillPlaceDetails, setSiteTheme, placeJournalText } from '../domain/placeDetails.js';
 import { setPlaceParent, isRealm } from '../domain/placeTree.js';
 import { deleteJournalEntry, undoJournalDelete } from '../domain/journalTrash.js';
-import { maybeScanRulebookTerms, scanRulebookTerms } from './rulebookScan.js';
-import { setRulebookTermResolver } from './rulebookText.js';
+import { maybeScanRulebookTerms, scanRulebookTerms, maybeScanRulebookTables, scanRulebookTables, resetRulebookTableTries, rulebookDocsFor } from './rulebookScan.js';
+import { setRulebookTermResolver, setGlossaryResolver, currentGlossary } from './rulebookText.js';
+import { findRulebookTable, campaignRulebookTables, activeRulebooks } from '../domain/rulebookLibrary.js';
+import { rollRulebookTable } from '../domain/rulebookTables.js';
+import { MODIFIER_STAT_LABEL } from '../domain/modifiers.js';
+import { findFiveLeaguesBackground } from '../data/fiveLeaguesCharacter.js';
 import { placeDungeonInHex, hexDungeons,makeHexPage, linkDungeonPage, makeDungeonFloorPage, makeDungeonRoomPage, linkDungeonRoom, linkBattlemapBuilding, makeBattlemapFloorPage, addBuildingFloor, unlinkMapPlace } from '../domain/mapPlaces.js';
 import { setDungeonRoomLocation } from '../domain/dungeonCrawls.js';
 import { setBattlemapLocation } from '../domain/battlemaps.js';
@@ -153,7 +158,7 @@ import {
   listReferenceDocuments, listCampaignReferenceDocuments, renameRefDocument, addRefDocumentTag, removeRefDocumentTag, hideRefDocument, listDocuments,
   sanitizeExternalLinkUrl, mergeRefOverrides, referencedBlobKeys, classifyImportedFile, missingDocuments,
 } from '../domain/documents.js';
-import { ensurePartyMemberships, addPartyTracker, updatePartyTracker, stepPartyTracker, removePartyTracker, setPartyTrackerValue, setGaugeTrackerValue, ensurePartyStarforgedTrackers, ensurePartyFiveLeaguesTrackers, syncModuleTrackers, setPartySharedGear, addPartySharedAsset, removePartySharedAsset, addPartySharedAssetEntity, removePartySharedAssetEntity, reconcilePartySharedAssetVehicleTag, listPartyMembers, addPartyRelationship, removePartyRelationship, updatePartyRelationshipLabel, updatePartyRelationshipType, updatePartyRelationshipStrength, setPartyStarship, clearPartyStarship } from '../domain/party.js';
+import { ensurePartyMemberships, addPartyTracker, updatePartyTracker, stepPartyTracker, removePartyTracker, setPartyTrackerValue, setGaugeTrackerValue, ensurePartyStarforgedTrackers, ensurePartyFiveLeaguesTrackers, syncModuleTrackers, setPartySharedGear, addPartySharedAsset, removePartySharedAsset, addPartySharedAssetEntity, removePartySharedAssetEntity, reconcilePartySharedAssetVehicleTag, listPartyMembers, addPartyRelationship, removePartyRelationship, updatePartyRelationshipLabel, updatePartyRelationshipType, updatePartyRelationshipStrength, setPartyStarship, clearPartyStarship, addPartyFriend, updatePartyFriend, removePartyFriend } from '../domain/party.js';
 import { setColonyField, getColonyFields, addCrewRow, updateCrewRow, removeCrewRow, listCrewRows, updateColonyEncounter, detachColonyEncounterEntity, listColonyEncounters, advanceCampaignTurnWithAccrual, formatTurnAdvanceNote, incrementCampaignMilestones, decrementCampaignMilestones, syncCrewRosterWithParty, createGeneratedLifeform, listLifeformEncounters } from '../domain/colony.js';
 import { resolveLifeformEncounterSlot } from '../domain/lifeforms.js';
 import {
@@ -1469,6 +1474,17 @@ const PARTY_SECTION_KEYS = [
 // isPartySectionCollapsed uses, duplicated here (not imported — shell.js
 // owns collapsedPartySections itself, and this is a two-line check) rather
 // than routing through a UI snapshot.
+// Open the Navigator's Quests list: unfold it, then bring it into view.
+function openNavigatorQuests() {
+  if (isSectionCollapsed('contracts', true)) collapsedPartySections.add('contracts');
+  render();
+  requestAnimationFrame(() => {
+    const head = root.querySelector('.nav-group [data-party-section-toggle="contracts"]') || root.querySelector('[data-party-section-toggle="contracts"]');
+    if (!head) { toast('The Quests list is on the Navigator.'); return; }
+    head.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    flashFocus(head.closest('.nav-group') || head);
+  });
+}
 function isSectionCollapsed(key, defaultCollapsed) {
   const toggled = collapsedPartySections.has(key);
   return defaultCollapsed ? !toggled : toggled;
@@ -1487,6 +1503,15 @@ function setSectionsCollapsed(sections, collapsed) {
 }
 let partyTrackerDraftKind = 'meter'; // ephemeral — the creation form's in-progress type pick, so its size/difficulty sub-field can react before the tracker actually exists
 let partyTrackerDraftName = ''; // ephemeral — mirrors the creation form's name input so a kind-change re-render (which rebuilds that input from scratch) doesn't wipe out whatever the GM already typed
+// The Oracle panel's Rulebook section (direct request, 2026-12-25): which
+// tables are open, the Tables/Glossary tab, the glossary search, the last
+// roll or pick, and the books being read right now.
+let rbOracleOpen = new Set();
+let rbOracleTab = 'tables';
+let rbGlossaryQuery = '';
+let rbGlossaryCategory = '';
+let rbOracleResult = null;
+let rbScanning = new Set();
 let tradeLocationId = ''; // ephemeral — which Location's market the Trade drawer currently shows
 let tradeContractAddOpen = false; // ephemeral — the inline "+ Contract" creation form, open or not
 // Faction Events (docs/adr/0031/0032) is now an ordinary DRAWERS tab
@@ -1656,11 +1681,26 @@ function loadLicenseDoc(file, { quiet = false } = {}) {
     .then(async (blob) => {
       await store.putDocBlob(file, blob);
       refreshRefDocBlobKeys();
+      unlockRulebookFor(file);
       done();
       if (!quiet) toast(`${file.split('/').pop()} saved in this browser — it shows in the Docs library of campaigns that use this game`);
       return true;
     })
     .catch((err) => { done(); toast(`Load failed (${file.split('/').pop()}) — ${err.message}`); return false; });
+}
+
+// A rulebook PDF just stored unlocks that book's shipped tables (or is
+// read), when the campaign plays it and its license is owned (direct
+// request, 2026-12-25; ui/rulebookScan.js).
+function unlockRulebookFor(file) {
+  const doc = store.get();
+  for (const b of activeRulebooks(doc)) {
+    if (!rulebookDocsFor(b).some((d) => d.file === file)) continue;
+    scanRulebookTables(store, b.id)
+      .then((rec) => { if (rec) toast(rec.failure ? `{b.short} tables: {rec.failure}` : `{b.short}: {rec.tables.length} tables {rec.source === 'licensed' ? 'unlocked' : 'read'} into the Oracles`); })
+      .catch((err) => toast(String((err && err.message) || err)))
+      .finally(() => renderDrawerBody());
+  }
 }
 
 // "Import my copy": stores a PDF the GM picked under the book's own key
@@ -1690,6 +1730,7 @@ async function importLicenseDoc(file, picked, { quiet = false, confirmName = tru
   try {
     await store.putDocBlob(file, picked);
     refreshRefDocBlobKeys();
+    unlockRulebookFor(file);
     if (!quiet) toast(`${expected} saved in this browser — it shows in the Docs library of campaigns that use this game`);
     return true;
   } catch (err) {
@@ -2174,6 +2215,7 @@ export function mountShell(el) {
   setBlobResolver(store.blobDataUrl);
   // Tooltips quote the rulebook once it has been read (ui/rulebookText.js).
   setRulebookTermResolver(() => ({ library: store.getAppConfig().rulebookTerms || {}, rulesetId: ((store.get() || {}).settings || {}).statRuleset || '' }));
+  setGlossaryResolver(() => ({ campaign: store.get(), tables: store.getAppConfig().rulebookTables || null }));
   store.subscribe(() => fetchLinkedImages());
   fetchLinkedImages();
   if (driveConfig().ready && driveOriginOk()) preloadDrive();
@@ -2574,6 +2616,103 @@ function onClick(ev) {
       .catch((err) => toast(String((err && err.message) || err)));
     return;
   }
+  // Battle Conditions and Results (direct request, 2026-12-25; domain/battle.js).
+  const battleGather = hit('[data-battle-gather]');
+  if (battleGather) {
+    const encId = battleGather.dataset.battleGather;
+    const doc = store.get();
+    const enc = getEntity(doc, encId);
+    const scene = currentScene(encounterFormView(doc, encId)) || {};
+    const cast = {
+      antagonistIds: scene.antagonistIds || [],
+      protagonistIds: [...new Set([...(scene.protagonistIds || []), ...listPartyMembers(doc).map((e) => e.id)])],
+      locationIds: enc ? encounterLocationIds(doc, enc) : [],
+    };
+    const before = (enc && enc.battleConditions || []).length;
+    store.update((d) => gatherBattleConditions(d, encId, cast, currentGlossary()));
+    const after = ((getEntity(store.get(), encId) || {}).battleConditions || []).length;
+    toast(after > before ? `${after - before} condition${after - before === 1 ? '' : 's'} gathered` : 'Nothing new to gather: add traits to the enemies, or details to the place.');
+    return;
+  }
+  const traitRemove = hit('[data-entity-trait-remove]');
+  if (traitRemove) { const [eid, name] = traitRemove.dataset.entityTraitRemove.split('::'); const e = getEntity(store.get(), eid); return store.update((doc) => setEntityTraits(doc, eid, ((e && e.traits) || []).filter((x) => x.toLowerCase() !== name.toLowerCase()))); }
+  const bgRemove = hit('[data-bg-detail-remove]');
+  if (bgRemove) { const [eid, rid] = bgRemove.dataset.bgDetailRemove.split('::'); return store.update((doc) => removeBackgroundDetail(doc, eid, rid)); }
+  const bgReroll = hit('[data-bg-detail-roll]');
+  if (bgReroll) {
+    const [eid, rid] = bgReroll.dataset.bgDetailRoll.split('::');
+    const d = backgroundDetails(getEntity(store.get(), eid)).find((x) => x.id === rid);
+    const table = d && findRulebookTable(store.getAppConfig().rulebookTables, d.bookId, d.tableId);
+    const r = table && rollRulebookTable(table);
+    if (!r || !r.row) return toast('That table has not been read: read the rulebook in Settings › Licenses.');
+    store.update((doc) => setBackgroundDetail(doc, eid, { ...d, text: r.row.text }));
+    toast(`${d.label}: rolled ${r.roll}, ${r.row.text}`);
+    return;
+  }
+  const bgRollAll = hit('[data-bg-roll-all]');
+  if (bgRollAll) {
+    const eid = bgRollAll.dataset.bgRollAll;
+    const doc0 = store.get();
+    const e = getEntity(doc0, eid);
+    const bgLabel = e && e.fiveLeaguesBackground ? ((findFiveLeaguesBackground(e.fiveLeaguesBackground) || {}).label || '') : String((e && e.background) || '');
+    const tables = campaignRulebookTables(doc0, store.getAppConfig().rulebookTables).filter((tb) => tb.category === 'character' && tb.title.toLowerCase().startsWith(bgLabel.toLowerCase() + ' background'));
+    store.update((doc) => tables.reduce((acc, tb) => { const r = rollRulebookTable(tb); return r && r.row ? setBackgroundDetail(acc, eid, { label: tb.title.replace(/^.*?:\s*/, ''), text: r.row.text, tableId: tb.id, bookId: tb.bookId }) : acc; }, doc));
+    toast(`Rolled ${tables.length} ${bgLabel} Background tables`);
+    return;
+  }
+  const battleRemove = hit('[data-battle-remove]');
+  if (battleRemove) { const [encId, list, rowId] = battleRemove.dataset.battleRemove.split('::'); return store.update((d) => removeBattleRow(d, encId, list, rowId)); }
+  const battleFriend = hit('[data-battle-friend]');
+  if (battleFriend) { const [encId, rowId] = battleFriend.dataset.battleFriend.split('::'); store.update((d) => awardBattleFriend(d, encId, rowId)); toast('Added to the Party\'s Friends'); return; }
+  if (hit('[data-battle-open-glossary]')) { rbOracleTab = 'glossary'; openDrawerTab('oracle'); render(); return; }
+  const glossaryAdd = hit('[data-battle-condition-add-glossary]');
+  if (glossaryAdd) {
+    const g = currentGlossary().find((x) => x.id === glossaryAdd.dataset.battleConditionAddGlossary);
+    const encId = activeSceneEncounterId(store.get());
+    if (!g || !encId) return;
+    const side = /enemy|trait|aberration|monster|lifeform/i.test(g.table || '') ? 'enemy' : 'both';
+    store.update((d) => addBattleRow(d, encId, 'conditions', { text: `${g.term}: ${g.text}`, side, source: 'glossary', sourceRef: 'gl:' + g.id }));
+    toast(`${g.term} added to Battle Conditions`);
+    return;
+  }
+  // The Oracle panel's Rulebook section (direct request, 2026-12-25).
+  const rbTab = hit('[data-rb-tab]');
+  if (rbTab) { rbOracleTab = rbTab.dataset.rbTab; return renderDrawerBody(); }
+  const rbToggle = hit('[data-rb-table-toggle]');
+  if (rbToggle) { const k = rbToggle.dataset.rbTableToggle; if (rbOracleOpen.has(k)) rbOracleOpen.delete(k); else rbOracleOpen.add(k); return renderDrawerBody(); }
+  const rbRoll = hit('[data-rb-table-roll]') || hit('[data-rb-table-pick]');
+  if (rbRoll) {
+    const picking = rbRoll.hasAttribute('data-rb-table-pick');
+    const [bookId, tableId, rowIndex] = (picking ? rbRoll.dataset.rbTablePick : rbRoll.dataset.rbTableRoll).split('::');
+    const table = findRulebookTable(store.getAppConfig().rulebookTables, bookId, tableId);
+    if (!table) return;
+    const r = picking ? { roll: null, row: table.rows[Number(rowIndex)] } : rollRulebookTable(table);
+    if (!r || !r.row) return toast('That roll is not on the table.');
+    const range = r.row.min === r.row.max ? String(r.row.min) : `${r.row.min}-${r.row.max}`;
+    const text = `${table.book} ${table.title} (p.${table.page}): ${r.roll != null ? `rolled ${r.roll}, ` : 'chose '}${range}: ${r.row.text}`;
+    rbOracleResult = { key: `${bookId}::${tableId}`, roll: r.roll, rowIndex: table.rows.indexOf(r.row), text };
+    rbOracleOpen.add(`${bookId}::${tableId}`);
+    if (oracleRoutingActive()) { appendToSceneSummary(text); toast('Added to Scene Summary'); return render(); }
+    store.update((d) => logRoll(d, text, 'Oracle'));
+    toast(text);
+    return renderDrawerBody();
+  }
+  const rbScan = hit('[data-rb-scan]');
+  if (rbScan) {
+    const bookId = rbScan.dataset.rbScan;
+    if (rbScanning.has(bookId)) return;
+    rbScanning.add(bookId);
+    renderDrawerBody();
+    scanRulebookTables(store, bookId)
+      .then((rec) => toast(rec && rec.failure ? rec.failure : `${(rec && rec.tables.length) || 0} tables read`))
+      .catch((err) => toast(String((err && err.message) || err)))
+      .finally(() => { rbScanning.delete(bookId); resetRulebookTableTries(); renderDrawerBody(); });
+    return;
+  }
+  // The Party's Quests count opens the Navigator's Quests (direct request, 2026-12-25).
+  if (hit('[data-party-quests-open]')) { openNavigatorQuests(); return; }
+  const friendRemove = hit('[data-party-friend-remove]');
+  if (friendRemove) return store.update((d) => removePartyFriend(d, friendRemove.dataset.partyFriendRemove));
   if (hit('[data-fx-open-web]')) { factionsTab = 'web'; factionsDetailId = ''; return openFactionsPanel(''); }
   // Conflicts (F5): open, pressure, ladder moves, branch, asks; fates.
   const fxConfOpen = hit('[data-fx-conflict-open]');
@@ -3512,8 +3651,21 @@ function onClick(ev) {
     // handler doesn't need to know which kind of entity the Attacker is.
     const attackerProfile = getFiveLeaguesAttackProfile(attacker, { enemyRangedActive: combatOptions.enemyRangedActive });
     const weaponLabel = attackerProfile.label;
-    const weaponOvercomeArmor = attackerProfile.overcomeArmor;
-    const weaponOvercomeToughness = attackerProfile.overcomeToughness;
+    // Each side's modifiers (direct request, 2026-12-25; domain/battle.js):
+    // the figure's own traits and background details, and its side's rows
+    // of the current Encounter's Battle Conditions. Combat Skill and To Hit
+    // add to a shot, Combat Skill and Melee to a melee roll, Damage to
+    // overcoming Armor and Toughness, Armor and Toughness to the target's.
+    const encForMods = activeSceneEncounterId(doc);
+    const glossaryNow = currentGlossary();
+    const attMods = figureCombatModifiers(doc, encForMods, attacker, glossaryNow);
+    const defMods = figureCombatModifiers(doc, encForMods, defender, glossaryNow);
+    const modOf = (m, ...stats) => stats.reduce((n, s) => n + (Number(m.sums[s]) || 0), 0);
+    const modNotes = (who, m, stats) => m.notes.filter((n) => stats.includes(n.stat)).map((n) => ({ who, ...n }));
+    const weaponOvercomeArmor = attackerProfile.overcomeArmor + modOf(attMods, 'damage');
+    const weaponOvercomeToughness = attackerProfile.overcomeToughness + modOf(attMods, 'damage');
+    const defArmorMod = modOf(defMods, 'armor');
+    const defToughMod = modOf(defMods, 'toughness');
     if (attackerProfile.ranged) {
       // Direct follow-up request: "during a ranged combat attack, prompt
       // the user for range details per rules on p.39 regarding distance
@@ -3526,15 +3678,16 @@ function onClick(ev) {
       const band = findFiveLeaguesRangedBand(combatOptions.rangedBand) || FIVE_LEAGUES_RANGED_BANDS[0];
       // p.39: Combat Skill is added only if the shooter stayed still. The
       // GM ticks "moved" when they didn't (2026-12-06; it was always assumed).
-      const r = rollFiveLeaguesRangedAttack(getFiveLeaguesStat(attacker, 'Combat Skill'), band.targetNumber, { stationary: !combatOptions.shooterMoved });
+      const r = rollFiveLeaguesRangedAttack(getFiveLeaguesStat(attacker, 'Combat Skill'), band.targetNumber, { stationary: !combatOptions.shooterMoved, adds: modOf(attMods, 'hit', 'combat') });
       store.update((d) => logRoll(d, formatFiveLeaguesRangedAttackText(attackerLabel, r)));
       diceRollResult = {
         label: `${attackerLabel} (${weaponLabel}) → ${defenderLabel}`,
         method: 'fiveleagues-ranged', r,
         meta: {
           attackerLabel, defenderLabel, weaponLabel,
-          defenderArmor: getFiveLeaguesStat(defender, 'Armor'), defenderToughness: getFiveLeaguesStat(defender, 'Toughness'),
+          defenderArmor: getFiveLeaguesStat(defender, 'Armor') + defArmorMod, defenderToughness: getFiveLeaguesStat(defender, 'Toughness') + defToughMod,
           weaponOvercomeArmor, weaponOvercomeToughness,
+          modNotes: [...modNotes(attackerLabel, attMods, ['hit', 'combat', 'damage']), ...modNotes(defenderLabel, defMods, ['armor', 'toughness'])],
           bandLabel: band.label, bandKey: band.key, shooterMoved: !!combatOptions.shooterMoved,
           limitedAmmunition: attackerProfile.limitedAmmunition,
         },
@@ -3553,8 +3706,8 @@ function onClick(ev) {
     // default-only-an-Attacker's-win-strikes-a-Hit rule, p.41).
     const { tactic, counterAttack: defenderHasCounterAttack } = combatOptions;
     const r = rollFiveLeaguesExchange(getFiveLeaguesStat(attacker, 'Combat Skill'), getFiveLeaguesStat(defender, 'Combat Skill'), {
-      attackerAdds: combatOptions.defenderStunned ? 1 : 0,
-      defenderAdds: combatOptions.attackerStunned ? 1 : 0,
+      attackerAdds: (combatOptions.defenderStunned ? 1 : 0) + modOf(attMods, 'melee', 'combat'),
+      defenderAdds: (combatOptions.attackerStunned ? 1 : 0) + modOf(defMods, 'melee', 'combat'),
       attackerAdvantage: tactic === 'defensively',
     });
     const eligibility = resolveFiveLeaguesHitEligibility({
@@ -3568,8 +3721,9 @@ function onClick(ev) {
       method: 'fiveleagues-exchange', r,
       meta: {
         attackerLabel, defenderLabel,
-        attackerArmor: getFiveLeaguesStat(attacker, 'Armor'), attackerToughness: getFiveLeaguesStat(attacker, 'Toughness'),
-        defenderArmor: getFiveLeaguesStat(defender, 'Armor'), defenderToughness: getFiveLeaguesStat(defender, 'Toughness'),
+        attackerArmor: getFiveLeaguesStat(attacker, 'Armor') + modOf(attMods, 'armor'), attackerToughness: getFiveLeaguesStat(attacker, 'Toughness') + modOf(attMods, 'toughness'),
+        defenderArmor: getFiveLeaguesStat(defender, 'Armor') + defArmorMod, defenderToughness: getFiveLeaguesStat(defender, 'Toughness') + defToughMod,
+        modNotes: [...modNotes(attackerLabel, attMods, ['melee', 'combat', 'damage', 'armor', 'toughness']), ...modNotes(defenderLabel, defMods, ['melee', 'combat', 'armor', 'toughness'])],
         attackerActionLabel: weaponLabel,
         attackerOvercomeArmor: weaponOvercomeArmor,
         attackerOvercomeToughness: weaponOvercomeToughness,
@@ -8177,7 +8331,7 @@ function onKeydown(ev) {
   // blur (see onChange) — Enter has no native effect on a bare <input>
   // outside a <form>, so it's wired here to trigger that same blur instead
   // of duplicating the commit logic.
-  const commitOnEnterTarget = ev.target.closest('[data-doc-rename-input], [data-ref-rename-input], [data-doc-tag-input], [data-ref-tag-input], [data-entity-tag-input], [data-oracle-tag-input], [data-guide-rename-input], [data-guide-title-input], [data-party-shared-asset-input]');
+  const commitOnEnterTarget = ev.target.closest('[data-doc-rename-input], [data-ref-rename-input], [data-doc-tag-input], [data-ref-tag-input], [data-entity-tag-input], [data-oracle-tag-input], [data-guide-rename-input], [data-guide-title-input], [data-party-shared-asset-input], [data-party-friend-input], [data-battle-add], [data-bg-detail-add], [data-entity-trait-input]');
   if (commitOnEnterTarget && ev.key === 'Enter') { ev.preventDefault(); commitOnEnterTarget.blur(); return; }
 
   // Party Tracker creation form: Enter in the name field submits (same
@@ -8909,6 +9063,17 @@ function onChange(ev) {
 
   // Party Shared Assets — same auto-commit-on-change shape as the entity
   // tag input above.
+  // Party Friends (direct request, 2026-12-25): add one by name, or edit its note.
+  const partyFriendInput = t.closest('[data-party-friend-input]');
+  if (partyFriendInput) {
+    const value = t.value.trim();
+    t.value = '';
+    if (value) return store.update((d) => addPartyFriend(d, { name: value }));
+    return;
+  }
+  const partyFriendNote = t.closest('[data-party-friend-note]');
+  if (partyFriendNote) return store.update((d) => updatePartyFriend(d, partyFriendNote.dataset.partyFriendNote, { note: t.value }));
+
   const partySharedAssetInput = t.closest('[data-party-shared-asset-input]');
   if (partySharedAssetInput) {
     const value = t.value.trim();
@@ -9161,6 +9326,69 @@ function onChange(ev) {
   // Place details on a Location record (domain/placeDetails.js).
   const placeThemeSel = t.closest('[data-place-theme]');
   if (placeThemeSel) return store.update((d) => setSiteTheme(d, placeThemeSel.dataset.placeTheme, t.value));
+  // An NPC's background details and traits (direct request, 2026-12-25).
+  const bgText = t.closest('[data-bg-detail-text]');
+  if (bgText) { const [eid, rid] = bgText.dataset.bgDetailText.split('::'); const d = backgroundDetails(getEntity(store.get(), eid)).find((x) => x.id === rid); return store.update((doc) => setBackgroundDetail(doc, eid, { ...(d || {}), id: rid, text: t.value })); }
+  const bgAdd = t.closest('[data-bg-detail-add]');
+  if (bgAdd) {
+    const eid = bgAdd.dataset.bgDetailAdd;
+    const value = t.value.trim(); t.value = '';
+    if (!value) return;
+    const m = /^([^:]{1,30}):\s*(.+)$/.exec(value);
+    return store.update((doc) => setBackgroundDetail(doc, eid, { label: m ? m[1].trim() : 'Detail', text: m ? m[2].trim() : value }));
+  }
+  const bgRollTable = t.closest('[data-bg-detail-roll-table]');
+  if (bgRollTable) {
+    const eid = bgRollTable.dataset.bgDetailRollTable;
+    const [bookId, tableId] = String(t.value || '').split('::'); t.value = '';
+    const table = findRulebookTable(store.getAppConfig().rulebookTables, bookId, tableId);
+    const r = table && rollRulebookTable(table);
+    if (!r || !r.row) return;
+    const label = table.title.replace(/^.*?:\s*/, '');
+    store.update((doc) => setBackgroundDetail(doc, eid, { label, text: r.row.text, tableId, bookId }));
+    toast(`${label}: rolled ${r.roll}, ${r.row.text}`);
+    return;
+  }
+  const traitInput = t.closest('[data-entity-trait-input]');
+  if (traitInput) {
+    const eid = traitInput.dataset.entityTraitInput;
+    const value = t.value.trim(); t.value = '';
+    if (!value) return;
+    const e = getEntity(store.get(), eid);
+    return store.update((doc) => setEntityTraits(doc, eid, [...((e && e.traits) || []), ...value.split(/[,;]/)]));
+  }
+  // Battle Conditions and Results rows (direct request, 2026-12-25).
+  const battleText = t.closest('[data-battle-text]');
+  if (battleText) { const [encId, list, rowId] = battleText.dataset.battleText.split('::'); return store.update((d) => updateBattleRow(d, encId, list, rowId, { text: t.value })); }
+  const battleSide = t.closest('[data-battle-side]');
+  if (battleSide) { const [encId, list, rowId] = battleSide.dataset.battleSide.split('::'); return store.update((d) => updateBattleRow(d, encId, list, rowId, { side: t.value })); }
+  const battleKind = t.closest('[data-battle-kind]');
+  if (battleKind) { const [encId, list, rowId] = battleKind.dataset.battleKind.split('::'); return store.update((d) => updateBattleRow(d, encId, list, rowId, { kind: t.value })); }
+  const battleAdd = t.closest('[data-battle-add]');
+  if (battleAdd) {
+    const [encId, list] = battleAdd.dataset.battleAdd.split('::');
+    const value = t.value.trim();
+    t.value = '';
+    if (!value) return;
+    const kind = list === 'results' ? (/^friend\b/i.test(value) ? 'friend' : /injur|wound|casualt/i.test(value) ? 'injury' : /loot|treasure/i.test(value) ? 'loot' : /gold|credit|xp|reward|story point/i.test(value) ? 'reward' : 'other') : '';
+    return store.update((d) => addBattleRow(d, encId, list, { text: value, side: 'both', kind }));
+  }
+  const battleRollTable = t.closest('[data-battle-roll-table]');
+  if (battleRollTable) {
+    const [encId, list] = battleRollTable.dataset.battleRollTable.split('::');
+    const [bookId, tableId] = String(t.value || '').split('::');
+    t.value = '';
+    const table = findRulebookTable(store.getAppConfig().rulebookTables, bookId, tableId);
+    const r = table && rollRulebookTable(table);
+    if (!r || !r.row) return;
+    const text = `${table.title}: ${r.row.text}`;
+    const kind = list === 'results' ? (table.category === 'injury' ? 'injury' : /loot/i.test(table.title) ? 'loot' : 'reward') : '';
+    store.update((d) => logRoll(addBattleRow(d, encId, list, { text, side: 'both', kind, source: 'table', sourceRef: '' }), `${table.book} ${table.title} (p.${table.page}): rolled ${r.roll}, ${r.row.text}`, 'Oracle'));
+    toast(`Rolled ${r.roll}: ${r.row.text}`);
+    return;
+  }
+  const rbCat = t.closest('[data-rb-glossary-category]');
+  if (rbCat) { rbGlossaryCategory = t.value; return renderDrawerBody(); }
   const placeParentSel = t.closest('[data-place-parent]');
   if (placeParentSel) return store.update((d) => setPlaceParent(d, placeParentSel.dataset.placeParent, t.value));
   const placeDc = t.closest('[data-place-dungeon-content]');
@@ -10433,6 +10661,8 @@ function onInput(ev) {
   const diceRollerCustom = t.closest('[data-dice-roller-custom-input]');
   if (diceRollerCustom) { diceRollerCustomText = t.value; return; }
 
+  const rbq = t.closest('[data-rb-glossary-query]');
+  if (rbq) { rbGlossaryQuery = t.value; renderDrawerBody(); restoreFocus('[data-rb-glossary-query]'); return; }
   const of = t.closest('[data-oracle-filter]');
   if (of) { oracleFilter = t.value; oracleTagFilter = null; renderDrawerBody(); restoreFocus('[data-oracle-filter]'); return; }
 
@@ -13835,6 +14065,7 @@ function renderCampaign() {
   // A rules profile whose rulebook was never read for its character terms
   // is read once, in the background (ui/rulebookScan.js).
   maybeScanRulebookTerms(store, toast);
+  maybeScanRulebookTables(store, toast);
 
   if (window.scrollX !== scrollX || window.scrollY !== scrollY) window.scrollTo(scrollX, scrollY);
   // A re-render just after revealComposerEncounter (the save it started
@@ -15129,6 +15360,7 @@ function diceRollCardHtml(label, method, r, meta) {
     </div>
     <div class="dice-roll-body">
       <div class="dice-roll-rows">${rowsHtml}</div>
+      ${meta && Array.isArray(meta.modNotes) && meta.modNotes.length ? `<div class="dice-roll-mods small"><span class="dim">Modifiers:</span> ${meta.modNotes.map((n) => `${escapeHtml(n.who)} ${n.value > 0 ? '+' : ''}${n.value} ${escapeHtml(MODIFIER_STAT_LABEL[n.stat] || n.stat)} <span class="dim">(${escapeHtml(String(n.from).slice(0, 60))})</span>`).join('; ')}</div>` : ''}
       ${outcomeLabel != null ? `<div class="dice-roll-outcome dice-outcome-${outcomeClass}">${escapeHtml(outcomeLabel.toUpperCase())}</div>` : ''}
     </div>`;
 }
@@ -15265,7 +15497,7 @@ function buildDrawerUi() {
     oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleResult, oracleListTab, oracleRouteToNavigator: oracleRoutingActive(), navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView, graphSceneId, graphSelectedId, graphTypes,
     fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen, entityBioEditing, timelineAddStepFor,
     entitySearch, entityTypeFilter, entityGroupBy, entityTagFilters, entityTagListOpen, entityFiltersOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),
-    enhancementDraft, expandedEnhancements, basesOfInfluenceToggled, expandedConflictDepth, expandedSceneFields, collapsedToolbars, expandedPartyMembers, expandedPartyStatField, collapsedOverview, expandedRelationships, collapsedEntityTags, expandedContracts, tradeLocationTagFilter, mechanicsScanning, tocScanning, tocOfferOpen, tocLibrary: store.getAppConfig().tocLibrary || {}, rulebookTerms: store.getAppConfig().rulebookTerms || {}, canScanToc: canScanToc(), lensPickerOpen, lensDraw, whyLensPickerOpen, whyLensDraw, suggestedOracleEntries, dismissedStoryOptionIds, selectedStoryOptionIds, expandedDashboardSections, expandedSceneNpcs, expandedLocationDetails, expandedFactionsNearby, collapsedActorGroups, inspirationDrafts, refDocBlobKeys, refDocBlobKeysLoaded, expandedWhatConflicts,
+    enhancementDraft, expandedEnhancements, basesOfInfluenceToggled, expandedConflictDepth, expandedSceneFields, collapsedToolbars, expandedPartyMembers, expandedPartyStatField, collapsedOverview, expandedRelationships, collapsedEntityTags, expandedContracts, tradeLocationTagFilter, mechanicsScanning, tocScanning, tocOfferOpen, tocLibrary: store.getAppConfig().tocLibrary || {}, rulebookTerms: store.getAppConfig().rulebookTerms || {}, rulebookTables: store.getAppConfig().rulebookTables || {}, rbOracleOpen, rbOracleTab, rbGlossaryQuery, rbGlossaryCategory, rbOracleResult, rbScanning, canScanToc: canScanToc(), lensPickerOpen, lensDraw, whyLensPickerOpen, whyLensDraw, suggestedOracleEntries, dismissedStoryOptionIds, selectedStoryOptionIds, expandedDashboardSections, expandedSceneNpcs, expandedLocationDetails, expandedFactionsNearby, collapsedActorGroups, inspirationDrafts, refDocBlobKeys, refDocBlobKeysLoaded, expandedWhatConflicts,
     factionsActive: isModuleVisible(store.getActiveProfile(), 'faction-events'),
     composerWizardStep, composerTab, composerWizardResults, composerWizardOffset, composerWizardTargets, composerWizardOffer: composerWizardOffer(), guideReorderMode, guideDocView, shadowdarkImportResult,
     wikiReadIds, wikiPlayerView, wikiRedLinkPick, wikiSettingsOpen, wikiGraphDepth, wikiSearch, wikiType, wikiTopicsOpen, weaponPick,
