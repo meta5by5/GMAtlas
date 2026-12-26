@@ -18200,3 +18200,16 @@ test('wiki page: an NPC statblock card leads, and Basics lists the picks\' modif
   assert.equal(loc[0].id, 'basics');
   assert.deepEqual(loc[0].fields.map((f) => f.key), ['tags']);
 });
+
+import { matchFiveLeaguesWeaponTraits as mtFL } from '../src/domain/fiveLeagues.js';
+test('weapon traits are found in any case and abbreviated, but not inside another word or when ambiguous', () => {
+  const m = (s) => mtFL(s).map((x) => x.key);
+  assert.deepEqual(m('PARRY, bulky'), ['parry', 'bulky']);
+  assert.deepEqual(m('Ltd Ammo'), ['limitedAmmunition']);
+  assert.deepEqual(m('LA'), ['limitedAmmunition']);
+  assert.deepEqual(m('Bal.'), ['balanced']);
+  assert.deepEqual(m('Fey St'), ['feySteel']);
+  assert.deepEqual(m('ctr atk'), ['counterAttack']);
+  assert.deepEqual(m('bl'), []);
+  assert.deepEqual(m('quickdraw'), []);
+});

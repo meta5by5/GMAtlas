@@ -396,4 +396,16 @@ commit and deploy when done
 
 #### Response
 
-At 720px and wider the grid has two columns, and the first card (the statblock) sits on the left. Bumping the build info and committing:
+I've committed all three changes as `c7e87a7` (version 0.184.0), pushed it to `main`, and deployed to dev. `https://dev.gmatlas.online` now serves 0.184.0. All 1145 tests pass, and the browser smoke tests showed no page errors.
+
+- **Hexcrawl can expand again.** Your profile puts Hexcrawl in the Advisor's spot on the Storyboard, and that tab wasn't treated as the Hexcrawl panel, so it lost its controls. The head now shows New Map, Maximize and Widen again, and Widen spreads it over 2 or 3 sections.
+- **Protagonist and Antagonist pickers now have two columns.** NPC is on the left and Bestiary on the right; the right column is headed "LifeForm" in sci-fi campaigns. Each column lists the existing records and has a "Create New NPC" or "Create New Bestiary entry" button. Picking or creating one adds it to the scene, and a creature already in the scene isn't offered again.
+- **Wiki pages for NPCs and creatures:**
+  - **Statblock to the left of Basics.** The statblock card comes first. When the panel is at least 720px wide it sits to the left of Basics; on a narrow panel the cards stack, with the statblock on top.
+  - **Modifiers above the tags.** Basics now opens with a "Modifiers & bonuses" list. It covers Character Type, Origin traits, Background, Skills (+2 on Proficiency Tests, with what each is used for), armor, shield, helmet, armor and weapon traits, and items. It also includes any number modifiers named in the character's traits and background details.
+
+Two limits on the modifiers list:
+- **5LFB only.** Character Type, Origin, Background, Skills and armor exist only for Five Leagues characters. Characters from other rule systems get just the number modifiers from their traits and background details.
+- **Weapon traits only show if typed by their book name.** A weapon's traits are found only when its Traits text uses the rulebook name, such as "Parry".
+
+The new list lives in [characterBonuses.js](src/domain/characterBonuses.js), and the card order is set in [wiki.js](src/domain/wiki.js).

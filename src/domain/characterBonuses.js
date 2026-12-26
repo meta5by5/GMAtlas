@@ -6,8 +6,9 @@
 
 import {
   findFiveLeaguesCharacterType, findFiveLeaguesSkill, findFiveLeaguesBackground,
-  findFiveLeaguesArmorType, findFiveLeaguesArmorTrait, FIVE_LEAGUES_WEAPON_TRAITS,
+  findFiveLeaguesArmorType, findFiveLeaguesArmorTrait,
 } from '../data/fiveLeaguesCharacter.js';
+import { matchFiveLeaguesWeaponTraits } from './fiveLeagues.js';
 import { findFiveLeaguesOrigin } from '../data/fiveLeaguesOrigins.js';
 import { entityModifiers } from './battle.js';
 import { formatModifier } from './modifiers.js';
@@ -61,10 +62,7 @@ export function characterBonusLines(entity, glossary = []) {
     for (const w of Array.isArray(g.weapons) ? g.weapons : []) {
       const name = clean(w && w.name) || 'Weapon';
       if (clean(w && w.damage)) push(`Weapon (${name}): Overcome Armor / Toughness ${clean(w.damage)}`);
-      const named = clean(w && w.traits).toLowerCase();
-      for (const t of FIVE_LEAGUES_WEAPON_TRAITS) {
-        if (named.includes(t.label.toLowerCase())) push(`Weapon (${name}) — ${t.label}: ${t.text}`);
-      }
+      for (const t of matchFiveLeaguesWeaponTraits(w && w.traits)) push(`Weapon (${name}) — ${t.label}: ${t.text}`);
     }
     for (const it of Array.isArray(g.items) ? g.items : []) {
       if (clean(it && it.name) && clean(it && it.notes)) push(`Item (${clean(it.name)}): ${clean(it.notes)}`);

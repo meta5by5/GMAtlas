@@ -14,7 +14,7 @@
 import { getEntity } from './entities.js';
 import { setStatblockField, addStatblockWeapon } from './statblocks.js';
 import { findFiveLeaguesOrigin } from '../data/fiveLeaguesOrigins.js';
-import { FIVE_LEAGUES_SKILLS, findFiveLeaguesArmorType, findFiveLeaguesWeapon, findFiveLeaguesWeaponTrait, findFiveLeaguesItem } from '../data/fiveLeaguesCharacter.js';
+import { FIVE_LEAGUES_SKILLS, FIVE_LEAGUES_WEAPON_TRAITS, findFiveLeaguesArmorType, findFiveLeaguesWeapon, findFiveLeaguesWeaponTrait, findFiveLeaguesItem } from '../data/fiveLeaguesCharacter.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 
@@ -584,4 +584,48 @@ export function characterSkillNames(entity) {
     }
   }
   return [...new Set(out)];
+}
+
+// --- Weapon traits as typed ---------------------------------------------
+// A Weapon row's Traits text is typed by hand, so "parry", "Ltd Ammo",
+// "LA", "Bal." and "Fey St" should all find their rulebook trait. Each
+// comma-, semicolon- or slash-separated entry is matched on its own, so a
+// trait name inside another word ("quickdraw") does not count.
+
+const traitWords = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9\s-]/g, ' ').split(/[\s-]+/).filter(Boolean);
+
+// Are `short`'s letters in `word`, in order, starting with the same letter?
+// "ltd" fits "limited", "ammo" fits "ammunition".
+function abbreviates(short, word) {
+  if (!short || short[0] !== word[0]) return false;
+  let i = 0;
+  for (const ch of word) if (ch === short[i]) i += 1;
+  return i === short.length;
+}
+
+function entryMatchesTrait(entry, label) {
+  const t = traitWords(entry);
+  const l = traitWords(label);
+  if (!t.length) return false;
+  if (t.join(' ') === l.join(' ')) return true;
+  if (t.length === l.length) return t.every((w, i) => (i === 0 ? w.length >= 2 || l.length > 1 : true) && abbreviates(w, l[i]));
+  // One word for a multi-word trait: its initials ("la") or the start of
+  // the first word ("fey").
+  if (t.length === 1 && l.length > 1) {
+    const w = t[0];
+    return w === l.map((x) => x[0]).join('') || (w.length >= 3 && l[0].startsWith(w));
+  }
+  return false;
+}
+
+/** The catalog Weapon Traits a row's Traits text names, in catalog order:
+ *  any case, full name or abbreviation. An entry that could be two traits
+ *  ("bl": Bulky or Balanced) names neither. */
+export function matchFiveLeaguesWeaponTraits(text, traits = FIVE_LEAGUES_WEAPON_TRAITS) {
+  const found = new Set();
+  for (const entry of String(text || '').split(/[,;/|]+/)) {
+    const hits = traits.filter((t) => entryMatchesTrait(entry, t.label));
+    if (hits.length === 1) found.add(hits[0].key);
+  }
+  return traits.filter((t) => found.has(t.key));
 }
