@@ -6,6 +6,7 @@
 import { uiIcon } from '../uiIcon.js';
 import { recordLabel, recordStatus } from '../recordLabel.js';
 import { helpTip } from '../helpTip.js';
+import { currentGlossary } from '../rulebookText.js';
 import { ENTITY_TYPES, entityTypeLabel } from '../../domain/entities.js';
 import {
   pageFor, playerSafe, recordSections, wikiIndex, wikiTopicGroups, unresolvedLinks, splitGmBlocks, wikiLinksToMentions,
@@ -336,7 +337,7 @@ function gmParts(doc, e, ui) {
         ${s.entries.map((j) => `<div><button type="button" class="wiki-link" data-wiki-source-journal="${esc(j.id)}">${esc(j.inWorldDate || String(j.createdAt || '').slice(0, 10))}</button> <span class="dim small">${esc(j.source || '')}</span><div class="wiki-snippet">${esc(plainSnippet(j.text))}</div></div>`).join('')}
       </li>`).join('')}</ol>`
     : '';
-  const record = recordSections(doc, e.id) || [];
+  const record = recordSections(doc, e.id, { glossary: currentGlossary() }) || [];
   const parts = [
     part('overview', 'Overview', leadHtml(textHtml(doc, e.overview || ''), e.overview)),
     part('gm-notes', 'GM notes', plainSnippet(e.revealed || '').replace(/<[^>]*>|&nbsp;/g, '').trim()

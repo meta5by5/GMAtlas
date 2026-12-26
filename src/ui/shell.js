@@ -239,7 +239,7 @@ import { TURN_STEP_ORACLE_LINKS, TURN_STEP_LOCATION_STEPS } from '../data/turnSt
 import { genrePackIdForRuleset, isPackInUse } from '../data/rulesConstitution.js';
 import { LICENSES } from '../data/licenses.js';
 import { RULESET_GENRE_PACK_HINTS, findRuleset } from '../data/rulesets.js';
-import { locationHierarchyTerms, genreStyleFamily, isFantasyGenre } from '../data/genrePacks.js';
+import { locationHierarchyTerms, genreStyleFamily, isFantasyGenre, bestiaryTerm } from '../data/genrePacks.js';
 import { canLoadRulesetReference, referenceDocSource, checkImportedPdf, matchPickedPdfs } from '../domain/permissions.js';
 import { fetchRulesetReferenceBlob } from './rulesetReferenceFetch.js';
 import { DRAWER_META, drawerMeta } from './drawerMeta.js';
@@ -7700,7 +7700,8 @@ function onClick(ev) {
     const picker = entityPicker;
     entityPicker = null;
     if (!picker) return renderEntityPickerOverlay();
-    const createType = entityPickerCreateType(picker);
+    // A two-column picker's create buttons each name their type (npc, lifeform).
+    const createType = (ENTITY_TYPES.includes(entityPickerCreateBtn.dataset.entityPickerCreate) && entityPickerCreateBtn.dataset.entityPickerCreate) || entityPickerCreateType(picker);
     if (!createType) return renderEntityPickerOverlay();
     let newId = null;
     store.update((d) => {
@@ -13857,10 +13858,12 @@ function renderCampaign() {
   // The Oracle panel with its Table switch on takes the next section too,
   // for the table list beside it.
   const oracleWide = activeDrawer === 'oracle' && !!(doc.settings && doc.settings.oracleTableView);
+  // A slot tab widens as the map that fills it (see headExtraForDrawer).
+  const activeContent = activeDrawer ? resolveSlotContentId(activeDrawer, store.getActiveProfile()) : activeDrawer;
   const span = !compact && !anchoredPanels.includes(activeDrawer)
-    ? (MAXIMIZABLE_MAPS.includes(activeDrawer) ? mapSpan(activeDrawer) : oracleWide ? 2 : 1)
+    ? (MAXIMIZABLE_MAPS.includes(activeContent) ? mapSpan(activeContent) : oracleWide ? 2 : 1)
     : 1;
-  drawer.classList.toggle('drawer-battlemap', activeDrawer === 'battlemap');
+  drawer.classList.toggle('drawer-battlemap', activeContent === 'battlemap');
   drawer.classList.toggle('drawer-span-2', span === 2);
   drawer.classList.toggle('drawer-span-3', span === 3);
   // drawerCollapsed ("peek behind the drawer") is ignored at compact
@@ -14500,6 +14503,8 @@ function renderEntityPickerOverlay() {
   }
   const query = (entityPicker.query || '').trim().toLowerCase();
   let candidates; let emptyMessage;
+  // Set only for a Protagonist/Antagonist picker: its Bestiary column.
+  let bestiaryColumn = null;
   if (entityPicker.entityType === 'asset') {
     const scenes = doc.scenes || [];
     const scene = scenes[scenes.length - 1];
@@ -14738,6 +14743,9 @@ function renderEntityPickerOverlay() {
     const withFactions = entityPicker.mode === 'protagonist' || entityPicker.mode === 'antagonist';
     const npcs = sceneActorCandidates(listEntities(doc, ['npc']), pickerActorScene(doc));
     const factions = withFactions ? sceneActorCandidates(listEntities(doc, ['faction']), pickerActorScene(doc)).map((f) => ({ ...f, pickIcon: 'flag' })) : [];
+    // Protagonists and Antagonists also take Bestiary entries (direct
+    // request, 2026-12-25), shown in their own column beside the NPCs.
+    if (withFactions) bestiaryColumn = sceneActorCandidates(listEntities(doc, ['lifeform']), pickerActorScene(doc));
     candidates = [...npcs, ...factions];
     emptyMessage = withFactions ? 'No available NPCs or factions — everyone is already in this Encounter, or create a new NPC below.' : 'No available NPCs — everyone is already in this Encounter, or create a new one below.';
   }
@@ -14850,8 +14858,29 @@ function renderEntityPickerOverlay() {
   const clearPatronBtn = patronContract && patronContract.patronId
     ? `<button type="button" class="entity-picker-row entity-picker-row-remove" data-contract-patron-clear>${uiIcon('x')} Remove patron</button>`
     : '';
+  const pickRow = (n) => `<button type="button" class="entity-picker-row" data-entity-picker-select="${escapeHtml(n.id)}">${n.pickIcon ? `${uiIcon(n.pickIcon)} ` : ''}${escapeHtml(n.name || 'Unnamed')}</button>`;
+  if (bestiaryColumn) {
+    // Two columns, NPCs (and factions) | Bestiary, each with its own create.
+    const term = bestiaryTerm(doc.settings && doc.settings.genrePack);
+    const beasts = bestiaryColumn
+      .filter((n) => !query || (n.name || '').toLowerCase().includes(query))
+      .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    resultsEl.innerHTML = `<div class="entity-picker-columns">
+      <div class="entity-picker-column">
+        <p class="field-label sm">NPC</p>
+        <button type="button" class="entity-picker-row entity-picker-row-create" data-entity-picker-create="npc">${uiIcon('plus')} Create New NPC</button>
+        ${candidates.length ? candidates.map(pickRow).join('') : '<p class="dim small">No NPCs left to add.</p>'}
+      </div>
+      <div class="entity-picker-column">
+        <p class="field-label sm">${escapeHtml(term)}</p>
+        <button type="button" class="entity-picker-row entity-picker-row-create" data-entity-picker-create="lifeform">${uiIcon('plus')} Create New ${escapeHtml(term)} entry</button>
+        ${beasts.length ? beasts.map(pickRow).join('') : `<p class="dim small">No ${escapeHtml(term)} entries left to add.</p>`}
+      </div>
+    </div>`;
+    return;
+  }
   resultsEl.innerHTML = createLifeformBtn + createLocationBtn + createConflictBtn + turnStepMapCreateBtn + createGenericBtn + clearPatronBtn + (candidates.length
-    ? candidates.map((n) => `<button type="button" class="entity-picker-row" data-entity-picker-select="${escapeHtml(n.id)}">${n.pickIcon ? `${uiIcon(n.pickIcon)} ` : ''}${escapeHtml(n.name || 'Unnamed')}</button>`).join('')
+    ? candidates.map(pickRow).join('')
     : `<p class="dim small">${escapeHtml(emptyMessage)}</p>`);
 }
 
@@ -15547,7 +15576,11 @@ function timelineHeadExtra() {
   const filtering = !!(timelineKinds.size || timelineEntityId || timelineByDate);
   return `<button type="button" class="icon-btn${timelineFiltersOpen || filtering ? ' active' : ''}" data-tl-filters-toggle aria-pressed="${timelineFiltersOpen}" title="${timelineFiltersOpen ? 'Hide search and filters' : (filtering ? 'Search and filters (a filter is on)' : 'Search and filters')}" aria-label="Search and filters">${uiIcon('search')}</button>`;
 }
-function headExtraForDrawer(id) {
+function headExtraForDrawer(tabId) {
+  // A Storyboard slot's tab (Composer/Navigator/Advisor) gets the head of
+  // whatever fills it: a Hexcrawl a profile put in the Advisor slot still
+  // gets its ＋, maximize and widen controls (direct bug report, 2026-12-25).
+  const id = resolveSlotContentId(tabId, store.getActiveProfile());
   if (id === 'cast') return castGenerateSelectHtml();
   if (id === 'colony') return timelineHeadExtra();
   const headEntity = entityForDrawer(store.get(), id);

@@ -9531,6 +9531,20 @@ test('moveSceneActor drags a thumbnail from one Actor group to another in one pa
   assert.deepEqual(unchanged.scenes[0].bystanderIds, [aliceId], 'no-op on an unknown scene id');
 });
 
+test('sceneActorCandidates also offers a Bestiary entry (lifeform) until it is in the scene', () => {
+  let camp = defaultCampaign();
+  let wolfId; ({ campaign: camp, id: wolfId } = createEntity(camp, { type: 'lifeform', name: 'Dire Wolf' }));
+  const tables = tablesWithOverrides(camp.oracles?.overrides, camp.settings?.genrePack);
+  const scene = generateScene(camp, tables, makeRng(5));
+  scene.protagonistIds = []; scene.antagonistIds = []; scene.bystanderIds = [];
+  camp.scenes = [scene];
+  const offered = () => sceneActorCandidates(camp.entities.items, camp.scenes[0]).some((n) => n.id === wolfId);
+  assert.ok(offered());
+  camp = placeSceneActor(camp, scene.id, 'antagonist', wolfId);
+  assert.deepEqual(camp.scenes[0].antagonistIds, [wolfId]);
+  assert.ok(!offered(), 'once in, it is left out');
+});
+
 test('sceneActorCandidates offers every NPC not yet in the scene whatever its tags; placeSceneActor never adds an NPC under a second role', () => {
   let camp = defaultCampaign();
   let pcId; ({ campaign: camp, id: pcId } = createEntity(camp, { type: 'npc', name: 'Pilot' }));
@@ -18158,4 +18172,31 @@ test('a document opened in one browser never opens in another on the same campai
   const local = withLocalPaths(merged, mine, CAMPAIGN_SYNC_POLICY);
   assert.deepEqual(local.documents.openTabs, ['ref:x.pdf']);
   assert.equal(local.documents.activeTab, 'ref:x.pdf');
+});
+
+import { characterBonusLines } from '../src/domain/characterBonuses.js';
+test('wiki page: an NPC statblock card leads, and Basics lists the picks\' modifiers above tags', () => {
+  let c = defaultCampaign();
+  let id; let locId;
+  ({ campaign: c, id } = createEntity(c, { type: 'npc', name: 'Brakka', tags: ['hero'] }));
+  c = updateEntity(c, id, {
+    tags: ['hero'], fiveLeaguesCharacterType: 'hero', fiveLeaguesOrigin: 'human', fiveLeaguesBackground: 'frontier',
+    fiveLeaguesSkills: ['battlewise'],
+    fiveLeaguesArmor: { bodyType: 'partial', shield: true, helmet: false, improvements: ['fine'] },
+    statblocks: [{ name: 'Sheet', fields: [{ key: 'Combat', value: 1 }], weapons: [{ name: 'Staff', damage: '-1 / +0', traits: 'Parry' }], items: [{ name: 'Bandages', notes: 'Negate 1 Wound.' }] }],
+  });
+  const lines = characterBonusLines(getEnt(c, id));
+  for (const want of ['Character Type (Hero)', 'Origin (Human) — Driven', 'Background (Frontier)', 'Skill (Battlewise): +2 on Proficiency Tests', 'Armor (Partial Armor): Armor 2', 'Shield:', 'Armor trait (Fine)', 'Weapon (Staff) — Parry', 'Item (Bandages)']) {
+    assert.ok(lines.some((l) => l.startsWith(want)), want);
+  }
+  const rec = wkRecord(c, id);
+  assert.ok(rec[0].id.startsWith('statblock-'));
+  assert.equal(rec[1].id, 'basics');
+  assert.deepEqual(rec[1].fields.map((f) => f.key), ['bonuses', 'tags']);
+  // A Location keeps Basics first and carries no bonuses field.
+  ({ campaign: c, id: locId } = createEntity(c, { type: 'location', name: 'Fort', tags: ['x'] }));
+  c = updateEntity(c, locId, { tags: ['x'] });
+  const loc = wkRecord(c, locId);
+  assert.equal(loc[0].id, 'basics');
+  assert.deepEqual(loc[0].fields.map((f) => f.key), ['tags']);
 });

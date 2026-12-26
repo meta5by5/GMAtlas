@@ -3720,6 +3720,15 @@ input[type="number"] { -moz-appearance: textfield; }
 .entity-picker-row-remove { color: var(--danger); }
 .entity-picker-row-pair { display: flex; gap: var(--sp-2); border-bottom: 1px solid var(--border); margin-bottom: 0.2rem; padding-bottom: 0.6rem; }
 .entity-picker-row-pair .entity-picker-row { flex: 1 1 0; width: auto; text-align: center; }
+/* A Protagonist/Antagonist picker: NPC | Bestiary side by side, stacking
+   on a narrow screen. */
+.entity-picker-columns { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); align-items: start; }
+.entity-picker-column { min-width: 0; display: flex; flex-direction: column; }
+.entity-picker-column + .entity-picker-column { border-left: 1px solid var(--border); padding-left: var(--sp-3); }
+@media (max-width: 480px) {
+  .entity-picker-columns { grid-template-columns: 1fr; }
+  .entity-picker-column + .entity-picker-column { border-left: 0; padding-left: 0; border-top: 1px solid var(--border); padding-top: var(--sp-2); }
+}
 
 /* Turn Step widget (Colony) + Step Text row (design/adr/rules-profiles-
    multi-campaign.md) */

@@ -16,6 +16,7 @@ import { findDocumentTabByTitle } from './documents.js';
 import { findMapByName } from './mapMentions.js';
 import { WIKI_COMMON_SECTION, WIKI_RECORD_SECTIONS } from '../data/wikiRecordFields.js';
 import { placeTheme, themeLabel } from './placeDetails.js';
+import { characterBonusLines } from './characterBonuses.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 const lower = (s) => String(s || '').trim().toLowerCase();
@@ -575,7 +576,7 @@ function ruleApplies(rule, genre, tags, kind = '') {
  *  is dropped (direct request, 2026-12-08). Each section is `{id, title,
  *  fields: [{key, label, kind, empty, value}]}`; values are display-ready
  *  (entity ids resolved to `{id, name}`). Null for an unknown id. */
-export function recordSections(campaign, id) {
+export function recordSections(campaign, id, { glossary = [] } = {}) {
   const e = getEntity(campaign, id);
   if (!e) return null;
   const genre = (campaign.settings && campaign.settings.genrePack) || 'sci-fi-generic';
@@ -586,7 +587,13 @@ export function recordSections(campaign, id) {
     if (set.length) out.push({ id: sid, title, fields: set });
   };
 
-  add(WIKI_COMMON_SECTION.id, WIKI_COMMON_SECTION.title, WIKI_COMMON_SECTION.fields.map(([k, l, kind]) => fieldOf(campaign, e, k, l, kind)));
+  // Basics opens with every modifier and bonus the character's picks grant
+  // (Character Type, Origin, Background, Skills, gear), above the tags.
+  const bonuses = e.type === 'npc' || e.type === 'lifeform' ? characterBonusLines(e, glossary) : [];
+  add(WIKI_COMMON_SECTION.id, WIKI_COMMON_SECTION.title, [
+    { key: 'bonuses', label: 'Modifiers & bonuses', kind: 'items', empty: !bonuses.length, value: bonuses },
+    ...WIKI_COMMON_SECTION.fields.map(([k, l, kind]) => fieldOf(campaign, e, k, l, kind)),
+  ]);
 
   // A Location's theme shows by name, and it may come from its map or the
   // place it sits in (domain/placeDetails.js placeTheme).
@@ -612,6 +619,12 @@ export function recordSections(campaign, id) {
     }
     add(`statblock-${i}`, statblockTitle(g), fields);
   });
+  // An NPC's or creature's sheet leads the page: the first statblock card
+  // sits left of Basics in the two-column layout.
+  if (e.type === 'npc' || e.type === 'lifeform') {
+    const sb = out.findIndex((x) => x.id.startsWith('statblock-'));
+    if (sb > 0) out.unshift(out.splice(sb, 1)[0]);
+  }
   return out;
 }
 

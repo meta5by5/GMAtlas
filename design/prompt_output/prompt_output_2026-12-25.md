@@ -333,4 +333,67 @@ commit and deploy when complete
 
 #### Response
 
-Everything checks out. Committing and deploying: bumping the build info first.
+I've changed the Hexcrawl as you chose, then committed and deployed everything; dev now serves version 0.183.0.
+
+**Hexcrawl centre and corners**
+- **Locations go in the centre.** Pick a type from the **Locations** menu (Town, Ruins…), then click a hex. A picker opens with **Create New Location (Town)**. The new Location is named and tagged "Town", and the centre shows the Town icon until the Location has a picture of its own. You can also pick an existing Location instead.
+- **Cancel leaves nothing behind.** Nothing goes on the map until a Location is created or picked.
+- **A hex that already has a Location** opens it instead of adding a second one.
+- **Corners are Encounters only.** They come from the **Encounter** button, and Hex Detail's list is now headed "Encounters (6 corners)". Dragging a row to an empty corner still works.
+- **Deleting a Location** clears the hex's centre.
+
+All 1143 tests pass. A headless browser check confirmed each step above with no page errors, including that the Encounter button still fills a corner.
+
+**Commit and deploy**
+- Commit `2c59514` on `main`, pushed. It holds this whole batch: the PDF viewer, documents opening per browser, the Quests tab, roads, the Hexcrawl and Dungeon Crawl changes and the nav order. The build info is bumped to 0.183.0 and the prompt log is updated.
+- The PDF viewer's files load on dev.
+
+The Hexcrawl panel widening is still open: it worked in every case I tried. When you can, tell me whether the widen button is missing or does nothing when clicked, and roughly how wide your window is or what zoom you use.
+
+### 22. Prompt (23:41)
+
+This image shows the Timeline can expand, but not the Hexcrawl panel on a browser
+
+#### Response
+
+I found the cause, and the Hexcrawl panel can now widen to 2 or all 3 sections again. In your campaign, Hexcrawl sits in the Advisor position of the Storyboard, and the Hexcrawl tab in your screenshot is really the Advisor tab showing it. The Advisor tab is a fixed tab that can't be closed or anchored, which is why it has no ✕ or expand icon. The panel then looked for its title-row buttons (＋ New Map, Maximize, Widen) under "Advisor" instead of under "Hexcrawl", so none appeared.
+
+**Fix:** a fixed Storyboard tab (Encounter, Navigator or Advisor) now gets the title-row buttons and width of whatever fills it, in [shell.js](src/ui/shell.js). When Hexcrawl is in the Advisor position, its title row shows ＋ New Map, Maximize and Widen, and Widen takes the panel to 2 sections, then 3. The same applies to Battlemap or Dungeon Crawl in any of those positions.
+
+**Checked:** I put Hexcrawl in the Advisor position in a headless browser. The three buttons appeared, and Widen took the panel from 420px to 917px, with no page errors. All 1143 tests pass.
+
+The tab itself still has no ✕ or expand icon, because the fixed tabs never do. The Widen button in the title row is how to make it wider. If you'd rather this tab could also be anchored to the Storyboard like the Timeline, I can add that.
+
+This fix isn't committed or deployed yet. Say the word and I'll commit it and deploy to dev.
+
+### 23. Prompt (23:46)
+
+The Encounter Protagonist and Antagonist options should include Bestiary as well as NPC lists. When displaying the picker, make two columns (NPC, Bestiary) with existing options and 'create new NPC' and 'Create new Bestiary entry'
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 24. Prompt (23:46)
+
+commit and deploy when done
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 25. Prompt (23:53)
+
+When creating wiki pages for NPCs and players, put the statblock box on left of Basic. In the Basic box above the tags, include all the modifiers and bonuses granted for Character Type, origin, background, skills and gear.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 26. Prompt (23:53)
+
+commit and deploy when done
+
+#### Response
+
+At 720px and wider the grid has two columns, and the first card (the statblock) sits on the left. Bumping the build info and committing:
