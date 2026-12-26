@@ -279,10 +279,12 @@ production release.
   unless it earns a permanent place.
 - **One explicit, version-pinned exception to zero-dependency**:
   `assets/vendor/pdfjs/` (PDF.js legacy UMD build, vendored not
-  npm-installed, loaded via a plain `<script>` tag) powers the Guide's Game
-  Mechanics Index and TOC-scan PDF features. Both require the app be served
-  over `http(s)` (`npm run serve`) — Chromium blocks a `file://` page from
-  reading another `file://` resource's bytes at all. Every other feature
+  npm-installed, loaded via a plain `<script>` tag) powers the document
+  viewer (`ui/pdfViewer.js`, design/adr/pdf-viewer.md) and the Guide's Game
+  Mechanics Index and TOC-scan PDF features. The scans require the app be
+  served over `http(s)` (`npm run serve`), because Chromium blocks a
+  `file://` page from reading another `file://` resource's bytes at all. The
+  viewer also works under `file://` for a copy stored in the browser. Every other feature
   works via plain `file://` double-click; this carve-out doesn't extend to
   anything else.
 - **Second runtime exception: Google's own scripts** (Identity Services

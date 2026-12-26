@@ -1257,6 +1257,8 @@ button.actor-group-toggle { background: none; border: none; padding: 0; cursor: 
 .copilot-action { width: 100%; text-align: left; background: var(--bg-inset); color: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.5rem 0.6rem; font-size: var(--fs-sm); }
 .copilot-action:hover { border-color: var(--accent); }
 .copilot-quick { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+/* The former Advisor Quick apply, in the Navigator's Generators section. */
+.nav-quick-apply { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); }
 
 /* Drawer contents */
 .mc-drawer-body { font-size: var(--fs-md); }
@@ -1889,7 +1891,10 @@ button.doc-badge:hover { background: var(--accent-soft); }
 /* Settings: an unlicensed fantasy game system playing Ironsworn. */
 .ruleset-fallback-note { margin: var(--sp-1) 0; padding: var(--sp-1) var(--sp-2); border-left: 3px solid var(--accent); background: var(--tier2-bg); }
 .dc-entrance-alert { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: var(--sp-2) 0; padding: var(--sp-2); border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--tier2-bg); font-size: var(--fs-md); }
-.hex-detail-threat-row { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-1); }
+.hex-detail-threat-row { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-1); border-radius: var(--radius-sm); }
+.hex-detail-threat-row.hex-corner-draggable { cursor: grab; }
+.hex-detail-threat-row.hex-corner-draggable .icon { color: var(--text-dim); }
+.hex-detail-threat-row.drop-hover { outline: 2px dashed var(--accent); }
 /* Direct follow-up request (river feature): a hex's 6 edge midpoints —
    invisible at rest, same "real full-size hit target, hover-revealed"
    posture as .hex-vertex, just smaller and elongated along the border
@@ -1937,6 +1942,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
    ever end at a border or a hex's own Location). */
 .hex-road { fill: none; stroke: #8a5a2b; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .hex-road-hit-layer { pointer-events: none; }
+.hex-road-start { fill: #2d6a8f; stroke: #fff; stroke-width: 2; pointer-events: none; }
 .hex-road-hit { fill: none; stroke: transparent; stroke-width: 14; stroke-linecap: round; pointer-events: stroke; cursor: pointer; }
 .hex-road-hit:hover { stroke: rgba(255,255,255,0.25); }
 
@@ -2982,8 +2988,35 @@ button.graph-legend-item.is-on { text-decoration: underline; text-underline-offs
 .doc-missing-badge { color: var(--text-dim); cursor: help; }
 .doc-missing .doc-card-title-link { color: var(--text-dim); }
 .doc-missing-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.doc-missing-toggle { text-align: left; white-space: normal; }
+.doc-missing-list { flex-basis: 100%; margin: 0; padding-left: var(--sp-6); display: flex; flex-direction: column; gap: var(--sp-1); }
 .mc-doc-viewer iframe { flex: 1; border: none; width: 100%; background: #fff; }
 .mc-doc-viewer iframe[hidden] { display: none; }
+/* GMAtlas's own PDF view (ui/pdfViewer.js): a toolbar with search, the
+   pages on canvases below it, each search match a box over its page. */
+.doc-pdf-host { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.doc-pdf-host[hidden] { display: none; }
+.pdfv-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--border); background: var(--bg-raised);
+}
+.pdfv-group { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.pdfv-page-input { width: 4.5em; text-align: center; }
+.pdfv-zoom { min-width: 4.2em; }
+.pdfv-search { flex: 1 1 16rem; min-width: 0; }
+.pdfv-search-input { flex: 1; min-width: 6rem; }
+.pdfv-search-count { white-space: nowrap; min-width: 4.5em; }
+.pdfv-pages {
+  flex: 1; min-height: 0; overflow: auto; padding: var(--sp-3);
+  display: flex; flex-direction: column; align-items: center; gap: var(--sp-3);
+  background: var(--bg-inset);
+  -webkit-touch-callout: none; user-select: none;
+}
+.pdfv-loading { margin: auto; }
+.pdfv-page { position: relative; flex: none; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); max-width: none; }
+.pdfv-page canvas { display: block; }
+.pdfv-hit { position: absolute; background: rgba(255, 200, 0, 0.35); border-radius: 2px; pointer-events: none; mix-blend-mode: multiply; }
+.pdfv-hit.current { background: rgba(255, 120, 0, 0.55); outline: 2px solid rgba(255, 120, 0, 0.9); }
 
 /* Faction Events (docs/adr/0031-swn-faction-turn-engine.md, docs/adr/0032)
    is an ordinary drawer tab now, not its own fixed panel — .mc-drawer's

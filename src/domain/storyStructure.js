@@ -12,6 +12,7 @@ import { getEntity, createEntity } from './entities.js';
 import { getCurrentTurnStep, advanceTurnStep } from './turnSteps.js';
 import { getColonyFields } from './colony.js';
 import { campaignHistory } from './factionChanges.js';
+import { campaignTimeline } from './encounters.js';
 import { isTurnStepSystemActive } from '../data/rulesConstitution.js';
 import { TURN_WORKFLOWS, THREE_ACT_TEMPLATE, EXTRA_ACT, STORY_OPENING } from '../data/storyStructures.js';
 
@@ -674,37 +675,23 @@ export function storyRecordFor(campaign, ref) {
   return '';
 }
 
-/** The header breadcrumb, each item with the record it opens: a scene
- *  opens its Encounter (else the turn or act it is filed under); a story
- *  shift opens the scene it happened in; the campaign title opens the
- *  current turn or act. Returns [{label, entityId}] (entityId '' when there
- *  is no record). */
+/** The header breadcrumb (direct request, 2026-12-25): the Timeline's
+ *  Encounters, latest last, each opening its record. Scenes have no record
+ *  of their own, so they are not listed. Worked out from the Timeline
+ *  (encounters.js campaignTimeline) every time, so it always matches it,
+ *  from the moment a campaign loads. With no Encounter yet, the campaign
+ *  title, opening the current turn or act. Returns [{label, entityId}]. */
+export const BREADCRUMB_LENGTH = 6;
 export function breadcrumbTrail(campaign) {
-  const scenes = (campaign && campaign.scenes) || [];
-  const items = (campaign && campaign.entities && campaign.entities.items) || [];
-  const sceneRecord = (sc) => {
-    if (!sc) return '';
-    for (let i = items.length - 1; i >= 0; i--) if (items[i].type === 'conflict' && items[i].sceneId === sc.id) return items[i].id;
-    return storyRecordFor(campaign, sc.storyRef);
-  };
-  const sceneNumbered = (label) => {
-    const m = /^Scene (\d+)$/.exec(String(label || '').trim());
-    return m ? scenes.find((s) => Number(s.number) === Number(m[1])) : null;
-  };
-  const crumbs = (campaign && campaign.timeline) || [];
-  if (!crumbs.length) {
-    const last = scenes[scenes.length - 1];
-    return [
-      { label: (campaign && campaign.meta && campaign.meta.title) || '', entityId: storyRecordFor(campaign, last ? last.storyRef : storyRefNow(campaign)) },
-      { label: `Scene ${scenes.length}`, entityId: sceneRecord(last) },
-    ];
+  const encounters = [];
+  for (const it of campaignTimeline(campaign)) {
+    if (it.kind === 'scene') encounters.push(...(it.encounters || []));
+    else if (it.kind === 'encounter') encounters.push(it);
   }
-  let sceneBefore = null;
-  return crumbs.map((c) => {
-    if (c.kind === 'scene') {
-      sceneBefore = sceneNumbered(c.label);
-      return { label: c.label || '', entityId: sceneRecord(sceneBefore) };
-    }
-    return { label: c.label || '', entityId: sceneRecord(sceneBefore || scenes[scenes.length - 1]) };
-  });
+  if (!encounters.length) {
+    const scenes = (campaign && campaign.scenes) || [];
+    const last = scenes[scenes.length - 1];
+    return [{ label: (campaign && campaign.meta && campaign.meta.title) || '', entityId: storyRecordFor(campaign, last ? last.storyRef : storyRefNow(campaign)) }];
+  }
+  return encounters.slice(-BREADCRUMB_LENGTH).map((e) => ({ label: e.label || 'Unnamed encounter', entityId: e.id }));
 }

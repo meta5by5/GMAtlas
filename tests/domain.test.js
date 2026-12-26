@@ -3037,7 +3037,7 @@ test('ensurePartyStarforgedTrackers auto-adds Momentum (gauge) and Supply (meter
 // Five Leagues actually has one) — unchecking it now tears the three
 // trackers down (tagged moduleId:'fiveleagues'), rather than leaving them
 // forever once created.
-test('ensurePartyFiveLeaguesTrackers auto-adds Gold Marks (currency), Enemy Threat (counter), and Enemy Plans (counter), tagged moduleId:\'fiveleagues\', only while the fiveleagues Game System is activated — removes all three again the moment it\'s deactivated', () => {
+test('ensurePartyFiveLeaguesTrackers auto-adds Gold Marks (currency), Story Points, Adventure Points and Rations, tagged moduleId:\'fiveleagues\', only while the fiveleagues Game System is activated — removes all three again the moment it\'s deactivated', () => {
   let camp = defaultCampaign();
   camp.settings.statRuleset = 'fiveleagues'; // the module alone isn't enough without owning the book
   camp = ensurePartyFiveLeaguesTrackers(camp);
@@ -3046,16 +3046,22 @@ test('ensurePartyFiveLeaguesTrackers auto-adds Gold Marks (currency), Enemy Thre
   camp.settings.licenses = { fiveleagues: true };
   camp = ensurePartyFiveLeaguesTrackers(camp);
   const names = listPartyTrackers(camp).map((t) => t.name).sort();
-  assert.deepEqual(names, ['Adventure Points', 'Enemy Plans', 'Enemy Threat', 'Gold Marks', 'Rations', 'Story Points']);
+  assert.deepEqual(names, ['Adventure Points', 'Gold Marks', 'Rations', 'Story Points']);
   assert.equal(listPartyTrackers(camp).find((t) => t.name === 'Gold Marks').kind, 'currency');
-  assert.equal(listPartyTrackers(camp).find((t) => t.name === 'Enemy Threat').kind, 'counter');
-  assert.equal(listPartyTrackers(camp).find((t) => t.name === 'Enemy Plans').kind, 'counter');
+  assert.ok(!listPartyTrackers(camp).some((t) => /^Enemy (Threat|Plans)$/.test(t.name)), 'Enemy Threat and Enemy Plans are not Party trackers');
   assert.ok(listPartyTrackers(camp).every((t) => t.value === 0));
   assert.ok(listPartyTrackers(camp).every((t) => t.moduleId === 'fiveleagues'));
 
   // Idempotent: re-running doesn't duplicate.
   camp = ensurePartyFiveLeaguesTrackers(camp);
-  assert.equal(listPartyTrackers(camp).length, 6);
+  assert.equal(listPartyTrackers(camp).length, 4);
+
+  // An Enemy Threat GMAtlas added before goes; a GM's own of that name stays.
+  camp.party.trackers.push({ id: 'old1', name: 'Enemy Threat', kind: 'counter', value: 2, moduleId: 'fiveleagues' });
+  camp.party.trackers.push({ id: 'own1', name: 'Enemy Plans', kind: 'counter', value: 1 });
+  camp = ensurePartyFiveLeaguesTrackers(camp);
+  assert.deepEqual(listPartyTrackers(camp).filter((t) => /^Enemy/.test(t.name)).map((t) => t.id), ['own1']);
+  camp.party.trackers = camp.party.trackers.filter((t) => t.id !== 'own1');
 
   // A GM's own hand-added tracker (no moduleId) is never touched.
   camp = addPartyTracker(camp, { name: 'Homebrew Thing', kind: 'counter' });
@@ -3083,10 +3089,10 @@ test('listPartyTrackersForRuleset isolates just one ruleset\'s own trackers out 
   camp.settings.licenses = { fiveleagues: true };
   camp = ensurePartyFiveLeaguesTrackers(camp);
   camp = addPartyTracker(camp, { name: 'Homebrew Thing', kind: 'counter' });
-  assert.equal(listPartyTrackers(camp).length, 9, 'Momentum/Supply + Gold Marks/Enemy Threat/Enemy Plans/Story Points/Adventure Points/Rations + 1 custom');
+  assert.equal(listPartyTrackers(camp).length, 7, 'Momentum/Supply + Gold Marks/Story Points/Adventure Points/Rations + 1 custom');
 
   assert.deepEqual(listPartyTrackersForRuleset(camp, 'starforged').map((t) => t.name).sort(), ['Momentum', 'Supply']);
-  assert.deepEqual(listPartyTrackersForRuleset(camp, 'fiveleagues').map((t) => t.name).sort(), ['Adventure Points', 'Enemy Plans', 'Enemy Threat', 'Gold Marks', 'Rations', 'Story Points']);
+  assert.deepEqual(listPartyTrackersForRuleset(camp, 'fiveleagues').map((t) => t.name).sort(), ['Adventure Points', 'Gold Marks', 'Rations', 'Story Points']);
   assert.deepEqual(listPartyTrackersForRuleset(camp, 'fivepfh'), [], 'no dedicated Party Tracker auto-seed of its own yet');
   assert.deepEqual(listPartyTrackersForRuleset(camp, 'not-a-real-ruleset'), []);
 });
@@ -6596,8 +6602,8 @@ import {
   getHex, listTouchedHexes, setHexGeography, setHexLocation, clearHexLocation, setHexThreat, clearHexThreat,
   setHexNotes, axialToPixel, hexVertexPoints, pixelToAxial, HEX_SIZE, nextOpenThreatVertex, ENCOUNTER_VERTEX_ORDER,
   addHexRiverSegment, clearHexRivers, removeHexRiverSegment, setHexLake, hexEdgeMidpoints, edgeNeighbor, EDGE_NEIGHBOR_OFFSETS,
-  addHexRoadSegment, clearHexRoads, removeHexRoadSegment,
-  setHexVertexConflict, clearHexVertexConflict,
+  addHexRoadSegment, clearHexRoads, removeHexRoadSegment, addHexRoad, roadPathSegments, hexLine, sharedEdge,
+  setHexVertexConflict, clearHexVertexConflict, setHexVertexPlace, moveHexCorner,
 } from '../src/domain/hexcrawls.js';
 
 test('a fresh campaign has no hex maps; createHexMap adds one, names it, and makes it active', () => {
@@ -6879,6 +6885,106 @@ test('removeHexRoadSegment removes just the one segment by index, bounds-checked
   assert.deepEqual(getHexMap(camp, mapId).hexes, before, 'out-of-range index is untouched');
   camp = removeHexRoadSegment(camp, mapId, 0, 0, -1);
   assert.deepEqual(getHexMap(camp, mapId).hexes, before, 'negative index is untouched');
+});
+
+test('hexLine walks neighbour to neighbour; sharedEdge names the border between two neighbours', () => {
+  const line = hexLine({ q: 0, r: 0 }, { q: 3, r: -1 });
+  assert.equal(line.length, 4);
+  assert.deepEqual(line[0], { q: 0, r: 0 });
+  assert.deepEqual(line[3], { q: 3, r: -1 });
+  for (let i = 1; i < line.length; i++) assert.notEqual(sharedEdge(line[i - 1], line[i]), null, 'each step is to a neighbour');
+  assert.equal(sharedEdge({ q: 0, r: 0 }, { q: 1, r: 0 }), 1);
+  assert.equal(sharedEdge({ q: 0, r: 0 }, { q: 2, r: 0 }), null);
+});
+
+test('addHexRoad: a road between two points is laid through every hex between them, joined border to border', () => {
+  let camp = defaultCampaign();
+  let mapId; ({ campaign: camp, id: mapId } = createHexMap(camp, 'Map'));
+  // Hex centre to hex centre, three hexes apart.
+  camp = addHexRoad(camp, mapId, { q: 0, r: 0 }, { q: 3, r: 0 });
+  const ends = (q, r) => getHex(camp, mapId, q, r).roads.map((x) => [x.from, x.to]);
+  assert.deepEqual(ends(0, 0), [['location', 1]]);
+  assert.deepEqual(ends(1, 0), [[4, 1]]);
+  assert.deepEqual(ends(2, 0), [[4, 1]]);
+  assert.deepEqual(ends(3, 0), [[4, 'location']]);
+  // Drawing it again doesn't stack it.
+  camp = addHexRoad(camp, mapId, { q: 3, r: 0 }, { q: 0, r: 0 });
+  assert.equal(getHex(camp, mapId, 1, 0).roads.length, 1);
+});
+
+test('roadPathSegments: a border end uses the hex on the road side, never doubling back; two borders of one hex make one segment', () => {
+  // The border between (0,0) edge 1 and (1,0) edge 4, to the centre of (3,0):
+  // the road starts in (1,0), not back in (0,0).
+  const border = { candidates: [{ q: 0, r: 0, edge: 1 }, { q: 1, r: 0, edge: 4 }] };
+  const segs = roadPathSegments(border, { q: 3, r: 0 });
+  assert.deepEqual(segs.map((s) => [s.q, s.r, s.from, s.to]), [[1, 0, 4, 1], [2, 0, 4, 1], [3, 0, 4, 'location']]);
+  // The same border, the other way: to (-2,0) the road starts in (0,0).
+  const back = roadPathSegments(border, { q: -2, r: 0 });
+  assert.deepEqual(back[0], { q: 0, r: 0, from: 1, to: 4 });
+  // Two borders of the same hex: one segment in that hex.
+  const other = { candidates: [{ q: 0, r: 0, edge: 3 }, { q: -1, r: 1, edge: 0 }] };
+  assert.deepEqual(roadPathSegments(border, other), [{ q: 0, r: 0, from: 1, to: 3 }]);
+  // The same point twice is no road.
+  assert.deepEqual(roadPathSegments({ q: 2, r: 2 }, { q: 2, r: 2 }), []);
+});
+
+test('deleting a record takes its icon off the hex map: a centre Location, a corner Location and a corner Encounter', () => {
+  let camp = defaultCampaign();
+  let mapId; ({ campaign: camp, id: mapId } = createHexMap(camp, 'Map'));
+  const mk = (type, name) => { const c = createEntity(camp, { type, name }); camp = c.campaign; return c.id; };
+  const town = mk('location', 'Town'); const hub = mk('location', 'Hub'); const raid = mk('conflict', 'Raid');
+  camp = setHexLocation(camp, mapId, 0, 0, hub);
+  camp = setHexThreat(camp, mapId, 0, 0, 0, 'town');
+  camp = setHexVertexPlace(camp, mapId, 0, 0, 0, town);
+  camp = setHexThreat(camp, mapId, 0, 0, 1, 'raiders');
+  camp = setHexVertexConflict(camp, mapId, 0, 0, 1, raid);
+  camp = removeEntity(camp, town);
+  let h = getHex(camp, mapId, 0, 0);
+  assert.equal(h.threats[0], null); assert.equal(h.vertexPlaces[0], null);
+  assert.equal(h.threats[1], 'raiders', 'other corners stay');
+  camp = removeEntity(camp, raid);
+  h = getHex(camp, mapId, 0, 0);
+  assert.equal(h.threats[1], null); assert.equal(h.vertexConflicts[1], null);
+  camp = removeEntity(camp, hub);
+  assert.equal(getHex(camp, mapId, 0, 0).locationEntityId, null);
+});
+
+test('moveHexCorner moves an icon and its record to an empty corner of the same hex, never over a taken one', () => {
+  let camp = defaultCampaign();
+  let mapId; ({ campaign: camp, id: mapId } = createHexMap(camp, 'Map'));
+  camp = setHexThreat(camp, mapId, 0, 0, 0, 'town');
+  camp = setHexVertexPlace(camp, mapId, 0, 0, 0, 'locA');
+  camp = setHexThreat(camp, mapId, 0, 0, 2, 'raiders');
+  camp = setHexVertexConflict(camp, mapId, 0, 0, 2, 'conB');
+  camp = moveHexCorner(camp, mapId, 0, 0, 0, 4);
+  let h = getHex(camp, mapId, 0, 0);
+  assert.deepEqual([h.threats[0], h.vertexPlaces[0]], [null, null]);
+  assert.deepEqual([h.threats[4], h.vertexPlaces[4]], ['town', 'locA']);
+  const before = JSON.stringify(getHexMap(camp, mapId).hexes);
+  camp = moveHexCorner(camp, mapId, 0, 0, 4, 2);
+  assert.equal(JSON.stringify(getHexMap(camp, mapId).hexes), before, 'a taken corner is refused');
+  camp = moveHexCorner(camp, mapId, 0, 0, 1, 3);
+  assert.equal(JSON.stringify(getHexMap(camp, mapId).hexes), before, 'an empty source is a no-op');
+  camp = moveHexCorner(camp, mapId, 0, 0, 2, 5);
+  h = getHex(camp, mapId, 0, 0);
+  assert.deepEqual([h.threats[5], h.vertexConflicts[5], h.vertexConflicts[2]], ['raiders', 'conB', null]);
+});
+
+test('setHexLocation keeps the Locations-menu type a hex was given; a new Location, clearing or deleting drops it', () => {
+  let camp = defaultCampaign();
+  let mapId; ({ campaign: camp, id: mapId } = createHexMap(camp, 'Map'));
+  const mk = (name) => { const c = createEntity(camp, { type: 'location', name }); camp = c.campaign; return c.id; };
+  const town = mk('Town'); const other = mk('Other');
+  camp = setHexLocation(camp, mapId, 0, 0, town, 'town');
+  assert.equal(getHex(camp, mapId, 0, 0).locationKind, 'town');
+  camp = setHexLocation(camp, mapId, 0, 0, other);
+  assert.equal(getHex(camp, mapId, 0, 0).locationKind, undefined, 'a different Location drops the old type');
+  camp = setHexLocation(camp, mapId, 0, 0, town, 'ruins');
+  camp = clearHexLocation(camp, mapId, 0, 0);
+  assert.equal(getHex(camp, mapId, 0, 0).locationKind, undefined);
+  camp = setHexLocation(camp, mapId, 0, 0, town, 'town');
+  camp = removeEntity(camp, town);
+  assert.deepEqual([getHex(camp, mapId, 0, 0).locationEntityId, getHex(camp, mapId, 0, 0).locationKind], [null, undefined]);
 });
 
 test('roads read as present-but-empty on a hex touched before the feature existed (schema backfill, getHex AND the mutators\' own touchHex)', () => {
@@ -11860,7 +11966,7 @@ test('syncModuleTrackers removes a game system\'s Party Trackers once the profil
   let camp = defaultCampaign();
   const fl = { ...camp.settings, statRuleset: 'fiveleagues', licenses: { fiveleagues: true } };
   camp = syncModuleTrackers(camp, fl);
-  assert.deepEqual(listPartyTrackers(camp).map((t) => t.name).sort(), ['Adventure Points', 'Enemy Plans', 'Enemy Threat', 'Gold Marks', 'Rations', 'Story Points']);
+  assert.deepEqual(listPartyTrackers(camp).map((t) => t.name).sort(), ['Adventure Points', 'Gold Marks', 'Rations', 'Story Points']);
   camp = addPartyTracker(camp, { name: 'Homebrew', kind: 'counter' });
   const sf = { ...camp.settings, statRuleset: 'starforged', licenses: { fiveleagues: true } };
   camp = syncModuleTrackers(camp, sf);
@@ -17464,22 +17570,28 @@ test('Deleting a Timeline entry: its Encounters, Conflicts and Locations are fou
   assert.equal(settleStoryRecord(c, 'enc1', 'scene:nope'), c);
 });
 
-test('Breadcrumb items open their records', () => {
+test('the breadcrumb lists the Timeline’s Encounters, not scenes, each opening its record', () => {
   const c = {
     meta: { title: 'Run' },
-    scenes: [{ id: 's1', number: 1 }, { id: 's2', number: 2, storyRef: { kind: 'act', actId: 'a1' } }],
+    scenes: [{ id: 's1', number: 1, createdAt: '2026-01-01' }, { id: 's2', number: 2, createdAt: '2026-01-03', storyRef: { kind: 'act', actId: 'a1' } }],
     story: { acts: [{ id: 'a1', number: 1, entityId: 'actrec' }] },
     timeline: [{ kind: 'scene', label: 'Scene 1' }, { kind: 'shift', label: 'Complicate' }, { kind: 'scene', label: 'Scene 2' }],
-    entities: { items: [{ id: 'enc1', type: 'conflict', sceneId: 's1' }, { id: 'actrec', type: 'conflict', storyActId: 'a1' }] },
+    entities: { items: [
+      { id: 'enc1', type: 'conflict', name: 'Ambush', sceneId: 's1', createdAt: '2026-01-01T01' },
+      { id: 'enc0', type: 'conflict', name: 'Bandits', createdAt: '2026-01-02' },
+      { id: 'enc2', type: 'conflict', name: 'The bridge', sceneId: 's2', createdAt: '2026-01-03T01' },
+      { id: 'actrec', type: 'conflict', storyActId: 'a1' },
+    ] },
     settings: {},
   };
   assert.deepEqual(breadcrumbTrail(c), [
-    { label: 'Scene 1', entityId: 'enc1' },
-    { label: 'Complicate', entityId: 'enc1' },
-    { label: 'Scene 2', entityId: 'actrec' },
+    { label: 'Ambush', entityId: 'enc1' },
+    { label: 'Bandits', entityId: 'enc0' },
+    { label: 'The bridge', entityId: 'enc2' },
   ]);
+  const none = { ...c, entities: { items: [c.entities.items[3]] } };
+  assert.deepEqual(breadcrumbTrail(none), [{ label: 'Run', entityId: 'actrec' }]);
 });
-
 import { factionMemberships, joinFaction, leaveFaction, PARTY_FACTION_ID as PARTY_ID_FOR_MEMBERS } from '../src/domain/entities.js';
 import { ensurePartyMemberships } from '../src/domain/party.js';
 
@@ -18019,4 +18131,31 @@ test('rulebook tables are locked behind the book’s own license, and an old rea
   assert.equal(rulebookTableStatus({ source: 'licensed', tables: [] }), 'licensed');
   assert.equal(rulebookTableStatus({ tables: [] }), 'read');
   assert.equal(rulebookTableStatus({ failure: 'x' }), 'failed');
+});
+
+import { remoteOpsFor } from '../src/domain/syncOps.js';
+test('a document opened in one browser never opens in another on the same campaign', () => {
+  const a = defaultCampaign();
+  a.documents.openTabs = ['ref:x.pdf'];
+  a.documents.activeTab = 'ref:x.pdf';
+  a.documents.tabPages = { 'ref:x.pdf': 12 };
+  a.guide.activeId = 'g1';
+  const before = defaultCampaign();
+  const ops = diffDoc(createReplica(before), a, { hlc: '1', policy: CAMPAIGN_SYNC_POLICY });
+  assert.ok(!ops.some((o) => o.p[0] === 'documents' && ['openTabs', 'activeTab', 'tabPages'].includes(o.p[1])), 'not sent');
+  assert.ok(!ops.some((o) => o.p[0] === 'guide' && o.p[1] === 'activeId'));
+  // An older build that still sends them: dropped on arrival, other ops kept.
+  const old = [
+    { p: ['documents', 'openTabs'], k: 'set', v: ['ref:y.pdf'], t: '2' },
+    { p: ['documents', 'activeTab'], k: 'set', v: 'ref:y.pdf', t: '2' },
+    { p: ['meta', 'title'], k: 'set', v: 'Renamed', t: '2' },
+  ];
+  const kept = remoteOpsFor(old, CAMPAIGN_SYNC_POLICY);
+  assert.deepEqual(kept.map((o) => o.p.join('.')), ['meta.title']);
+  // A whole `documents` set from elsewhere keeps this browser's open tabs.
+  const mine = { ...a, documents: { ...a.documents } };
+  const merged = applyOps(createReplica(mine), [{ p: ['documents'], k: 'set', v: { library: [], openTabs: ['ref:z.pdf'], activeTab: 'ref:z.pdf' }, t: '3' }]).doc;
+  const local = withLocalPaths(merged, mine, CAMPAIGN_SYNC_POLICY);
+  assert.deepEqual(local.documents.openTabs, ['ref:x.pdf']);
+  assert.equal(local.documents.activeTab, 'ref:x.pdf');
 });

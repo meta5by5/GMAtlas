@@ -49,7 +49,7 @@ import { listInlineBlobs, applyMovedBlobs, blobKeysToInline, inlineBlobsForExpor
 import { documentsToRekey, rekeyDocumentBlobs, resolveBlobAlias } from '../domain/documents.js';
 import { rekeyTocLibrary } from '../domain/toc.js';
 import { effectiveLicenses } from '../domain/licensing.js';
-import { diffDoc, applyOps, nextHlc, observeHlc, createReplica, syncedView, withLocalPaths, withoutInlineBytes } from '../domain/syncOps.js';
+import { diffDoc, applyOps, nextHlc, observeHlc, createReplica, syncedView, withLocalPaths, withoutInlineBytes, remoteOpsFor } from '../domain/syncOps.js';
 import { CAMPAIGN_SYNC_POLICY } from '../data/syncPolicy.js';
 import { withRulesetFallback } from '../data/rulesConstitution.js';
 import { accountSettingsView, withAccountSettings, joinAccountSettings, remapCampaignProfiles, remapTurnStepSlots } from '../domain/accountSettings.js';
@@ -1117,9 +1117,12 @@ function createStore() {
     let meta = st.meta;
     let hlc = st.hlc;
     let base = st.base;
-    if (ops && ops.length) {
-      const merged = applyOps({ doc: current, meta: st.meta }, ops);
-      nextDoc = merged.doc;
+    // Another device's own state (open documents, drafts) never lands here,
+    // and a parent set by another device keeps this device's local paths.
+    const mine = remoteOpsFor(ops, CAMPAIGN_SYNC_POLICY);
+    if (mine.length) {
+      const merged = applyOps({ doc: current, meta: st.meta }, mine);
+      nextDoc = withLocalPaths(merged.doc, current, CAMPAIGN_SYNC_POLICY);
       meta = merged.meta;
       base = withoutInlineBytes(nextDoc);
       const latest = ops.reduce((m, op) => (op.t > m ? op.t : m), '');

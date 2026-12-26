@@ -27,6 +27,7 @@ import { RULEBOOK_TERM_SETS } from '../../data/rulebookTerms.js';
 import { flatPlaceTree, placeKindOf, placeParent, parentChoices, PARENT_KINDS } from '../../domain/placeTree.js';
 import { ENCOUNTER_STATES, sceneEncounters, encounterLocationIds, encounterPlaceText, activeSceneEncounterId } from '../../domain/encounters.js';
 import { activeRulebooks, campaignRulebookTables, unlicensedRulebooks, rulebookTableStatus } from '../../domain/rulebookLibrary.js';
+import { quickApplyHtml } from '../copilotPanel.js';
 import { GLOSSARY_CATEGORIES, searchGlossary, formatModifier, parseModifiers } from '../../domain/modifiers.js';
 import { entityTraits, backgroundDetails, entityModifiers } from '../../domain/battle.js';
 import { imagesAwaitingSource, imagesMissingNoSource } from '../../domain/imageTransfer.js';
@@ -3055,7 +3056,8 @@ export function generatorsSection(ui, doc) {
       <button class="btn ghost" data-generate-creature title="Roll a creature concept: origin, movement, trait, and threat">${uiIcon('dices')} Creature Concept</button>
       <button class="btn ghost" data-generate-site title="Roll a site concept: a feature, a danger, and a wonder">${uiIcon('dices')} Site Concept</button>
       <button class="btn ghost" data-generate-seed title="Roll an adventure seed: a hook, a twist, and a complication">${uiIcon('dices')} Adventure Seed</button>
-    </div>`;
+    </div>
+    ${doc ? quickApplyHtml(doc, ui) : ''}`;
 }
 
 // A journal entry is read-only display by default; the ✎ icon (next to the
@@ -5014,13 +5016,13 @@ function partyTrackerNumberField(t) {
     </div>`;
 }
 
-// The Quests count (Five Leagues): how many Quests the Navigator lists.
-// Not a stored tracker: it counts them, and clicking it opens that list.
+// The Quests count (Five Leagues): how many Quests the Quests tab lists.
+// Not a stored tracker: it counts them, and clicking it opens that tab.
 function partyQuestsCounter(doc) {
   const n = listContracts(doc).length;
   return `<div class="statblock-row number-row number-row-compact party-tracker-number party-tracker-link">
       <span class="statblock-key">Quests</span>
-      <button type="button" class="btn ghost sm party-quests-count" data-party-quests-open title="Open the Quests on the Navigator" aria-label="${n} Quests: open them on the Navigator">${n}</button>
+      <button type="button" class="btn ghost sm party-quests-count" data-party-quests-open title="Open the Quests tab" aria-label="${n} Quests: open the Quests tab">${n}</button>
     </div>`;
 }
 
@@ -5362,6 +5364,7 @@ function party(doc, ui = {}) {
     <button type="button" class="party-tab ${t.id === activeTab ? 'active' : ''}" role="tab" data-party-panel-tab="${t.id}" aria-selected="${t.id === activeTab}">${esc(t.label)}</button>`).join('')}
     ${activeTab === 'party' ? `<button class="icon-btn party-add-member" data-entity-picker-open="party-add-character" title="Add a Character — pick an existing NPC to tag #character, or create a new one already tagged Character. Tagging an NPC #character in Entities, or dragging one in here, does the same.">${uiIcon('plus')}</button>` : ''}
   </div>`;
+  if (activeTab === 'quests') return `${tabRow}<div class="party-quests-tab">${contractsSection(doc, ui, { label: contractsLabel(doc.settings.genrePack) })}</div>`;
   if (activeTab !== 'party') return `${tabRow}${(COLONY_PANEL_TAB_RENDERERS[activeTab] || colonyTabHtml)(doc, ui)}`;
   const membersHead = tabRow + (isGameSystemActivated(doc, 'shadowdark') ? torchTimerHtml(doc) : '');
 
@@ -5806,7 +5809,9 @@ const COLONY_PANEL_TAB_RENDERERS = { colony: colonyTabHtml, starship: starshipTa
 /** The Party panel's tabs (direct request, 2026-11-08): Party always, then
  *  each Turn-Step tab whose system a Turn-Step gameplay area resolves to. */
 function partyPanelTabs(doc) {
-  return [{ id: 'party', label: 'Party' }, ...COLONY_PANEL_TABS.filter((t) => isTurnStepSystemActive(doc, t.system))];
+  // Quests (Contracts outside fantasy) have their own tab, moved from the
+  // Navigator (direct request, 2026-12-25).
+  return [{ id: 'party', label: 'Party' }, { id: 'quests', label: contractsLabel(doc.settings.genrePack) }, ...COLONY_PANEL_TABS.filter((t) => isTurnStepSystemActive(doc, t.system))];
 }
 
 // The Campaign panel, now the campaign timeline (direct request, 2026-11-08:
@@ -6397,18 +6402,16 @@ function contractsLabel(genrePackId) {
   return genrePackId === 'fantasy' ? 'Quests' : 'Contracts';
 }
 
-// Direct follow-up request: "Move quests from Party panel to the
-// Navigator" — exported so workspace/index.js's Navigator can render it
-// too; party() itself no longer calls this at all. Still shared verbatim
-// with trade()'s own (non-collapsible) call site below — same function,
+// The Party panel's Quests tab (direct request, 2026-12-25: moved there
+// from the Navigator) and trade()'s own call site below share it — same function,
 // same markup, same already-generic (not container-scoped) data-trade-*/
 // data-thread-* handlers, just one more caller.
-export function contractsSection(doc, ui, { collapsible = false } = {}) {
+export function contractsSection(doc, ui, { collapsible = false, label: named = '' } = {}) {
   const locations = listEntities(doc, ['location']);
   const npcs = listEntities(doc, ['npc']);
   const contracts = listContracts(doc);
   const collapsed = collapsible && isPartySectionCollapsed(ui, 'contracts', true);
-  const label = collapsible ? contractsLabel(doc.settings.genrePack) : 'Contracts';
+  const label = named || (collapsible ? contractsLabel(doc.settings.genrePack) : 'Contracts');
   const headerActions = `<div class="trade-contract-head-actions">
         <button class="chip" data-trade-generate-contract title="Generate a new one, with its description, conflict and opportunity seeded from the current scene">${uiIcon('dices')} Generate</button>
         ${ui.tradeContractAddOpen ? '' : `<button class="chip" data-trade-contract-add-toggle>${uiIcon('plus')} ${esc(label.replace(/s$/, ''))}</button>`}
@@ -6861,8 +6864,12 @@ function documents(doc, ui = {}) {
 
   // Uploads whose file was added on another device (roadmap 6.2). Unknown
   // until the blob-key listing has landed, so nothing is flagged before then.
-  const missingIds = ui.refDocBlobKeysLoaded ? new Set(missingDocuments(doc, storedRefKeys).map((d) => d.id)) : new Set();
+  const missingDocs = ui.refDocBlobKeysLoaded ? missingDocuments(doc, storedRefKeys) : [];
+  const missingIds = new Set(missingDocs.map((d) => d.id));
   const missingVisible = missingIds.size;
+  // Each by name, one per line, in a group that opens and closes (direct request, 2026-12-25).
+  const missingNames = missingDocs.map((d) => d.title || d.fileName || 'Untitled document')
+    .sort((a, b) => String(a).localeCompare(String(b)));
   function uploadedFileRowHtml(d) {
     return `
     <div class="doc-card ref-doc-card${missingIds.has(d.id) ? ' doc-missing' : ''}">
@@ -6941,7 +6948,8 @@ function documents(doc, ui = {}) {
     <div class="doc-list">${rows}</div>` : ''}
     <div class="statblock-head" style="margin-top: var(--sp-4);"><h4>Reference Library</h4>${helpToggle('documents-reflib')}</div>
     ${missingVisible ? `<div class="drawer-note doc-missing-note">
-      <span>${uiIcon('cloud-off')} ${missingVisible} document${missingVisible === 1 ? ' isn’t' : 's aren’t'} on this device yet.</span>
+      <button type="button" class="btn ghost sm doc-missing-toggle" data-doc-missing-list-toggle aria-expanded="${!!ui.docMissingListOpen}">${ui.docMissingListOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')} ${uiIcon('cloud-off')} ${missingVisible} document${missingVisible === 1 ? ' isn’t' : 's aren’t'} on this device yet.</button>
+      ${ui.docMissingListOpen ? `<ul class="doc-missing-list">${missingNames.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
       <label class="btn sm">Import files…<input type="file" multiple hidden data-doc-missing-import-all></label>
       <span class="dim small">Pick the same files; each fills in by its contents, whatever its name.</span>
     </div>` : ''}
@@ -7350,7 +7358,9 @@ function hexLakeSvgHtml(hex, cx, cy) {
 
 // A star chart's jump routes are straight lines; a fantasy road wanders.
 function roadSegmentGeometry(hex, cx, cy, straight) {
-  const endPoint = (end) => (end === 'location' ? (hex.locationEntityId ? { x: cx, y: cy } : null) : HEX_EDGE_MIDPOINTS_LOCAL[end]);
+  // 'location' is the hex's centre: a road can end at a hex with no
+  // Location linked yet, and still meets it when one is.
+  const endPoint = (end) => (end === 'location' ? { x: cx, y: cy } : HEX_EDGE_MIDPOINTS_LOCAL[end]);
   return (hex.roads || []).map((seg, index) => {
     const a = endPoint(seg.from); const b = endPoint(seg.to);
     if (!a || !b) return null;
@@ -7601,7 +7611,7 @@ function hexcrawlPalette(uiState, doc, map = null) {
   return `
     ${hexcrawlMenuButton(ui, { kind: 'geography', icon: chart ? uiIcon('sparkles') : uiIcon('map'), label: chart ? 'Space' : 'Geography', title: chart ? 'Pick what fills a hex of space, then click a hex to paint it.' : 'Pick a terrain, then click a hex to paint it.', items: geoIcons, armedKey: geoKey })}
     ${chart ? hexcrawlMenuButton(ui, { kind: 'body', icon: uiIcon('orbit'), label: 'Stars & worlds', title: 'Pick a star, planet or moon, then click a hex to place it.', items: bodyItems, armedKey: bodyKey }) : ''}
-    ${hexcrawlMenuButton(ui, { kind: 'threat', icon: uiIcon('map-pin'), label: 'Locations', title: 'Pick a Location, then click a hex — it fills the next open corner, clockwise from top-right. With a Location armed, clicking a filled corner prompts to remove it.', items: threatIcons, armedKey: threatKey })}
+    ${hexcrawlMenuButton(ui, { kind: 'threat', icon: uiIcon('map-pin'), label: 'Locations', title: 'Pick a kind of Location, then click a hex: it becomes the hex’s Location, at its centre. Name a new one or pick one you have. Encounters go in the corners, from the Encounter button.', items: threatIcons, armedKey: threatKey })}
     <button type="button" class="hexcrawl-menu-btn ${quickEncounterArmed ? 'active' : ''}" data-hexcrawl-arm-quick-encounter aria-pressed="${quickEncounterArmed}" aria-label="Encounter" title="Encounter${quickEncounterArmed ? ' — armed (click again to stop)' : ''}. Adds an encounter of unknown type to the next open corner of the hex you click; set its actual type later from the Encounter entity it links to.">${uiIcon('swords')}</button>
     ${turfItems.length ? hexcrawlMenuButton(ui, { kind: 'turf', icon: uiIcon('flag'), label: 'Turf', title: 'Pick a faction, then click hexes to paint its turf; Clear turf removes it. A hex with a Location also shows who holds that place, from Factions.', items: turfItems, armedKey: turfKey }) : ''}
     ${hexcrawlMenuButton(ui, { kind: 'overlay', icon: uiIcon('route'), label: 'Overlays', title: chart ? 'Jump route: click one border, then another, to draw a segment; it connects to a hex\'s own Location; clicking a line prompts to remove it.' : 'River: click one border, then another, to draw a segment; clicking a line prompts to remove it. Lake: click a hex to add one (remove it from Hex Detail). Road: like River, but connects to a hex\'s own Location.', items: overlayItems, armedKey: overlayKey })}`;
@@ -7633,6 +7643,8 @@ function hexcrawlGrid(doc, mapId, ui) {
       // fallback UNDER a real Gallery thumbnail but ABOVE the plain
       // initial-letter fallback.
       const locTypeIcon = loc && !locThumb && loc.locationTypeIcon ? findLocationTypeIcon(loc.locationTypeIcon) : null;
+      // The Locations-menu type it was placed as (Town, Ruins…), next.
+      const placedKind = loc && !locThumb && !locTypeIcon && hex.locationKind ? findHexcrawlThreat(hex.locationKind) : null;
       // A star chart hex shows its star or world on black: the one painted on
       // it, else the Location's own photo, else one that fits the Location.
       const bodyArt = chart ? hexBodyArt(hex, loc) : null;
@@ -7645,6 +7657,7 @@ function hexcrawlGrid(doc, mapId, ui) {
         ? `<button type="button" class="hex-center hex-center-filled" data-hex-center="${esc(mapId)}::${q}::${r}" title="${esc(loc.name || 'Unnamed')}">
             ${locThumb ? `<img class="hex-center-img" src="${esc(imageSrc(locThumb))}" alt="">`
               : locTypeIcon ? `<span class="hex-center-type-icon" title="${esc(locTypeIcon.label)}">${markHtml(doc, locTypeIcon)}</span>`
+              : placedKind ? `<span class="hex-center-type-icon" title="${esc(placedKind.label)}">${markHtml(doc, placedKind)}</span>`
               : `<span class="hex-center-fallback">${esc((loc.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>`}
           </button>`
         // The empty center's ＋ shows only while ⚔️ Encounter is armed (direct
@@ -7667,12 +7680,11 @@ function hexcrawlGrid(doc, mapId, ui) {
         // link; removal moved to the Hex Detail panel's own "✕ Clear" per
         // row (same split Lake already uses: map click only ever adds/
         // links, Hex Detail is where you remove).
-        const linkedConflictId = t ? hex.vertexConflicts[i] : null;
-        const linkedConflict = linkedConflictId ? getEntity(doc, linkedConflictId) : null;
         const placeId = t && hex.vertexPlaces ? hex.vertexPlaces[i] : null;
         const cornerDungeon = placeId ? listDungeonMaps(doc).find((m) => m.locationEntityId === placeId) : null;
-        const title = !t ? '' : threatToolArmed ? `${esc(t.label)} — click to remove`
-          : cornerDungeon ? `${esc(t.label)} — ${esc((getEntity(doc, placeId) || {}).name || cornerDungeon.name || 'Dungeon')} (click to open)`
+        const linkedConflictId = t ? hex.vertexConflicts[i] : null;
+        const linkedConflict = (placeId && getEntity(doc, placeId)) || (linkedConflictId ? getEntity(doc, linkedConflictId) : null);
+        const title = !t ? '' : cornerDungeon ? `${esc(t.label)} — ${esc((getEntity(doc, placeId) || {}).name || cornerDungeon.name || 'Dungeon')} (click to open)`
           : linkedConflict ? `${esc(t.label)} — ${esc(linkedConflict.name || 'Unnamed')} (click to open)` : `${esc(t.label)} — click to link an Encounter`;
         return `<button type="button" class="hex-vertex ${t ? 'hex-vertex-filled' : ''}" data-hex-vertex="${esc(mapId)}::${q}::${r}::${i}" style="left:${vx}px;top:${vy}px" title="${title}"${t ? ` aria-label="${title}"` : ' tabindex="-1" aria-hidden="true"'}>${!t ? '' : chart && HEXCRAWL_STARCHART_THREAT_ICONS.some((i) => i.key === t.key) ? `<img class="hex-poi" draggable="false" src="./assets/starchart/poi-${esc(t.key)}.svg" alt="">` : markHtml(doc, t)}</button>`;
       }).join('');
@@ -7712,7 +7724,7 @@ function hexcrawlGrid(doc, mapId, ui) {
         const nb = edgeNeighbor(q, r, i);
         const isPendingStart = pendingStart && pendingStart.candidates && pendingStart.candidates.some((c) => (c.q === q && c.r === r && c.edge === i) || (c.q === nb.q && c.r === nb.r && c.edge === nb.edge));
         const pendingLabel = roadStart ? 'Road' : 'River';
-        return `<button type="button" class="hex-edge ${isPendingStart ? 'hex-edge-pending' : ''}" data-hex-edge="${esc(mapId)}::${q}::${r}::${i}::${nb.q}::${nb.r}::${nb.edge}" style="left:${ex}px;top:${ey}px"${riverToolArmed || roadToolArmed ? ` aria-label="Border ${i + 1} of hex ${q}, ${r}"` : ' tabindex="-1" aria-hidden="true"'} title="${isPendingStart ? `${pendingLabel} starts here — click another border to finish this segment` : ''}"></button>`;
+        return `<button type="button" class="hex-edge ${isPendingStart ? 'hex-edge-pending' : ''}" data-hex-edge="${esc(mapId)}::${q}::${r}::${i}::${nb.q}::${nb.r}::${nb.edge}" style="left:${ex}px;top:${ey}px"${riverToolArmed || roadToolArmed ? ` aria-label="Border ${i + 1} of hex ${q}, ${r}"` : ' tabindex="-1" aria-hidden="true"'} title="${isPendingStart ? (roadStart ? 'Road starts here — click another hex or border to lay it, or this border again to stop' : `${pendingLabel} starts here — click another border to finish this segment`) : ''}"></button>`;
       }).join('');
       const cellLeft = (center.x - HEX_W / 2).toFixed(1); const cellTop = (center.y - HEX_H / 2).toFixed(1);
       const active = ui.hexcrawlSelectedHex && ui.hexcrawlSelectedHex.q === q && ui.hexcrawlSelectedHex.r === r;
@@ -7751,6 +7763,7 @@ function hexcrawlGrid(doc, mapId, ui) {
           ${hexLakeSvgHtml(hex, shapeCx, shapeCy)}
           ${hexRiverSvgHtml(doc, mapId, q, r, hex, shapeCx, shapeCy)}
           ${hexRoadSvgHtml(hex, shapeCx, shapeCy, chart)}
+          ${roadStart && !roadStart.candidates && roadStart.q === q && roadStart.r === r ? `<circle class="hex-road-start" cx="${shapeCx.toFixed(1)}" cy="${shapeCy.toFixed(1)}" r="${(HEX_SIZE * 0.22).toFixed(1)}"><title>Road starts here — click another hex or border to lay it, or this hex again to stop</title></circle>` : ''}
         </svg>
         <div class="hex-cell" style="left:${cellLeft}px;top:${cellTop}px;width:${HEX_W.toFixed(1)}px;height:${HEX_H.toFixed(1)}px;clip-path:${HEX_CLIP_PATH}"
              data-hex-select="${esc(mapId)}::${q}::${r}" role="button" tabindex="${(ui.hexcrawlSelectedHex ? active : q === 0 && r === 0) ? 0 : -1}" aria-label="${esc([`Hex ${q}, ${r}`, geo && geo.label, loc && (loc.name || 'Unnamed')].filter(Boolean).join(': '))}">
@@ -7841,10 +7854,15 @@ function hexDetailPanel(doc, mapId, ui) {
   const threatRows = ENCOUNTER_VERTEX_ORDER.map((i, seq) => {
     const threatKey = hex.threats[i];
     const t = threatKey ? findHexcrawlThreat(threatKey) : null;
-    const linkedConflict = t && hex.vertexConflicts[i] ? getEntity(doc, hex.vertexConflicts[i]) : null;
     const cornerDungeon = t ? dungeonsHere.find((d) => d.where === 'corner' && d.corner === i) : null;
-    return `<div class="hex-detail-threat-row">
-      <span class="dim small">Location ${seq + 1}</span>
+    // The corner's Location (the Locations menu), else its Encounter.
+    const cornerPlace = t && !cornerDungeon && hex.vertexPlaces && hex.vertexPlaces[i] ? getEntity(doc, hex.vertexPlaces[i]) : null;
+    const linkedConflict = cornerPlace || (t && hex.vertexConflicts[i] ? getEntity(doc, hex.vertexConflicts[i]) : null);
+    // A filled row drags onto an empty one to move it to that corner.
+    const corner = `${esc(mapId)}::${sel.q}::${sel.r}::${i}`;
+    const dnd = t ? ` draggable="true" data-drag-hex-corner="${corner}" title="Drag onto an empty corner to move it"` : ` data-drop-hex-corner="${corner}"`;
+    return `<div class="hex-detail-threat-row${t ? ' hex-corner-draggable' : ''}"${dnd}>
+      <span class="dim small">${t ? `${uiIcon('grip-vertical')} ` : ''}Encounter ${seq + 1}</span>
       <span>${t ? `${markHtml(doc, t)} ${esc(t.label)}` : '—'}</span>
       ${cornerDungeon ? `<button type="button" class="chip sm" data-map-open="map:dungeoncrawl:${esc(cornerDungeon.mapId)}" title="Open this dungeon's map">${uiIcon('brick-wall')} ${esc(cornerDungeon.name || 'Dungeon')}</button>` : ''}
       ${linkedConflict ? `<button type="button" class="chip sm" data-open-entity="${esc(linkedConflict.id)}">${esc(linkedConflict.name || 'Unnamed')}</button>` : ''}
@@ -7885,7 +7903,7 @@ function hexDetailPanel(doc, mapId, ui) {
           : `<div class="entity-chip-row"><button type="button" class="btn ghost sm" data-hex-make-page="${esc(mapId)}::${sel.q}::${sel.r}" title="Make a wiki page for this hex and link it">${uiIcon('book-open')} Make a page</button>
              <button type="button" class="btn ghost sm" data-hex-detail-location-pick="${esc(mapId)}::${sel.q}::${sel.r}">${uiIcon('plus')} Link Location</button></div>`}
       </div>
-      <div class="field-label">Locations (6 corners)${threatRows}</div>
+      <div class="field-label">Encounters (6 corners)${threatRows}</div>
       ${surface ? hexDungeonsHtml(doc, mapId, sel, dungeonsHere) : ''}
       <div class="field-label">Lake
         ${hex.lake
@@ -8051,7 +8069,14 @@ function dungeoncrawl(doc, ui = {}) {
   // four, in that exact order; Floor/+New/Delete (not part of that
   // explicit sequence) trail after Merge rather than breaking it up.
   const mapOptions = maps.map((m) => `<option value="${esc(m.id)}" ${m.id === active.id ? 'selected' : ''}>${esc(dungeonMapName(doc, m))}</option>`).join('');
+  // The map's controls, links and floor plan fold away under one header
+  // above the tiles (direct request, 2026-12-25), to leave room for the map.
+  // Collapsed, the header still names the map.
+  const toolsCollapsed = (ui.collapsedActorGroups || new Set()).has('dungeoncrawl:tools');
+  const toolsHead = `<div class="section-head-row dc-tools-head"><button type="button" class="field-label-static actor-group-toggle" data-actor-group-toggle="dungeoncrawl:tools" aria-expanded="${!toolsCollapsed}">${toolsCollapsed ? uiIcon('chevron-right') : uiIcon('chevron-down')} Map tools${toolsCollapsed ? ` <span class="dim small">${esc(dungeonMapName(doc, active))}</span>` : ''}</button></div>`;
   return `${head}
+    ${toolsHead}
+    ${toolsCollapsed ? '' : `<div class="dc-tools">
     <div class="battlemap-toolbar">
       <select data-dungeoncrawl-select title="Switch map">${mapOptions}</select>
       <button type="button" class="icon-btn" data-dungeoncrawl-rename-open="${esc(active.id)}" title="${linkedLocation && !(active.floorIndex || 0) ? 'Rename this dungeon (renames its Location, where its name lives)' : 'Rename map'}" aria-label="Rename">${uiIcon('pencil')}</button>
@@ -8081,6 +8106,8 @@ function dungeoncrawl(doc, ui = {}) {
       })()}
       ${dungeonHexes(doc, active.id).map((h) => `<button type="button" class="chip sm" data-map-open="map:hexcrawl:${esc(h.hexMapId)}:${h.q},${h.r}" title="Show this dungeon's hex on ${esc(h.mapName || 'the hex map')}">${uiIcon('hexagon')} Hex ${h.q},${h.r}</button>`).join('')}
     </div>
+    ${dungeonFloorPlanHtml(active)}
+    </div>`}
     ${mergeMode ? `<p class="dim small">${mergeSelection.size === 0 ? 'Click two or more adjacent, already-placed Tiles to select them.' : mergeRect ? `${mergeSelection.size} Tiles selected — forms a valid ${mergeRect.w}×${mergeRect.h} rectangle.` : `${mergeSelection.size} Tiles selected — must form a solid rectangle with no gaps before they can be merged.`}</p>` : ''}
     ${armedDressing ? `<p class="dim small">Click anywhere on a placed Tile (small grid or the big view below) to drop a ${esc((findDungeonDressingIcon(armedDressing) || {}).label || armedDressing)} there — it snaps to the nearest 5' square. Double-click (then confirm) a placed dressing icon to remove it.</p>` : ''}
     ${dungeonNeedsEntrance(active) && !ui.dungeonCrawlPending
@@ -8090,7 +8117,6 @@ function dungeoncrawl(doc, ui = {}) {
              <button type="button" class="btn sm" data-dungeoncrawl-entrance-place="${esc(active.id)}">${uiIcon('door-open')} Place a new entrance</button>
              <button type="button" class="btn ghost sm" data-dungeoncrawl-entrance-convert>Make a Tile the entrance</button>`}</div>`
       : ''}
-    ${dungeonFloorPlanHtml(active)}
     <div class="dungeoncrawl-grid">${dungeoncrawlCells(doc, active, ui)}</div>
     ${dungeoncrawlTileDetail(doc, active, ui)}`;
 }
@@ -8429,8 +8455,7 @@ function dungeonContentLegendHtml(doc, tile, mapId, x, y) {
   };
   return `<div class="dc-content-legend">
     <p class="field-label sm">Dynamic Content</p>
-    <p class="dim small dc-content-legend-how">Roll content rolls 1d6 for each kind below. On the number shown, it is on this tile, and a second 1d6 picks which of its six squares it is in. A dot of its color shows where, and the oracle says what it is.</p>
-    <button type="button" class="btn sm" data-dungeoncrawl-roll-content="${mapId},${x},${y}">${uiIcon('dices')} ${results.length ? 'Roll content again' : 'Roll content'}</button>
+    <button type="button" class="btn sm" data-dungeoncrawl-roll-content="${mapId},${x},${y}">${uiIcon('dices')} ${results.length ? 'Roll content again' : 'Roll content'}</button>${helpTip('Roll content rolls 1d6 for each kind below. On the number shown, it is on this tile, and a second 1d6 picks which of its six squares it is in. A dot of its color shows where, and the oracle says what it is.')}
     <div class="dc-content-legend-rows">
       ${DUNGEON_CONTENT_CATEGORIES.map((c) => `
         <div class="dc-content-legend-row">
@@ -8479,9 +8504,9 @@ function dungeoncrawlTileDetail(doc, map, ui) {
     return `<div class="settings-group dungeoncrawl-tile-detail">
       <h3>Room (${tile.room.w}×${tile.room.h}) at (${sel.x},${sel.y})</h3>
       <div class="dc-detail-viewport"><div class="dc-detail-art" style="width:100%;">${dungeonBigRoomArtHtml(pack)}</div></div>
-      ${dungeonRoomPageHtml(doc, map, sel.x, sel.y)}
       <label class="field-label">Notes</label>
       <textarea class="oracle-field-textarea" rows="2" data-dungeoncrawl-tile-notes="${map.id},${sel.x},${sel.y}" placeholder="Secrets, traps, encounters here…">${esc(tile.notes || '')}</textarea>
+      ${dungeonRoomPageHtml(doc, map, sel.x, sel.y)}
       <div class="btn-col">
         <button type="button" class="btn ghost sm" data-dungeoncrawl-unmerge-room="${map.id},${sel.x},${sel.y}">${uiIcon('undo-2')} Un-merge back into individual Tiles</button>
         <button type="button" class="btn ghost sm" data-dungeoncrawl-remove-room="${map.id},${sel.x},${sel.y}">${uiIcon('x')} Remove this Room</button>
@@ -8524,12 +8549,12 @@ function dungeoncrawlTileDetail(doc, map, ui) {
       <button type="button" class="icon-btn" data-dc-detail-zoom-reset title="Reset zoom">${uiIcon('rotate-ccw')}</button>
     </div>
     ${roomRole ? `<p class="dc-room-role"><b>${esc(roomRole.name)}</b>: ${esc(roomRole.role)}</p>` : (arch && arch.room ? `<p class="dim small">${esc(arch.room.note)}</p>` : '')}
+    <label class="field-label">Notes</label>
+    <textarea class="oracle-field-textarea" rows="2" data-dungeoncrawl-tile-notes="${map.id},${sel.x},${sel.y}" placeholder="Secrets, traps, encounters here…">${esc(tile.notes || '')}</textarea>
     ${dungeonRoomPageHtml(doc, map, sel.x, sel.y)}
     ${arch && !arch.entrance ? `<button type="button" class="btn ghost sm ${hasSecrets ? 'active' : ''}" data-dungeoncrawl-secrets="${map.id},${sel.x},${sel.y},${hasSecrets ? '0' : '1'}" aria-pressed="${hasSecrets}" title="${hasSecrets ? 'This tile has secret doors and hidden rooms. Turn them off (clears its rolled content)' : 'This tile has no secret doors. Add secret doors and hidden rooms (clears its rolled content)'}">${uiIcon(hasSecrets ? 'eye' : 'eye-off')} Secret doors and rooms: ${hasSecrets ? 'on' : 'off'}</button>` : ''}
     ${dungeonContentLegendHtml(doc, tile, map.id, sel.x, sel.y)}
     <p class="dim small">Rotation: ${tile.rotation}°${arch && arch.stairs ? ' · Stairs Down' : ''}${arch && arch.chamber ? ' · Chamber' : ''}${arch && arch.entrance ? ' · Entrance' : ''}</p>
-    <label class="field-label">Notes</label>
-    <textarea class="oracle-field-textarea" rows="2" data-dungeoncrawl-tile-notes="${map.id},${sel.x},${sel.y}" placeholder="Secrets, traps, encounters here…">${esc(tile.notes || '')}</textarea>
     <div class="btn-col">
       ${floorBtn}
       <button type="button" class="btn ghost sm" data-dungeoncrawl-reactivate="${map.id},${sel.x},${sel.y}">${uiIcon('rotate-cw')} Re-rotate this Tile</button>

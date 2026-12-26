@@ -43,7 +43,7 @@ import { attentionBadge } from '../attentionBadge.js';
 import { oracleLinkTagsFor } from '../../data/entityFieldOracleLinks.js';
 import { buildMentionEditorHTML, richToolbarHTML, richToolbarToggleHTML, toolbarCollapsed } from '../mentionEditor.js';
 import { renderFactionEvents } from '../drawers/factionEvents.js';
-import { CONFLICT_STATUS_OPTIONS, helpToggle, numStepper, contractsSection, generatorsSection } from '../drawers/index.js';
+import { CONFLICT_STATUS_OPTIONS, helpToggle, numStepper, generatorsSection } from '../drawers/index.js';
 import { getColonyFields } from '../../domain/colony.js';
 import { getGalleryImage } from '../../domain/gallery.js';
 import { openForeshadowing } from '../../domain/foreshadowing.js';
@@ -1143,8 +1143,7 @@ export function navigatorBodyHtml(doc, ui) {
     ${group('needs', 'What needs you', navigatorNeedsBlock(doc))}
     ${group('next', "What's next", `${navigatorWorkflowBlock(doc, ui)}
     ${navigatorFactionsCard(doc, ui)}
-    ${generatorsSection(ui, doc)}
-    ${contractsSection(doc, ui, { collapsible: true })}`)}
+    ${generatorsSection(ui, doc)}`)}
     ${trackers.trim() ? group('trackers', 'Trackers', trackers) : ''}
   `;
 }

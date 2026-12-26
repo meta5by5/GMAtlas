@@ -94,8 +94,8 @@ import {
   setHexGeography, setHexLocation, clearHexLocation, setHexThreat, clearHexThreat, setHexNotes, setHexTurf,
   axialToPixel, pixelToAxial, HEX_SIZE, nextOpenThreatVertex,
   addHexRiverSegment, clearHexRivers, removeHexRiverSegment, setHexLake, edgeNeighbor,
-  addHexRoadSegment, clearHexRoads, removeHexRoadSegment,
-  setHexVertexConflict, clearHexVertexConflict,
+  addHexRoad, clearHexRoads, removeHexRoadSegment,
+  setHexVertexConflict, clearHexVertexConflict, setHexVertexPlace, moveHexCorner,
   createHexMapOfMode, setHexMapMode, hexMapMode, setHexBody, locationFitsHexMap, unchartedSectors,
 } from '../domain/hexcrawls.js';
 import { isSciFiPlaces } from '../data/locationGroups.js';
@@ -116,6 +116,7 @@ import { startSession, addEvent, setJournalEntryMeta, toggleSessionAttendee, cur
 import { rollPlaceDetail, editPlaceDetail, fillPlaceDetails, setSiteTheme, placeJournalText } from '../domain/placeDetails.js';
 import { setPlaceParent, isRealm } from '../domain/placeTree.js';
 import { deleteJournalEntry, undoJournalDelete } from '../domain/journalTrash.js';
+import { showPdf, closePdf, isPdfShown, canViewPdf, pdfAction, gotoPdfPage, pdfSearch, focusPdfSearch } from './pdfViewer.js';
 import { maybeScanRulebookTerms, scanRulebookTerms, maybeScanRulebookTables, scanRulebookTables, resetRulebookTableTries, rulebookDocsFor } from './rulebookScan.js';
 import { setRulebookTermResolver, setGlossaryResolver, currentGlossary } from './rulebookText.js';
 import { findRulebookTable, campaignRulebookTables, activeRulebooks } from '../domain/rulebookLibrary.js';
@@ -150,7 +151,7 @@ function newDungeonPending(mapId, x, y) {
     secrets: isFirstTile ? false : rollDungeonTileSecrets(),
   };
 }
-import { findHexcrawlThreat, HEXCRAWL_THREAT_ICONS } from '../data/hexcrawlIcons.js';
+import { findHexcrawlThreat, HEXCRAWL_THREAT_ICONS, isHexPlaceKey } from '../data/hexcrawlIcons.js';
 import { generateCreatureConcept, formatCreatureConcept, hasCreatureConcept, generateSiteConcept, formatSiteConcept, generateAdventureSeed, formatAdventureSeed } from '../domain/worldbuilding.js';
 import {
   addDocument, updateDocument, removeDocument, getDocument, addDocumentTag, removeDocumentTag, renameDocument,
@@ -290,8 +291,9 @@ function isPhoneWidth() { return window.innerWidth <= PHONE_BREAKPOINT; }
 // own glyph/label follow whatever content the Advisor position currently
 // holds (see computeVisibleEdgeOrder's render loop).
 // Direct request (2026-12-14): Party, Timeline and Journal sit below Entities
-// here; Wiki, Graph, Gallery and Docs moved to the top nav.
-const EDGE_ORDER = ['guide', 'oracle', 'cast', 'party', 'colony', 'journal', 'faction-events', 'trade', 'battlemap', 'hexcrawl', 'dungeoncrawl', 'advisor-toggle'];
+// here; Wiki, Graph, Gallery and Docs moved to the top nav. Battlemap sits
+// below Hexcrawl (direct request, 2026-12-25).
+const EDGE_ORDER = ['guide', 'oracle', 'cast', 'party', 'colony', 'journal', 'faction-events', 'trade', 'hexcrawl', 'battlemap', 'dungeoncrawl', 'advisor-toggle'];
 // The header's own small drawer-tab group, right-aligned in .header-actions
 // — same data-drawer-open routing as the edge nav (onClick's [data-drawer-
 // open] branch has no idea which container a button lives in), rendered by
@@ -383,7 +385,8 @@ function computeVisibleHeaderOrder(profile) {
 function renderPositionContent(contentId, doc, ui) {
   if (contentId === 'dashboard') return composerBodyHtml(doc, ui);
   if (contentId === 'narrative') return navigatorBodyHtml(doc, ui);
-  if (contentId === 'copilot') return renderCopilot(doc, ui);
+  // The Advisor is for admins only, in any position (direct request, 2026-12-25).
+  if (contentId === 'copilot') return isAdminUser() ? renderCopilot(doc, ui) : '';
   if (contentId === 'faction-events') {
     return renderFactionsPanel(doc, factionsPanelUi());
   }
@@ -760,6 +763,7 @@ let aboutOpen = false; // ephemeral — the About overlay
 let docTagFilters = new Set();
 let docTagEditorOpen = new Set(); // ephemeral — which doc/ref cards' tag editors are expanded
 let docRenameOpen = new Set(); // ephemeral — which doc/ref cards are showing an inline rename input instead of their title link
+let docMissingListOpen = false; // the Documents drawer's list of documents not on this device (direct request, 2026-12-25)
 let docTagListOpen = false; // ephemeral — collapses the Documents drawer's tag-filter chip row (can get long once many tags exist)
 // Direct follow-up request: "Allow sort and filter option on the doc
 // library. Default the sort to ASC alphabetical." — alongside the
@@ -1468,23 +1472,11 @@ const PARTY_SECTION_KEYS = [
   { key: 'sharedGear', defaultCollapsed: true },
   { key: 'sharedAssets', defaultCollapsed: true },
   { key: 'cargoManifest', defaultCollapsed: true },
-  { key: 'contracts', defaultCollapsed: true },
 ];
 // Same XOR-against-a-default read drawers/index.js's own
 // isPartySectionCollapsed uses, duplicated here (not imported — shell.js
 // owns collapsedPartySections itself, and this is a two-line check) rather
 // than routing through a UI snapshot.
-// Open the Navigator's Quests list: unfold it, then bring it into view.
-function openNavigatorQuests() {
-  if (isSectionCollapsed('contracts', true)) collapsedPartySections.add('contracts');
-  render();
-  requestAnimationFrame(() => {
-    const head = root.querySelector('.nav-group [data-party-section-toggle="contracts"]') || root.querySelector('[data-party-section-toggle="contracts"]');
-    if (!head) { toast('The Quests list is on the Navigator.'); return; }
-    head.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    flashFocus(head.closest('.nav-group') || head);
-  });
-}
 function isSectionCollapsed(key, defaultCollapsed) {
   const toggled = collapsedPartySections.has(key);
   return defaultCollapsed ? !toggled : toggled;
@@ -1912,6 +1904,8 @@ async function exportRefLibrary() {
 // render() call re-queries [data-doc-viewer-frame] fresh (already does
 // this unconditionally on every call), so the new element is picked up
 // automatically — no caller needs to hold onto a reference across renders.
+// PDFs GMAtlas's viewer could not open this session: shown in the frame.
+const pdfViewFailed = new Set();
 function loadDocViewerFrame(frame, nextSrc) {
   const freshFrame = frame.cloneNode(false);
   freshFrame.src = nextSrc;
@@ -2282,6 +2276,7 @@ export function mountShell(el) {
         <div class="doc-viewer-tabs" data-doc-viewer-tabs></div>
         <div class="doc-viewer-empty" data-doc-viewer-empty hidden></div>
         <iframe data-doc-viewer-frame title="Document viewer"></iframe>
+        <div class="doc-pdf-host" data-doc-pdf-host hidden></div>
       </div>
       <div class="mc-search-overlay" data-search-overlay hidden aria-label="Universal Search">
         <div class="search-panel">
@@ -2509,6 +2504,9 @@ function onClick(ev) {
   if (hexcrawlPaletteMenu && !hit('.hexcrawl-menu-wrap')) { hexcrawlPaletteMenu = null; renderDrawerBody(); }
   if (docSortMenuOpen && !hit('.doc-sort-wrap')) { docSortMenuOpen = false; renderDrawerBody(); }
   if (hit('[data-doc-sort-menu-toggle]')) { docSortMenuOpen = !docSortMenuOpen; return renderDrawerBody(); }
+  // The PDF viewer's toolbar (ui/pdfViewer.js).
+  const pdfAct = hit('[data-pdf-act]');
+  if (pdfAct) return pdfAction(pdfAct.dataset.pdfAct);
 
   // The entity peek popover (U2). An unpinned peek closes on any click
   // outside it, and when Open is used from inside it.
@@ -2709,8 +2707,8 @@ function onClick(ev) {
       .finally(() => { rbScanning.delete(bookId); resetRulebookTableTries(); renderDrawerBody(); });
     return;
   }
-  // The Party's Quests count opens the Navigator's Quests (direct request, 2026-12-25).
-  if (hit('[data-party-quests-open]')) { openNavigatorQuests(); return; }
+  // The Party's Quests count opens the Party panel's Quests tab (direct request, 2026-12-25).
+  if (hit('[data-party-quests-open]')) { partyPanelTab = 'quests'; return renderDrawerBody(); }
   const friendRemove = hit('[data-party-friend-remove]');
   if (friendRemove) return store.update((d) => removePartyFriend(d, friendRemove.dataset.partyFriendRemove));
   if (hit('[data-fx-open-web]')) { factionsTab = 'web'; factionsDetailId = ''; return openFactionsPanel(''); }
@@ -4370,23 +4368,23 @@ function onClick(ev) {
     const qn = Number(q); const rn = Number(r); const vi = Number(i);
     const hex = getHex(store.get(), mapId, qn, rn);
     if (!hex.threats[vi]) return;
-    if (!picking && hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'threat') {
-      if (!window.confirm('Remove this encounter icon and unlink its Encounter entity?')) return;
-      return store.update((d) => clearHexVertexConflict(clearHexThreat(d, mapId, qn, rn, vi), mapId, qn, rn, vi));
-    }
+    // A placed encounter icon always opens its Encounter, even while the
+    // Encounter icon is armed for placing (direct request, 2026-12-25: it
+    // used to ask to delete the link). One with no record, or a link to a
+    // deleted one, opens the picker below: create a record or remove the
+    // link. Hex Detail's pencil still changes or removes it.
     // A dungeon corner opens the dungeon's map.
     const placeId = !picking && hex.vertexPlaces ? hex.vertexPlaces[vi] : null;
     const placeDungeon = placeId ? hexDungeons(store.get(), mapId, qn, rn).find((d) => d.corner === vi) : null;
     if (placeDungeon) return openMapKey(`map:dungeoncrawl:${placeDungeon.mapId}`);
-    const linkedId = hex.vertexConflicts[vi];
+    // A corner's Location (one picked from the Locations menu), else its
+    // Encounter, opens; with neither, the picker for its kind.
+    const linkedId = (placeId && getEntity(store.get(), placeId) ? placeId : null) || hex.vertexConflicts[vi];
     if (!picking && linkedId && getEntity(store.get(), linkedId)) {
       openDrawerTab('entity-detail');
       return store.update((d) => setActiveEntity(d, linkedId));
     }
-    entityPicker = { entityType: 'hexcrawl-vertex-conflict', mode: 'hexcrawl-vertex-conflict', scope: { mapId, q: qn, r: rn, vertexIndex: vi }, query: '' };
-    renderEntityPickerOverlay();
-    const inp = root.querySelector('[data-entity-picker-query]');
-    if (inp) { inp.value = ''; inp.focus(); }
+    openCornerPicker(mapId, qn, rn, vi);
     return;
   }
   // A hex's 6 edges (direct follow-up request, river feature; LATER direct
@@ -4440,6 +4438,12 @@ function onClick(ev) {
     if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'lake') {
       return placeArmedLake(mapId, qn, rn);
     }
+    if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'road') {
+      return placeRoadPoint(mapId, { q: qn, r: rn });
+    }
+    if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'threat' && isHexPlaceKey(hexcrawlPlacingIcon.key)) {
+      return placeArmedLocation(mapId, qn, rn, hexcrawlPlacingIcon.key);
+    }
     const hex = getHex(store.get(), mapId, qn, rn);
     if (hex.locationEntityId) {
       openDrawerTab('entity-detail');
@@ -4473,10 +4477,13 @@ function onClick(ev) {
       return store.update((d) => setHexTurf(d, mapId, qn, rn, hexcrawlPlacingIcon.key === '__clear' ? '' : hexcrawlPlacingIcon.key));
     }
     if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'threat') {
-      return placeArmedEncounter(mapId, qn, rn);
+      return isHexPlaceKey(hexcrawlPlacingIcon.key) ? placeArmedLocation(mapId, qn, rn, hexcrawlPlacingIcon.key) : placeArmedEncounter(mapId, qn, rn);
     }
     if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'lake') {
       return placeArmedLake(mapId, qn, rn);
+    }
+    if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'road') {
+      return placeRoadPoint(mapId, { q: qn, r: rn });
     }
     hexcrawlSelectedHex = { q: qn, r: rn };
     renderDrawerBody();
@@ -6092,7 +6099,7 @@ function onClick(ev) {
   const partyTab = hit('[data-party-panel-tab]');
   if (partyTab) {
     partyPanelTab = partyTab.dataset.partyPanelTab;
-    if (partyPanelTab !== 'party') {
+    if (partyPanelTab !== 'party' && partyPanelTab !== 'quests') {
       setSectionsCollapsed(CAMPAIGN_SECTION_KEYS.filter((sec) => !CAMPAIGN_GUIDE_KEYS.has(sec.key)), true);
       setSectionsCollapsed(CAMPAIGN_SECTION_KEYS.filter((sec) => CAMPAIGN_GUIDE_KEYS.has(sec.key)), false);
     }
@@ -6669,6 +6676,7 @@ function onClick(ev) {
     return renderDrawerBody();
   }
   if (hit('[data-doc-tag-list-toggle]')) { docTagListOpen = !docTagListOpen; return renderDrawerBody(); }
+  if (hit('[data-doc-missing-list-toggle]')) { docMissingListOpen = !docMissingListOpen; return renderDrawerBody(); }
 
   // --- Gallery (Phase 11, docs/adr/0021-gallery.md) — same shape as Documents' tag filter/list/delete just above ---
   const galleryTagRemove = hit('[data-gallery-tag-remove]');
@@ -7565,10 +7573,14 @@ function onClick(ev) {
     entityPicker = null;
     renderEntityPickerOverlay();
     if (!picker || !picker.scope) return;
-    const { mapId, q, r } = picker.scope;
+    const { mapId, q, r, kind } = picker.scope;
+    // Placed from the Locations menu: named and tagged for the type picked
+    // ("Town"), and the hex remembers the type for its centre icon.
+    const kindLabel = kind ? ((findHexcrawlThreat(kind) || {}).label || '') : '';
     let newId = null;
     store.update((d) => {
-      const created = createEntity(d, { type: 'location', name: '' });
+      const made = createEntity(d, { type: 'location', name: kindLabel });
+      const created = kindLabel ? { id: made.id, campaign: addEntityTag(made.campaign, made.id, kindLabel) } : made;
       newId = created.id;
       // A new Location on a star chart is a system, so the chart takes it.
       const map = getHexMap(created.campaign, mapId);
@@ -7576,7 +7588,7 @@ function onClick(ev) {
       if (map && map.mode === 'starchart' && e) e.tags = [...new Set([...(e.tags || []), 'system'])];
       // It is this hex's wiki page (design/WIKI-ROADMAP.md W3).
       if (e) e.placeKind = 'hex';
-      return setHexLocation(created.campaign, mapId, q, r, newId);
+      return setHexLocation(created.campaign, mapId, q, r, newId, kind);
     });
     if (newId) {
       openDrawerTab('entity-detail');
@@ -8230,6 +8242,16 @@ function onKeydown(ev) {
   }
   // Tabs, the Graph, maps, links in text (a11y.js).
   if (handleKey(ev, { closeTab: closeDrawerTab, anchorTab: toggleAnchorPanel })) { ev.preventDefault(); return; }
+  // The PDF viewer (ui/pdfViewer.js): Enter / Shift+Enter in its search box
+  // step through the matches; Ctrl/Cmd+F while a PDF is shown searches it.
+  if (ev.key === 'Enter' && ev.target.matches && ev.target.matches('[data-pdf-search]')) {
+    ev.preventDefault();
+    return pdfAction(ev.shiftKey ? 'find-prev' : 'find-next');
+  }
+  if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && ev.key.toLowerCase() === 'f') {
+    const host = root.querySelector('[data-doc-viewer]:not([hidden]) [data-doc-pdf-host]:not([hidden])');
+    if (host && focusPdfSearch()) { ev.preventDefault(); return; }
+  }
   // The Journal's quick event line: Enter adds it (W4).
   if (ev.key === 'Enter' && ev.target.closest && ev.target.closest('[data-journal-event], [data-journal-event-date]')) {
     ev.preventDefault();
@@ -8784,6 +8806,8 @@ function commitEntityTagValue(value) {
 
 function onChange(ev) {
   const t = ev.target;
+  if (t.matches && t.matches('[data-pdf-page-input]')) return gotoPdfPage(t.value);
+  if (t.matches && t.matches('[data-pdf-search]')) return;
   const sdFile = t.closest && t.closest('[data-shadowdark-import-file]');
   if (sdFile) {
     const file = (t.files || [])[0];
@@ -10639,6 +10663,8 @@ function autoGrowSceneField(el) {
 
 function onInput(ev) {
   const t = ev.target;
+  if (t.matches && t.matches('[data-pdf-search]')) return pdfSearch(t.value);
+  if (t.matches && t.matches('[data-pdf-page-input]')) return;
   noteFieldInput(t);
   const sceneFieldInput = t.closest('[data-scene-field]');
   if (sceneFieldInput) { autoGrowSceneField(sceneFieldInput); return; }
@@ -11475,6 +11501,8 @@ const GUIDE_NODE_DRAG_TYPE = 'application/x-gmatlas-guide-node';
 // The Timeline's edit mode: an entry ("kind::id") dragged onto a turn,
 // step, act or scene (data-drop-tl, a moveStoryItem target).
 const TIMELINE_DRAG_TYPE = 'application/x-gmatlas-timeline';
+// A Hex Detail corner row, moved onto an empty corner of the same hex.
+const HEX_CORNER_DRAG_TYPE = 'application/x-gmatlas-hex-corner';
 // Repositioning an already-placed Battlemap icon (docs/adr/0023) — a
 // separate MIME type from ENTITY_DRAG_TYPE below since dropping an ENTITY
 // onto the battlemap canvas means something different (place a NEW token)
@@ -11496,6 +11524,12 @@ const COMBAT_TRACKER_ENTRY_DRAG_TYPE = 'application/x-gmatlas-combat-tracker-ent
 
 function onDragStart(ev) {
   if (ev.target.closest && ev.target.closest('.hexcrawl-viewport')) { ev.preventDefault(); return; } // the map drags, not its pictures
+  const cornerSrc = ev.target.closest('[data-drag-hex-corner]');
+  if (cornerSrc) {
+    ev.dataTransfer.setData(HEX_CORNER_DRAG_TYPE, cornerSrc.dataset.dragHexCorner);
+    ev.dataTransfer.effectAllowed = 'move';
+    return;
+  }
   const tlSrc = ev.target.closest('[data-drag-tl]');
   if (tlSrc) {
     ev.dataTransfer.setData(TIMELINE_DRAG_TYPE, tlSrc.dataset.dragTl);
@@ -11558,6 +11592,8 @@ function onDragEnd(ev) {
 // A long-press on an Entities row arms it; the browser's own long-press
 // menu would otherwise open over it.
 function onContextMenu(ev) {
+  // No "Save image as" on a PDF's pages (ui/pdfViewer.js).
+  if (ev.target.closest('.pdfv-pages')) { ev.preventDefault(); return; }
   // A finger held on the hex map is about to drag it.
   if ((hexcrawlPan || hexcrawlPinch) && ev.target.closest('.hexcrawl-viewport')) ev.preventDefault();
   if ((castLongPress || Date.now() < suppressCastClickUntil) && ev.target.closest('[data-entity-list-row]')) ev.preventDefault();
@@ -11565,6 +11601,11 @@ function onContextMenu(ev) {
 
 function onDragOver(ev) {
   const types = ev.dataTransfer.types || [];
+  if (types.includes(HEX_CORNER_DRAG_TYPE)) {
+    const target = ev.target.closest('[data-drop-hex-corner]');
+    if (target) { ev.preventDefault(); target.classList.add('drop-hover'); }
+    return;
+  }
   if (types.includes(TIMELINE_DRAG_TYPE)) {
     const target = ev.target.closest('[data-drop-tl]');
     if (target) {
@@ -11645,6 +11686,19 @@ function onDragLeave(ev) {
 function onDrop(ev) {
   // An armed Entities row's drag is one-shot (see onDragEnd).
   if (entityLinkArmedId && ev.dataTransfer.getData(ENTITY_DRAG_TYPE) === entityLinkArmedId) disarmEntityLink();
+  const cornerRef = ev.dataTransfer.getData(HEX_CORNER_DRAG_TYPE);
+  if (cornerRef) {
+    const target = ev.target.closest('[data-drop-hex-corner]');
+    if (target) {
+      ev.preventDefault();
+      target.classList.remove('drop-hover');
+      const [mapId, q, r, from] = cornerRef.split('::');
+      const [toMap, tq, tr, to] = target.dataset.dropHexCorner.split('::');
+      // Only between corners of the same hex.
+      if (toMap === mapId && tq === q && tr === r) store.update((d) => moveHexCorner(d, mapId, Number(q), Number(r), Number(from), Number(to)));
+    }
+    return;
+  }
   const tlRef = ev.dataTransfer.getData(TIMELINE_DRAG_TYPE);
   if (tlRef) {
     const target = ev.target.closest('[data-drop-tl]');
@@ -12011,7 +12065,32 @@ function placeArmedEncounter(mapId, qn, rn) {
   if (vi === null) return toast("This hex's 6 corners are all full");
   const key = hexcrawlPlacingIcon.key;
   store.update((d) => setHexThreat(d, mapId, qn, rn, vi, key));
-  entityPicker = { entityType: 'hexcrawl-vertex-conflict', mode: 'hexcrawl-vertex-conflict', scope: { mapId, q: qn, r: rn, vertexIndex: vi }, query: '' };
+  openCornerPicker(mapId, qn, rn, vi);
+}
+
+/** The picker for one corner icon: a corner is an Encounter (direct
+ *  request, 2026-12-25: "the center link of a hex... a location while the
+ *  corners should link to encounters"). */
+function openCornerPicker(mapId, q, r, vertexIndex) {
+  entityPicker = { entityType: 'hexcrawl-vertex-conflict', mode: 'hexcrawl-vertex-conflict', scope: { mapId, q, r, vertexIndex }, query: '' };
+  renderEntityPickerOverlay();
+  const inp = root.querySelector('[data-entity-picker-query]');
+  if (inp) { inp.value = ''; inp.focus(); }
+}
+
+/** A type armed from the Locations menu (Town, Ruins…) and a click on a
+ *  hex: it becomes the hex's centre Location (direct request, 2026-12-25).
+ *  The picker offers a new Location named for the type, or an existing one;
+ *  nothing is put on the map until one is chosen, so cancelling leaves no
+ *  icon behind. A hex that already has a Location opens it. */
+function placeArmedLocation(mapId, q, r, kindKey) {
+  const hex = getHex(store.get(), mapId, q, r);
+  if (hex.locationEntityId && getEntity(store.get(), hex.locationEntityId)) {
+    toast('This hex already has a Location');
+    openDrawerTab('entity-detail');
+    return store.update((d) => setActiveEntity(d, hex.locationEntityId));
+  }
+  entityPicker = { entityType: 'hexcrawl-location', mode: 'hexcrawl-location', scope: { mapId, q, r, kind: kindKey }, query: '' };
   renderEntityPickerOverlay();
   const inp = root.querySelector('[data-entity-picker-query]');
   if (inp) { inp.value = ''; inp.focus(); }
@@ -12095,43 +12174,27 @@ function placeRiverEdgeClick(mapId, candidates) {
   return renderDrawerBody();
 }
 
-/** Direct follow-up request: "Create a road overlay that duplicates the
- *  river functionality using a brown line for a road that connects to
- *  locations, not lakes or oceans." Mirrors placeRiverEdgeClick above
- *  line for line — the only substitutions are hexcrawlRoadStart for
- *  hexcrawlRiverStart, addHexRoadSegment for addHexRiverSegment, and
- *  "this candidate hex has a linked Location" (locationEntityId) in place
- *  of "this candidate hex has a lake," with the 'location' sentinel
- *  standing in for 'lake'. See placeRiverEdgeClick's own doc comment for
- *  the full two-click-plus-auto-continue flow this shares. */
+/** A border click while the Road tool is armed — see placeRoadPoint. */
 function placeRoadEdgeClick(mapId, candidates) {
-  const locationCandidate = candidates.find((c) => getHex(store.get(), mapId, c.q, c.r).locationEntityId);
-  const start = hexcrawlRoadStart;
-  if (start) {
-    for (const s of start.candidates) {
-      const c = candidates.find((x) => x.q === s.q && x.r === s.r);
-      if (!c) continue;
-      if (c.edge === s.edge) { hexcrawlRoadStart = null; return renderDrawerBody(); }
-      store.update((d) => addHexRoadSegment(d, mapId, s.q, s.r, s.edge, c.edge));
-      const nb = edgeNeighbor(s.q, s.r, c.edge);
-      const nbHex = getHex(store.get(), mapId, nb.q, nb.r);
-      if (nbHex.locationEntityId) {
-        store.update((d) => addHexRoadSegment(d, mapId, nb.q, nb.r, nb.edge, 'location'));
-        hexcrawlRoadStart = null;
-      } else {
-        hexcrawlRoadStart = { mapId, candidates: [{ q: s.q, r: s.r, edge: c.edge }, { q: nb.q, r: nb.r, edge: nb.edge }] };
-      }
-      return renderDrawerBody();
-    }
-    // No common hex with the pending start — abandon it, fall through to
-    // treat this click as a fresh first click instead.
-  }
-  if (locationCandidate) {
-    store.update((d) => addHexRoadSegment(d, mapId, locationCandidate.q, locationCandidate.r, locationCandidate.edge, 'location'));
-    hexcrawlRoadStart = null;
-    return renderDrawerBody();
-  }
-  hexcrawlRoadStart = { mapId, candidates };
+  return placeRoadPoint(mapId, { candidates });
+}
+
+/** A road always takes exactly two points (direct request, 2026-12-25:
+ *  "Hexcrawl road creation between two points must be consistently
+ *  created"). A point is a border ({candidates}) or a hex's centre ({q, r},
+ *  a click anywhere else on the hex). The first click marks the start; the
+ *  second lays the road through every hex on the line between them
+ *  (addHexRoad) and the road carries on from there, so a third click
+ *  extends it. Clicking the current point again stops. */
+function placeRoadPoint(mapId, point) {
+  const start = hexcrawlRoadStart && hexcrawlRoadStart.mapId === mapId ? hexcrawlRoadStart : null;
+  if (!start) { hexcrawlRoadStart = { mapId, ...point }; return renderDrawerBody(); }
+  const same = point.candidates && start.candidates
+    ? point.candidates.some((c) => start.candidates.some((s) => s.q === c.q && s.r === c.r && s.edge === c.edge))
+    : !point.candidates && !start.candidates && start.q === point.q && start.r === point.r;
+  if (same) { hexcrawlRoadStart = null; return renderDrawerBody(); }
+  store.update((d) => addHexRoad(d, mapId, start, point));
+  hexcrawlRoadStart = { mapId, ...point };
   return renderDrawerBody();
 }
 
@@ -13620,8 +13683,8 @@ function renderCampaign() {
   campaignTitleEl.title = `${doc.meta.title} — switch campaign`;
 
   const bc = root.querySelector('[data-breadcrumb]');
-  // Each item opens its record (breadcrumbTrail): a scene its Encounter,
-  // the campaign title the current turn or act.
+  // The Timeline's Encounters, each opening its record (breadcrumbTrail),
+  // worked out from the Timeline on every render; scenes are not listed.
   const crumbs = breadcrumbTrail(doc);
   bc.innerHTML = crumbs.map((c, i) => `${i ? `<span class="sep">${uiIcon('chevron-right')}</span>` : ''}${c.entityId
     ? `<a href="#" class="crumb crumb-link" data-open-entity="${escapeHtml(c.entityId)}" title="Open ${escapeHtml(c.label || 'this')}'s record">${escapeHtml(c.label || '')}</a>`
@@ -13924,6 +13987,7 @@ function renderCampaign() {
   const viewer = root.querySelector('[data-doc-viewer]');
   const openTabs = docViewerOpenTabs;
   viewer.hidden = openTabs.length === 0;
+  if (!openTabs.length) closePdf();
   // Narrow the viewer to sit beside the (now-still-visible, see above)
   // drawer panel instead of covering it, desktop/tablet only — the same
   // --drawer-w token (tokens.css) the drawer's own width and the Advisor
@@ -14003,7 +14067,30 @@ function renderCampaign() {
         pendingBlob = true;
       }
     }
-    if (activeSrc) {
+    // A PDF is drawn by GMAtlas's own viewer (ui/pdfViewer.js): search, and
+    // no download button, on every platform. Anything else, or a PDF that
+    // PDF.js cannot open, uses the browser's own viewer in the frame.
+    const pdfHost = viewer.querySelector('[data-doc-pdf-host]');
+    const pdfUrl = activeSrc ? activeSrc.split('#')[0] : '';
+    const ownPdf = !!(activeSrc && resolvedActive && resolvedActive.isPdf && canViewPdf() && !pdfViewFailed.has(pdfUrl));
+    if (ownPdf) {
+      frame.hidden = true;
+      frame.removeAttribute('src');
+      lastDocViewerSrc = null;
+      empty.hidden = true;
+      pdfHost.hidden = false;
+      showPdf(pdfHost, activeSrc, { page: resolvedActive.page }).then((ok) => {
+        if (ok) return;
+        pdfViewFailed.add(pdfUrl);
+        render();
+      });
+    } else {
+      pdfHost.hidden = true;
+      if (isPdfShown(pdfHost)) closePdf();
+    }
+    if (ownPdf) {
+      // drawn above
+    } else if (activeSrc) {
       frame.hidden = false;
       empty.hidden = true;
       if (lastDocViewerSrc !== activeSrc) {
@@ -14162,8 +14249,8 @@ function commitEntityPickerPick(picker, id) {
     return renderDrawerBody();
   }
   if (picker.entityType === 'hexcrawl-location') {
-    const { mapId, q, r } = picker.scope || {};
-    return store.update((d) => setHexLocation(d, mapId, q, r, id));
+    const { mapId, q, r, kind } = picker.scope || {};
+    return store.update((d) => setHexLocation(d, mapId, q, r, id, kind));
   }
   if (picker.entityType === 'dungeoncrawl-location') {
     const { mapId } = picker.scope || {};
@@ -14683,7 +14770,7 @@ function renderEntityPickerOverlay() {
   // handler (above) does the actual clearing.
   const createLocationBtn = entityPicker.entityType === 'hexcrawl-location'
     ? `<div class="entity-picker-row-pair">
-        <button type="button" class="entity-picker-row entity-picker-row-create" data-hexcrawl-location-create>${uiIcon('map')} Create New Location</button>
+        <button type="button" class="entity-picker-row entity-picker-row-create" data-hexcrawl-location-create>${uiIcon('map')} Create New Location${entityPicker.scope && entityPicker.scope.kind && findHexcrawlThreat(entityPicker.scope.kind) ? ` (${escapeHtml(findHexcrawlThreat(entityPicker.scope.kind).label)})` : ''}</button>
         <button type="button" class="entity-picker-row entity-picker-row-remove" data-hexcrawl-location-unlink>${uiIcon('x')} Remove link</button>
       </div>`
     : '';
@@ -14734,7 +14821,8 @@ function renderEntityPickerOverlay() {
   const conflictLinkedId = conflictScope ? (getHex(store.get(), conflictScope.mapId, conflictScope.q, conflictScope.r).vertexConflicts[conflictScope.vertexIndex] || null) : null;
   const conflictLinkedEntity = conflictLinkedId ? getEntity(store.get(), conflictLinkedId) : null;
   const createConflictBtn = entityPicker.entityType === 'hexcrawl-vertex-conflict'
-    ? `<div class="entity-picker-row-pair">
+    ? `${conflictLinkedEntity ? '' : `<p class="dim small entity-picker-note">${conflictLinkedId ? 'This encounter icon links to a record that no longer exists.' : 'This encounter icon has no Encounter record yet.'} Create one, pick one below, or remove the link.</p>`}
+      <div class="entity-picker-row-pair">
         ${conflictLinkedEntity
           ? `<button type="button" class="entity-picker-row entity-picker-row-create" data-hexcrawl-vertex-conflict-open>${uiIcon('folder-open')} Open this Encounter</button>`
           : `<button type="button" class="entity-picker-row entity-picker-row-create" data-hexcrawl-vertex-conflict-create>${uiIcon('swords')} Create New Encounter</button>`}
@@ -15494,7 +15582,7 @@ function headExtraForDrawer(id) {
 function buildDrawerUi() {
   return {
     encounterFormHtml, timelineKinds, timelineEntityId, timelineCollapsed, timelineBrief, timelineEditing, timelineByDate, timelineFiltersOpen, nextBeatOpen,
-    oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleResult, oracleListTab, oracleRouteToNavigator: oracleRoutingActive(), navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView, graphSceneId, graphSelectedId, graphTypes,
+    oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleResult, oracleListTab, oracleRouteToNavigator: oracleRoutingActive(), navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docMissingListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView, graphSceneId, graphSelectedId, graphTypes,
     fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen, entityBioEditing, timelineAddStepFor,
     entitySearch, entityTypeFilter, entityGroupBy, entityTagFilters, entityTagListOpen, entityFiltersOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),
     enhancementDraft, expandedEnhancements, basesOfInfluenceToggled, expandedConflictDepth, expandedSceneFields, collapsedToolbars, expandedPartyMembers, expandedPartyStatField, collapsedOverview, expandedRelationships, collapsedEntityTags, expandedContracts, tradeLocationTagFilter, mechanicsScanning, tocScanning, tocOfferOpen, tocLibrary: store.getAppConfig().tocLibrary || {}, rulebookTerms: store.getAppConfig().rulebookTerms || {}, rulebookTables: store.getAppConfig().rulebookTables || {}, rbOracleOpen, rbOracleTab, rbGlossaryQuery, rbGlossaryCategory, rbOracleResult, rbScanning, canScanToc: canScanToc(), lensPickerOpen, lensDraw, whyLensPickerOpen, whyLensDraw, suggestedOracleEntries, dismissedStoryOptionIds, selectedStoryOptionIds, expandedDashboardSections, expandedSceneNpcs, expandedLocationDetails, expandedFactionsNearby, collapsedActorGroups, inspirationDrafts, refDocBlobKeys, refDocBlobKeysLoaded, expandedWhatConflicts,

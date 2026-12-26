@@ -101,6 +101,14 @@ export const HEXCRAWL_STARCHART_THREAT_ICONS = [
   { key: 'unknown', label: 'Unknown', glyph: '❓' },
 ];
 
+/** A type picked from the Locations menu is a place: it becomes the hex's
+ *  centre Location (hex.locationEntityId, with hex.locationKind the type).
+ *  'unknown' is the Encounter button's, and goes in a corner as an
+ *  Encounter (hex.vertexConflicts). */
+export function isHexPlaceKey(key) {
+  return !!key && key !== 'unknown';
+}
+
 export function findHexcrawlThreat(key) {
   return HEXCRAWL_THREAT_ICONS.find((i) => i.key === key) || HEXCRAWL_STARCHART_THREAT_ICONS.find((i) => i.key === key) || null;
 }

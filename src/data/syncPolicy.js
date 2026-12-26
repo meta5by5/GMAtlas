@@ -43,6 +43,13 @@ export const CAMPAIGN_SYNC_POLICY = {
   director: 'gm',
   oracles: 'gm',
   documents: 'gm',
+  // Which documents this browser has open, and at which page, is its own:
+  // opening one never opens it in another session on the same campaign,
+  // which may be reviewing something else (direct request, 2026-12-25).
+  'documents.openTabs': 'local',
+  'documents.activeTab': 'local',
+  'documents.tabPages': 'local',
+  'documents.lastPages': 'local',
   gallery: 'gm',
   battlemaps: 'gm',
   worldTracker: 'gm',
@@ -55,6 +62,7 @@ export const CAMPAIGN_SYNC_POLICY = {
   turnStepSlotAssignments: 'gm',
   crewTaskProgress: 'gm',
   guide: 'gm',
+  'guide.activeId': 'local', // the Guide document this browser shows
   trade: 'gm',
   mechanicsIndex: 'gm',
   settings: 'gm',

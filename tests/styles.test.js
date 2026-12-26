@@ -75,7 +75,7 @@ for (const [genre, p] of Object.entries(PALETTES)) {
 test('styles: the app sheets have no fixed colors outside maps, pictures and documents', () => {
   // Art keeps its own colors in every genre: maps, the dice picture (drawn
   // on white), a PDF page, the torch's flame.
-  const ART = /hex|starchart|dungeon|\bdc-|\.dc-|battlemap|iframe|dice-roller-toggle|torch/;
+  const ART = /hex|starchart|dungeon|\bdc-|\.dc-|battlemap|iframe|pdfv-(page|hit)|dice-roller-toggle|torch/;
   const fixed = [];
   for (const m of (css('components.css') + css('cockpit.css')).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (!ART.test(m[1]) && /#[0-9a-f]{3,8}\b|rgba?\(/i.test(m[2])) fixed.push(m[1].trim().slice(0, 80));

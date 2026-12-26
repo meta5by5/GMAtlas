@@ -741,7 +741,7 @@ export function resolveDocumentTab(campaign, tabKey) {
     // relative path, or a GitHub Release asset URL when the real file
     // isn't present on this machine; ref.file stays the stable identity
     // (refOverrides above is keyed by it) regardless of which one is used.
-    return { title, src: withPageAnchor(ref.src || ref.file, page), kind: 'ref', page };
+    return { title, src: withPageAnchor(ref.src || ref.file, page), kind: 'ref', page, isPdf: ref.ext === 'pdf' || /\.pdf$/i.test(ref.file) };
   }
   const entry = getDocument(campaign, id);
   if (!entry) return null;
@@ -749,7 +749,8 @@ export function resolveDocumentTab(campaign, tabKey) {
   // store.getDocBlob — this pure function can't touch IndexedDB itself
   // (rule 3) — `src` here only ever carries the legacy inline `dataUrl`
   // fallback for an old entry that predates the blob store.
-  return { title: entry.title || entry.fileName, src: withPageAnchor(entry.dataUrl || '', page), kind: 'lib', page, blobKey: entry.blobKey || null };
+  const isPdf = /pdf/i.test(entry.mimeType || '') || /\.pdf$/i.test(entry.fileName || '') || /^data:application\/pdf/i.test(entry.dataUrl || '');
+  return { title: entry.title || entry.fileName, src: withPageAnchor(entry.dataUrl || '', page), kind: 'lib', page, blobKey: entry.blobKey || null, isPdf };
 }
 
 // --- Content-keyed uploads (design/ACCOUNTS-SYNC-ROADMAP.md 6.1, S3) --------

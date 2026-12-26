@@ -1027,7 +1027,32 @@ export function removeEntity(campaign, id) {
   ents.items = ents.items.filter((e) => e.id !== id);
   ents.items.forEach((e) => { e.relationships = e.relationships.filter((r) => r.to !== id); });
   if (ents.activeId === id) ents.activeId = ents.items[0] ? ents.items[0].id : null;
+  unlinkFromHexMaps(next, id);
   return next;
+}
+
+// A deleted record takes its icon off every Hexcrawl map with it (direct
+// request, 2026-12-25: "if the location record is cancelled or deleted,
+// then remove the location icon on the hexmap to avoid an orphan"): a hex
+// centre's Location, and a corner whose Location or Encounter it was.
+// Written against the stored shape here, since hexcrawls.js imports this
+// module.
+function unlinkFromHexMaps(campaign, id) {
+  const maps = (campaign.hexcrawls && Array.isArray(campaign.hexcrawls.maps)) ? campaign.hexcrawls.maps : [];
+  for (const m of maps) {
+    for (const hex of Object.values(m.hexes || {})) {
+      if (!hex) continue;
+      if (hex.locationEntityId === id) { hex.locationEntityId = null; delete hex.locationKind; }
+      for (let i = 0; i < 6; i++) {
+        const place = Array.isArray(hex.vertexPlaces) && hex.vertexPlaces[i] === id;
+        const conflict = Array.isArray(hex.vertexConflicts) && hex.vertexConflicts[i] === id;
+        if (!place && !conflict) continue;
+        if (Array.isArray(hex.threats)) hex.threats[i] = null;
+        if (Array.isArray(hex.vertexPlaces)) hex.vertexPlaces[i] = null;
+        if (Array.isArray(hex.vertexConflicts)) hex.vertexConflicts[i] = null;
+      }
+    }
+  }
 }
 
 export function setActiveEntity(campaign, id) {

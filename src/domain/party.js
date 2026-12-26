@@ -107,7 +107,7 @@ export function listPartyTrackers(campaign) {
 // trackers when the GM switches statRuleset away from it).
 const RULESET_OWNED_TRACKER_NAMES = {
   starforged: ['momentum', 'supply'],
-  fiveleagues: ['gold marks', 'enemy threat', 'enemy plans', 'story points', 'adventure points', 'rations'],
+  fiveleagues: ['gold marks', 'story points', 'adventure points', 'rations'],
 };
 
 /** Whichever of campaign.party.trackers belong to `rulesetId`, matched by
@@ -271,8 +271,9 @@ export function ensurePartyFiveLeaguesTrackers(campaign, settings = campaign.set
   const hasByName = (name) => party.trackers.some((t) => (t.name || '').trim().toLowerCase() === name);
   const newTracker = (name, kind) => ({ id: 'ptrk_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, kind, value: 0, moduleId: 'fiveleagues' });
   if (!hasByName('gold marks')) party.trackers.push(newTracker('Gold Marks', 'currency'));
-  if (!hasByName('enemy threat')) party.trackers.push(newTracker('Enemy Threat', 'counter'));
-  if (!hasByName('enemy plans')) party.trackers.push(newTracker('Enemy Plans', 'counter'));
+  // Enemy Threat and Enemy Plans are no longer Party trackers (direct
+  // request, 2026-12-25): the ones GMAtlas added go; a GM's own stay.
+  party.trackers = party.trackers.filter((t) => !(t.moduleId === 'fiveleagues' && /^enemy (threat|plans)$/i.test(String(t.name || '').trim())));
   // Story Points, Adventure Points and Rations (direct request, 2026-12-25).
   if (!hasByName('story points')) party.trackers.push(newTracker('Story Points', 'counter'));
   if (!hasByName('adventure points')) party.trackers.push(newTracker('Adventure Points', 'counter'));
