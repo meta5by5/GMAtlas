@@ -16,4 +16,29 @@ commit and deploy when done
 
 #### Response
 
-The matcher gives the expected result for every sample. Adding a test, then committing and deploying:
+The wiki page now finds a weapon's traits however they're typed. I committed it as `1fcc767` (version 0.185.0), pushed it to `main` and deployed to dev, which now serves 0.185.0. All 1146 tests pass.
+
+Lowercase already worked, because the old check ignored case. What was missing was abbreviations. The Traits text is now read one entry at a time, split on commas, semicolons or slashes. Each entry is matched like this:
+
+| Typed | Finds |
+|---|---|
+| `parry`, `PARRY` | Parry |
+| `Ltd Ammo`, `lim. ammunition`, `LA` | Limited Ammunition |
+| `Bal.` | Balanced |
+| `qk` | Quick |
+| `Fey St`, `fey`, `fs` | Fey Steel |
+| `ctr atk`, `CA` | Counter Attack |
+
+Two behaviours to know about:
+- **Unclear abbreviations show nothing.** `bl` could be Bulky or Balanced, so it matches neither.
+- **Trait names inside other words no longer count.** `quickdraw` used to show Quick; it doesn't now.
+
+The new matcher, `matchFiveLeaguesWeaponTraits`, is in [fiveLeagues.js](src/domain/fiveLeagues.js). The Combat Tracker's automatic Parry and Counter Attack detection still uses its own simpler check, which ignores case but doesn't understand abbreviations. Switching it to the new matcher is a small change if you want abbreviations to count in combat too.
+
+### 3. Prompt (18:11)
+
+commit and deploy when done
+
+#### Response
+
+_(no text reply)_
