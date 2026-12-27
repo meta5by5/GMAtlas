@@ -18213,3 +18213,18 @@ test('weapon traits are found in any case and abbreviated, but not inside anothe
   assert.deepEqual(m('bl'), []);
   assert.deepEqual(m('quickdraw'), []);
 });
+
+test('Combat Tracker reads Counter Attack and Parry from abbreviated or annotated traits, on weapons and Bestiary Traits', () => {
+  let { camp, id, gi, name } = makeFiveLeaguesTestEntity();
+  camp = addEntityStatblockWeapon(camp, id, gi);
+  camp = updateEntityStatblockWeapon(camp, id, gi, 0, { name: 'Spear', traits: 'ctr atk' });
+  assert.equal(entityHasFiveLeaguesCounterAttack(findByName(camp, name)), true);
+  camp = updateEntityStatblockWeapon(camp, id, gi, 0, { name: 'Spear', traits: 'parry (p.42)' });
+  let e = findByName(camp, name);
+  assert.equal(entityHasFiveLeaguesParry(e), true);
+  assert.equal(entityHasFiveLeaguesCounterAttack(e), false);
+  camp = updateEntityStatblockWeapon(camp, id, gi, 0, { name: 'Spear', traits: 'Unparryable' });
+  assert.equal(entityHasFiveLeaguesParry(findByName(camp, name)), false, 'a trait name inside another word does not count');
+  const enemy = { statblocks: [{ kind: 'lifeform', ruleset: 'fiveleagues', templateId: 'fiveleagues-lifeform', fields: [{ key: 'Traits', value: 'Brave\nCA: inflicts a Hit even as defender' }] }] };
+  assert.equal(entityHasFiveLeaguesCounterAttack(enemy), true);
+});
