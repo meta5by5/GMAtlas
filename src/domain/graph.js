@@ -56,12 +56,114 @@ export function buildGraph(campaign) {
   return { nodes, edges };
 }
 
+/** One page's neighbourhood (design/WIKI-ROADMAP.md W5): the entity, what
+ *  it links to (depth 1), and what those link to (depth 2). Each node gets
+ *  `depth` (0 for the page itself). `keep(entity)` can hide entities (the
+ *  players' view); a hidden one is not crossed either. At most `max` nodes:
+ *  the closest first, then the most linked. Edges are the ones between the
+ *  nodes kept. Returns {nodes, edges}, or null for an unknown id. */
+export function neighbourhood(campaign, id, { depth = 1, max = 24, keep = () => true } = {}) {
+  const items = (campaign.entities && campaign.entities.items) || [];
+  const byId = new Map(items.map((e) => [e.id, e]));
+  const self = byId.get(id);
+  if (!self) return null;
+  const full = buildGraph(campaign);
+  const near = new Map();
+  for (const e of full.edges) {
+    if (!near.has(e.a)) near.set(e.a, []);
+    if (!near.has(e.b)) near.set(e.b, []);
+    near.get(e.a).push(e.b);
+    near.get(e.b).push(e.a);
+  }
+  const dist = new Map([[id, 0]]);
+  let ring = [id];
+  for (let d = 1; d <= Math.max(1, Math.min(2, depth)); d++) {
+    const nextRing = [];
+    for (const from of ring) {
+      for (const to of near.get(from) || []) {
+        if (dist.has(to) || !keep(byId.get(to))) continue;
+        dist.set(to, d);
+        nextRing.push(to);
+      }
+    }
+    ring = nextRing;
+  }
+  const degree = new Map(full.nodes.map((n) => [n.id, n.degree]));
+  const ids = [...dist.keys()]
+    .sort((a, b) => dist.get(a) - dist.get(b) || degree.get(b) - degree.get(a) || String(byId.get(a).name || '').localeCompare(String(byId.get(b).name || '')))
+    .slice(0, Math.max(1, max));
+  const kept = new Set(ids);
+  const edges = full.edges.filter((e) => kept.has(e.a) && kept.has(e.b));
+  const nodes = ids.map((nid) => {
+    const n = full.nodes.find((x) => x.id === nid);
+    return { ...n, depth: dist.get(nid), degree: edges.filter((e) => e.a === nid || e.b === nid).length };
+  });
+  return { nodes, edges };
+}
+
 // Stable integer seed from the node id set so layout is deterministic AND
 // unchanged as long as the cast is unchanged.
 function seedFrom(nodes) {
   let h = 2166136261;
   for (const n of nodes) for (let i = 0; i < n.id.length; i++) { h ^= n.id.charCodeAt(i); h = Math.imul(h, 16777619); }
   return h >>> 0;
+}
+
+/** The Graph panel's everything-lens graph: entities with at least one
+ *  relationship, plus `keepId` (the active scene's Encounter) even when it
+ *  has none yet, so the Graph can always open on it. */
+export function relationshipGraph(campaign, keepId = '') {
+  const g = buildGraph(campaign);
+  return { nodes: g.nodes.filter((n) => n.degree > 0 || (keepId && n.id === keepId)), edges: g.edges };
+}
+
+/** `graph` narrowed to the entity types in `types` (all of them when empty).
+ *  Two shown entities joined only through entities that are hidden (any
+ *  chain of them) get an `implied` link, which the Graph draws dotted, so
+ *  the relationship stays visible. Returns {nodes, edges, implied}. */
+export function graphOfTypes(graph, types = []) {
+  const want = new Set((types || []).filter(Boolean));
+  if (!want.size) return { nodes: graph.nodes, edges: graph.edges, implied: [] };
+  const shown = new Set(graph.nodes.filter((n) => want.has(n.type)).map((n) => n.id));
+  const nodes = graph.nodes.filter((n) => shown.has(n.id));
+  const edges = graph.edges.filter((e) => shown.has(e.a) && shown.has(e.b));
+  const adj = new Map();
+  for (const e of graph.edges) {
+    if (!adj.has(e.a)) adj.set(e.a, []);
+    if (!adj.has(e.b)) adj.set(e.b, []);
+    adj.get(e.a).push(e.b); adj.get(e.b).push(e.a);
+  }
+  const direct = new Set(edges.map((e) => [e.a, e.b].sort().join('|')));
+  const seen = new Set();
+  const implied = [];
+  for (const start of nodes.map((n) => n.id)) {
+    // Walk out through hidden entities only; every shown one reached is joined.
+    const visited = new Set([start]);
+    const queue = (adj.get(start) || []).filter((id) => !shown.has(id));
+    queue.forEach((id) => visited.add(id));
+    while (queue.length) {
+      const cur = queue.shift();
+      for (const nb of adj.get(cur) || []) {
+        if (visited.has(nb)) continue;
+        visited.add(nb);
+        if (shown.has(nb)) {
+          const key = [start, nb].sort().join('|');
+          if (!direct.has(key) && !seen.has(key)) { seen.add(key); implied.push({ a: key.split('|')[0], b: key.split('|')[1] }); }
+        } else queue.push(nb);
+      }
+    }
+  }
+  return { nodes, edges, implied };
+}
+
+/** The Graph's pan/zoom view {scale, x, y} with node `id` in the middle of a
+ *  width×height frame, laid out as computeLayout lays out `graph`. Null when
+ *  the node isn't in the graph. */
+export function graphViewCentredOn(graph, id, { width = 600, height = 520, scale = 1 } = {}) {
+  if (!id) return null;
+  const p = computeLayout(graph, { width, height }).get(id);
+  if (!p) return null;
+  return { scale, x: p.x - width / scale / 2, y: p.y - height / scale / 2 };
 }
 
 /**

@@ -95,6 +95,51 @@ export function formatRoll(roll) {
   return `${roll.path.join(' > ')}\n${roll.result}`;
 }
 
+/** The list each part of a roll was picked from, with the index picked —
+ *  what the Oracle panel's table list draws. `path` is what was rolled: a
+ *  table, or a group for a group roll (one list per line, labelled the way
+ *  rollGroup labels its lines). A line whose table is gone is left out. */
+export function rollChoices(tables, path, roll) {
+  if (!roll) return [];
+  if (!roll.lines) {
+    const values = getTable(tables, ...path);
+    return Array.isArray(values) ? [{ label: '', values, index: roll.index }] : [];
+  }
+  const group = getTable(tables, ...path);
+  if (!group || typeof group !== 'object') return [];
+  const leaves = flattenKeys(group, path);
+  const prefix = commonPathPrefix(leaves.map((l) => l.path));
+  const base = prefix.length ? prefix : path;
+  return leaves.map((l) => {
+    const label = l.path.slice(base.length).join(' > ') || l.key;
+    const line = roll.lines.find((x) => x.label === label);
+    return line ? { label, values: l.values, index: line.index } : null;
+  }).filter(Boolean);
+}
+
+/** The same roll with one pick changed to entry `index` of its list —
+ *  `label` names the group line (ignored for a single table). An index
+ *  outside the list gives the roll back unchanged. */
+export function repickRoll(tables, path, roll, index, label = '') {
+  if (!roll) return roll;
+  const want = roll.lines ? label : '';
+  const list = rollChoices(tables, path, roll).find((c) => c.label === want);
+  if (!list || !Number.isInteger(index) || index < 0 || index >= list.values.length) return roll;
+  const picked = { result: list.values[index], index, size: list.values.length };
+  if (!roll.lines) return { ...roll, ...picked };
+  return { ...roll, lines: roll.lines.map((l) => (l.label === want ? { ...l, ...picked } : l)) };
+}
+
+/** `text` with its last copy of `oldPart` swapped for `newPart` — a revised
+ *  oracle pick put back where the roll was written. Unchanged when `oldPart`
+ *  isn't there (the GM has since edited it away). */
+export function replaceLastText(text, oldPart, newPart) {
+  const s = String(text == null ? '' : text);
+  if (!oldPart) return s;
+  const at = s.lastIndexOf(oldPart);
+  return at < 0 ? s : s.slice(0, at) + newPart + s.slice(at + oldPart.length);
+}
+
 /**
  * Merge user overrides onto the active genre pack's base tables (Phase 9:
  * `genrePackId` selects which SCENE_TABLES-shaped set — see

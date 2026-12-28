@@ -145,8 +145,11 @@ documented:
    legacy `localStorage` keys, plus the old pre-Rules-Profile fixed
    `campaign`/`campaignBackup` IndexedDB keys, are read once, on first
    boot only, as a lossless fallback for pre-multi-campaign installs —
-   never written to again. Nothing else calls `localStorage` or
-   `indexedDB` directly.
+   never written to again. The one `localStorage` key the store does write
+   is `gmatlas.fieldDrafts` (`readFieldDrafts()`/`writeFieldDrafts()`):
+   text typed but not yet saved, written while the page closes so a
+   refresh can't lose it (design/adr/field-drafts.md). Nothing else calls
+   `localStorage` or `indexedDB` directly.
 3. **The domain layer (`src/domain/*.js`, 54 files) is pure and DOM-free.**
    Every mutator takes a campaign object and returns a new one — no mutation
    of the input, no side effects, no DOM access. This is what makes 809
@@ -560,7 +563,7 @@ as an alias, optional `aliases` / `visibility` (`gm` default) / Location
 `placeKind`, and the `connects_to` (self-mirroring) and `appears_in`
 relationship types; and (W2) the Wiki — a plugin on by default for every
 profile, whose nav button opens the `#/wiki` portal page (the open
-campaign's pages, a left nav of every section, and each page laid out as the entity's full record with unset fields shown as {none}, from data/wikiRecordFields.js; `/wiki` on the hosted app redirects there) — plus a 📖 Read / ✎ Edit switch
+campaign's pages, a left nav of every section, and each page laid out as the entity's record, showing only the filled-in fields the record itself shows for that genre, from data/wikiRecordFields.js; `/wiki` on the hosted app redirects there) — plus a 📖 Read / ✎ Edit switch
 on every entity tab — a page with infobox, breadcrumb, contents, relations,
 Linked from, Appears in sessions, inline red-link page creation, shaded
 `:::gm` blocks, and a Player View built only from `playerSafe` (a whitelist:

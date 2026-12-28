@@ -138,6 +138,15 @@ Profile and Speed/Combat/Tough as its Party Roster headline fields —
 "5PFH"; `rulesProfiles.js`'s `upgradeFivePfhProfile` renames it once and
 sets the module and headline only where they're still the old seed values.
 
+**Where the Wiki opens** (2026-12-08). Each profile has `wikiOpenIn`:
+`'same'` (this tab), `'tab'` (a new tab) or `'window'` (a new window). It
+is set in Settings › Modules and saved with the rest of the profile. A new
+profile, and an older one without the setting, opens a new tab. The Wiki
+button in the top bar and an entity record's Wiki page button follow it. A
+new tab or window is the app with `?popout=page`, linked like the Dungeon
+Crawl pop-out (`ui/windowLink.js`), so edits show in both. If the browser
+blocks the pop-up, the Wiki opens in this tab.
+
 ## Consequences
 
 - **Constitution rules #1/#2 amended in place** (not layered as a second

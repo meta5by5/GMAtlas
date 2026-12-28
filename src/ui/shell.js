@@ -7,7 +7,16 @@ import { uiIcon, iconText } from './uiIcon.js';
 import { recordLabel, recordStatus } from './recordLabel.js';
 import { markForKeyboard, handleKey } from './a11y.js';
 import { helpTip } from './helpTip.js';
-import { startWindowLink, popoutKind, openPopout, openEntityInMainWindow } from './windowLink.js';
+import { noteFieldInput, saveFieldDrafts, restoreFieldDrafts } from './fieldDrafts.js';
+import { startWindowLink, popoutKind, openPopout, openEntityInMainWindow, openLinkedPage } from './windowLink.js';
+
+// The Wiki opens where the active Rules Profile says: this tab, a new tab or
+// a new window (Settings › Modules). A blocked pop-up falls back to this tab.
+function openWikiPortal(hash) {
+  const mode = wikiOpenTarget(store.getActiveProfile());
+  if (mode !== 'same' && openLinkedPage(hash, mode)) return;
+  location.hash = hash;
+}
 import { store } from '../core/store.js';
 import { account } from '../core/account.js';
 import { sync } from '../core/sync.js';
@@ -18,19 +27,24 @@ import { imageSrc, setBlobResolver } from './imageSrc.js';
 import { BUILD } from '../core/buildInfo.js';
 import { CONTEXT_QUESTIONS } from '../core/schema.js';
 import { continueStory, restartStory, applyStoryShift, rollOracle, addNote, setJournalDraft, submitJournalDraft, editNote, patchContext, editContextText, logRoll, generateNpc, deepenNpc, drawSuggestionLenses, suggestNextWithLens, drawSuggestedOracles, drawFactionActivityOracles, drawConsequenceOracles, updateSceneField, rollNpcSceneField, editNpcSceneField, rollLocationSensoryField, editLocationSensoryField, rollLocationFantasyField, editLocationFantasyField, rollWhereDetailField, addContextEntity, removeContextEntity } from '../domain/session.js';
-import { storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure, stepTitleAndDetails, linkStoryRecords } from '../domain/storyStructure.js';
-import { moveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, laterStoryItems, reopenEncounter } from '../domain/timelineEdit.js';
+import { oneEncounterPerScene, sceneEncounter, sceneStageId, sceneMoveBlocked, moveSceneInTale, moveStepToScene, newSceneInStage, encountersWithoutScene, unfinishedSceneSteps, setSceneStepDone, stepSceneQuestion, playStepInScene, addStepToEncounter } from '../domain/tales.js';
+import { breadcrumbTrail, storyMode, storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure, stepTitleAndDetails, linkStoryRecords, oneScenePerStep, currentTurnRecord } from '../domain/storyStructure.js';
+import { storyItemRecords, settleStoryRecord, orphanEncounters, moveStoryItem, canMoveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, laterStoryItems, reopenEncounter, sceneSummaryTakenBy } from '../domain/timelineEdit.js';
 import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor, placeSceneActor, sceneActorCandidates } from '../domain/scenes.js';
 import { buildStoryOptions, gatherSceneContext, composeNarrativeDraft } from '../domain/copilot.js';
-import { applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved, startStepEncounter } from '../domain/encounters.js';
-import { listEncounters, composerPrompt, wizardResultTarget, applyWizardResult, npcNameFromOracleText, oracleResultBody, saveComposerEncounter, newComposerEncounter, setComposerEncounterField, addComposerSessionHook, removeComposerSessionHook, addComposerFaction, loadEncounterIntoComposer, encounterFieldOraclePaths, composerEncounterFields, composerSnapshot, composerHoldsAnything } from '../domain/encounters.js';
+import { isPlayEncounter, applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved, startStepEncounter, setEncounterStatus, oneActiveEncounter, sceneLocationsFromEncounters, encounterLocationIds, currentScene } from '../domain/encounters.js';
+import { backgroundLabel, backgroundTablesFor, tableShortLabel, addBattleRow, updateBattleRow, removeBattleRow, gatherBattleConditions, awardBattleFriend, figureCombatModifiers, backgroundDetails, setBackgroundDetail, removeBackgroundDetail, setEntityTraits } from '../domain/battle.js';
+import { nextBeatOptions, startNextBeat, narrateSteps, sceneForLoggedStep, currentStepHeldBy, nextFreeStep, advanceToFreeStep, addStepToScene, plainStepTitle, assignStepToEncounter, encounterForSceneSteps } from '../domain/nextBeat.js';
+import { listEncounters, composerPrompt, wizardResultTarget, applyWizardResult, npcNameFromOracleText, oracleResultBody, saveComposerEncounter, newComposerEncounter, setComposerEncounterField, addComposerSessionHook, removeComposerSessionHook, addComposerFaction, loadEncounterIntoComposer, encounterFieldOraclePaths, composerEncounterFields, composerSnapshot, composerHoldsAnything, activeSceneEncounterId } from '../domain/encounters.js';
 import { renameEntityEverywhere, setEntityAliases, setEntityVisibility, setPlaceKind } from '../domain/wiki.js';
 import { isRedLinkSpan } from './drawers/wiki.js';
+import { downloadWiki, downloadWikiPage } from './wikiDownload.js';
 import { lightStart, lightPause, lightReset, lightBurnOut, lightRemaining, lightState, isLit, formatLight } from '../domain/torchTimer.js';
 import { parseShadowdark, importShadowdark } from '../domain/shadowdarkImport.js';
 import { COMPOSER_STEPS } from './workspace/index.js';
-import { addOracleEntry, updateOracleEntry, removeOracleEntry, resetOracleTable, addOracleTag, removeOracleTag, currentTableEntries } from '../domain/oracles.js';
-import { formatFieldRoll, WHERE_DETAIL_ORACLE_PATH } from '../domain/session.js';
+import { addOracleEntry, updateOracleEntry, removeOracleEntry, resetOracleTable, addOracleTag, removeOracleTag, currentTableEntries, tablesWithOverrides, repickRoll, formatRoll, replaceLastText } from '../domain/oracles.js';
+import { formatFieldRoll, WHERE_DETAIL_ORACLE_PATH, reviseOracleJournalEntry } from '../domain/session.js';
+import { relationshipGraph, graphViewCentredOn } from '../domain/graph.js';
 import { getNpcSceneState, NPC_SCENE_FIELD_ORACLE_PATH, sceneRepeatsPrevious } from '../domain/scenes.js';
 import { LOCATION_SENSORY_ORACLE_PATH, LOCATION_FANTASY_FIELD_ORACLE_PATH } from '../domain/entities.js';
 import { oracleLinkTagsFor } from '../data/entityFieldOracleLinks.js';
@@ -62,7 +76,7 @@ import {
   addLocationTradeCode, removeLocationTradeCode, addLocationBase, removeLocationBase,
   addConflictSessionHook, toggleConflictSessionHookUsed, removeConflictSessionHook, addConflictIrreversibleFact,
   setConflictFactionPosture, removeConflictFactionPosture, updateConflictInformationAsymmetry,
-  clearConflictInformationAsymmetry, revealConflictInformationAsymmetry, getEntityFaction,
+  clearConflictInformationAsymmetry, revealConflictInformationAsymmetry, getEntityFaction, joinFaction, leaveFaction,
 } from '../domain/entities.js';
 import { findCatalogItem } from '../data/gearCatalog.js';
 import { installEnhancement, removeEnhancement } from '../domain/enhancements.js';
@@ -84,15 +98,16 @@ import {
   setHexGeography, setHexLocation, clearHexLocation, setHexThreat, clearHexThreat, setHexNotes, setHexTurf,
   axialToPixel, pixelToAxial, HEX_SIZE, nextOpenThreatVertex,
   addHexRiverSegment, clearHexRivers, removeHexRiverSegment, setHexLake, edgeNeighbor,
-  addHexRoadSegment, clearHexRoads, removeHexRoadSegment,
-  setHexVertexConflict, clearHexVertexConflict,
+  addHexRoad, clearHexRoads, removeHexRoadSegment,
+  setHexVertexConflict, clearHexVertexConflict, setHexVertexPlace, moveHexCorner,
   createHexMapOfMode, setHexMapMode, hexMapMode, setHexBody, locationFitsHexMap, unchartedSectors,
 } from '../domain/hexcrawls.js';
 import { isSciFiPlaces } from '../data/locationGroups.js';
 import {
-  listDungeonMaps, getDungeonMap, getActiveDungeonMap, createDungeonMap, renameDungeonMap, deleteDungeonMap,
+  listDungeonMaps, getDungeonMap, getActiveDungeonMap, createDungeonMap, renameDungeonMapOrPlace, dungeonMapName, dungeonContentPlaceId, addDungeonContentToPlace, setPlaceDungeonContent, deleteDungeonMap,
   setActiveDungeonMap, getDungeonTile, placeDungeonTile, removeDungeonTile, setDungeonTileNotes,
-  computeDungeonAppendCells, pickRandomDungeonArchetype, pickRandomDungeonRotation,
+  computeDungeonAppendCells, pickRandomDungeonRotation,
+  pickDungeonArchetypeForMap, rollDungeonTileSecrets, setDungeonTileSecrets, setDungeonMapTheme, rollDungeonFloorPlan,
   mergeDungeonTilesIntoRoom, unmergeDungeonRoom, removeDungeonRoom,
   setDungeonMapLocation, clearDungeonMapLocation, createDungeonFloorBelowStairs,
   addDungeonTileDressing, removeDungeonTileDressing,
@@ -100,7 +115,46 @@ import {
 } from '../domain/dungeonCrawls.js';
 import { DUNGEON_CRAWL_ARCHETYPES, DUNGEON_CRAWL_ENTRANCE_ARCHETYPE, DUNGEON_CRAWL_PACKS, ALL_DUNGEON_CRAWL_ARCHETYPES } from '../data/dungeonCrawlTiles.js';
 import { DUNGEON_TILE_GRID_SIZE } from '../data/dungeonCrawlDressing.js';
-import { findHexcrawlThreat, HEXCRAWL_THREAT_ICONS } from '../data/hexcrawlIcons.js';
+import { DUNGEON_THEMES } from '../data/dungeonThemes.js';
+import { startSession, addEvent, setJournalEntryMeta, toggleSessionAttendee, currentSessionNumber } from '../domain/journal.js';
+import { rollPlaceDetail, editPlaceDetail, fillPlaceDetails, setSiteTheme, placeJournalText } from '../domain/placeDetails.js';
+import { setPlaceParent, isRealm } from '../domain/placeTree.js';
+import { deleteJournalEntry, undoJournalDelete } from '../domain/journalTrash.js';
+import { showPdf, closePdf, isPdfShown, canViewPdf, pdfAction, gotoPdfPage, pdfSearch, focusPdfSearch } from './pdfViewer.js';
+import { maybeScanRulebookTerms, scanRulebookTerms, maybeScanRulebookTables, scanRulebookTables, resetRulebookTableTries, rulebookDocsFor, rulebookTablesOutcome } from './rulebookScan.js';
+import { setRulebookTermResolver, setGlossaryResolver, currentGlossary } from './rulebookText.js';
+import { findRulebookTable, campaignRulebookTables, activeRulebooks } from '../domain/rulebookLibrary.js';
+import { rollRulebookTable, rowRange } from '../domain/rulebookTables.js';
+import { MODIFIER_STAT_LABEL } from '../domain/modifiers.js';
+import { placeDungeonInHex, hexDungeons,makeHexPage, linkDungeonPage, makeDungeonFloorPage, makeDungeonRoomPage, linkDungeonRoom, linkBattlemapBuilding, makeBattlemapFloorPage, addBuildingFloor, unlinkMapPlace } from '../domain/mapPlaces.js';
+import { setDungeonRoomLocation } from '../domain/dungeonCrawls.js';
+import { setBattlemapLocation } from '../domain/battlemaps.js';
+
+// The New Map form: name, tile set and theme. A theme gives each floor a
+// purpose, its rooms and its creatures (data/dungeonThemes.js).
+function dungeonMapPromptFields() {
+  return [
+    { key: 'name', label: 'Map name', placeholder: 'e.g. The Sunken Crypt', value: '' },
+    { key: 'pack', label: 'Tile format', type: 'select', value: 'dungeon', options: DUNGEON_CRAWL_PACKS.map((p) => ({ value: p.key, label: p.label })) },
+    { key: 'theme', label: 'Theme', type: 'select', value: '', options: [{ value: '', label: 'No theme' }, ...DUNGEON_THEMES.map((t) => ({ value: t.key, label: `${t.label} (suits ${(DUNGEON_CRAWL_PACKS.find((p) => p.key === t.pack) || {}).label || t.pack})` }))] },
+  ];
+}
+
+// A newly dealt Dungeon Crawl tile, waiting to be turned and placed: the
+// Entrance on an empty map, otherwise a tile picked to suit the floor's theme
+// (domain/dungeonCrawls.js pickDungeonArchetypeForMap). Secret doors and
+// hidden rooms come with it 1 time in 3.
+function newDungeonPending(mapId, x, y) {
+  const map = getDungeonMap(store.get(), mapId);
+  const isFirstTile = map && Object.keys(map.tiles).length === 0;
+  return {
+    mapId, x: Number(x), y: Number(y),
+    archetypeKey: isFirstTile ? DUNGEON_CRAWL_ENTRANCE_ARCHETYPE.key : pickDungeonArchetypeForMap(map),
+    rotation: pickRandomDungeonRotation(),
+    secrets: isFirstTile ? false : rollDungeonTileSecrets(),
+  };
+}
+import { findHexcrawlThreat, HEXCRAWL_THREAT_ICONS, isHexPlaceKey } from '../data/hexcrawlIcons.js';
 import { generateCreatureConcept, formatCreatureConcept, hasCreatureConcept, generateSiteConcept, formatSiteConcept, generateAdventureSeed, formatAdventureSeed } from '../domain/worldbuilding.js';
 import {
   addDocument, updateDocument, removeDocument, getDocument, addDocumentTag, removeDocumentTag, renameDocument,
@@ -108,7 +162,7 @@ import {
   listReferenceDocuments, listCampaignReferenceDocuments, renameRefDocument, addRefDocumentTag, removeRefDocumentTag, hideRefDocument, listDocuments,
   sanitizeExternalLinkUrl, mergeRefOverrides, referencedBlobKeys, classifyImportedFile, missingDocuments,
 } from '../domain/documents.js';
-import { addPartyTracker, updatePartyTracker, stepPartyTracker, removePartyTracker, setPartyTrackerValue, setGaugeTrackerValue, ensurePartyStarforgedTrackers, ensurePartyFiveLeaguesTrackers, syncModuleTrackers, setPartySharedGear, addPartySharedAsset, removePartySharedAsset, addPartySharedAssetEntity, removePartySharedAssetEntity, reconcilePartySharedAssetVehicleTag, listPartyMembers, addPartyRelationship, removePartyRelationship, updatePartyRelationshipLabel, updatePartyRelationshipType, updatePartyRelationshipStrength, setPartyStarship, clearPartyStarship } from '../domain/party.js';
+import { ensurePartyMemberships, addPartyTracker, updatePartyTracker, stepPartyTracker, removePartyTracker, setPartyTrackerValue, setGaugeTrackerValue, ensurePartyStarforgedTrackers, ensurePartyFiveLeaguesTrackers, syncModuleTrackers, setPartySharedGear, addPartySharedAsset, removePartySharedAsset, addPartySharedAssetEntity, removePartySharedAssetEntity, reconcilePartySharedAssetVehicleTag, listPartyMembers, addPartyRelationship, removePartyRelationship, updatePartyRelationshipLabel, updatePartyRelationshipType, updatePartyRelationshipStrength, setPartyStarship, clearPartyStarship, addPartyFriend, updatePartyFriend, removePartyFriend } from '../domain/party.js';
 import { setColonyField, getColonyFields, addCrewRow, updateCrewRow, removeCrewRow, listCrewRows, updateColonyEncounter, detachColonyEncounterEntity, listColonyEncounters, advanceCampaignTurnWithAccrual, formatTurnAdvanceNote, incrementCampaignMilestones, decrementCampaignMilestones, syncCrewRosterWithParty, createGeneratedLifeform, listLifeformEncounters } from '../domain/colony.js';
 import { resolveLifeformEncounterSlot } from '../domain/lifeforms.js';
 import {
@@ -143,6 +197,7 @@ import {
   countGuideDescendants, removeGuideDoc, moveGuideDoc, moveGuideDocBefore,
 } from '../domain/guide.js';
 import { titleFromFilename } from '../domain/titleCase.js';
+import { parseLoreMarkdown, markdownImages, applyLoreImport } from '../domain/loreImport.js';
 import { buildSessionRecap, formatSessionRecap } from '../domain/recap.js';
 import { addTemplateSystem, addTemplateField, updateTemplateField, removeTemplateField, moveTemplateField } from '../domain/statblockTemplates.js';
 import { universalSearch } from '../domain/search.js';
@@ -180,14 +235,15 @@ import {
 } from '../domain/factionProfile.js';
 import { MEMORY_KINDS } from '../data/factionOracles.js';
 import { roll3d } from './diceBox3d.js';
-import { renderSearchPanel } from './searchPanel.js';
+import { renderSearchPanel, renderSearchFilters } from './searchPanel.js';
+import { noteViewed, recentIds } from './recentPages.js';
 import { serializeMentionEditor, insertMentionNode } from './mentionEditor.js';
-import { isModuleVisible, setModuleEnabled, setStoryboardPosition, updateProfileRuleset, applyProfileDraft, resolvePositionContentId, BUILTIN_SLOT_CONTENT, profileFileSlug } from '../domain/rulesProfiles.js';
+import { isModuleVisible, setModuleEnabled, setStoryboardPosition, updateProfileRuleset, applyProfileDraft, resolvePositionContentId, BUILTIN_SLOT_CONTENT, profileFileSlug, wikiOpenTarget, setWikiOpenTarget } from '../domain/rulesProfiles.js';
 import { TURN_STEP_ORACLE_LINKS, TURN_STEP_LOCATION_STEPS } from '../data/turnStepWorkflowMeta.js';
 import { genrePackIdForRuleset, isPackInUse } from '../data/rulesConstitution.js';
 import { LICENSES } from '../data/licenses.js';
 import { RULESET_GENRE_PACK_HINTS, findRuleset } from '../data/rulesets.js';
-import { locationHierarchyTerms, genreStyleFamily, isFantasyGenre } from '../data/genrePacks.js';
+import { locationHierarchyTerms, genreStyleFamily, isFantasyGenre, bestiaryTerm } from '../data/genrePacks.js';
 import { canLoadRulesetReference, referenceDocSource, checkImportedPdf, matchPickedPdfs } from '../domain/permissions.js';
 import { fetchRulesetReferenceBlob } from './rulesetReferenceFetch.js';
 import { DRAWER_META, drawerMeta } from './drawerMeta.js';
@@ -238,13 +294,18 @@ function isPhoneWidth() { return window.innerWidth <= PHONE_BREAKPOINT; }
 // avoid) meaning "toggle the .mc-copilot aside open/closed"; its button's
 // own glyph/label follow whatever content the Advisor position currently
 // holds (see computeVisibleEdgeOrder's render loop).
-const EDGE_ORDER = ['guide', 'oracle', 'cast', 'wiki', 'faction-events', 'trade', 'documents', 'gallery', 'battlemap', 'hexcrawl', 'dungeoncrawl', 'graph', 'advisor-toggle'];
+// Direct request (2026-12-14): Party, Timeline and Journal sit below Entities
+// here; Wiki, Graph, Gallery and Docs moved to the top nav. Battlemap sits
+// below Hexcrawl (direct request, 2026-12-25).
+const EDGE_ORDER = ['guide', 'oracle', 'cast', 'party', 'colony', 'journal', 'faction-events', 'trade', 'hexcrawl', 'battlemap', 'dungeoncrawl', 'advisor-toggle'];
 // The header's own small drawer-tab group, right-aligned in .header-actions
 // — same data-drawer-open routing as the edge nav (onClick's [data-drawer-
 // open] branch has no idea which container a button lives in), rendered by
 // the separate headerTabButtonHTML() below since the header is a compact
 // horizontal bar, not the edge nav's vertical icon-tile strip.
-const HEADER_ORDER = ['party', 'colony', 'world-tracker', 'journal'];
+// Wiki, Graph, Gallery, Docs left to right (each only when the profile has
+// it on), then a freed Composer/Navigator, then Planetfall at the end.
+const HEADER_ORDER = ['wiki', 'graph', 'gallery', 'documents', 'world-tracker'];
 // Nav buttons whose panel is brought into focus — never closed — when
 // clicked, wherever that panel currently lives: an open tab, an anchored
 // Storyboard card, or a Storyboard position (direct requests, Party). Their
@@ -295,7 +356,8 @@ function computeVisibleEdgeOrder(profile) {
   const ids = EDGE_ORDER.filter((id) => {
     if (id === 'advisor-toggle') return !advisorSlotHidden(profile); // its content follows the Advisor position
     if (!isModuleVisible(profile, id)) return false;
-    return !positioned.has(id);
+    // Party keeps its button while filling a position (FOCUS_ON_REOPEN_DRAWERS).
+    return !positioned.has(id) || FOCUS_ON_REOPEN_DRAWERS.has(id);
   });
   // A freed Advisor (another panel fills its position) sits at the very
   // bottom of the right nav, admin only.
@@ -307,11 +369,12 @@ function computeVisibleHeaderOrder(profile) {
   // FOCUS_ON_REOPEN_DRAWERS ids (Party) keep their button even while filling a
   // position — clicking it goes to that position (focusDrawerPanel).
   const shown = (id) => isModuleVisible(profile, id) && (!positioned.has(id) || FOCUS_ON_REOPEN_DRAWERS.has(id));
-  const base = HEADER_ORDER.filter((id) => id !== 'colony' && shown(id));
+  // Planetfall goes to the end of the row.
+  const base = HEADER_ORDER.filter((id) => id !== 'world-tracker' && shown(id));
   // Freed Composer/Navigator follow; the Advisor lives in the right nav
-  // instead, and Timeline takes its old place at the end of the row.
+  // instead.
   const freedBuiltins = BUILTIN_CONTENT_IDS.filter((id) => id !== 'copilot' && !positioned.has(id));
-  return [...base, ...freedBuiltins, ...(shown('colony') ? ['colony'] : [])];
+  return [...base, ...freedBuiltins, ...(shown('world-tracker') ? ['world-tracker'] : [])];
 }
 // Resolve a content id (built-in dashboard/narrative/copilot, or any real
 // DRAWERS id) into real HTML. Lives here (not workspace/index.js or
@@ -326,7 +389,8 @@ function computeVisibleHeaderOrder(profile) {
 function renderPositionContent(contentId, doc, ui) {
   if (contentId === 'dashboard') return composerBodyHtml(doc, ui);
   if (contentId === 'narrative') return navigatorBodyHtml(doc, ui);
-  if (contentId === 'copilot') return renderCopilot(doc, ui);
+  // The Advisor is for admins only, in any position (direct request, 2026-12-25).
+  if (contentId === 'copilot') return isAdminUser() ? renderCopilot(doc, ui) : '';
   if (contentId === 'faction-events') {
     return renderFactionsPanel(doc, factionsPanelUi());
   }
@@ -367,8 +431,11 @@ function renderStoryboardGrid(doc, ui, profile) {
   const titleWithUnanchor = (label, anchoredId) => anchoredId
     ? `${escapeHtml(label)}${MAXIMIZABLE_MAPS.includes(anchoredId) ? ' ' + (anchoredId === 'hexcrawl' ? hexcrawlHeadExtra(mapMaximizeButtonHtml(anchoredId, false), '') : mapMaximizeButtonHtml(anchoredId, false)) : ''}${MAXIMIZABLE_MAPS.includes(anchoredId) ? mapSpanControlsHtml(anchoredId) : ''} <button type="button" class="icon-btn storyboard-unanchor" data-storyboard-unanchor="${escapeHtml(anchoredId)}" title="Return to the tab strip" aria-label="Return to the tab strip">${uiIcon('arrow-left-to-line')}</button>`
     : escapeHtml(label);
-  const composerLabel = titleWithUnanchor((drawerMeta(composerContentId) || DRAWER_META.composer).label, anchoredComposerId);
-  const navigatorLabel = titleWithUnanchor((drawerMeta(navigatorContentId) || DRAWER_META.navigator).label, anchoredNavigatorId);
+  // The Timeline's 🔍 rides in its card's title row wherever it shows, as it
+  // does in the side panel's (right-aligned, beside the card's own controls).
+  const withExtra = (html, id) => (id === 'colony' ? `${html}<span class="card-head-extra">${timelineHeadExtra()}</span>` : html);
+  const composerLabel = withExtra(titleWithUnanchor((drawerMeta(composerContentId) || DRAWER_META.composer).label, anchoredComposerId), composerContentId);
+  const navigatorLabel = withExtra(titleWithUnanchor((drawerMeta(navigatorContentId) || DRAWER_META.navigator).label, anchoredNavigatorId), navigatorContentId);
   // An anchored map widened to 2 or 3 sections takes the whole grid
   // (2 = both Storyboard columns; 3 = also over the right-hand column).
   const wideMap = isCompactTab() ? null
@@ -403,6 +470,10 @@ function currentEditingProfileId() {
 // campaign when nothing is picked or the pick no longer exists (deleted).
 // Every edit in that tab writes through store.updateCampaign(), which for
 // the active campaign is the ordinary live update(), so it shows at once.
+// The campaign open now. An image that takes a while to load (a download,
+// a resize) is saved into the campaign it was added in, read with this when
+// the action starts, never into whichever is open when it finishes.
+function activeCampaignId() { return (store.getAppConfig() || {}).activeCampaignId || null; }
 function configCampaignId() {
   const campaigns = store.listCampaigns();
   if (settingsCampaignId && campaigns.some((c) => c.id === settingsCampaignId)) return settingsCampaignId;
@@ -436,7 +507,7 @@ function withTurnStepListsOverlay(campaign, mutatorFn) {
   }
   return next;
 }
-function applyTurnStepMutation(slot, mutatorFn) {
+function applyTurnStepMutation(slot, mutatorFn, fromNavigator = null) {
   // Navigator workflow manager: only ever called by a Prev/Next click
   // (never by "Start"/add-to-journal, which has its own clear — see
   // logTurnStepToJournal) — clears this slot's ephemeral map link
@@ -444,7 +515,33 @@ function applyTurnStepMutation(slot, mutatorFn) {
   // step the GM has now moved away from doesn't keep showing "under the
   // step" for a DIFFERENT step that happens to become current next.
   if (navigatorStepMapLink[slot]) navigatorStepMapLink = { ...navigatorStepMapLink, [slot]: null };
-  return store.update((d) => withTurnStepListsOverlay(d, (c) => mutatorFn(c, slot)));
+  const out = store.update((d) => withTurnStepListsOverlay(d, (c) => mutatorFn(c, slot)));
+  // Picked in the Navigator: where is the step played? (tales.js)
+  if (fromNavigator) { const cur = getCurrentTurnStep(store.get(), slot); if (cur) askStepScene(slot, cur.step.id, fromNavigator); }
+  return out;
+}
+// A turn step picked in the Navigator (direct request, 2026-12-27): play it
+// in the active scene or a new one, and say whether a new one becomes the
+// active scene (only one is). A step already in a scene of this turn asks
+// nothing; with no scene being played there is only the new one to ask about.
+function askStepScene(slot, stepId, anchorEl) {
+  const d = store.get();
+  if (storyMode(d) !== 'turns') return;
+  const q = stepSceneQuestion(d, slot, stepId);
+  if (!q) return;
+  if (q.held) {
+    if (getCurrentTurnStep(d, slot).step.id !== stepId) store.update((x) => withTurnStepListsOverlay(x, (c) => playStepInScene(c, slot, stepId)));
+    return toast(`${q.title} is played in Scene ${q.held.number || ''}`.trim());
+  }
+  const enc = q.active ? sceneEncounter(d, q.active.id) : null;
+  const where = q.active ? `Scene ${q.active.number}: ${(enc && enc.name) || q.active.summary || ''}` : '';
+  const fields = [
+    { key: 'into', type: 'select', value: q.active ? 'active' : 'new', label: `Where is "${q.title}" played?`,
+      options: [...(q.active ? [{ value: 'active', label: `In the active scene (${where.slice(0, 60)})` }] : []), { value: 'new', label: 'In a new scene' }] },
+    { key: 'make', type: 'select', value: 'yes', label: 'A new scene: make it the active scene? Only one scene is active',
+      options: [{ value: 'yes', label: 'Yes, play it now' }, { value: 'no', label: q.active ? 'No, keep playing the active scene' : 'No, start it later' }] },
+  ];
+  openInlinePrompt('step-scene', { fields, meta: { slot, stepId, title: q.title }, anchorRect: anchorEl && anchorEl.getBoundingClientRect ? anchorEl.getBoundingClientRect() : undefined });
 }
 // Shared by the Campaign panel's own "▶ Start" buttons (data-turn-step-
 // start et al) AND the Navigator workflow manager's "+ Add to Journal" —
@@ -471,7 +568,13 @@ function logTurnStepToJournal(slot) {
   if (last && last.source === source && last.text === text) return toast('Already logged — this step is the latest Journal entry');
   if (mapLink && mapLink.stepId === current.step.id) navigatorStepMapLink = { ...navigatorStepMapLink, [slot]: null };
   // Adds the entry without switching over to the Journal tab.
-  store.update((d) => addNote(d, text, source, { timeline: 'turn-step' }));
+  // A step happens inside a scene: with none yet in this Campaign Turn, the
+  // step brings one, and the turn's Timeline entry with it.
+  store.update((d) => {
+    const logged = addNote(d, text, source, { timeline: 'turn-step' });
+    const entry = (logged.journal || [])[(logged.journal || []).length - 1];
+    return sceneForLoggedStep(logged, slot, current.step, entry && entry.id);
+  });
   toast('Step logged to Journal and Timeline');
 }
 
@@ -507,7 +610,7 @@ function isProfileDraftDirty(profileId) {
   if (!draft) return false;
   const stored = store.listProfiles().find((p) => p.id === profileId);
   if (!stored) return false;
-  const shape = (p) => JSON.stringify({ storyboardPositions: p.storyboardPositions, moduleEnabled: p.moduleEnabled, ruleset: p.ruleset, crewTasks: p.crewTasks });
+  const shape = (p) => JSON.stringify({ storyboardPositions: p.storyboardPositions, moduleEnabled: p.moduleEnabled, ruleset: p.ruleset, crewTasks: p.crewTasks, wikiOpenIn: wikiOpenTarget(p) });
   return shape(draft) !== shape(stored);
 }
 function saveProfileDraft(profileId) {
@@ -574,10 +677,15 @@ let drawerCollapsed = false;
 // toggleAnchorPanel()/renderStoryboardGrid()/renderActiveDrawerHtmlUnguarded().
 let anchoredPanels = [];
 let copilotOpen = false;
+// `root` is where every handler looks things up. It is the campaign root,
+// except while a handler runs for the wiki's in-place editor (below), when
+// it looks in the editor first.
 let root = null;
+let shellRoot = null;
 let oracleFilter = '';
 let expandedOracleGroups = new Set(); // ephemeral UI state — never persisted
 let docFilter = '';
+let graphTypes = []; // ephemeral — the Graph legend's type filter: [] shows every type
 let graphFilter = ''; // ephemeral — highlights/dims graph-svg nodes by name substring, never removes them
 let graphLens = 'all'; // ephemeral — 'all' or 'factions' (FACTION-ROADMAP U6, F7)
 let helpOpen = new Set(); // ephemeral — which collapsible "?" tip icons are currently expanded, keyed by a stable per-instance string
@@ -713,6 +821,7 @@ let aboutOpen = false; // ephemeral — the About overlay
 let docTagFilters = new Set();
 let docTagEditorOpen = new Set(); // ephemeral — which doc/ref cards' tag editors are expanded
 let docRenameOpen = new Set(); // ephemeral — which doc/ref cards are showing an inline rename input instead of their title link
+let docMissingListOpen = false; // the Documents drawer's list of documents not on this device (direct request, 2026-12-25)
 let docTagListOpen = false; // ephemeral — collapses the Documents drawer's tag-filter chip row (can get long once many tags exist)
 // Direct follow-up request: "Allow sort and filter option on the doc
 // library. Default the sort to ASC alphabetical." — alongside the
@@ -748,6 +857,7 @@ let shadowdarkImportResult = '';
 // The Guide tree's move mode (2026-11-08): off by default; the ↕ button turns
 // it on, and only then are documents draggable.
 let guideReorderMode = false;
+let guideDocView = 'collapsed'; // ephemeral — the Guide's active document: 'open', 'collapsed' (each time the Guide opens) or 'closed'
 // Campaign wiki (design/WIKI-ROADMAP.md W2), all ephemeral: which entities
 // show as a wiki page instead of the editor, Player View, the red link
 // being turned into a page, which pages have Page settings open, and the
@@ -760,15 +870,20 @@ let weaponPick = null;
 // The entity whose name is in edit mode in the panel title row (✎ / 💾).
 let entityNameEditing = null;
 const wikiSettingsOpen = new Set();
+let wikiGraphDepth = 1; // a wiki page's Connections: 1 or 2 steps out (W5)
 let wikiSearch = '';
+let wikiTopicsOpen = new Set(); // ephemeral — Wiki panel topic groups the GM has opened ("type|topic")
 let wikiType = '';
 // The Guide drop target under a drag, and since when: hovering one entry for
 // GUIDE_NEST_MS turns a "move above it" drop into "put it inside".
 const GUIDE_NEST_MS = 2000;
 let guideHover = { id: null, since: 0, timer: null, el: null };
 const composerOfferDismissed = new Set();
+let journalEventDate = ''; // the quick event line's in-world date, kept between events (W4)
 let journalEditOpen = new Set(); // ephemeral — which journal entries are showing an editable mention-editor instead of their static rendered text
 let galleryFilter = ''; // ephemeral — Gallery drawer search box
+let lastGalleryTap = { src: '', at: 0 }; // the last click on a Gallery image, for double-click/tap preview
+let galleryDetailsOpen = false; // ephemeral — the Gallery's search/tags/notes group, collapsed by default
 // Gallery's own "+ Upload" flow (as opposed to an entity's "+ Photo"): the
 // resize already happened (canvas work, ui/imageResize.js) by the time
 // this is set — { thumbDataUrl, originalDataUrl, mimeType, name } — only
@@ -785,6 +900,11 @@ let galleryTagListOpen = false; // ephemeral — collapses the Gallery drawer's 
 // icon onto the canvas is a separate path (native HTML5 DnD, below) that
 // never touches this flag at all.
 let battlemapPlacingIcon = null;
+// The Battlemap's "From Gallery" picker: open or not, its search text and
+// its tag filters (ephemeral).
+let battlemapGalleryPickOpen = false;
+let battlemapGallerySearch = '';
+let battlemapGalleryTags = new Set();
 // Pan/zoom camera (UX batch) — ephemeral, mirrors graphView's own shape/
 // reset-on-open convention exactly (no schema change; a GM re-orients in
 // one scroll/drag). scale is a multiplier, x/y are CSS pixels the world
@@ -1056,6 +1176,8 @@ const DROP_TARGET_SELECTOR = `[data-drop-entity], ${MENTION_FIELD_SELECTOR}`;
 // viewBox window into the fixed GRAPH_W x GRAPH_H layout space (see
 // drawers/index.js's graph() — GRAPH_W/H here must match its W/H).
 const GRAPH_W = 600, GRAPH_H = 520;
+let graphSceneId = ''; // ephemeral — the active scene's Encounter the Graph opened on (kept in the graph even unlinked)
+let graphSelectedId = ''; // ephemeral — the Graph's selected node: that Encounter at first, then the last node clicked
 let graphView = { scale: 1, x: 0, y: 0 };
 let graphPan = null; // { svg, startClientX, startClientY, startX, startY } while a mouse-drag pan is in progress
 let statblockAddOpen = false; // ephemeral — collapses the "+ Add a statblock" chip row behind a gear icon
@@ -1108,6 +1230,7 @@ let combatOptions = defaultCombatOptions();
 let recapOpen = false; // ephemeral — collapses the "Previously on..." session recap panel
 let searchOpen = false; // ephemeral — Universal Search overlay
 let searchQuery = '';
+let searchFilters = {}; // the quick switcher's { type, tag, visibility } (W5)
 // ephemeral — the shared "+" entity picker overlay, used by both WHO's
 // Actors (Protagonists/Antagonists/Bystanders) and WHERE's Location
 // details rows (workspace/index.js). null when closed; { entityType,
@@ -1141,7 +1264,9 @@ let entityPicker = null;
 let navigatorStepMapLink = { colony: null, starship: null, warband: null };
 let oracleEditorOpen = new Set(); // ephemeral — which oracle tables' entry editors are expanded
 let oracleTagEditorOpen = new Set(); // ephemeral — which oracle tables' TAG editors are expanded (docs/adr/0016), hidden by default
-let oracleResult = null; // ephemeral — {key, roll} of the last roll made in the Oracle panel, shown under its row
+let oracleResult = null; // ephemeral — {key, roll, text, journalId, toSummary} of the last roll made in the Oracle panel, shown under its row
+let oracleListScrollPending = false; // a new roll: scroll the table list to its row once drawn
+let oracleListTab = null; // ephemeral — which table's tab the list shows for a group roll (null: the first)
 let oracleTagFilter = null; // ephemeral — array of tags a field's 🔮 link jumped here with, or null for the ordinary text-filtered view (mutually exclusive with oracleFilter)
 // Direct follow-up request: "If an oracle link is selected on the
 // Navigator panel and the oracle panel is activated, route the output of
@@ -1168,9 +1293,12 @@ let castLongPress = null; // {id, x, y, timer} while a finger rests on a row
 let suppressCastClickUntil = 0; // the click a long-press leaves behind
 const CAST_DOUBLE_CLICK_MS = 300;
 const CAST_LONG_PRESS_MS = 450;
+let entityGroupBy = ''; // ephemeral — Entities panel Group by: '' (none), 'faction', 'location' or 'conflict'
 let entityTypeFilter = 'npc'; // ephemeral — Entities panel type filter (direct follow-up request: NPC is the default on open, '' = all)
 let entityTagFilters = new Set(); // ephemeral — Entities panel cumulative tag sub-filter (ADR 0012), AND semantics, mirrors docTagFilters
 let entityTagListOpen = false; // ephemeral — collapses the tag sub-filter chip row, mirrors docTagListOpen
+let entityGenerateOpen = false; // ephemeral — the Entities head's ＋ shows/hides its Generate… dropdown
+let entityFiltersOpen = false; // ephemeral — the Entities head's search icon shows/hides search, type chips and tags
 let catalogPickerOpen = false; // ephemeral — the Entities drawer's "+ Item from catalog" (ADR 0012) inline picker, open or not
 let enhancementDraft = {}; // ephemeral — entityId -> name text rolled into the Enhancements add-form's name field, overwritten by each 🎲 roll until "Install" commits it (docs/adr/next-request.md, 2026-07-06)
 let expandedEnhancements = new Set(); // ephemeral — entity ids whose Enhancements section is expanded (collapsed by default)
@@ -1385,12 +1513,8 @@ const CAMPAIGN_SECTION_KEYS = [
   // the force-collapse-on-tab-open both cover the Starship sub-tab too,
   // not just whichever sub-tab happens to be active at the time.
   { key: 'starshipCampaignGuide', defaultCollapsed: false },
-  // Warband sub-tab's own mirror of campaignGuide/starshipCampaignGuide
-  // (Five Leagues from the Borderlands) — same reasoning as
-  // starshipCampaignGuide above.
-  { key: 'warbandCampaignGuide', defaultCollapsed: false },
 ];
-const CAMPAIGN_GUIDE_KEYS = new Set(['campaignGuide', 'starshipCampaignGuide', 'warbandCampaignGuide']);
+const CAMPAIGN_GUIDE_KEYS = new Set(['campaignGuide', 'starshipCampaignGuide']);
 const PARTY_SECTION_KEYS = [
   // 'roster' removed (direct follow-up request: "removing the Party Roster
   // subheader to always show party members") — the member list no longer
@@ -1402,7 +1526,6 @@ const PARTY_SECTION_KEYS = [
   { key: 'sharedGear', defaultCollapsed: true },
   { key: 'sharedAssets', defaultCollapsed: true },
   { key: 'cargoManifest', defaultCollapsed: true },
-  { key: 'contracts', defaultCollapsed: true },
 ];
 // Same XOR-against-a-default read drawers/index.js's own
 // isPartySectionCollapsed uses, duplicated here (not imported — shell.js
@@ -1426,6 +1549,15 @@ function setSectionsCollapsed(sections, collapsed) {
 }
 let partyTrackerDraftKind = 'meter'; // ephemeral — the creation form's in-progress type pick, so its size/difficulty sub-field can react before the tracker actually exists
 let partyTrackerDraftName = ''; // ephemeral — mirrors the creation form's name input so a kind-change re-render (which rebuilds that input from scratch) doesn't wipe out whatever the GM already typed
+// The Oracle panel's Rulebook section (direct request, 2026-12-25): which
+// tables are open, the Tables/Glossary tab, the glossary search, the last
+// roll or pick, and the books being read right now.
+let rbOracleOpen = new Set();
+let rbOracleTab = 'tables';
+let rbGlossaryQuery = '';
+let rbGlossaryCategory = '';
+let rbOracleResult = null;
+let rbScanning = new Set();
 let tradeLocationId = ''; // ephemeral — which Location's market the Trade drawer currently shows
 let tradeContractAddOpen = false; // ephemeral — the inline "+ Contract" creation form, open or not
 // Faction Events (docs/adr/0031/0032) is now an ordinary DRAWERS tab
@@ -1557,6 +1689,15 @@ let refDocBlobKeysLoaded = false;
 // is left. When even that leaves the name too little room, the buttons drop
 // to icons (.mc-header-tight). Runs every render, so a resize/rotation (which re-renders)
 // re-fits it too.
+// The campaign surface's page stays at the top (see the scroll listener in
+// mountShell); the portal is a normal scrolling page and is left alone.
+function pinCockpitTop() {
+  const portalEl = document.getElementById('portal');
+  if (portalEl && !portalEl.hidden) return;
+  const se = document.scrollingElement || document.documentElement;
+  if (se && (se.scrollTop || se.scrollLeft)) { se.scrollTop = 0; se.scrollLeft = 0; }
+}
+
 function fitHeaderToOneRow(root) {
   const header = root.querySelector('.mc-header');
   if (!header) return;
@@ -1586,11 +1727,26 @@ function loadLicenseDoc(file, { quiet = false } = {}) {
     .then(async (blob) => {
       await store.putDocBlob(file, blob);
       refreshRefDocBlobKeys();
+      unlockRulebookFor(file);
       done();
       if (!quiet) toast(`${file.split('/').pop()} saved in this browser — it shows in the Docs library of campaigns that use this game`);
       return true;
     })
     .catch((err) => { done(); toast(`Load failed (${file.split('/').pop()}) — ${err.message}`); return false; });
+}
+
+// A rulebook PDF just stored unlocks that book's shipped tables (or is
+// read), when the campaign plays it and its license is owned (direct
+// request, 2026-12-25; ui/rulebookScan.js).
+function unlockRulebookFor(file) {
+  const doc = store.get();
+  for (const b of activeRulebooks(doc)) {
+    if (!rulebookDocsFor(b).some((d) => d.file === file)) continue;
+    scanRulebookTables(store, b.id)
+      .then((rec) => { if (rec) toast(rulebookTablesOutcome(b, rec)); })
+      .catch((err) => toast(String((err && err.message) || err)))
+      .finally(() => renderDrawerBody());
+  }
 }
 
 // "Import my copy": stores a PDF the GM picked under the book's own key
@@ -1620,6 +1776,7 @@ async function importLicenseDoc(file, picked, { quiet = false, confirmName = tru
   try {
     await store.putDocBlob(file, picked);
     refreshRefDocBlobKeys();
+    unlockRulebookFor(file);
     if (!quiet) toast(`${expected} saved in this browser — it shows in the Docs library of campaigns that use this game`);
     return true;
   } catch (err) {
@@ -1801,6 +1958,8 @@ async function exportRefLibrary() {
 // render() call re-queries [data-doc-viewer-frame] fresh (already does
 // this unconditionally on every call), so the new element is picked up
 // automatically — no caller needs to hold onto a reference across renders.
+// PDFs GMAtlas's viewer could not open this session: shown in the frame.
+const pdfViewFailed = new Set();
 function loadDocViewerFrame(frame, nextSrc) {
   const freshFrame = frame.cloneNode(false);
   freshFrame.src = nextSrc;
@@ -1871,18 +2030,135 @@ export function openEntityInCampaign(id, { read = false } = {}) {
 /** The portal's way to open where a backlink lives: a panel ('journal'),
  *  a Guide doc ({guideId}), or a map ({mapKey: 'map:<type>:<id>'}). */
 export function openPanelInCampaign(drawerId, { guideId, mapKey } = {}) {
-  if (mapKey) {
-    const [, mapType, mapId] = mapKey.split(':');
-    if (mapType === 'battlemap') store.update((d) => setActiveBattlemap(d, mapId));
-    else if (mapType === 'hexcrawl') store.update((d) => setActiveHexMap(d, mapId));
-    else if (mapType === 'dungeoncrawl') store.update((d) => setActiveDungeonMap(d, mapId));
-    else return;
-    openDrawerTab(mapType);
-    return render();
-  }
+  if (mapKey) return openMapKey(mapKey);
   openDrawerTab(drawerId);
   if (guideId) return store.update((d) => setActiveGuideId(d, guideId));
   return render();
+}
+
+// ---- The wiki's in-place editor (portal/wiki.js) -------------------------
+// Edit on a wiki page shows the entity editor's own form inside the wiki,
+// and its events run through this shell's own handlers, so an edit there
+// is exactly an edit in the Entity Editor. While one runs, `root` looks in
+// the wiki's editor (and the editor's popups: toast, @-mention suggestions,
+// the inline prompt) before the campaign root. The portal root's listeners
+// hand the events over (rule 4: still one listener per type per root).
+const WIKI_EDITOR = '[data-wiki-editor]';
+let surfaceHandlers = {};
+let wikiLayer = null;
+const renderListeners = new Set();
+// Counted so an event from the wiki's editor that only redrew the panel (a
+// section opened: renderDrawerBody, not render) still redraws the editor.
+let fullDraws = 0;
+let drawerBodyDraws = 0;
+
+function wikiEditorHosts() {
+  const host = document.querySelector(`#portal:not([hidden]) ${WIKI_EDITOR}`);
+  return [host, wikiLayer && wikiLayer.isConnected ? wikiLayer : null].filter(Boolean);
+}
+const wikiEditorRoot = {
+  querySelector: (s) => { for (const h of wikiEditorHosts()) { const n = h.querySelector(s); if (n) return n; } return shellRoot.querySelector(s); },
+  querySelectorAll: (s) => [...wikiEditorHosts().flatMap((h) => [...h.querySelectorAll(s)]), ...shellRoot.querySelectorAll(s)],
+  contains: (n) => wikiEditorHosts().some((h) => h.contains(n)) || shellRoot.contains(n),
+};
+function inWikiEditor(target) {
+  return !!(target && target.closest && target.closest(`${WIKI_EDITOR}, [data-wiki-editor-layer]`));
+}
+function withWikiEditorRoot(fn) {
+  const saved = root;
+  root = wikiEditorRoot;
+  try { return fn(); } finally { root = saved; }
+}
+
+/** The entity editor's form for `id`, as the Entity Editor panel draws it
+ *  (an Encounter record's form included), for the wiki to show. */
+export function renderWikiEditor(id) {
+  const doc = store.get();
+  if (!doc || !getEntity(doc, id)) return '';
+  const ui = { ...buildDrawerUi(), wikiReadIds: new Set(), nameInDrawerTitle: false };
+  return renderDrawer('entity-detail', { ...doc, entities: { ...doc.entities, activeId: id } }, ui);
+}
+
+/** The editor's popups, kept outside the part of the wiki that redraws. */
+export function wikiEditorLayer() {
+  if (!wikiLayer) {
+    wikiLayer = document.createElement('div');
+    wikiLayer.className = 'wiki-editor-layer';
+    wikiLayer.dataset.wikiEditorLayer = '';
+    wikiLayer.innerHTML = `<div class="mention-suggest" data-mention-suggest hidden></div>
+      <div class="inline-prompt" data-inline-prompt hidden>
+        <div class="inline-prompt-fields" data-inline-prompt-fields></div>
+        <div class="inline-prompt-row">
+          <button type="button" class="icon-btn" data-inline-prompt-submit aria-label="Confirm">${uiIcon('check')}</button>
+          <button type="button" class="icon-btn" data-inline-prompt-cancel aria-label="Cancel">${uiIcon('x')}</button>
+        </div>
+      </div>
+      <div class="toast" data-toast hidden></div>`;
+  }
+  return wikiLayer;
+}
+
+/** Runs an event from the wiki's editor through the shell's handler for
+ *  its type; true when there is one. */
+export function dispatchWikiEditorEvent(ev) {
+  const fn = surfaceHandlers[ev.type];
+  if (!fn) return false;
+  const full = fullDraws;
+  const body = drawerBodyDraws;
+  withWikiEditorRoot(() => fn(ev));
+  if (fullDraws === full && drawerBodyDraws !== body) notifyRender();
+  return true;
+}
+
+/** `fn` runs after every redraw, so the wiki's editor can follow it (a
+ *  section opened, a field saved). Returns the unsubscribe. */
+export function onShellRender(fn) {
+  renderListeners.add(fn);
+  return () => renderListeners.delete(fn);
+}
+
+/** Opens a map from a key 'map:<type>:<id>', or 'map:<type>:<id>:<a>,<b>'
+ *  to also select a hex (q,r) or a dungeon tile (x,y) on it — the wiki's
+ *  "Show on map" (design/WIKI-ROADMAP.md W3). */
+function openMapKey(mapKey) {
+  const [, mapType, mapId, at] = String(mapKey || '').split(':');
+  const [a, b] = (at || '').split(',').map(Number);
+  const spot = at && Number.isInteger(a) && Number.isInteger(b);
+  if (mapType === 'battlemap') store.update((d) => setActiveBattlemap(d, mapId));
+  else if (mapType === 'hexcrawl') { store.update((d) => setActiveHexMap(d, mapId)); if (spot) hexcrawlSelectedHex = { q: a, r: b }; }
+  else if (mapType === 'dungeoncrawl') { store.update((d) => setActiveDungeonMap(d, mapId)); if (spot) { dungeonCrawlPending = null; dungeonCrawlSelected = { mapId, x: a, y: b }; } }
+  else return;
+  openDrawerTab(mapType);
+  render();
+  if (spot && mapType === 'hexcrawl') revealHexDetailPanel();
+}
+
+/** Adds the Journal's quick event line as an Event entry, then empties it. */
+function addQuickEvent() {
+  const input = root.querySelector('[data-journal-event]');
+  const dateInput = root.querySelector('[data-journal-event-date]');
+  const text = input ? input.value.trim() : '';
+  if (!text) { if (input) input.focus(); return; }
+  const inWorldDate = dateInput ? dateInput.value.trim() : '';
+  // The date stays for the next event; the event line empties.
+  journalEventDate = inWorldDate;
+  store.update((d) => addEvent(d, text, { inWorldDate }));
+  // The panel redraws; put the cursor back for the next one.
+  const again = root.querySelector('[data-journal-event]');
+  if (again) { again.value = ''; again.focus(); }
+  toast('Event added');
+}
+
+/** Puts a dungeon in a hex (its main Location, or the next open corner) and
+ *  says where it went. */
+function placeDungeonInHexAndSay(dungeonMapId, hexMapId, q, r) {
+  let where = null;
+  store.update((d) => { const res = placeDungeonInHex(d, dungeonMapId, hexMapId, q, r); where = res.where; return res.campaign; });
+  toast(where === 'center' ? "The dungeon is now this hex's Location."
+    : where === 'corner' ? "The dungeon took the hex's next open corner."
+    : where === 'already' ? 'That dungeon is already in this hex.'
+    : 'All six corners of this hex are full. Clear one first.');
+  render();
 }
 
 // The Composer is the Encounter entity form (direct request, 2026-11-12;
@@ -1931,6 +2207,15 @@ let storyEncounterSlot = '';
 let timelineCollapsed = new Set();
 // The Timeline's edit mode (rename, move, delete), this session.
 let timelineEditing = false;
+let timelineBrief = new Set(); // ephemeral — Timeline items folded to their title (their icon's button)
+let nextBeatOpen = false; // the Timeline's "What happens next…" choices are showing
+let timelineByDate = false; // the Timeline shows Journal entries by in-world date (W4)
+let timelineFiltersOpen = false; // the Timeline's 🔍 shows its filters; closed by default
+let timelineAddStepFor = ''; // the scene whose ＋ Add campaign turn step list is showing
+const timelineTale = {}; // workflow slot -> the Tale (Campaign Turn record id) the Timeline shows; the one being played when unset
+const SCENE_STEPS_FIRST = 'This scene holds turn steps: move them to another scene first (its steps\' Move to… list in edit mode), then it can go to another stage';
+const entityBioEditing = new Set(); // NPCs whose Biography box is being edited
+const MOVE_REFUSED = "Can't move that there: a turn step stays in its Campaign Turn and in one scene";
 function hookEncounterStore() {
   if (encounterStoreHooked) return;
   encounterStoreHooked = true;
@@ -1949,9 +2234,14 @@ function hookEncounterStore() {
       // changed turn starts a new turn record (story-structure.md).
       const storyIds = storyItemIds(d);
       const out = encounterScope ? applyToEncounter(d, encounterScope, mutator) : (mutator(d) || d);
-      // Then each Campaign Turn's own record and the links to it.
-      const stamped = linkStoryRecords(stampNewStoryItems(storyIds, syncCurrentEncounter(before, out), ref));
-      if (storyEncounterSlot && ((stamped.entities && stamped.entities.items) || []).some((e) => e.type === 'conflict' && !e.campaignTurnId && !e.storyActId && !storyIds.entityIds.has(e.id))) storyEncounterSlot = '';
+      // Then each Campaign Turn's own record and the links to it, and each
+      // turn step in only one scene of its turn.
+      // Players are always members of the Party faction (ensurePartyMemberships).
+      // Only one Encounter is Active (oneActiveEncounter). A scene's location
+      // is its first Encounter's (sceneLocationsFromEncounters). Every scene
+      // has exactly one Encounter (oneEncounterPerScene, tales.js).
+      const stamped = ensurePartyMemberships(sceneLocationsFromEncounters(oneActiveEncounter(linkStoryRecords(oneEncounterPerScene(oneScenePerStep(stampNewStoryItems(storyIds, syncCurrentEncounter(before, out), ref)))))));
+      if (storyEncounterSlot && ((stamped.entities && stamped.entities.items) || []).some((e) => isPlayEncounter(e) && !storyIds.entityIds.has(e.id))) storyEncounterSlot = '';
       return stamped;
     }, opts);
   };
@@ -1972,7 +2262,11 @@ function encounterFormHtml(doc, id, ui) {
 export function mountShell(el) {
   hookEncounterStore();
   root = el;
+  shellRoot = el;
   setBlobResolver(store.blobDataUrl);
+  // Tooltips quote the rulebook once it has been read (ui/rulebookText.js).
+  setRulebookTermResolver(() => ({ library: store.getAppConfig().rulebookTerms || {}, rulesetId: ((store.get() || {}).settings || {}).statRuleset || '' }));
+  setGlossaryResolver(() => ({ campaign: store.get(), tables: store.getAppConfig().rulebookTables || null }));
   store.subscribe(() => fetchLinkedImages());
   fetchLinkedImages();
   if (driveConfig().ready && driveOriginOk()) preloadDrive();
@@ -2049,6 +2343,7 @@ export function mountShell(el) {
         <div class="doc-viewer-tabs" data-doc-viewer-tabs></div>
         <div class="doc-viewer-empty" data-doc-viewer-empty hidden></div>
         <iframe data-doc-viewer-frame title="Document viewer"></iframe>
+        <div class="doc-pdf-host" data-doc-pdf-host hidden></div>
       </div>
       <div class="mc-search-overlay" data-search-overlay hidden aria-label="Universal Search">
         <div class="search-panel">
@@ -2056,6 +2351,7 @@ export function mountShell(el) {
             <input type="text" class="search-input" data-search-input placeholder="Search everything…" autocomplete="off">
             <button class="icon-btn" data-search-close aria-label="Close search">${uiIcon('x')}</button>
           </div>
+          <div class="search-filters" data-search-filters></div>
           <div class="search-results" data-search-results></div>
         </div>
       </div>
@@ -2132,10 +2428,19 @@ export function mountShell(el) {
   }).observe(el, { childList: true, subtree: true });
   markForKeyboard(el);
 
-  el.addEventListener('click', guarded(encounterScoped(onClick)));
-  el.addEventListener('dblclick', guarded(encounterScoped(onDblClick)));
-  el.addEventListener('change', guarded(encounterScoped(onChange)));
-  el.addEventListener('input', guarded(encounterScoped(onInput)));
+  // The same handlers serve the wiki's in-place editor (dispatchWikiEditorEvent).
+  surfaceHandlers = {
+    click: guarded(encounterScoped(onClick)),
+    dblclick: guarded(encounterScoped(onDblClick)),
+    change: guarded(encounterScoped(onChange)),
+    input: guarded(encounterScoped(onInput)),
+    focusout: encounterScoped(onFocusOut),
+    mousedown: onMouseDown,
+  };
+  el.addEventListener('click', surfaceHandlers.click);
+  el.addEventListener('dblclick', surfaceHandlers.dblclick);
+  el.addEventListener('change', surfaceHandlers.change);
+  el.addEventListener('input', surfaceHandlers.input);
   el.addEventListener('dragstart', onDragStart);
   el.addEventListener('dragover', onDragOver);
   el.addEventListener('dragleave', onDragLeave);
@@ -2169,14 +2474,15 @@ export function mountShell(el) {
   // focus (clicking elsewhere, tabbing away) — focusout bubbles (blur
   // doesn't), and picking a suggestion never reaches here in the first
   // place since onMouseDown already preventDefault()s that click.
-  el.addEventListener('focusout', encounterScoped(onFocusOut));
+  el.addEventListener('focusout', surfaceHandlers.focusout);
   // A small, deliberately short set (2026-07-04 review: "add shortcuts when
   // non-disruptive") — two near-universal conventions rather than a bound
   // shortcut for every action. On document, not root: Escape/Ctrl+K should
   // work regardless of what currently has focus, the same way they do in
   // comparable tools (VSCode, Slack, GitHub, Linear all bind Ctrl/Cmd+K to
   // search-like actions; Escape universally backs out of an overlay).
-  document.addEventListener('keydown', guarded(onKeydown));
+  const keydown = guarded(onKeydown);
+  document.addEventListener('keydown', (ev) => (inWikiEditor(ev.target) ? withWikiEditorRoot(() => keydown(ev)) : keydown(ev)));
 
   // Safety net, not a new interaction route: every text/number field here
   // only commits on 'change' (fires on blur), so typing a value and then
@@ -2185,11 +2491,17 @@ export function mountShell(el) {
   // and freshly-added statblock groups' fields. Blurring the focused field
   // fires its pending 'change' synchronously through the existing handler
   // above, so this reuses that logic rather than adding a second commit path.
+  // That save is an IndexedDB write, which a refresh can cut off before it
+  // finishes, so the unsaved text is first kept in the store's synchronous
+  // draft slot and put back after the reload (ui/fieldDrafts.js,
+  // design/adr/field-drafts.md).
   const flushFocusedField = () => {
+    saveFieldDrafts();
     const el2 = document.activeElement;
     if (el2 && el2 !== document.body && typeof el2.blur === 'function') el2.blur();
   };
   window.addEventListener('beforeunload', flushFocusedField);
+  window.addEventListener('pagehide', flushFocusedField);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushFocusedField(); });
 
   // Crossing the compact breakpoint (isCompactTab(), above) changes whether
@@ -2204,8 +2516,20 @@ export function mountShell(el) {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(render, 150);
   });
+  // The campaign surface never scrolls as a page: every panel scrolls inside
+  // itself. A focus() or scrollIntoView() could still nudge the page down,
+  // which slid the top nav off screen and left an empty band at its height
+  // (the drawer and edge nav are fixed below it). Put the page back.
+  window.addEventListener('scroll', pinCockpitTop, { passive: true });
 
   store.subscribe(render);
+  // Recently viewed (W5): each page opened in the entity record.
+  let lastViewed = '';
+  store.subscribe(() => {
+    const d = store.get();
+    const id = d && d.entities && d.entities.activeId;
+    if (id && id !== lastViewed) { lastViewed = id; noteViewed(id, d.meta && d.meta.id); }
+  });
   // A pop-out window of this app (ui/windowLink.js): edits go both ways,
   // and an entity opened in the pop-out opens here.
   startWindowLink({ onOpenEntity: (id) => { if (id) { openEntityRecord(id); render(); } } });
@@ -2247,6 +2571,9 @@ function onClick(ev) {
   if (hexcrawlPaletteMenu && !hit('.hexcrawl-menu-wrap')) { hexcrawlPaletteMenu = null; renderDrawerBody(); }
   if (docSortMenuOpen && !hit('.doc-sort-wrap')) { docSortMenuOpen = false; renderDrawerBody(); }
   if (hit('[data-doc-sort-menu-toggle]')) { docSortMenuOpen = !docSortMenuOpen; return renderDrawerBody(); }
+  // The PDF viewer's toolbar (ui/pdfViewer.js).
+  const pdfAct = hit('[data-pdf-act]');
+  if (pdfAct) return pdfAction(pdfAct.dataset.pdfAct);
 
   // The entity peek popover (U2). An unpinned peek closes on any click
   // outside it, and when Open is used from inside it.
@@ -2345,6 +2672,112 @@ function onClick(ev) {
     return renderDrawerBody();
   }
   if (hit('[data-fx-open-history]')) { factionsTab = 'history'; return openFactionsPanel(''); }
+  const rulebookScanBtn = hit('[data-rulebook-scan]');
+  if (rulebookScanBtn) {
+    const id = rulebookScanBtn.dataset.rulebookScan;
+    toast('Reading the rulebook…');
+    scanRulebookTerms(store, id)
+      .then((entry) => { render(); toast(entry && entry.failure ? entry.failure : `Rulebook descriptions: ${Object.keys((entry && entry.mapped) || {}).length} found, ${((entry && entry.errors) || []).length} not found`); })
+      .catch((err) => toast(String((err && err.message) || err)));
+    return;
+  }
+  // Battle Conditions and Results (direct request, 2026-12-25; domain/battle.js).
+  const battleGather = hit('[data-battle-gather]');
+  if (battleGather) {
+    const encId = battleGather.dataset.battleGather;
+    const doc = store.get();
+    const enc = getEntity(doc, encId);
+    const scene = currentScene(encounterFormView(doc, encId)) || {};
+    const cast = {
+      antagonistIds: scene.antagonistIds || [],
+      protagonistIds: [...new Set([...(scene.protagonistIds || []), ...listPartyMembers(doc).map((e) => e.id)])],
+      locationIds: enc ? encounterLocationIds(doc, enc) : [],
+    };
+    const before = (enc && enc.battleConditions || []).length;
+    store.update((d) => gatherBattleConditions(d, encId, cast, currentGlossary()));
+    const after = ((getEntity(store.get(), encId) || {}).battleConditions || []).length;
+    toast(after > before ? `${after - before} condition${after - before === 1 ? '' : 's'} gathered` : 'Nothing new to gather: add traits to the enemies, or details to the place.');
+    return;
+  }
+  const traitRemove = hit('[data-entity-trait-remove]');
+  if (traitRemove) { const [eid, name] = traitRemove.dataset.entityTraitRemove.split('::'); const e = getEntity(store.get(), eid); return store.update((doc) => setEntityTraits(doc, eid, ((e && e.traits) || []).filter((x) => x.toLowerCase() !== name.toLowerCase()))); }
+  const bgRemove = hit('[data-bg-detail-remove]');
+  if (bgRemove) { const [eid, rid] = bgRemove.dataset.bgDetailRemove.split('::'); return store.update((doc) => removeBackgroundDetail(doc, eid, rid)); }
+  const bgReroll = hit('[data-bg-detail-roll]');
+  if (bgReroll) {
+    const [eid, rid] = bgReroll.dataset.bgDetailRoll.split('::');
+    const d = backgroundDetails(getEntity(store.get(), eid)).find((x) => x.id === rid);
+    const { r } = (d && rollBookTable(d.bookId, d.tableId)) || {};
+    if (!r || !r.row) return toast('That table has not been read: read the rulebook in Settings › Licenses.');
+    store.update((doc) => setBackgroundDetail(doc, eid, { ...d, text: r.row.text }));
+    toast(`${d.label}: rolled ${r.roll}, ${r.row.text}`);
+    return;
+  }
+  const bgRollAll = hit('[data-bg-roll-all]');
+  if (bgRollAll) {
+    const eid = bgRollAll.dataset.bgRollAll;
+    const doc0 = store.get();
+    const e = getEntity(doc0, eid);
+    const bgLabel = backgroundLabel(e);
+    const tables = backgroundTablesFor(e, campaignRulebookTables(doc0, store.getAppConfig().rulebookTables));
+    store.update((doc) => tables.reduce((acc, tb) => { const r = rollRulebookTable(tb); return r && r.row ? setBackgroundDetail(acc, eid, { label: tableShortLabel(tb), text: r.row.text, tableId: tb.id, bookId: tb.bookId }) : acc; }, doc));
+    toast(`Rolled ${tables.length} ${bgLabel} Background tables`);
+    return;
+  }
+  const battleRemove = hit('[data-battle-remove]');
+  if (battleRemove) { const [encId, list, rowId] = battleRemove.dataset.battleRemove.split('::'); return store.update((d) => removeBattleRow(d, encId, list, rowId)); }
+  const battleFriend = hit('[data-battle-friend]');
+  if (battleFriend) { const [encId, rowId] = battleFriend.dataset.battleFriend.split('::'); store.update((d) => awardBattleFriend(d, encId, rowId)); toast('Added to the Party\'s Friends'); return; }
+  if (hit('[data-battle-open-glossary]')) { rbOracleTab = 'glossary'; openDrawerTab('oracle'); render(); return; }
+  const glossaryAdd = hit('[data-battle-condition-add-glossary]');
+  if (glossaryAdd) {
+    const g = currentGlossary().find((x) => x.id === glossaryAdd.dataset.battleConditionAddGlossary);
+    const encId = activeSceneEncounterId(store.get());
+    if (!g || !encId) return;
+    const side = /enemy|trait|aberration|monster|lifeform/i.test(g.table || '') ? 'enemy' : 'both';
+    store.update((d) => addBattleRow(d, encId, 'conditions', { text: `${g.term}: ${g.text}`, side, source: 'glossary', sourceRef: 'gl:' + g.id }));
+    toast(`${g.term} added to Battle Conditions`);
+    return;
+  }
+  // The Oracle panel's Rulebook section (direct request, 2026-12-25).
+  const rbTab = hit('[data-rb-tab]');
+  if (rbTab) { rbOracleTab = rbTab.dataset.rbTab; return renderDrawerBody(); }
+  const rbToggle = hit('[data-rb-table-toggle]');
+  if (rbToggle) { const k = rbToggle.dataset.rbTableToggle; if (rbOracleOpen.has(k)) rbOracleOpen.delete(k); else rbOracleOpen.add(k); return renderDrawerBody(); }
+  const rbRoll = hit('[data-rb-table-roll]') || hit('[data-rb-table-pick]');
+  if (rbRoll) {
+    const picking = rbRoll.hasAttribute('data-rb-table-pick');
+    const [bookId, tableId, rowIndex] = (picking ? rbRoll.dataset.rbTablePick : rbRoll.dataset.rbTableRoll).split('::');
+    const table = findRulebookTable(store.getAppConfig().rulebookTables, bookId, tableId);
+    if (!table) return;
+    const r = picking ? { roll: null, row: table.rows[Number(rowIndex)] } : rollRulebookTable(table);
+    if (!r || !r.row) return toast('That roll is not on the table.');
+    const range = rowRange(r.row);
+    const text = `${table.book} ${table.title} (p.${table.page}): ${r.roll != null ? `rolled ${r.roll}, ` : 'chose '}${range}: ${r.row.text}`;
+    rbOracleResult = { key: `${bookId}::${tableId}`, roll: r.roll, rowIndex: table.rows.indexOf(r.row), text };
+    rbOracleOpen.add(`${bookId}::${tableId}`);
+    if (oracleRoutingActive()) { appendToSceneSummary(text); toast('Added to Scene Summary'); return render(); }
+    store.update((d) => logRoll(d, text, 'Oracle'));
+    toast(text);
+    return renderDrawerBody();
+  }
+  const rbScan = hit('[data-rb-scan]');
+  if (rbScan) {
+    const bookId = rbScan.dataset.rbScan;
+    if (rbScanning.has(bookId)) return;
+    rbScanning.add(bookId);
+    renderDrawerBody();
+    scanRulebookTables(store, bookId)
+      .then((rec) => toast(rec && rec.failure ? rec.failure : `${(rec && rec.tables.length) || 0} tables read`))
+      .catch((err) => toast(String((err && err.message) || err)))
+      .finally(() => { rbScanning.delete(bookId); resetRulebookTableTries(); renderDrawerBody(); });
+    return;
+  }
+  // The Party's Quests count opens the Party panel's Quests tab (direct request, 2026-12-25).
+  if (hit('[data-party-quests-open]')) { partyPanelTab = 'quests'; return renderDrawerBody(); }
+  const friendRemove = hit('[data-party-friend-remove]');
+  if (friendRemove) return store.update((d) => removePartyFriend(d, friendRemove.dataset.partyFriendRemove));
+  if (hit('[data-fx-open-web]')) { factionsTab = 'web'; factionsDetailId = ''; return openFactionsPanel(''); }
   // Conflicts (F5): open, pressure, ladder moves, branch, asks; fates.
   const fxConfOpen = hit('[data-fx-conflict-open]');
   if (fxConfOpen) {
@@ -2514,7 +2947,7 @@ function onClick(ev) {
     const k = tlKind.dataset.tlKind;
     if (!k) timelineKinds = new Set();
     else if (timelineKinds.has(k)) timelineKinds.delete(k); else timelineKinds.add(k);
-    return renderDrawerBody();
+    return render();
   }
 
   // The Factions panel (drawers/factions.js).
@@ -2692,7 +3125,8 @@ function onClick(ev) {
     store.update((d) => { const res = saveComposerEncounter(d); made = res.id; created = res.created; return res.campaign; });
     if (!made) return toast('Nothing in the Encounter yet: add who, where or what first.');
     if (hit('[data-composer-wizard-finish]')) composerWizardStep = null;
-    toast(`Encounter ${created ? 'saved' : 'updated'}: ${(getEntity(store.get(), made) || {}).name || 'Unnamed'}`);
+    const savedName = (getEntity(store.get(), made) || {}).name || 'Unnamed';
+    toast(created ? `Encounter saved: ${savedName}. It's in Entities now; the folder button just opens it.` : `Encounter updated: ${savedName}`);
     return render();
   }
   // The Navigator's Story card and step card (design/adr/story-structure.md).
@@ -2701,14 +3135,35 @@ function onClick(ev) {
     store.update((d) => startAct(d));
     return toast('New act started: scenes and Encounters from now on belong to it');
   }
+  // "What happens next…" at the end of the Timeline (domain/nextBeat.js).
+  if (hit('[data-next-beat-toggle]')) { nextBeatOpen = !nextBeatOpen; return renderDrawerBody(); }
+  const nextBeat = hit('[data-next-beat]');
+  if (nextBeat) return runNextBeat(nextBeat.dataset.nextBeat, nextBeat.getBoundingClientRect());
+  if (hit('[data-next-beat-composer]')) { revealComposerEncounter(); return; }
   if (hit('[data-tl-edit]')) {
     blurActiveField();
     timelineEditing = !timelineEditing;
     return renderDrawerBody();
   }
+  // In-world dates view on/off (W4).
+  if (hit('[data-tl-by-date]')) {
+    timelineByDate = !timelineByDate;
+    return render();
+  }
   // A Complete or Inactive Encounter's status on the Timeline reopens it,
   // to retell the story from there (direct request, 2026-11-27). What came
   // after it is set aside or deleted, asked in the inline prompt.
+  // An Encounter's status, from its record (direct request, 2026-12-20).
+  const encStatus = hit('[data-encounter-status]');
+  if (encStatus) {
+    const [id, status] = encStatus.dataset.encounterStatus.split('::');
+    const before = (store.get().entities.items || []).filter((e) => isPlayEncounter(e) && e.status === 'active' && e.id !== id).map((e) => e.name || 'Encounter');
+    // A scene's turn steps are its goals: all done before it is Complete.
+    const open = status === 'complete' ? unfinishedSceneSteps(store.get(), id) : [];
+    if (open.length) return toast(`Finish this scene's turn steps first (${open.length} not done yet)`);
+    store.update((d) => setEncounterStatus(d, id, status));
+    return toast(status === 'active' && before.length ? `Active. ${before.join(', ')} set aside as Inactive` : `Encounter ${status}`);
+  }
   const tlReopen = hit('[data-tl-reopen]');
   if (tlReopen) {
     const id = tlReopen.dataset.tlReopen;
@@ -2739,8 +3194,20 @@ function onClick(ev) {
       turn: 'Delete this Campaign Turn? What was played in it moves to the turn before it.',
     }[kind];
     if (!ask || !window.confirm(ask)) return;
+    // Its Encounters, Conflicts and Locations, found before it goes.
+    const held = storyItemRecords(store.get(), kind, id);
+    const anchor = tlDelete.getBoundingClientRect();
     store.update((d) => deleteStoryItem(d, kind, id));
-    return toast('Deleted from the Timeline');
+    toast('Deleted from the Timeline');
+    return askAboutHeldRecords(held, anchor);
+  }
+  const tlBrief = hit('[data-tl-brief]');
+  if (tlBrief) {
+    const key = tlBrief.dataset.tlBrief;
+    const next = new Set(timelineBrief);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    timelineBrief = next;
+    return renderDrawerBody();
   }
   const tlToggle = hit('[data-tl-toggle]');
   if (tlToggle) {
@@ -2954,7 +3421,7 @@ function onClick(ev) {
     const id = edge.dataset.drawerOpen;
     // The Wiki opens as its own portal page (#/wiki, ui/portal/wiki.js)
     // rather than a drawer tab (direct request, 2026-11-08).
-    if (id === 'wiki') { location.hash = '#/wiki'; return; }
+    if (id === 'wiki') return openWikiPortal('#/wiki');
     // An anchored panel already lives on the Storyboard — go to it rather
     // than opening a placeholder tab for it.
     if (FOCUS_ON_REOPEN_DRAWERS.has(id) || anchoredPanels.includes(id)) return focusDrawerPanel(id);
@@ -3101,8 +3568,8 @@ function onClick(ev) {
     const id = startupCampaignBtn.dataset.startupCampaignSelect;
     const target = store.listCampaigns().find((c) => c.id === id);
     startupScreenOpen = false;
-    if (target && !target.active) return store.switchCampaign(id).then(() => render());
-    return render();
+    if (target && !target.active) return store.switchCampaign(id).then(() => showCampaignDefaultPanel());
+    return showCampaignDefaultPanel();
   }
   if (hit('[data-startup-sign-in]')) { startupSigningIn = true; location.hash = '#/account/sign-in/start'; return; }
   if (hit('[data-startup-account]')) { startupMode = 'account'; return renderStartupScreen(); }
@@ -3140,7 +3607,7 @@ function onClick(ev) {
     campaignSwitcherOpen = false;
     if (!target || target.active) return render();
     if (!window.confirm(`Switch to campaign "${target.title}"? Each campaign is fully independent — nothing in the current one is lost, you're just changing which one is active.`)) return render();
-    return store.switchCampaign(id).then(() => toast('Switched campaign'));
+    return store.switchCampaign(id).then(() => { showCampaignDefaultPanel(); toast('Switched campaign'); });
   }
   // New campaign (2026-11-08): the switcher's "New" and the startup screen's
   // "＋ New campaign" both open the wizard (renderNewCampaignWizard), which
@@ -3160,7 +3627,7 @@ function onClick(ev) {
     return store.newCampaign({ title, profileId, owner: newCampaignOwner() }).then(() => {
       newCampaignWizardOpen = false;
       startupScreenOpen = false;
-      render();
+      showCampaignDefaultPanel();
       toast(`Campaign “${title}” created`);
     });
   }
@@ -3260,8 +3727,21 @@ function onClick(ev) {
     // handler doesn't need to know which kind of entity the Attacker is.
     const attackerProfile = getFiveLeaguesAttackProfile(attacker, { enemyRangedActive: combatOptions.enemyRangedActive });
     const weaponLabel = attackerProfile.label;
-    const weaponOvercomeArmor = attackerProfile.overcomeArmor;
-    const weaponOvercomeToughness = attackerProfile.overcomeToughness;
+    // Each side's modifiers (direct request, 2026-12-25; domain/battle.js):
+    // the figure's own traits and background details, and its side's rows
+    // of the current Encounter's Battle Conditions. Combat Skill and To Hit
+    // add to a shot, Combat Skill and Melee to a melee roll, Damage to
+    // overcoming Armor and Toughness, Armor and Toughness to the target's.
+    const encForMods = activeSceneEncounterId(doc);
+    const glossaryNow = currentGlossary();
+    const attMods = figureCombatModifiers(doc, encForMods, attacker, glossaryNow);
+    const defMods = figureCombatModifiers(doc, encForMods, defender, glossaryNow);
+    const modOf = (m, ...stats) => stats.reduce((n, s) => n + (Number(m.sums[s]) || 0), 0);
+    const modNotes = (who, m, stats) => m.notes.filter((n) => stats.includes(n.stat)).map((n) => ({ who, ...n }));
+    const weaponOvercomeArmor = attackerProfile.overcomeArmor + modOf(attMods, 'damage');
+    const weaponOvercomeToughness = attackerProfile.overcomeToughness + modOf(attMods, 'damage');
+    const defArmorMod = modOf(defMods, 'armor');
+    const defToughMod = modOf(defMods, 'toughness');
     if (attackerProfile.ranged) {
       // Direct follow-up request: "during a ranged combat attack, prompt
       // the user for range details per rules on p.39 regarding distance
@@ -3274,15 +3754,16 @@ function onClick(ev) {
       const band = findFiveLeaguesRangedBand(combatOptions.rangedBand) || FIVE_LEAGUES_RANGED_BANDS[0];
       // p.39: Combat Skill is added only if the shooter stayed still. The
       // GM ticks "moved" when they didn't (2026-12-06; it was always assumed).
-      const r = rollFiveLeaguesRangedAttack(getFiveLeaguesStat(attacker, 'Combat Skill'), band.targetNumber, { stationary: !combatOptions.shooterMoved });
+      const r = rollFiveLeaguesRangedAttack(getFiveLeaguesStat(attacker, 'Combat Skill'), band.targetNumber, { stationary: !combatOptions.shooterMoved, adds: modOf(attMods, 'hit', 'combat') });
       store.update((d) => logRoll(d, formatFiveLeaguesRangedAttackText(attackerLabel, r)));
       diceRollResult = {
         label: `${attackerLabel} (${weaponLabel}) → ${defenderLabel}`,
         method: 'fiveleagues-ranged', r,
         meta: {
           attackerLabel, defenderLabel, weaponLabel,
-          defenderArmor: getFiveLeaguesStat(defender, 'Armor'), defenderToughness: getFiveLeaguesStat(defender, 'Toughness'),
+          defenderArmor: getFiveLeaguesStat(defender, 'Armor') + defArmorMod, defenderToughness: getFiveLeaguesStat(defender, 'Toughness') + defToughMod,
           weaponOvercomeArmor, weaponOvercomeToughness,
+          modNotes: [...modNotes(attackerLabel, attMods, ['hit', 'combat', 'damage']), ...modNotes(defenderLabel, defMods, ['armor', 'toughness'])],
           bandLabel: band.label, bandKey: band.key, shooterMoved: !!combatOptions.shooterMoved,
           limitedAmmunition: attackerProfile.limitedAmmunition,
         },
@@ -3301,8 +3782,8 @@ function onClick(ev) {
     // default-only-an-Attacker's-win-strikes-a-Hit rule, p.41).
     const { tactic, counterAttack: defenderHasCounterAttack } = combatOptions;
     const r = rollFiveLeaguesExchange(getFiveLeaguesStat(attacker, 'Combat Skill'), getFiveLeaguesStat(defender, 'Combat Skill'), {
-      attackerAdds: combatOptions.defenderStunned ? 1 : 0,
-      defenderAdds: combatOptions.attackerStunned ? 1 : 0,
+      attackerAdds: (combatOptions.defenderStunned ? 1 : 0) + modOf(attMods, 'melee', 'combat'),
+      defenderAdds: (combatOptions.attackerStunned ? 1 : 0) + modOf(defMods, 'melee', 'combat'),
       attackerAdvantage: tactic === 'defensively',
     });
     const eligibility = resolveFiveLeaguesHitEligibility({
@@ -3316,8 +3797,9 @@ function onClick(ev) {
       method: 'fiveleagues-exchange', r,
       meta: {
         attackerLabel, defenderLabel,
-        attackerArmor: getFiveLeaguesStat(attacker, 'Armor'), attackerToughness: getFiveLeaguesStat(attacker, 'Toughness'),
-        defenderArmor: getFiveLeaguesStat(defender, 'Armor'), defenderToughness: getFiveLeaguesStat(defender, 'Toughness'),
+        attackerArmor: getFiveLeaguesStat(attacker, 'Armor') + modOf(attMods, 'armor'), attackerToughness: getFiveLeaguesStat(attacker, 'Toughness') + modOf(attMods, 'toughness'),
+        defenderArmor: getFiveLeaguesStat(defender, 'Armor') + defArmorMod, defenderToughness: getFiveLeaguesStat(defender, 'Toughness') + defToughMod,
+        modNotes: [...modNotes(attackerLabel, attMods, ['melee', 'combat', 'damage', 'armor', 'toughness']), ...modNotes(defenderLabel, defMods, ['melee', 'combat', 'armor', 'toughness'])],
         attackerActionLabel: weaponLabel,
         attackerOvercomeArmor: weaponOvercomeArmor,
         attackerOvercomeToughness: weaponOvercomeToughness,
@@ -3354,6 +3836,17 @@ function onClick(ev) {
   // (it's a data: URL straight off the Gallery, same as the thumbnail
   // itself) — read those directly rather than threading the image data
   // through a second attribute.
+  if (hit('[data-gallery-details-toggle]')) { galleryDetailsOpen = !galleryDetailsOpen; return render(); }
+  // A Gallery image: two clicks or taps close together preview it full size
+  // (timed here, so a phone's double-tap works the same as a double-click).
+  const galleryImg = hit('[data-gallery-preview]');
+  if (galleryImg && galleryImg.tagName === 'IMG') {
+    const now = Date.now();
+    const src = galleryImg.currentSrc || galleryImg.src;
+    if (lastGalleryTap.src === src && now - lastGalleryTap.at < 450) { lastGalleryTap = { src: '', at: 0 }; return openImageLightbox(src, galleryImg.alt); }
+    lastGalleryTap = { src, at: now };
+    return;
+  }
   const lightboxTrigger = hit('[data-open-image-lightbox]');
   if (lightboxTrigger && lightboxTrigger.tagName === 'IMG') {
     return openImageLightbox(lightboxTrigger.src, lightboxTrigger.alt);
@@ -3429,10 +3922,18 @@ function onClick(ev) {
     diceRollResult = { label: `Hit vs ${loserLabel}`, method: 'fiveleagues-hit', r: hitR, meta };
     return renderDiceRollOverlay();
   }
+  const searchRecent = hit('[data-search-recent]');
+  if (searchRecent) {
+    searchOpen = false; searchQuery = '';
+    const inp = root.querySelector('[data-search-input]'); if (inp) inp.value = '';
+    renderSearchOverlay();
+    openEntityRecord(searchRecent.dataset.searchRecent);
+    return render();
+  }
   const searchResult = hit('[data-search-result]');
   if (searchResult) {
     const idx = Number(searchResult.dataset.searchResult);
-    const item = universalSearch(store.get(), searchQuery, { loadedDocKeys: refDocBlobKeys })[idx];
+    const item = universalSearch(store.get(), searchQuery, { loadedDocKeys: refDocBlobKeys, filters: searchFilters })[idx];
     searchOpen = false; searchQuery = '';
     const inp = root.querySelector('[data-search-input]'); if (inp) inp.value = '';
     if (item && item.target) {
@@ -3456,15 +3957,10 @@ function onClick(ev) {
   // sites opt out.
   const continueBtn = hit('[data-continue-story]');
   if (continueBtn) {
-    store.update((d) => continueStory(d, { toJournal: false, genrePack: store.get().settings.genrePack }));
-    // The same details don't happen in two different scenes (direct
-    // request, 2026-11-27): a new scene whose summary reads like the last
-    // one's asks for what's different, in the inline prompt.
-    const d1 = store.get();
-    const sc = (d1.scenes || []).at(-1);
-    const prev = sc && sceneRepeatsPrevious(d1, sc.id);
-    if (prev) return promptSceneSummary(sc, prev, continueBtn.getBoundingClientRect());
-    return toast('Scene generated');
+    const rect = continueBtn.getBoundingClientRect();
+    const { slot } = nextBeatOptions(store.get());
+    if (slot && askSceneStep('continue-step', slot, rect)) return;
+    return continueScene('', rect);
   }
   // "Restart Story" (Advisor Quick Apply, direct follow-up request) — a
   // destructive-but-scoped reset (session.js's restartStory: context,
@@ -3535,9 +4031,11 @@ function onClick(ev) {
       store.update((d) => {
         const r = rollOracle(d, path, { ...forced, genrePack: store.get().settings.genrePack, toJournal: !routeToNavigator });
         text = r.text;
-        oracleResult = { key: path.join('>'), roll: r.roll };
+        oracleResult = { key: path.join('>'), roll: r.roll, text: r.text, journalId: r.journalId, toSummary: routeToNavigator };
         return r.campaign;
       });
+      oracleListScrollPending = true;
+      oracleListTab = null;
       renderDrawerBody();
       if (routeToNavigator) {
         appendToSceneSummary(text);
@@ -3568,8 +4066,20 @@ function onClick(ev) {
     store.update((d) => setJournalDraft(d, ''));
     return;
   }
+  // Sessions, quick events and who came (design/WIKI-ROADMAP.md W4).
+  const startSessionBtn = hit('[data-journal-start-session]');
+  if (startSessionBtn) {
+    return openInlinePrompt('journal-start-session', { label: `Session ${currentSessionNumber(store.get()) + 1}: in-world date (optional)`, placeholder: 'Day 12, 105-1105…', anchorRect: startSessionBtn.getBoundingClientRect() });
+  }
+  if (hit('[data-journal-event-add]')) return addQuickEvent();
+  const attendeeBtn = hit('[data-journal-attendee]');
+  if (attendeeBtn) {
+    const [entryId, memberId] = attendeeBtn.dataset.journalAttendee.split('::');
+    return store.update((d) => toggleSessionAttendee(d, entryId, memberId));
+  }
   const del = hit('[data-journal-del]');
-  if (del) return store.update((d) => { d.journal = d.journal.filter((j) => j.id !== del.dataset.journalDel); return d; });
+  if (del) { store.update((d) => deleteJournalEntry(d, del.dataset.journalDel)); return toast('Entry deleted. Undo is at the top of the Journal'); }
+  if (hit('[data-journal-undo-delete]')) { store.update((d) => undoJournalDelete(d)); return toast('Entry restored'); }
   const editToggle = hit('[data-journal-edit-toggle]');
   if (editToggle) {
     const id = editToggle.dataset.journalEditToggle;
@@ -3613,6 +4123,45 @@ function onClick(ev) {
     return renderDrawerBody();
   }
   if (hit('[data-entity-tag-list-toggle]')) { entityTagListOpen = !entityTagListOpen; return renderDrawerBody(); }
+  const wikiTopic = hit('[data-wiki-topic-toggle]');
+  if (wikiTopic) {
+    const key = wikiTopic.dataset.wikiTopicToggle;
+    if (wikiTopicsOpen.has(key)) wikiTopicsOpen.delete(key); else wikiTopicsOpen.add(key);
+    return renderDrawerBody();
+  }
+  if (hit('[data-entity-generate-toggle]')) { entityGenerateOpen = !entityGenerateOpen; return render(); }
+  if (hit('[data-tl-filters-toggle]')) { timelineFiltersOpen = !timelineFiltersOpen; return render(); }
+  const navStep = hit('[data-nav-step-pick]');
+  if (navStep) { const [slot, stepId] = navStep.dataset.navStepPick.split('::'); return askStepScene(slot, stepId, navStep); }
+  // A Tale's new scene in a stage (tales.js): it takes an Encounter in no
+  // scene, picked from the list, or a new one described here.
+  const newTaleScene = hit('[data-tl-new-scene]');
+  if (newTaleScene) {
+    const [slot, turnId, stageId] = newTaleScene.dataset.tlNewScene.split('::');
+    const orphans = encountersWithoutScene(store.get());
+    const fields = [];
+    if (orphans.length) fields.push({ key: 'enc', type: 'select', value: '', label: 'Encounter', options: [{ value: '', label: 'A new Encounter' }, ...orphans.map((e) => ({ value: e.id, label: `In no scene: ${e.name || 'Unnamed'}` }))] });
+    fields.push({ key: 'value', label: 'Scene description (also the Encounter\'s, for a new one)', placeholder: 'What happens in this scene', value: '' });
+    openInlinePrompt('tl-new-scene', { fields, meta: { slot, turnId, stageId }, anchorRect: newTaleScene.getBoundingClientRect() });
+    return;
+  }
+  const encScene = hit('[data-tl-encounter-scene]');
+  if (encScene) {
+    store.update((d) => settleStoryRecord(d, encScene.dataset.tlEncounterScene, 'new-scene'));
+    return toast('A scene of its own');
+  }
+  // A scene's ＋ shows its Add campaign turn step list; ✕ hides it.
+  const addStepOpen = hit('[data-scene-add-step-open]');
+  if (addStepOpen) { timelineAddStepFor = addStepOpen.dataset.sceneAddStepOpen || ''; return renderDrawerBody(); }
+  // An NPC's Biography box: the pencil turns its labels into pickers.
+  const bioEdit = hit('[data-entity-bio-edit]');
+  if (bioEdit) { const id = bioEdit.dataset.entityBioEdit; if (entityBioEditing.has(id)) entityBioEditing.delete(id); else entityBioEditing.add(id); return renderDrawerBody(); }
+  if (hit('[data-entity-filters-toggle]')) {
+    entityFiltersOpen = !entityFiltersOpen;
+    render();
+    if (entityFiltersOpen) { const s = root.querySelector('[data-entity-search]'); if (s) s.focus(); }
+    return;
+  }
 
   // Gear/weapon/armor catalog picker (ADR 0012) — search/select a
   // pre-authored item; clicking one creates an Item entity with one `gear`
@@ -3634,8 +4183,16 @@ function onClick(ev) {
 
   // --- graph node → the peek popover (FACTION-ROADMAP U2); its Open button
   // opens the entity inspector as a node click used to. ---
+  // A Graph legend entry: show only that type; the same one again shows all.
+  const gType = hit('[data-graph-type]');
+  if (gType) {
+    const t = gType.dataset.graphType;
+    graphTypes = graphTypes.length === 1 && graphTypes[0] === t ? [] : [t];
+    if (graphTypes.length) graphView = { scale: 1, x: 0, y: 0 }; else startGraphOnScene();
+    return renderDrawerBody();
+  }
   const gNode = hit('[data-graph-node]');
-  if (gNode) { if (peekEntityId !== gNode.dataset.graphNode) peekConfirm = ''; peekFromId = ''; peekEntityId = gNode.dataset.graphNode; peekPinned = false; return renderEntityPeek(); }
+  if (gNode) { graphSelectedId = gNode.dataset.graphNode; if (peekEntityId !== gNode.dataset.graphNode) peekConfirm = ''; peekFromId = ''; peekEntityId = gNode.dataset.graphNode; peekPinned = false; return renderEntityPeek(); }
 
   // --- graph zoom buttons (wheel-zoom/drag-pan are onWheel/onGraphMouse* below,
   // both bypass a full render for smoothness — these buttons are the discrete,
@@ -3643,7 +4200,7 @@ function onClick(ev) {
   // The Graph's lens (F7, U6): everything, or factions with faces and turf;
   // and the health check's fix-it buttons.
   const gLens = hit('[data-graph-lens]');
-  if (gLens) { graphLens = gLens.dataset.graphLens === 'factions' ? 'factions' : 'all'; graphView = { scale: 1, x: 0, y: 0 }; return renderDrawerBody(); }
+  if (gLens) { graphLens = gLens.dataset.graphLens === 'factions' ? 'factions' : 'all'; if (graphLens === 'all') startGraphOnScene(); else graphView = { scale: 1, x: 0, y: 0 }; return renderDrawerBody(); }
   const gFix = hit('[data-graph-fix]');
   if (gFix) {
     const [action, id] = gFix.dataset.graphFix.split('::');
@@ -3658,6 +4215,7 @@ function onClick(ev) {
   if (gZoom) {
     const action = gZoom.dataset.graphZoom;
     if (action === 'reset') {
+      if (graphLens === 'all') { startGraphOnScene(); return renderDrawerBody(); }
       graphView = { scale: 1, x: 0, y: 0 };
     } else {
       const scale = Math.min(6, Math.max(0.5, graphView.scale * (action === 'in' ? 1.3 : 1 / 1.3)));
@@ -3720,6 +4278,30 @@ function onClick(ev) {
   if (bmSelect) { battlemapCamera = { scale: 1, x: 0, y: 0 }; return store.update((d) => setActiveBattlemap(d, bmSelect.dataset.battlemapSelect)); }
   const bmCameraReset = hit('[data-battlemap-camera-reset]');
   if (bmCameraReset) { battlemapCamera = { scale: 1, x: 0, y: 0 }; updateBattlemapWorldTransform(); return; }
+  // "From Gallery" background picker (direct request, 2026-12-07).
+  if (hit('[data-battlemap-gallery-pick-toggle]')) {
+    battlemapGalleryPickOpen = !battlemapGalleryPickOpen;
+    renderDrawerBody();
+    if (battlemapGalleryPickOpen) restoreFocus('[data-battlemap-gallery-search]');
+    return;
+  }
+  if (hit('[data-battlemap-gallery-pick-close]')) { battlemapGalleryPickOpen = false; return renderDrawerBody(); }
+  const bmGalleryTag = hit('[data-battlemap-gallery-tag]');
+  if (bmGalleryTag) {
+    const tag = bmGalleryTag.dataset.battlemapGalleryTag;
+    battlemapGalleryTags = new Set(battlemapGalleryTags);
+    if (battlemapGalleryTags.has(tag)) battlemapGalleryTags.delete(tag); else battlemapGalleryTags.add(tag);
+    return renderDrawerBody();
+  }
+  const bmGalleryPick = hit('[data-battlemap-gallery-pick]');
+  if (bmGalleryPick) {
+    const [mapId, imageId] = bmGalleryPick.dataset.battlemapGalleryPick.split('::');
+    battlemapGalleryPickOpen = false;
+    store.update((d) => setBattlemapBackground(d, mapId, imageId));
+    return toast('Background set');
+  }
+  const bmBgClear = hit('[data-battlemap-bg-clear]');
+  if (bmBgClear) return store.update((d) => setBattlemapBackground(d, bmBgClear.dataset.battlemapBgClear, null));
   const bmCameraZoom = hit('[data-battlemap-camera-zoom]');
   if (bmCameraZoom) {
     const world = root.querySelector('.battlemap-world');
@@ -3785,9 +4367,7 @@ function onClick(ev) {
   if (hexDetailLocationPick) {
     const [mapId, q, r] = hexDetailLocationPick.dataset.hexDetailLocationPick.split('::');
     entityPicker = { entityType: 'hexcrawl-location', mode: 'hexcrawl-location', scope: { mapId, q: Number(q), r: Number(r) }, query: '' };
-    renderEntityPickerOverlay();
-    const inp = root.querySelector('[data-entity-picker-query]');
-    if (inp) { inp.value = ''; inp.focus(); }
+    showEntityPicker();
     return;
   }
   if (hit('[data-hex-detail-close]')) { hexcrawlSelectedHex = null; return renderDrawerBody(); }
@@ -3883,19 +4463,23 @@ function onClick(ev) {
     const qn = Number(q); const rn = Number(r); const vi = Number(i);
     const hex = getHex(store.get(), mapId, qn, rn);
     if (!hex.threats[vi]) return;
-    if (!picking && hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'threat') {
-      if (!window.confirm('Remove this encounter icon and unlink its Encounter entity?')) return;
-      return store.update((d) => clearHexVertexConflict(clearHexThreat(d, mapId, qn, rn, vi), mapId, qn, rn, vi));
-    }
-    const linkedId = hex.vertexConflicts[vi];
+    // A placed encounter icon always opens its Encounter, even while the
+    // Encounter icon is armed for placing (direct request, 2026-12-25: it
+    // used to ask to delete the link). One with no record, or a link to a
+    // deleted one, opens the picker below: create a record or remove the
+    // link. Hex Detail's pencil still changes or removes it.
+    // A dungeon corner opens the dungeon's map.
+    const placeId = !picking && hex.vertexPlaces ? hex.vertexPlaces[vi] : null;
+    const placeDungeon = placeId ? hexDungeons(store.get(), mapId, qn, rn).find((d) => d.corner === vi) : null;
+    if (placeDungeon) return openMapKey(`map:dungeoncrawl:${placeDungeon.mapId}`);
+    // A corner's Location (one picked from the Locations menu), else its
+    // Encounter, opens; with neither, the picker for its kind.
+    const linkedId = (placeId && getEntity(store.get(), placeId) ? placeId : null) || hex.vertexConflicts[vi];
     if (!picking && linkedId && getEntity(store.get(), linkedId)) {
       openDrawerTab('entity-detail');
       return store.update((d) => setActiveEntity(d, linkedId));
     }
-    entityPicker = { entityType: 'hexcrawl-vertex-conflict', mode: 'hexcrawl-vertex-conflict', scope: { mapId, q: qn, r: rn, vertexIndex: vi }, query: '' };
-    renderEntityPickerOverlay();
-    const inp = root.querySelector('[data-entity-picker-query]');
-    if (inp) { inp.value = ''; inp.focus(); }
+    openCornerPicker(mapId, qn, rn, vi);
     return;
   }
   // A hex's 6 edges (direct follow-up request, river feature; LATER direct
@@ -3927,37 +4511,15 @@ function onClick(ev) {
   if (hexCenterEl) {
     const [mapId, q, r] = hexCenterEl.dataset.hexCenter.split('::');
     const qn = Number(q); const rn = Number(r);
-    // Direct follow-up request/report: "when you click a geography button
-    // it remains selected as you apply to different hexes until
-    // deselected" — an armed Geography icon stays armed across many hexes
-    // so a GM can paint a whole contiguous biome without re-arming it
-    // every click; only picking "Select" in its dropdown or switching
-    // maps clears it.
-    if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'geography') {
-      return store.update((d) => setHexGeography(d, mapId, qn, rn, hexcrawlPlacingIcon.key));
-    }
-    // F8: an armed Turf paints (or clears) the faction's turf on the hex.
-    // A star chart's armed star or world goes on (or comes off) the hex.
-    if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'body') {
-      return store.update((d) => setHexBody(d, mapId, qn, rn, hexcrawlPlacingIcon.key === '__clear' ? '' : hexcrawlPlacingIcon.key));
-    }
-    if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'turf') {
-      return store.update((d) => setHexTurf(d, mapId, qn, rn, hexcrawlPlacingIcon.key === '__clear' ? '' : hexcrawlPlacingIcon.key));
-    }
-    // Armed Lake tool toggles a lake on/off this hex (direct follow-up
-    // request) — same click-anywhere-on-the-hex posture as Geography.
-    if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'lake') {
-      return placeArmedLake(mapId, qn, rn);
-    }
+    const armed = applyArmedHexTool(mapId, qn, rn, { onCentre: true });
+    if (armed !== NOT_ARMED) return armed;
     const hex = getHex(store.get(), mapId, qn, rn);
     if (hex.locationEntityId) {
       openDrawerTab('entity-detail');
       return store.update((d) => setActiveEntity(d, hex.locationEntityId));
     }
     entityPicker = { entityType: 'hexcrawl-location', mode: 'hexcrawl-location', scope: { mapId, q: qn, r: rn }, query: '' };
-    renderEntityPickerOverlay();
-    const inp = root.querySelector('[data-entity-picker-query]');
-    if (inp) { inp.value = ''; inp.focus(); }
+    showEntityPicker();
     return;
   }
   // The hex cell itself (checked after the more specific center/vertex
@@ -3968,25 +4530,8 @@ function onClick(ev) {
   if (hexSelectEl) {
     const [mapId, q, r] = hexSelectEl.dataset.hexSelect.split('::');
     const qn = Number(q); const rn = Number(r);
-    // Stays armed across many hexes — see the identical comment on
-    // data-hex-center's own Geography branch just above.
-    if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'geography') {
-      return store.update((d) => setHexGeography(d, mapId, qn, rn, hexcrawlPlacingIcon.key));
-    }
-    // F8: an armed Turf paints (or clears) the faction's turf on the hex.
-    // A star chart's armed star or world goes on (or comes off) the hex.
-    if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'body') {
-      return store.update((d) => setHexBody(d, mapId, qn, rn, hexcrawlPlacingIcon.key === '__clear' ? '' : hexcrawlPlacingIcon.key));
-    }
-    if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'turf') {
-      return store.update((d) => setHexTurf(d, mapId, qn, rn, hexcrawlPlacingIcon.key === '__clear' ? '' : hexcrawlPlacingIcon.key));
-    }
-    if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'threat') {
-      return placeArmedEncounter(mapId, qn, rn);
-    }
-    if (hexcrawlPlacingIcon && hexcrawlPlacingIcon.layer === 'lake') {
-      return placeArmedLake(mapId, qn, rn);
-    }
+    const armed = applyArmedHexTool(mapId, qn, rn, { onCentre: false });
+    if (armed !== NOT_ARMED) return armed;
     hexcrawlSelectedHex = { q: qn, r: rn };
     renderDrawerBody();
     revealHexDetailPanel();
@@ -4079,10 +4624,7 @@ function onClick(ev) {
     // <select> is gone).
     openInlinePrompt('dungeoncrawl-add', {
       anchorRect: dcAdd.getBoundingClientRect(),
-      fields: [
-        { key: 'name', label: 'Map name', placeholder: 'e.g. The Sunken Crypt', value: '' },
-        { key: 'pack', label: 'Tile format', type: 'select', value: 'dungeon', options: DUNGEON_CRAWL_PACKS.map((p) => ({ value: p.key, label: p.label })) },
-      ],
+      fields: dungeonMapPromptFields(),
     });
     return;
   }
@@ -4090,7 +4632,7 @@ function onClick(ev) {
   if (dcRenameOpen) {
     const id = dcRenameOpen.dataset.dungeoncrawlRenameOpen;
     const current = getDungeonMap(store.get(), id);
-    return openInlinePrompt('dungeoncrawl-rename', { label: 'Map name', value: current ? current.name : '', meta: { id }, anchorRect: dcRenameOpen.getBoundingClientRect() });
+    return openInlinePrompt('dungeoncrawl-rename', { label: current && current.locationEntityId && !(current.floorIndex || 0) ? 'Dungeon name (its Location)' : 'Map name', value: current ? ((current.floorIndex || 0) ? current.name : dungeonMapName(store.get(), current)) : '', meta: { id }, anchorRect: dcRenameOpen.getBoundingClientRect() });
   }
   const dcRemove = hit('[data-dungeoncrawl-remove]');
   if (dcRemove) {
@@ -4117,9 +4659,7 @@ function onClick(ev) {
   if (dcLocationLink) {
     const mapId = dcLocationLink.dataset.dungeoncrawlLocationLink;
     entityPicker = { entityType: 'dungeoncrawl-location', mode: 'dungeoncrawl-location', scope: { mapId }, query: '' };
-    renderEntityPickerOverlay();
-    const inp = root.querySelector('[data-entity-picker-query]');
-    if (inp) { inp.value = ''; inp.focus(); }
+    showEntityPicker();
     return;
   }
   const dcLocationUnlink = hit('[data-dungeoncrawl-location-unlink]');
@@ -4144,6 +4684,10 @@ function onClick(ev) {
     store.update((d) => {
       const r = createDungeonFloorBelowStairs(d, mapId, Number(x), Number(y));
       newFloorId = r.id;
+      // A floor with its own wiki page gives the new floor one too, linked
+      // to it by the stairs (design/WIKI-ROADMAP.md W3).
+      const parent = getDungeonMap(r.campaign, mapId);
+      if (r.id && parent && parent.levelEntityId) return makeDungeonFloorPage(r.campaign, r.id).campaign;
       return r.campaign;
     });
     if (newFloorId) {
@@ -4254,13 +4798,7 @@ function onClick(ev) {
   const dcAppend = hit('[data-dungeoncrawl-append]');
   if (dcAppend) {
     const [mapId, x, y] = dcAppend.dataset.dungeoncrawlAppend.split(',');
-    const map = getDungeonMap(store.get(), mapId);
-    const isFirstTile = map && Object.keys(map.tiles).length === 0;
-    dungeonCrawlPending = {
-      mapId, x: Number(x), y: Number(y),
-      archetypeKey: isFirstTile ? DUNGEON_CRAWL_ENTRANCE_ARCHETYPE.key : pickRandomDungeonArchetype(DUNGEON_CRAWL_ARCHETYPES),
-      rotation: pickRandomDungeonRotation(),
-    };
+    dungeonCrawlPending = newDungeonPending(mapId, x, y);
     dungeonCrawlSelected = null;
     return renderDrawerBody();
   }
@@ -4283,7 +4821,8 @@ function onClick(ev) {
   if (dcReroll) {
     const [mapId, x, y] = dcReroll.dataset.dungeoncrawlReroll.split(',');
     if (dungeonCrawlPending && dungeonCrawlPending.mapId === mapId && dungeonCrawlPending.x === Number(x) && dungeonCrawlPending.y === Number(y)) {
-      dungeonCrawlPending = { ...dungeonCrawlPending, archetypeKey: pickRandomDungeonArchetype(DUNGEON_CRAWL_ARCHETYPES), rotation: pickRandomDungeonRotation() };
+      const map = getDungeonMap(store.get(), mapId);
+      dungeonCrawlPending = { ...dungeonCrawlPending, archetypeKey: pickDungeonArchetypeForMap(map), rotation: pickRandomDungeonRotation(), secrets: rollDungeonTileSecrets() };
       return renderDrawerBody();
     }
     return;
@@ -4294,9 +4833,9 @@ function onClick(ev) {
   if (dcCommit) {
     const [mapId, x, y] = dcCommit.dataset.dungeoncrawlCommit.split(',');
     if (dungeonCrawlPending && dungeonCrawlPending.mapId === mapId && dungeonCrawlPending.x === Number(x) && dungeonCrawlPending.y === Number(y)) {
-      const { archetypeKey, rotation } = dungeonCrawlPending;
+      const { archetypeKey, rotation, secrets } = dungeonCrawlPending;
       dungeonCrawlPending = null;
-      return store.update((d) => placeDungeonTile(d, mapId, Number(x), Number(y), archetypeKey, rotation));
+      return store.update((d) => placeDungeonTile(d, mapId, Number(x), Number(y), archetypeKey, rotation, { secrets }));
     }
     return;
   }
@@ -4339,6 +4878,16 @@ function onClick(ev) {
     dungeonCrawlSelected = null;
     return renderDrawerBody();
   }
+  const dcPlanReroll = hit('[data-dungeoncrawl-plan-reroll]');
+  if (dcPlanReroll) {
+    store.update((d) => rollDungeonFloorPlan(d, dcPlanReroll.dataset.dungeoncrawlPlanReroll));
+    return toast('New floor plan rolled');
+  }
+  const dcSecrets = hit('[data-dungeoncrawl-secrets]');
+  if (dcSecrets) {
+    const [mapId, x, y, on] = dcSecrets.dataset.dungeoncrawlSecrets.split(',');
+    return store.update((d) => setDungeonTileSecrets(d, mapId, Number(x), Number(y), on === '1'));
+  }
   const dcRollContent = hit('[data-dungeoncrawl-roll-content]');
   if (dcRollContent) {
     const [mapId, x, y] = dcRollContent.dataset.dungeoncrawlRollContent.split(',');
@@ -4350,6 +4899,18 @@ function onClick(ev) {
   if (dcRerollLine) {
     const [mapId, x, y, category, ...rest] = dcRerollLine.dataset.dungeoncrawlRerollLine.split(',');
     return store.update((d) => rerollDungeonContentLine(d, mapId, Number(x), Number(y), category, rest.join(',')));
+  }
+  const dcContentPlace = hit('[data-dungeoncrawl-content-place]');
+  if (dcContentPlace) {
+    const [mapId, x, y, category] = dcContentPlace.dataset.dungeoncrawlContentPlace.split(',');
+    const before = store.get();
+    const placeId = dungeonContentPlaceId(before, mapId, Number(x), Number(y));
+    const place = placeId ? getEntity(before, placeId) : null;
+    if (!place) return;
+    const after = addDungeonContentToPlace(before, mapId, Number(x), Number(y), category);
+    if (after === before) return toast(`Already on ${place.name || 'its Location'}`);
+    store.update((d) => addDungeonContentToPlace(d, mapId, Number(x), Number(y), category));
+    return toast(`Added to ${place.name || 'its Location'}`);
   }
   const dcContentJournal = hit('[data-dungeoncrawl-content-journal]');
   if (dcContentJournal) {
@@ -4423,13 +4984,7 @@ function onClick(ev) {
       dungeonCrawlLastClickKey = isDoubleClick ? null : raw;
       dungeonCrawlLastClickAt = now;
       if (isDoubleClick) {
-        const map = getDungeonMap(store.get(), mapId);
-        const isFirstTile = map && Object.keys(map.tiles).length === 0;
-        dungeonCrawlPending = {
-          mapId, x: Number(x), y: Number(y),
-          archetypeKey: isFirstTile ? DUNGEON_CRAWL_ENTRANCE_ARCHETYPE.key : pickRandomDungeonArchetype(DUNGEON_CRAWL_ARCHETYPES),
-          rotation: pickRandomDungeonRotation(),
-        };
+        dungeonCrawlPending = newDungeonPending(mapId, x, y);
         dungeonCrawlSelected = null;
         return renderDrawerBody();
       }
@@ -4510,20 +5065,108 @@ function onClick(ev) {
     toast(`Created “${name}” — write its page here.`);
     return;
   }
+  const wikiPortal = hit('[data-wiki-portal]');
+  if (wikiPortal) return openWikiPortal(`#/wiki/${wikiPortal.dataset.wikiPortal}`);
   const wikiRead = hit('[data-wiki-read]');
   if (wikiRead) {
     const id = wikiRead.dataset.wikiRead;
     if (wikiReadIds.has(id)) wikiReadIds.delete(id); else wikiReadIds.add(id);
     return render();
   }
+  // Place details: roll one, clear one, or fill in every empty one.
+  const placeRoll = hit('[data-place-roll]');
+  if (placeRoll) {
+    const [locId, field] = placeRoll.dataset.placeRoll.split('::');
+    return store.update((d) => rollPlaceDetail(d, locId, field, { genrePack: d.settings.genrePack }));
+  }
+  const placeClear = hit('[data-place-clear]');
+  if (placeClear) {
+    const [locId, field] = placeClear.dataset.placeClear.split('::');
+    return store.update((d) => editPlaceDetail(d, locId, field, ''));
+  }
+  const placeFill = hit('[data-place-fill]');
+  if (placeFill) {
+    const locId = placeFill.dataset.placeFill;
+    return store.update((d) => fillPlaceDetails(d, locId, { genrePack: d.settings.genrePack }));
+  }
+  // GM only / Players switch, on the entity record and its wiki page.
+  const entityVis = hit('[data-entity-visibility]');
+  if (entityVis) {
+    const [id, value] = entityVis.dataset.entityVisibility.split('::');
+    return store.update((d) => setEntityVisibility(d, id, value));
+  }
   const wikiEdit = hit('[data-wiki-edit]');
   if (wikiEdit) { wikiReadIds.delete(wikiEdit.dataset.wikiEdit); wikiRedLinkPick = null; return render(); }
   if (hit('[data-wiki-player-view]')) { wikiPlayerView = !wikiPlayerView; wikiRedLinkPick = null; return renderDrawerBody(); }
+  // Markdown export (W6): the whole wiki, or one page, as the view shows it.
+  const wikiExport = hit('[data-wiki-export]');
+  if (wikiExport) {
+    const player = wikiExport.dataset.wikiExport === 'players';
+    const n = downloadWiki(store.get(), { player });
+    return toast(`Exported ${n} page${n === 1 ? '' : 's'} as Markdown${player ? ' (players’ copy)' : ''}`);
+  }
+  const wikiExportPage = hit('[data-wiki-export-page]');
+  if (wikiExportPage) {
+    const ok = downloadWikiPage(store.get(), wikiExportPage.dataset.wikiExportPage, { player: wikiExportPage.dataset.wikiExportCopy === 'players' });
+    if (!ok) toast('This page isn’t shared with players, so it has no players’ copy');
+    return;
+  }
+  const graphDepth = hit('[data-wiki-graph-depth]');
+  if (graphDepth) { wikiGraphDepth = Number(graphDepth.dataset.wikiGraphDepth) === 2 ? 2 : 1; return renderDrawerBody(); }
   const wikiSettingsToggle = hit('[data-wiki-settings-toggle]');
   if (wikiSettingsToggle) {
     const id = wikiSettingsToggle.dataset.wikiSettingsToggle;
     if (wikiSettingsOpen.has(id)) wikiSettingsOpen.delete(id); else wikiSettingsOpen.add(id);
     return renderDrawerBody();
+  }
+  // --- Wiki pages for map places (design/WIKI-ROADMAP.md W3) ---
+  const hexMakePage = hit('[data-hex-make-page]');
+  if (hexMakePage) {
+    const [mapId, q, r] = hexMakePage.dataset.hexMakePage.split('::');
+    store.update((d) => makeHexPage(d, mapId, Number(q), Number(r)).campaign);
+    return toast('Page made for this hex');
+  }
+  const dcFloorPage = hit('[data-dungeoncrawl-floor-page]');
+  if (dcFloorPage) {
+    store.update((d) => makeDungeonFloorPage(d, dcFloorPage.dataset.dungeoncrawlFloorPage).campaign);
+    return toast('Page made for this floor');
+  }
+  const dcRoomPage = hit('[data-dungeoncrawl-room-page]');
+  if (dcRoomPage) {
+    const [mapId, x, y] = dcRoomPage.dataset.dungeoncrawlRoomPage.split(',');
+    store.update((d) => makeDungeonRoomPage(d, mapId, Number(x), Number(y)).campaign);
+    return toast('Page made for this room');
+  }
+  const dcRoomLink = hit('[data-dungeoncrawl-room-link]');
+  if (dcRoomLink) {
+    const [mapId, x, y] = dcRoomLink.dataset.dungeoncrawlRoomLink.split(',');
+    entityPicker = { entityType: 'dungeoncrawl-room', mode: 'dungeoncrawl-room', scope: { mapId, x: Number(x), y: Number(y) }, query: '' };
+    showEntityPicker();
+    return;
+  }
+  const dcRoomUnlink = hit('[data-dungeoncrawl-room-unlink]');
+  if (dcRoomUnlink) {
+    const [mapId, x, y] = dcRoomUnlink.dataset.dungeoncrawlRoomUnlink.split(',');
+    return store.update((d) => setDungeonRoomLocation(d, mapId, Number(x), Number(y), null));
+  }
+  const bmBuildingLink = hit('[data-battlemap-building-link]');
+  if (bmBuildingLink) {
+    entityPicker = { entityType: 'battlemap-building', mode: 'battlemap-building', scope: { mapId: bmBuildingLink.dataset.battlemapBuildingLink }, query: '' };
+    showEntityPicker();
+    return;
+  }
+  const bmBuildingUnlink = hit('[data-battlemap-building-unlink]');
+  if (bmBuildingUnlink) return store.update((d) => setBattlemapLocation(d, bmBuildingUnlink.dataset.battlemapBuildingUnlink, null));
+  const bmFloorAdd = hit('[data-battlemap-floor-add]');
+  if (bmFloorAdd) {
+    battlemapCamera = { scale: 1, x: 0, y: 0 };
+    store.update((d) => addBuildingFloor(d, bmFloorAdd.dataset.battlemapFloorAdd).campaign);
+    return toast('Floor added: it is a new map, rename it with the pencil');
+  }
+  const bmFloorPage = hit('[data-battlemap-floor-page]');
+  if (bmFloorPage) {
+    store.update((d) => makeBattlemapFloorPage(d, bmFloorPage.dataset.battlemapFloorPage).campaign);
+    return toast('Page made for this floor');
   }
   const wikiOpen = hit('[data-wiki-open]');
   if (wikiOpen) {
@@ -4575,7 +5218,7 @@ function onClick(ev) {
   }
   const openEnt = hit('[data-open-entity]');
   // In the Dungeon Crawl pop-out, an entity opens in the main window.
-  if (openEnt && popoutKind() && openEntityInMainWindow(openEnt.dataset.openEntity)) {
+  if (openEnt && popoutKind() === 'dungeoncrawl' && openEntityInMainWindow(openEnt.dataset.openEntity)) {
     ev.preventDefault();
     return toast('Opened in the main window');
   }
@@ -4659,9 +5302,7 @@ function onClick(ev) {
   const whereAddLoc = hit('[data-where-add-location]');
   if (whereAddLoc) {
     entityPicker = { entityType: 'system', mode: 'system', scope: null, query: '' };
-    renderEntityPickerOverlay();
-    const inp = root.querySelector('[data-entity-picker-query]');
-    if (inp) { inp.value = ''; inp.focus(); }
+    showEntityPicker();
     return;
   }
   // WHERE's "Present Here" curated list (context.where.entityIds) was
@@ -4671,13 +5312,29 @@ function onClick(ev) {
   // below is shared by both) from the candidates listbox (onChange, below)
   // now inserts a real @mention at the end of Focus directly, same
   // insertMentionNode path the drag-and-drop mention handler above uses.
-  // Revealed/hidden (GM) starts collapsed on every entity, but once a GM
+  // Secret / hidden (GM) starts collapsed on every entity, but once a GM
   // opens it, docs/adr/next-request.md (2026-07-06) asks that it "stay
   // revealed on future loading of the given entity" — a real persisted
   // campaign field (entity.revealedOpen), not ephemeral UI state, since it
   // needs to survive a reload.
   const revealToggle = hit('[data-reveal-toggle]');
   if (revealToggle) { const id = revealToggle.dataset.revealToggle; return store.update((d) => updateEntity(d, id, { revealedOpen: !getEntity(d, id).revealedOpen })); }
+  // An NPC's Faction memberships: ✕ leaves the faction (the relationship goes).
+  const factionLeave = hit('[data-faction-leave]');
+  if (factionLeave) { const active = store.get().entities.activeId; return store.update((d) => leaveFaction(d, active, factionLeave.dataset.factionLeave)); }
+  const placeJournal = hit('[data-place-journal]');
+  if (placeJournal) {
+    const text = placeJournalText(store.get(), placeJournal.dataset.placeJournal);
+    if (!text) return toast('Nothing to add yet: write its Overview or fill in a detail');
+    store.update((d) => addNote(d, text, 'Location'));
+    return toast('Added to Journal');
+  }
+  const mapPlaceUnlink = hit('[data-map-place-unlink]');
+  if (mapPlaceUnlink) {
+    const [entityId, kind, mapId, focus, corner] = mapPlaceUnlink.dataset.mapPlaceUnlink.split('|');
+    store.update((d) => unlinkMapPlace(d, entityId, { kind, mapId, focus, corner: corner === '' ? undefined : Number(corner) }));
+    return toast('Unlinked from the map');
+  }
   const unlink = hit('[data-entity-unlink]');
   if (unlink) { const active = store.get().entities.activeId; return store.update((d) => removeRelationship(d, active, unlink.dataset.entityUnlink)); }
   // WHO's ✕ on any "Factions active nearby" thumbnail (direct follow-up
@@ -5019,12 +5676,34 @@ function onClick(ev) {
   }
   if (hit('[data-oracle-collapse-all]')) { expandedOracleGroups = new Set(); return renderDrawerBody(); }
   if (hit('[data-oracle-result-clear]')) { oracleResult = null; return renderDrawerBody(); }
+  // The table list beside the Oracle panel: choosing another row makes it
+  // the result, and changes it wherever the roll was written.
+  const oraclePick = hit('[data-oracle-pick]');
+  if (oraclePick) return pickOracleRow(oraclePick.dataset.oraclePick);
+  // The table list's title row: copy the latest results, or copy them and
+  // add them to the Journal as a new entry, then show the Journal.
+  if (hit('[data-oracle-list-copy]') || hit('[data-oracle-list-journal]')) {
+    const text = oracleResult && oracleResult.roll ? (oracleResult.text || formatRoll(oracleResult.roll)) : '';
+    if (!text) return toast('Nothing rolled yet');
+    const toJournal = !!hit('[data-oracle-list-journal]');
+    const copied = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text) : Promise.reject();
+    if (!toJournal) { copied.then(() => toast('Copied'), () => toast('Could not copy')); return; }
+    copied.catch(() => {});
+    store.update((d) => addNote(d, text, 'Oracle'));
+    openDrawerTab('journal');
+    render();
+    return toast('Copied and added to the Journal');
+  }
+  const oracleListTabBtn = hit('[data-oracle-list-tab]');
+  if (oracleListTabBtn) { oracleListTab = oracleListTabBtn.dataset.oracleListTab; oracleListScrollPending = true; return renderDrawerBody(); }
   const rollGroupBtn = hit('[data-roll-group]');
   if (rollGroupBtn) {
     const path = rollGroupBtn.dataset.rollGroup.split('>');
     const routeToNavigator = oracleRoutingActive();
     let text = '';
-    store.update((d) => { const r = rollOracle(d, path, { group: true, genrePack: store.get().settings.genrePack, toJournal: !routeToNavigator }); text = r.text; oracleResult = { key: path.join('>'), roll: r.roll }; return r.campaign; });
+    store.update((d) => { const r = rollOracle(d, path, { group: true, genrePack: store.get().settings.genrePack, toJournal: !routeToNavigator }); text = r.text; oracleResult = { key: path.join('>'), roll: r.roll, text: r.text, journalId: r.journalId, toSummary: routeToNavigator }; return r.campaign; });
+    oracleListScrollPending = true;
+    oracleListTab = null;
     renderDrawerBody();
     if (routeToNavigator) {
       appendToSceneSummary(text);
@@ -5131,15 +5810,7 @@ function onClick(ev) {
   // data-open-entity's own "resolve then open" shape for the third
   // mention-resolution branch.
   const mapOpen = hit('[data-map-open]');
-  if (mapOpen) {
-    const [, mapType, mapId] = mapOpen.dataset.mapOpen.split(':');
-    if (mapType === 'battlemap') store.update((d) => setActiveBattlemap(d, mapId));
-    else if (mapType === 'hexcrawl') store.update((d) => setActiveHexMap(d, mapId));
-    else if (mapType === 'dungeoncrawl') store.update((d) => setActiveDungeonMap(d, mapId));
-    else return;
-    openDrawerTab(mapType);
-    return render();
-  }
+  if (mapOpen) return openMapKey(mapOpen.dataset.mapOpen);
   // Navigator workflow manager's own "🗺️ Pick or create a map" / "change"
   // button — opens the generic entityPicker overlay with a new
   // 'turnstep-map' kind (see renderEntityPickerOverlay/commitEntityPickerPick).
@@ -5147,9 +5818,7 @@ function onClick(ev) {
   if (turnStepMapPick) {
     const [slot, stepId] = turnStepMapPick.dataset.turnstepMapPick.split('::');
     entityPicker = { entityType: 'turnstep-map', mode: 'turnstep-map', scope: { slot, stepId }, query: '' };
-    renderEntityPickerOverlay();
-    const inp = root.querySelector('[data-entity-picker-query]');
-    if (inp) { inp.value = ''; inp.focus(); }
+    showEntityPicker();
     return;
   }
   // The turnstep-map picker's own 3 type-choice "Create New" buttons —
@@ -5179,28 +5848,28 @@ function onClick(ev) {
     openInlinePrompt('dungeoncrawl-add', {
       anchorRect: tsMapCreateDun.getBoundingClientRect(),
       meta: { turnStepLink },
-      fields: [
-        { key: 'name', label: 'Map name', placeholder: 'e.g. The Sunken Crypt', value: '' },
-        { key: 'pack', label: 'Tile format', type: 'select', value: 'dungeon', options: DUNGEON_CRAWL_PACKS.map((p) => ({ value: p.key, label: p.label })) },
-      ],
+      fields: dungeonMapPromptFields(),
     });
     return;
   }
 
   // --- Guide tree (docs/adr/0017-multi-doc-guide-tree.md) ------------------
   const guideNodeSelect = hit('[data-guide-node-select]');
-  if (guideNodeSelect) { store.update((d) => setActiveGuideId(d, guideNodeSelect.dataset.guideNodeSelect)); return; }
+  if (guideNodeSelect) { guideDocView = 'open'; store.update((d) => setActiveGuideId(d, guideNodeSelect.dataset.guideNodeSelect)); return render(); }
+  if (hit('[data-guide-doc-collapse]')) { guideDocView = guideDocView === 'open' ? 'collapsed' : 'open'; return renderDrawerBody(); }
+  if (hit('[data-guide-doc-close]')) { guideDocView = 'closed'; return renderDrawerBody(); }
   const guideNodeToggle = hit('[data-guide-node-toggle]');
   if (guideNodeToggle) {
     const id = guideNodeToggle.dataset.guideNodeToggle;
     if (expandedGuideNodes.has(id)) expandedGuideNodes.delete(id); else expandedGuideNodes.add(id);
     return renderDrawerBody();
   }
-  if (hit('[data-guide-add-root]')) { store.update((d) => createGuideDoc(d, { title: 'Untitled' }).campaign); return; }
+  if (hit('[data-guide-add-root]')) { guideDocView = 'open'; store.update((d) => createGuideDoc(d, { title: 'Untitled' }).campaign); return; }
   const guideAddChild = hit('[data-guide-node-add-child]');
   if (guideAddChild) {
     const parentId = guideAddChild.dataset.guideNodeAddChild;
     expandedGuideNodes.add(parentId);
+    guideDocView = 'open';
     store.update((d) => createGuideDoc(d, { title: 'Untitled', parentId }).campaign);
     return;
   }
@@ -5469,7 +6138,7 @@ function onClick(ev) {
   const partyTab = hit('[data-party-panel-tab]');
   if (partyTab) {
     partyPanelTab = partyTab.dataset.partyPanelTab;
-    if (partyPanelTab !== 'party') {
+    if (partyPanelTab !== 'party' && partyPanelTab !== 'quests') {
       setSectionsCollapsed(CAMPAIGN_SECTION_KEYS.filter((sec) => !CAMPAIGN_GUIDE_KEYS.has(sec.key)), true);
       setSectionsCollapsed(CAMPAIGN_SECTION_KEYS.filter((sec) => CAMPAIGN_GUIDE_KEYS.has(sec.key)), false);
     }
@@ -6068,6 +6737,7 @@ function onClick(ev) {
     return renderDrawerBody();
   }
   if (hit('[data-doc-tag-list-toggle]')) { docTagListOpen = !docTagListOpen; return renderDrawerBody(); }
+  if (hit('[data-doc-missing-list-toggle]')) { docMissingListOpen = !docMissingListOpen; return renderDrawerBody(); }
 
   // --- Gallery (Phase 11, docs/adr/0021-gallery.md) — same shape as Documents' tag filter/list/delete just above ---
   const galleryTagRemove = hit('[data-gallery-tag-remove]');
@@ -6898,9 +7568,7 @@ function onClick(ev) {
                     : raw.startsWith('contract-patron::')
                       ? { entityType: 'contract-patron', mode: 'contract-patron', scope: raw.slice('contract-patron::'.length), query: '' }
                       : { entityType: 'npc', mode: raw, scope: null, query: '' };
-    renderEntityPickerOverlay();
-    const inp = root.querySelector('[data-entity-picker-query]');
-    if (inp) { inp.value = ''; inp.focus(); }
+    showEntityPicker();
     return;
   }
   const entityPickerCloseBtn = hit('[data-entity-picker-close]');
@@ -6964,15 +7632,22 @@ function onClick(ev) {
     entityPicker = null;
     renderEntityPickerOverlay();
     if (!picker || !picker.scope) return;
-    const { mapId, q, r } = picker.scope;
+    const { mapId, q, r, kind } = picker.scope;
+    // Placed from the Locations menu: named and tagged for the type picked
+    // ("Town"), and the hex remembers the type for its centre icon.
+    const kindLabel = kind ? ((findHexcrawlThreat(kind) || {}).label || '') : '';
     let newId = null;
     store.update((d) => {
-      const created = createEntity(d, { type: 'location', name: '' });
+      const made = createEntity(d, { type: 'location', name: kindLabel });
+      const created = kindLabel ? { id: made.id, campaign: addEntityTag(made.campaign, made.id, kindLabel) } : made;
       newId = created.id;
       // A new Location on a star chart is a system, so the chart takes it.
       const map = getHexMap(created.campaign, mapId);
-      if (map && map.mode === 'starchart') { const e = created.campaign.entities.items.find((x) => x.id === newId); if (e) e.tags = [...new Set([...(e.tags || []), 'system'])]; }
-      return setHexLocation(created.campaign, mapId, q, r, newId);
+      const e = created.campaign.entities.items.find((x) => x.id === newId);
+      if (map && map.mode === 'starchart' && e) e.tags = [...new Set([...(e.tags || []), 'system'])];
+      // It is this hex's wiki page (design/WIKI-ROADMAP.md W3).
+      if (e) e.placeKind = 'hex';
+      return setHexLocation(created.campaign, mapId, q, r, newId, kind);
     });
     if (newId) {
       openDrawerTab('entity-detail');
@@ -7084,7 +7759,8 @@ function onClick(ev) {
     const picker = entityPicker;
     entityPicker = null;
     if (!picker) return renderEntityPickerOverlay();
-    const createType = entityPickerCreateType(picker);
+    // A two-column picker's create buttons each name their type (npc, lifeform).
+    const createType = (ENTITY_TYPES.includes(entityPickerCreateBtn.dataset.entityPickerCreate) && entityPickerCreateBtn.dataset.entityPickerCreate) || entityPickerCreateType(picker);
     if (!createType) return renderEntityPickerOverlay();
     let newId = null;
     store.update((d) => {
@@ -7105,10 +7781,14 @@ function onClick(ev) {
       // setSceneSystem below, but silently fail to show up as a candidate
       // for any OTHER scene's System picker later.
       if (picker.entityType === 'party-vehicle') return addEntityTag(created.campaign, newId, 'vehicle');
-      if (picker.entityType === 'system') return addEntityTag(created.campaign, newId, 'system');
+      if (picker.entityType === 'system') return addEntityTag(created.campaign, newId, isSciFiPlaces(store.get().settings) ? 'system' : 'world');
       // Party's ＋: the new NPC is born a Character — #character plus the active
       // profile's character sheet (store.get().settings: this mutator sees the raw doc).
       if (picker.mode === 'party-add-character') return applyNewNpcRoleStatblock(created.campaign, newId, 'character', store.get().settings);
+      if (createType === 'faction') {
+        const home = encounterHomeFor(store.get(), picker);
+        if (home) return updateEntity(created.campaign, newId, { homeworldId: home });
+      }
       return created.campaign;
     });
     if (newId) commitEntityPickerPick({ ...picker, justCreated: true }, newId);
@@ -7155,7 +7835,8 @@ function onClick(ev) {
     const [locId, field] = locationSensoryRoll.dataset.locationSensoryRoll.split('::');
     return rollFieldsIntoSummary(
       [locationFieldRoll(locId, field, LOCATION_SENSORY_ORACLE_PATH[field])],
-      (d) => rollLocationSensoryField(d, locId, field, { genrePack: store.get().settings.genrePack }),
+      // Uses the place's theme when it has one (domain/placeDetails.js).
+      (d) => rollPlaceDetail(d, locId, field, { genrePack: store.get().settings.genrePack }),
     );
   }
   // "✕" on a Location Details sensory field (Sights/Smells/Sounds, direct
@@ -7350,7 +8031,7 @@ function onClick(ev) {
   // Any navigation resets the Crew Tasks box's own ephemeral picks (direct
   // follow-up request) — a fresh visit to dl2 always starts blank.
   if (hit('[data-turn-step-prev]')) {
-    return applyTurnStepMutation('colony', retreatTurnStep);
+    return applyTurnStepMutation('colony', retreatTurnStep, t.closest('.workflow-step-card'));
   }
   const turnStepNext = hit('[data-turn-step-next]');
   if (turnStepNext) {
@@ -7374,14 +8055,14 @@ function onClick(ev) {
         return addNote(clean, formatTurnAdvanceNote(turn, changes), 'Planetfall', { timeline: 'campaign-turn' });
       });
     }
-    return applyTurnStepMutation('colony', advanceTurnStep);
+    return applyTurnStepMutation('colony', advanceTurnStep, t.closest('.workflow-step-card'));
   }
   // Starship tab's own Campaign Turn/Turn Step (direct follow-up request:
   // "add a Campaign Turn and Turn Step with 5PFH profile") — same shape as
   // Colony's above, slot 'starship', but startNextStarshipCampaignTurn has
   // no rulebook accrual to apply (a plain, separate counter — direct
   // follow-up request).
-  if (hit('[data-starship-turn-step-prev]')) return applyTurnStepMutation('starship', retreatTurnStep);
+  if (hit('[data-starship-turn-step-prev]')) return applyTurnStepMutation('starship', retreatTurnStep, t.closest('.workflow-step-card'));
   const starshipTurnStepNext = hit('[data-starship-turn-step-next]');
   if (starshipTurnStepNext) {
     const current = getCurrentTurnStep(store.get(), 'starship');
@@ -7394,11 +8075,11 @@ function onClick(ev) {
         return addNote(clean, `Starship Campaign Turn advanced to ${turn}.`, 'Starship', { timeline: 'campaign-turn' });
       });
     }
-    return applyTurnStepMutation('starship', advanceTurnStep);
+    return applyTurnStepMutation('starship', advanceTurnStep, t.closest('.workflow-step-card'));
   }
   // Warband tab's own Campaign Turn/Turn Step (Five Leagues from the
   // Borderlands) — same shape as Starship's above, slot 'warband'.
-  if (hit('[data-warband-turn-step-prev]')) return applyTurnStepMutation('warband', retreatTurnStep);
+  if (hit('[data-warband-turn-step-prev]')) return applyTurnStepMutation('warband', retreatTurnStep, t.closest('.workflow-step-card'));
   const warbandTurnStepNext = hit('[data-warband-turn-step-next]');
   if (warbandTurnStepNext) {
     const current = getCurrentTurnStep(store.get(), 'warband');
@@ -7411,7 +8092,7 @@ function onClick(ev) {
         return addNote(clean, `Warband Campaign Turn advanced to ${turn}.`, 'Warband', { timeline: 'campaign-turn' });
       });
     }
-    return applyTurnStepMutation('warband', advanceTurnStep);
+    return applyTurnStepMutation('warband', advanceTurnStep, t.closest('.workflow-step-card'));
   }
   // "Start" — the step's own ruleset is still a placeholder for future
   // triggered actions TBD (direct quote), but the default behavior (direct
@@ -7621,6 +8302,21 @@ function onKeydown(ev) {
   }
   // Tabs, the Graph, maps, links in text (a11y.js).
   if (handleKey(ev, { closeTab: closeDrawerTab, anchorTab: toggleAnchorPanel })) { ev.preventDefault(); return; }
+  // The PDF viewer (ui/pdfViewer.js): Enter / Shift+Enter in its search box
+  // step through the matches; Ctrl/Cmd+F while a PDF is shown searches it.
+  if (ev.key === 'Enter' && ev.target.matches && ev.target.matches('[data-pdf-search]')) {
+    ev.preventDefault();
+    return pdfAction(ev.shiftKey ? 'find-prev' : 'find-next');
+  }
+  if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && ev.key.toLowerCase() === 'f') {
+    const host = root.querySelector('[data-doc-viewer]:not([hidden]) [data-doc-pdf-host]:not([hidden])');
+    if (host && focusPdfSearch()) { ev.preventDefault(); return; }
+  }
+  // The Journal's quick event line: Enter adds it (W4).
+  if (ev.key === 'Enter' && ev.target.closest && ev.target.closest('[data-journal-event], [data-journal-event-date]')) {
+    ev.preventDefault();
+    return addQuickEvent();
+  }
   // The title row's name input: Enter saves, Escape cancels.
   if (entityNameEditing && ev.target.matches && ev.target.matches('input.drawer-title-name') && (ev.key === 'Enter' || ev.key === 'Escape')) {
     ev.preventDefault();
@@ -7717,7 +8413,7 @@ function onKeydown(ev) {
   // blur (see onChange) — Enter has no native effect on a bare <input>
   // outside a <form>, so it's wired here to trigger that same blur instead
   // of duplicating the commit logic.
-  const commitOnEnterTarget = ev.target.closest('[data-doc-rename-input], [data-ref-rename-input], [data-doc-tag-input], [data-ref-tag-input], [data-entity-tag-input], [data-oracle-tag-input], [data-guide-rename-input], [data-guide-title-input], [data-party-shared-asset-input]');
+  const commitOnEnterTarget = ev.target.closest('[data-doc-rename-input], [data-ref-rename-input], [data-doc-tag-input], [data-ref-tag-input], [data-entity-tag-input], [data-oracle-tag-input], [data-guide-rename-input], [data-guide-title-input], [data-party-shared-asset-input], [data-party-friend-input], [data-battle-add], [data-bg-detail-add], [data-entity-trait-input]');
   if (commitOnEnterTarget && ev.key === 'Enter') { ev.preventDefault(); commitOnEnterTarget.blur(); return; }
 
   // Party Tracker creation form: Enter in the name field submits (same
@@ -7755,8 +8451,29 @@ function onKeydown(ev) {
     if (copilotOpen) { copilotOpen = false; return render(); }
     return;
   }
+  // The quick switcher (W5): Enter opens the first result, Down moves into
+  // the list.
+  if (ev.target.closest && ev.target.closest('[data-search-input]') && (ev.key === 'Enter' || ev.key === 'ArrowDown')) {
+    const first = root.querySelector('[data-search-results] .search-result-row');
+    if (first) { ev.preventDefault(); if (ev.key === 'Enter') first.click(); else first.focus(); }
+    return;
+  }
+  if (ev.target.closest && ev.target.closest('[data-search-results] .search-result-row') && (ev.key === 'ArrowDown' || ev.key === 'ArrowUp')) {
+    const rows = [...root.querySelectorAll('[data-search-results] .search-result-row')];
+    const i = rows.indexOf(ev.target.closest('.search-result-row'));
+    const to = ev.key === 'ArrowDown' ? rows[i + 1] : (rows[i - 1] || root.querySelector('[data-search-input]'));
+    if (to) { ev.preventDefault(); to.focus(); }
+    return;
+  }
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') {
     ev.preventDefault();
+    // On the wiki's own page (the portal), Ctrl+K goes to its page switcher.
+    const portalEl = document.getElementById('portal');
+    if (portalEl && !portalEl.hidden) {
+      const sw = portalEl.querySelector('[data-portal-wiki-switch]');
+      if (sw) { sw.focus(); sw.select(); }
+      return;
+    }
     searchOpen = true;
     renderSearchOverlay();
     const inp = root.querySelector('[data-search-input]'); if (inp) inp.focus();
@@ -7842,15 +8559,86 @@ function fileImageSource(file, dim) {
     .catch(() => null);
 }
 
+// Import Lore's file work: the pictures go to the Gallery first (a picked
+// file whose name matches, a data: picture, or an https one, saved when the
+// site allows it and otherwise shown from its link), then the pure import
+// runs with their Gallery ids (domain/loreImport.js).
+async function importLoreFiles(parentId, files) {
+  const md = files.find((f) => /\.(md|markdown|txt)$/i.test(f.name || '') || /markdown|text\/plain/.test(f.type || ''));
+  if (!md) return toast('Pick a Markdown (.md) file, and any pictures it shows with it');
+  const campaignId = activeCampaignId();
+  const text = await md.text();
+  const parsed = parseLoreMarkdown(text);
+  if (!parsed.sections.length && !parsed.intro) return toast('That file has no text to import');
+  const pictures = new Map(files.filter((f) => /^image\//.test(f.type || '')).map((f) => [String(f.name || '').toLowerCase(), f]));
+  const images = {};
+  let missing = 0;
+  const dim = 256;
+  for (const pic of markdownImages(text)) {
+    let base = '';
+    try { base = decodeURIComponent(pic.src.split(/[?#]/)[0].split('/').pop() || '').toLowerCase(); } catch { base = ''; }
+    const title = pic.alt || titleFromFilename(base || 'picture');
+    let blob = pictures.get(base) || null;
+    let source = blob ? await fileImageSource(blob, dim) : null;
+    const https = /^https:\/\//i.test(pic.src);
+    if (!blob && /^data:image\//i.test(pic.src)) { try { blob = await (await fetch(pic.src)).blob(); } catch { blob = null; } }
+    if (!blob && https) {
+      source = { kind: 'link', url: pic.src, name: base || 'image', dim };
+      try { blob = await fetchImageBlob(pic.src); } catch { blob = null; }
+    }
+    if (!blob && !https) { missing += 1; continue; }
+    const fields = blob ? { mimeType: blob.type || 'image/png', ...(await loadAndMaybeResize(blob, dim)) } : { mimeType: 'image/*' };
+    let id = null;
+    await store.updateCampaign(campaignId, (d) => {
+      const r = addGalleryImages(d, { entityId: null, lockedTag: 'lore', title, source, ...fields });
+      id = r.originalId || r.thumbnailId;
+      return r.campaign;
+    });
+    if (id) images[pic.src] = id;
+  }
+  let made = 0;
+  await store.updateCampaign(campaignId, (d) => { const r = applyLoreImport(d, parentId, parsed, { images }); made = r.ids.length; return r.campaign; });
+  const pics = Object.keys(images).length;
+  toast(`Imported ${made} section${made === 1 ? '' : 's'}${pics ? `, ${pics} picture${pics === 1 ? '' : 's'} to the Gallery` : ''}${missing ? `. ${missing} picture${missing === 1 ? ' wasn’t' : 's weren’t'} found: pick them with the Markdown file` : ''}`);
+}
+
 // A link's bytes, when the site allows this page to read them (many image
 // hosts do; Google Drive usually doesn't). Rejects otherwise.
-async function fetchImageBlob(url) {
+async function fetchImageBlob(url, depth = 0) {
   const res = await fetch(url, { mode: 'cors', credentials: 'omit', redirect: 'follow' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const blob = await res.blob();
+  // A link to a web page: its preview picture (og:image), when it names one
+  // (direct request, 2026-12-24).
+  if (/^text\/html/.test(blob.type || '') && depth === 0) {
+    const pic = pagePreviewImage(await blob.text(), res.url || url);
+    if (pic) return fetchImageBlob(pic, 1);
+  }
   if (!/^image\//.test(blob.type || '')) throw new Error('not an image');
   if (blob.size > 20 * 1024 * 1024) throw new Error('over 20 MB');
   return blob;
+}
+
+// The picture a web page names for its link previews, as an https URL, or ''.
+function pagePreviewImage(html, pageUrl) {
+  const m = String(html || '').match(/<meta[^>]+(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image)["'][^>]*>/i);
+  const c = m && m[0].match(/content=["']([^"']+)["']/i);
+  if (!c) return '';
+  try { const u = new URL(c[1].replace(/&amp;/g, '&'), pageUrl); return u.protocol === 'https:' ? u.toString() : ''; } catch { return ''; }
+}
+
+// Whether a link shows as a picture at all (an <img> can show what a page
+// isn't allowed to read).
+function linkShowsAsImage(url) {
+  return new Promise((resolve) => {
+    if (typeof Image === 'undefined') return resolve(true);
+    const img = new Image();
+    const done = (ok) => { clearTimeout(t); resolve(ok); };
+    const t = setTimeout(() => done(false), 15000);
+    img.onload = () => done(img.naturalWidth > 0);
+    img.onerror = () => done(false);
+    img.src = url;
+  });
 }
 
 // Adds an image from a pasted link: saved here when the site allows it,
@@ -7863,15 +8651,28 @@ function addImageFromLink(raw, entityId) {
   const name = decodeURIComponent((url.split('?')[0].split('/').pop() || 'image')).slice(0, 120);
   const base = { entityId: entityId || null, lockedTag: e ? e.type : null, title: e ? e.name : titleFromFilename(name) };
   const dim = 256;
+  // Into the campaign the link was added in, even if another is open by
+  // the time the download finishes.
+  const campaignId = activeCampaignId();
+  const add = (fields) => store.updateCampaign(campaignId, (d) => addGalleryImages(d, { ...base, ...fields, source: { kind: 'link', url, name, dim } }).campaign);
+  const keep = (blob) => loadAndMaybeResize(blob, dim)
+    .then(({ thumbDataUrl, originalDataUrl }) => add({ mimeType: blob.type, thumbDataUrl, originalDataUrl }))
+    .then(() => toast(entityId ? 'Photo downloaded to the Gallery' : 'Image downloaded to the Gallery'));
+  const driveId = driveFileIdFromLink(url);
   fetchImageBlob(url)
-    .then((blob) => loadAndMaybeResize(blob, dim).then((r) => ({ ...r, mimeType: blob.type })))
-    .then(({ thumbDataUrl, originalDataUrl, mimeType }) => {
-      store.update((d) => addGalleryImages(d, { ...base, mimeType, thumbDataUrl, originalDataUrl, source: { kind: 'link', url, name, dim } }).campaign);
-      toast(entityId ? 'Photo added from the link' : 'Image added from the link');
+    .then(keep, (err) => {
+      // A Google Drive link the site won't hand over comes through Drive
+      // itself when Drive is connected.
+      if (driveId && driveConnected()) return driveDownloadImage(driveId).then((r) => keep(r.blob));
+      throw err;
     })
-    .catch(() => {
-      store.update((d) => addGalleryImages(d, { ...base, mimeType: 'image/*', source: { kind: 'link', url, name, dim } }).campaign);
-      toast('Added. That site doesn’t let GMAtlas keep a copy, so it’s shown from the link (on every device).');
+    .catch(async () => {
+      // Not readable here: shown from the link, but only if it is a picture.
+      if (!driveId && !(await linkShowsAsImage(url))) return toast('That link isn’t a picture: copy the image’s own address (right-click the picture, Copy image address) and paste that.');
+      add({ mimeType: 'image/*' });
+      toast(driveId && !driveConnected()
+        ? 'Google Drive won’t hand that picture over without signing in: connect Google Drive (Settings › General) to download it. For now it’s shown from the link.'
+        : 'That site doesn’t allow downloading its pictures, so it’s shown from the link instead (on every device).');
     });
 }
 
@@ -8010,10 +8811,11 @@ async function ensureDrive() {
 // given), recording `sourceFor(contentKey, dim)` as its source.
 async function addImageFromBlob(blob, { entityId = null, name = 'image', sourceFor }) {
   const e = entityId ? getEntity(store.get(), entityId) : null;
+  const campaignId = activeCampaignId();
   const dim = 256;
   const key = await store.contentKeyFor(blob).catch(() => '');
   const { thumbDataUrl, originalDataUrl } = await loadAndMaybeResize(blob, dim);
-  store.update((d) => addGalleryImages(d, {
+  await store.updateCampaign(campaignId, (d) => addGalleryImages(d, {
     entityId, lockedTag: e ? e.type : null, title: e ? e.name : titleFromFilename(name),
     mimeType: blob.type || 'image/png', thumbDataUrl, originalDataUrl, source: sourceFor(key, dim),
   }).campaign);
@@ -8107,6 +8909,8 @@ function commitEntityTagValue(value) {
 
 function onChange(ev) {
   const t = ev.target;
+  if (t.matches && t.matches('[data-pdf-page-input]')) return gotoPdfPage(t.value);
+  if (t.matches && t.matches('[data-pdf-search]')) return;
   const sdFile = t.closest && t.closest('[data-shadowdark-import-file]');
   if (sdFile) {
     const file = (t.files || [])[0];
@@ -8116,10 +8920,15 @@ function onChange(ev) {
     return;
   }
   if (t === pickerInput) pickerInput = null;
-  // The Navigator's Story card: the structure, and the current act's
-  // title and purpose (design/adr/story-structure.md).
+  // Settings › Campaigns: the configured campaign's story structure; the
+  // Navigator's Story card: the current act's title and purpose
+  // (design/adr/story-structure.md).
   const storyModeSel = t.closest && t.closest('[data-story-mode]');
-  if (storyModeSel) return store.update((d) => setStoryStructure(d, t.value));
+  if (storyModeSel) {
+    const value = t.value;
+    return store.updateCampaign(configCampaignId(), (d) => setStoryStructure(d, value))
+      .catch((err) => toast(`Couldn't save — ${err.message}`));
+  }
   const storyActField = t.closest && t.closest('[data-story-act-field]');
   if (storyActField) {
     const [actId, field] = storyActField.dataset.storyActField.split('::');
@@ -8176,9 +8985,10 @@ function onChange(ev) {
       t.value = '';
       return toast(`Video too large (${Math.round(file.size / (1024 * 1024))} MB) — battlemap videos are limited to 25 MB`);
     }
+    const campaignId = activeCampaignId();
     Promise.all([video ? loadVideo(file) : loadAndMaybeResize(file, 1600), video ? null : fileImageSource(file, 1600)])
       .then(([{ thumbDataUrl, originalDataUrl }, source]) => {
-        store.update((d) => {
+        store.updateCampaign(campaignId, (d) => {
           const r = addGalleryImages(d, { entityId: null, lockedTag: 'battlemap', title: titleFromFilename(file.name), mimeType: file.type, thumbDataUrl, originalDataUrl, source });
           return setBattlemapBackground(r.campaign, mapId, r.thumbnailId);
         });
@@ -8200,6 +9010,28 @@ function onChange(ev) {
   if (hexDetailGeo) {
     const [mapId, q, r] = hexDetailGeo.dataset.hexDetailGeography.split('::');
     return store.update((d) => setHexGeography(d, mapId, Number(q), Number(r), t.value || null));
+  }
+  // A star chart hex's star or world, chosen or removed from Hex Detail.
+  const hexDetailBody = t.closest('[data-hex-detail-body]');
+  if (hexDetailBody) {
+    const [mapId, q, r] = hexDetailBody.dataset.hexDetailBody.split('::');
+    return store.update((d) => setHexBody(d, mapId, Number(q), Number(r), t.value || ''));
+  }
+  // A journal entry's session number and in-world date (W4).
+  const journalSessionInput = t.closest('[data-journal-session]');
+  if (journalSessionInput) return store.update((d) => setJournalEntryMeta(d, journalSessionInput.dataset.journalSession, { sessionNumber: t.value }));
+  const journalDateInput = t.closest('[data-journal-date]');
+  if (journalDateInput) return store.update((d) => setJournalEntryMeta(d, journalDateInput.dataset.journalDate, { inWorldDate: t.value }));
+  // Put a dungeon in a hex: an existing one, or a new one named first.
+  const hexDungeonPlace = t.closest('[data-hex-dungeon-place]');
+  if (hexDungeonPlace) {
+    const [mapId, q, r] = hexDungeonPlace.dataset.hexDungeonPlace.split('::');
+    const value = t.value;
+    if (!value) return;
+    if (value === '__new') {
+      return openInlinePrompt('dungeoncrawl-add', { anchorRect: hexDungeonPlace.getBoundingClientRect(), meta: { hexPlace: { mapId, q: Number(q), r: Number(r) } }, fields: dungeonMapPromptFields() });
+    }
+    return placeDungeonInHexAndSay(value, mapId, Number(q), Number(r));
   }
   const hexDetailTurf = t.closest('[data-hex-detail-turf]');
   if (hexDetailTurf) {
@@ -8225,6 +9057,12 @@ function onChange(ev) {
     if (refused) { toast(refused); return render(); }
     return toast(t.value === 'starchart' ? 'Now a star chart of its sector' : 'Now a planetary surface');
   }
+  // A map's theme (direct request, 2026-12-07): picking one rolls this
+  // floor's plan; "No theme" clears it.
+  // A building's floor switcher (design/WIKI-ROADMAP.md W3).
+  if (t.closest('[data-battlemap-floor-select]')) { battlemapCamera = { scale: 1, x: 0, y: 0 }; return store.update((d) => setActiveBattlemap(d, t.value)); }
+  const dcTheme = t.closest('[data-dungeoncrawl-theme]');
+  if (dcTheme) return store.update((d) => setDungeonMapTheme(d, dcTheme.dataset.dungeoncrawlTheme, t.value || null));
   const dcMapSelect = t.closest('[data-dungeoncrawl-select]');
   if (dcMapSelect) {
     dungeonCrawlPending = null; dungeonCrawlSelected = null; dungeonCrawlMergeMode = false; dungeonCrawlMergeSelection = new Set(); dungeonCrawlDetailZoom = 1; dungeonCrawlArmedDressing = ''; dungeonCrawlConvertEntrance = false;
@@ -8352,6 +9190,17 @@ function onChange(ev) {
 
   // Party Shared Assets — same auto-commit-on-change shape as the entity
   // tag input above.
+  // Party Friends (direct request, 2026-12-25): add one by name, or edit its note.
+  const partyFriendInput = t.closest('[data-party-friend-input]');
+  if (partyFriendInput) {
+    const value = t.value.trim();
+    t.value = '';
+    if (value) return store.update((d) => addPartyFriend(d, { name: value }));
+    return;
+  }
+  const partyFriendNote = t.closest('[data-party-friend-note]');
+  if (partyFriendNote) return store.update((d) => updatePartyFriend(d, partyFriendNote.dataset.partyFriendNote, { note: t.value }));
+
   const partySharedAssetInput = t.closest('[data-party-shared-asset-input]');
   if (partySharedAssetInput) {
     const value = t.value.trim();
@@ -8599,11 +9448,94 @@ function onChange(ev) {
   if (t.closest('[data-wiki-type]')) { wikiType = t.value; return renderDrawerBody(); }
   const wikiAliases = t.closest('[data-wiki-aliases]');
   if (wikiAliases) return store.update((d) => setEntityAliases(d, wikiAliases.dataset.wikiAliases, t.value));
-  const wikiVis = t.closest('[data-wiki-visibility]');
-  if (wikiVis) return store.update((d) => setEntityVisibility(d, wikiVis.dataset.wikiVisibility, t.value));
   const wikiPlace = t.closest('[data-wiki-place-kind]');
   if (wikiPlace) return store.update((d) => setPlaceKind(d, wikiPlace.dataset.wikiPlaceKind, t.value));
+  // Place details on a Location record (domain/placeDetails.js).
+  const placeThemeSel = t.closest('[data-place-theme]');
+  if (placeThemeSel) return store.update((d) => setSiteTheme(d, placeThemeSel.dataset.placeTheme, t.value));
+  // An NPC's background details and traits (direct request, 2026-12-25).
+  const bgText = t.closest('[data-bg-detail-text]');
+  if (bgText) { const [eid, rid] = bgText.dataset.bgDetailText.split('::'); const d = backgroundDetails(getEntity(store.get(), eid)).find((x) => x.id === rid); return store.update((doc) => setBackgroundDetail(doc, eid, { ...(d || {}), id: rid, text: t.value })); }
+  const bgAdd = t.closest('[data-bg-detail-add]');
+  if (bgAdd) {
+    const eid = bgAdd.dataset.bgDetailAdd;
+    const value = t.value.trim(); t.value = '';
+    if (!value) return;
+    const m = /^([^:]{1,30}):\s*(.+)$/.exec(value);
+    return store.update((doc) => setBackgroundDetail(doc, eid, { label: m ? m[1].trim() : 'Detail', text: m ? m[2].trim() : value }));
+  }
+  const bgRollTable = t.closest('[data-bg-detail-roll-table]');
+  if (bgRollTable) {
+    const eid = bgRollTable.dataset.bgDetailRollTable;
+    const [bookId, tableId] = String(t.value || '').split('::'); t.value = '';
+    const { table, r } = rollBookTable(bookId, tableId) || {};
+    if (!r || !r.row) return;
+    const label = tableShortLabel(table);
+    store.update((doc) => setBackgroundDetail(doc, eid, { label, text: r.row.text, tableId, bookId }));
+    toast(`${label}: rolled ${r.roll}, ${r.row.text}`);
+    return;
+  }
+  const traitInput = t.closest('[data-entity-trait-input]');
+  if (traitInput) {
+    const eid = traitInput.dataset.entityTraitInput;
+    const value = t.value.trim(); t.value = '';
+    if (!value) return;
+    const e = getEntity(store.get(), eid);
+    return store.update((doc) => setEntityTraits(doc, eid, [...((e && e.traits) || []), ...value.split(/[,;]/)]));
+  }
+  // Battle Conditions and Results rows (direct request, 2026-12-25).
+  // A Battle Conditions or Results row's text, side or kind.
+  for (const [field, attr] of [['text', 'battleText'], ['side', 'battleSide'], ['kind', 'battleKind']]) {
+    const el = t.closest(`[data-battle-${field}]`);
+    if (!el) continue;
+    const [encId, list, rowId] = el.dataset[attr].split('::');
+    return store.update((d) => updateBattleRow(d, encId, list, rowId, { [field]: t.value }));
+  }
+  const battleAdd = t.closest('[data-battle-add]');
+  if (battleAdd) {
+    const [encId, list] = battleAdd.dataset.battleAdd.split('::');
+    const value = t.value.trim();
+    t.value = '';
+    if (!value) return;
+    const kind = list === 'results' ? (/^friend\b/i.test(value) ? 'friend' : /injur|wound|casualt/i.test(value) ? 'injury' : /loot|treasure/i.test(value) ? 'loot' : /gold|credit|xp|reward|story point/i.test(value) ? 'reward' : 'other') : '';
+    return store.update((d) => addBattleRow(d, encId, list, { text: value, side: 'both', kind }));
+  }
+  const battleRollTable = t.closest('[data-battle-roll-table]');
+  if (battleRollTable) {
+    const [encId, list] = battleRollTable.dataset.battleRollTable.split('::');
+    const [bookId, tableId] = String(t.value || '').split('::');
+    t.value = '';
+    const { table, r } = rollBookTable(bookId, tableId) || {};
+    if (!r || !r.row) return;
+    const text = `${table.title}: ${r.row.text}`;
+    const kind = list === 'results' ? (table.category === 'injury' ? 'injury' : /loot/i.test(table.title) ? 'loot' : 'reward') : '';
+    store.update((d) => logRoll(addBattleRow(d, encId, list, { text, side: 'both', kind, source: 'table', sourceRef: '' }), `${table.book} ${table.title} (p.${table.page}): rolled ${r.roll}, ${r.row.text}`, 'Oracle'));
+    toast(`Rolled ${r.roll}: ${r.row.text}`);
+    return;
+  }
+  const rbCat = t.closest('[data-rb-glossary-category]');
+  if (rbCat) { rbGlossaryCategory = t.value; return renderDrawerBody(); }
+  const placeParentSel = t.closest('[data-place-parent]');
+  if (placeParentSel) return store.update((d) => setPlaceParent(d, placeParentSel.dataset.placeParent, t.value));
+  const placeDc = t.closest('[data-place-dungeon-content]');
+  if (placeDc) {
+    const [locId, kind] = placeDc.dataset.placeDungeonContent.split('::');
+    return store.update((d) => setPlaceDungeonContent(d, locId, kind, t.value));
+  }
+  const placeField = t.closest('[data-place-field]');
+  if (placeField) {
+    const [locId, field] = placeField.dataset.placeField.split('::');
+    return store.update((d) => editPlaceDetail(d, locId, field, t.value));
+  }
   // The Factions panel's profile fields, methods, flags, pins and search.
+  // Entities panel Group by: grouping shows every type (the type filter goes
+  // to All), so each group's linked records are all listed.
+  const groupBySel = t.closest('[data-entity-group-by]');
+  if (groupBySel) { entityGroupBy = t.value; if (entityGroupBy) entityTypeFilter = ''; return render(); }
+  // The Party faction's name, on its Factions page (blank goes back to
+  // The Party: updateEntity).
+  const fxName = t.closest('[data-fx-name]');
+  if (fxName) return store.update((d) => updateEntity(d, fxName.dataset.fxName, { name: t.value.trim() }));
   const fxProfile = t.closest('[data-fx-profile]');
   if (fxProfile) {
     const [fid, path] = fxProfile.dataset.fxProfile.split('::');
@@ -8746,18 +9678,70 @@ function onChange(ev) {
   // Settings > Factions (U11).
   const fxSetting = t.closest('[data-fx-setting]');
   if (fxSetting) return store.update((d) => setFactionSetting(d, fxSetting.dataset.fxSetting, t.type === 'checkbox' ? t.checked : t.value));
-  if (t.closest('[data-tl-entity]')) { timelineEntityId = t.value; return renderDrawerBody(); }
+  if (t.closest('[data-tl-entity]')) { timelineEntityId = t.value; return render(); }
   // The Timeline's edit mode.
   const tlRename = t.closest('[data-tl-rename]');
   if (tlRename) {
     const [kind, id] = tlRename.dataset.tlRename.split('::');
     if (!String(t.value).trim()) { toast('A name cannot be empty'); return renderDrawerBody(); }
+    // A scene description is used once (direct request, 2026-12-20).
+    const taken = kind === 'scene' ? sceneSummaryTakenBy(store.get(), id, t.value) : null;
+    if (taken) { toast(`Scene ${taken.number || ''} already has that description`); return renderDrawerBody(); }
     return store.update((d) => renameStoryItem(d, kind, id, t.value));
+  }
+  const stepDone = t.closest('[data-scene-step-done]');
+  if (stepDone) {
+    const [encId, stepId] = stepDone.dataset.sceneStepDone.split('::');
+    return store.update((d) => setSceneStepDone(d, encId, stepId, t.checked));
+  }
+  // The Tale the Timeline shows (tales.js).
+  const talePick = t.closest('[data-tl-tale]');
+  if (talePick) { timelineTale[talePick.dataset.tlTale] = t.value; return renderDrawerBody(); }
+  // A turn step moves to another scene of its Tale (edit mode).
+  const stepScene = t.closest('[data-tl-step-scene]');
+  if (stepScene && t.value) {
+    const [fromId, stepId] = stepScene.dataset.tlStepScene.split('::');
+    const before = store.get();
+    store.update((d) => moveStepToScene(d, fromId, stepId, t.value));
+    if (store.get() === before) { renderDrawerBody(); return toast(MOVE_REFUSED); }
+    const sc = (store.get().scenes || []).find((x) => x.id === t.value);
+    return toast(`Moved to Scene ${(sc && sc.number) || ''}`.trim());
+  }
+  // A turn step no scene plays yet, added to this scene (direct request,
+  // 2026-12-13): play moves on past it.
+  const addStep = t.closest('[data-scene-add-step]');
+  if (addStep) {
+    const stepId = t.value;
+    if (!stepId) return;
+    timelineAddStepFor = '';
+    store.update((d) => withTurnStepListsOverlay(d, (c) => addStepToScene(c, addStep.dataset.sceneAddStep, stepId)));
+    const sc = (store.get().scenes || []).find((s) => s.id === addStep.dataset.sceneAddStep);
+    if (!sc || !(sc.spansSteps || []).includes(stepId)) { renderDrawerBody(); return toast('That step already has its scene'); }
+    return toast(`Added to Scene ${sc.number || ''}`.trim());
+  }
+  // A scene's turn step moves to another of its Encounters, or to a new
+  // Encounter of its own (direct request, 2026-12-20).
+  const stepEnc = t.closest('[data-tl-step-encounter]');
+  if (stepEnc) {
+    const [sceneId, stepId] = stepEnc.dataset.tlStepEncounter.split('::');
+    const to = t.value;
+    if (!to) return;
+    if (to === 'new') {
+      if (composerHoldsUnsaved(store.get()) && !window.confirm('Make a new Encounter for this step? This replaces the unsaved Encounter Composer. Save it first if you want to keep it.')) return renderDrawerBody();
+      let made = null;
+      store.update((d) => withTurnStepListsOverlay(d, (c) => { const r = encounterForSceneSteps(c, sceneId, [stepId]); made = r.id; return r.campaign; }));
+      return toast(made ? 'New Encounter for this step' : 'That step is not in this scene');
+    }
+    store.update((d) => assignStepToEncounter(d, sceneId, stepId, to));
+    const e = getEntity(store.get(), to);
+    return toast(`Moved to ${(e && e.name) || 'the Encounter'}`);
   }
   const tlMove = t.closest('[data-tl-move]');
   if (tlMove && t.value) {
     const [kind, id] = tlMove.dataset.tlMove.split('::');
+    const before = store.get();
     store.update((d) => moveStoryItem(d, kind, id, t.value));
+    if (store.get() === before) { renderDrawerBody(); return toast(MOVE_REFUSED); }
     return toast('Moved');
   }
   const tlTurnNo = t.closest('[data-tl-turn-number]');
@@ -8827,6 +9811,25 @@ function onChange(ev) {
 
   const relLabel = t.closest('[data-entity-rel-label]');
   if (relLabel) { const active = store.get().entities.activeId; return store.update((d) => updateRelationshipLabel(d, active, relLabel.dataset.entityRelLabel, t.value)); }
+
+  // The Navigator's Add to Scene: the step being played joins the chosen
+  // Encounter's goals and its scene (a new scene in the step's stage when it
+  // has none), leaving whichever scene of this turn had it.
+  const addToScene = t.closest('[data-story-add-encounter]');
+  if (addToScene) {
+    const encId = t.value; if (!encId) return;
+    const [slot, stepId] = String(addToScene.dataset.storyAddEncounter || '').split('::');
+    store.update((d) => withTurnStepListsOverlay(d, (c) => addStepToEncounter(c, slot, stepId, encId)));
+    const after = store.get();
+    const enc = (after.entities.items || []).find((x) => x.id === encId);
+    if (!enc || !(enc.turnStepIds || []).includes(stepId)) { t.value = ''; return toast("That Encounter's scene is in another Campaign Turn or set aside", 'warn'); }
+    const sc = enc && (after.scenes || []).find((x) => x.id === enc.sceneId);
+    return toast(`Step added to ${enc ? enc.name || 'the Encounter' : 'the Encounter'}${sc ? ` (Scene ${sc.number})` : ''}`);
+  }
+
+  // An NPC's Faction memberships: the Join picker makes it a Member Of.
+  const factionJoin = t.closest('[data-faction-join]');
+  if (factionJoin) { const id = factionJoin.dataset.factionJoin; const fid = t.value; if (!fid) return; return store.update((d) => joinFaction(d, id, fid)); }
 
   const relType = t.closest('[data-entity-rel-type]');
   if (relType) { const active = store.get().entities.activeId; return store.update((d) => updateRelationshipType(d, active, relType.dataset.entityRelType, t.value)); }
@@ -9416,6 +10419,19 @@ function onChange(ev) {
     if (draft) setProfileDraft(profileId, setStoryboardPosition(draft, slot, t.value));
     return render();
   }
+  const searchFilter = t.closest('[data-search-filter]');
+  if (searchFilter) {
+    searchFilters = { ...searchFilters, [searchFilter.dataset.searchFilter]: t.value };
+    renderSearchOverlay();
+    const inp = root.querySelector('[data-search-input]'); if (inp) inp.focus();
+    return;
+  }
+  if (t.closest('[data-wiki-open-in-select]')) {
+    const profileId = currentEditingProfileId();
+    const draft = getProfileDraft(profileId);
+    if (draft) setProfileDraft(profileId, setWikiOpenTarget(draft, t.value));
+    return render();
+  }
   if (t.closest('[data-profile-select]')) { settingsSelectedProfileId = t.value; return render(); }
   const campaignReassignSelect = t.closest('[data-campaign-reassign-profile]');
   if (campaignReassignSelect) {
@@ -9488,6 +10504,14 @@ function onChange(ev) {
   if (packFlag) {
     contentPackFlags = { ...contentPackFlags, [packFlag.dataset.contentPackFlag]: t.checked };
     return renderDrawerBody();
+  }
+  // The Oracle panel's Table switch: the rolled table's list in a panel
+  // beside it. Kept on the campaign's settings so it stays as set.
+  if (t.closest('[data-oracle-table-view]')) {
+    const on = t.checked;
+    oracleListScrollPending = on;
+    store.update((d) => ({ ...d, settings: { ...(d.settings || {}), oracleTableView: on } }));
+    return;
   }
   if (t.closest('[data-export-include-attachments]')) {
     exportIncludeAttachments = t.checked;
@@ -9569,6 +10593,17 @@ function onChange(ev) {
     return;
   }
 
+  // Import Lore (design/adr/lore-import.md): a Markdown file, with any
+  // pictures it shows picked alongside it, becomes this Lore record's
+  // Detail and one numbered sub-page per section.
+  const loreImport = t.closest('[data-lore-import]');
+  if (loreImport) {
+    const files = [...(t.files || [])];
+    t.value = '';
+    if (files.length) importLoreFiles(loreImport.dataset.loreImport, files).catch((err) => toast(`Lore import failed — ${err.message}`));
+    return;
+  }
+
   // Entity photo upload (Phase 11, docs/adr/0021-gallery.md) — resizes
   // client-side (ui/imageResize.js) before ever reaching the store, so a
   // huge phone photo never gets embedded twice (once as the thumbnail,
@@ -9579,9 +10614,10 @@ function onChange(ev) {
     const file = (t.files || [])[0];
     if (!file) return;
     const e = getEntity(store.get(), entityId);
+    const campaignId = activeCampaignId();
     Promise.all([loadAndMaybeResize(file, 256), fileImageSource(file, 256)])
       .then(([{ thumbDataUrl, originalDataUrl }, source]) => {
-        store.update((d) => addGalleryImages(d, { entityId, lockedTag: e ? e.type : null, title: e ? e.name : '', mimeType: file.type, thumbDataUrl, originalDataUrl, source }).campaign);
+        store.updateCampaign(campaignId, (d) => addGalleryImages(d, { entityId, lockedTag: e ? e.type : null, title: e ? e.name : '', mimeType: file.type, thumbDataUrl, originalDataUrl, source }).campaign);
         toast('Photo added');
       })
       .catch((err) => toast(`Couldn't add photo — ${err.message}`));
@@ -9758,6 +10794,9 @@ function autoGrowSceneField(el) {
 
 function onInput(ev) {
   const t = ev.target;
+  if (t.matches && t.matches('[data-pdf-search]')) return pdfSearch(t.value);
+  if (t.matches && t.matches('[data-pdf-page-input]')) return;
+  noteFieldInput(t);
   const sceneFieldInput = t.closest('[data-scene-field]');
   if (sceneFieldInput) { autoGrowSceneField(sceneFieldInput); return; }
   // WHO's NPC scene-field popup (Disposition/Motivation/...) and WHERE's
@@ -9779,6 +10818,8 @@ function onInput(ev) {
   const diceRollerCustom = t.closest('[data-dice-roller-custom-input]');
   if (diceRollerCustom) { diceRollerCustomText = t.value; return; }
 
+  const rbq = t.closest('[data-rb-glossary-query]');
+  if (rbq) { rbGlossaryQuery = t.value; renderDrawerBody(); restoreFocus('[data-rb-glossary-query]'); return; }
   const of = t.closest('[data-oracle-filter]');
   if (of) { oracleFilter = t.value; oracleTagFilter = null; renderDrawerBody(); restoreFocus('[data-oracle-filter]'); return; }
 
@@ -9787,6 +10828,9 @@ function onInput(ev) {
 
   const gaf = t.closest('[data-gallery-filter]');
   if (gaf) { galleryFilter = t.value; renderDrawerBody(); restoreFocus('[data-gallery-filter]'); return; }
+
+  const bmgs = t.closest('[data-battlemap-gallery-search]');
+  if (bmgs) { battlemapGallerySearch = t.value; renderDrawerBody(); restoreFocus('[data-battlemap-gallery-search]'); return; }
 
   const gf = t.closest('[data-graph-filter]');
   if (gf) { graphFilter = t.value; renderDrawerBody(); restoreFocus('[data-graph-filter]'); return; }
@@ -9910,6 +10954,85 @@ function focusDrawerPanel(id, positionSlot) {
 // (direct request, 2026-11-27: a new step Encounter's editor "must come to
 // the top as visible and active to add the details").
 let composerNameFocusUntil = 0;
+// Carries out one "What happens next…" choice. A summed-up scene asks for
+// its one line first; a played scene makes its Encounter and brings the
+// Encounter panel forward to fill it in.
+function runNextBeat(choice, anchorRect, summary = '', stepChoice = '') {
+  blurActiveField();
+  const d0 = store.get();
+  const { slot } = nextBeatOptions(d0);
+  if (choice === 'play' && slot && !stepChoice && askSceneStep('next-beat-step', slot, anchorRect)) return;
+  if (stepChoice === 'next') store.update((d) => withTurnStepListsOverlay(d, (c) => advanceToFreeStep(c, slot)));
+  if (choice === 'summary' && !summary) {
+    // Drafted from the step itself; the GM edits it into what happened.
+    const cur = slot ? getCurrentTurnStep(d0, slot) : null;
+    const draft = cur ? narrateSteps(slot, [cur.step]) : '';
+    openInlinePrompt('next-beat-summary', { label: 'What happened, in one line', placeholder: 'They talk their way past the guards and reach the vault.', value: draft, anchorRect });
+    return;
+  }
+  if ((choice === 'play' || choice === 'stretch') && composerHoldsUnsaved(d0)
+    && !window.confirm('Start a new scene? This replaces the unsaved Encounter Composer. Save it first if you want to keep it.')) return;
+  if (choice === 'encounter-for-steps' && composerHoldsUnsaved(d0)
+    && !window.confirm('Make a new Encounter for these steps? This replaces the unsaved Encounter Composer. Save it first if you want to keep it.')) return;
+  if (choice === 'next-turn' && !window.confirm('Do you want to start the next Campaign Turn?')) return;
+  if (slot) storyEncounterSlot = slot;
+  let made = null;
+  store.update((d) => withTurnStepListsOverlay(d, (c) => {
+    const r = startNextBeat(c, choice, { slot, summary, genrePack: d0.settings.genrePack, noStep: stepChoice === 'none' });
+    made = r.encounterId;
+    return r.campaign;
+  }));
+  storyEncounterSlot = '';
+  if (made) {
+    showComposerTab('who');
+    revealComposerEncounter();
+    return toast(choice === 'encounter-for-steps' ? 'New Encounter for these steps. Fill in its details.' : 'New scene. Fill in its Encounter: scene details, a place and NPCs.');
+  }
+  return toast({ summary: 'Scene summed up', 'next-step': 'Moved on to the next step', 'next-turn': 'Next Campaign Turn started', 'next-act': 'Next act started' }[choice] || 'Done');
+}
+
+// A new scene when the current turn step already has its scene in this
+// Campaign Turn (direct request, 2026-12-13): asks whether the new scene
+// plays the next step no scene has yet (play moves on to it) or no step.
+// Returns true when it asked; the answer comes back through the inline
+// prompt `kind` ('next-beat-step' or 'continue-step').
+function askSceneStep(kind, slot, anchorRect) {
+  const d0 = store.get();
+  const held = currentStepHeldBy(d0, slot);
+  if (!held) return false;
+  const free = nextFreeStep(d0, slot);
+  const title = (st) => plainStepTitle(stepTitleAndDetails(st && st.text).title || (st && st.text)) || 'this step';
+  const options = [];
+  if (free) options.push({ value: 'next', label: `Use the next step: ${title(free)}` });
+  options.push({ value: 'none', label: 'No turn step: a scene that plays no step' });
+  openInlinePrompt(kind, {
+    fields: [{ key: 'mode', type: 'select', value: options[0].value, label: `“${title((getCurrentTurnStep(d0, slot) || {}).step)}” is already played in Scene ${held.number || ''}. This new scene:`, options }],
+    meta: { slot }, anchorRect,
+  });
+  return true;
+}
+
+// The Navigator's New scene: a rolled scene at the current step. With
+// stepChoice 'next', play first moves on to the next free step; with
+// 'none', the scene plays no step.
+function continueScene(stepChoice, anchorRect, slot = '') {
+  if (stepChoice === 'next' && slot) store.update((d) => withTurnStepListsOverlay(d, (c) => advanceToFreeStep(c, slot)));
+  store.update((d) => {
+    const next = continueStory(d, { toJournal: false, genrePack: store.get().settings.genrePack });
+    if (stepChoice !== 'none') return next;
+    const last = (next.scenes || []).at(-1);
+    return last ? { ...next, scenes: next.scenes.map((s) => (s.id === last.id ? { ...s, spansSteps: [] } : s)) } : next;
+  });
+  // The same details don't happen in two different scenes (direct
+  // request, 2026-11-27): a new scene whose summary reads like the last
+  // one's asks for what's different, in the inline prompt.
+  const d1 = store.get();
+  const sc = (d1.scenes || []).at(-1);
+  const prev = sc && sceneRepeatsPrevious(d1, sc.id);
+  if (prev) return promptSceneSummary(sc, prev, anchorRect);
+  return toast('Scene generated');
+}
+
 function revealComposerEncounter() {
   const slot = BUILTIN_POSITION_IDS.find((sl) => resolvePositionContentId(store.getActiveProfile(), sl) === 'dashboard');
   focusDrawerPanel('dashboard', slot);
@@ -9937,6 +11060,45 @@ function flashFocus(el) {
   void el.offsetWidth;
   el.classList.add('panel-focus-flash');
   setTimeout(() => el.classList.remove('panel-focus-flash'), 900);
+}
+
+// The panel shown when a campaign is opened (direct request, 2026-12-07):
+// the Timeline, whenever the campaign's Rules Profile has it turned on —
+// wherever it lives (a drawer tab or a Storyboard position). Otherwise the
+// layout stays as it was. It's done by the next render, not here: right
+// after a campaign is made or switched to, the render is what first sees
+// the new campaign's profile, and it would drop a tab opened any earlier.
+// Each time the Timeline is shown (opened, switched to, or on screen when a
+// campaign opens), it is checked: a turn step held by more than one scene of
+// its Campaign Turn stays in the first (one scene per step), and an Encounter
+// in no scene is asked about. Old data, errors and hand edits all get caught.
+let timelineCheckQueued = false;
+function checkTimelineSoon() {
+  if (timelineCheckQueued) return;
+  timelineCheckQueued = true;
+  setTimeout(() => {
+    timelineCheckQueued = false;
+    const d0 = store.get();
+    if (oneScenePerStep(d0) !== d0 || oneEncounterPerScene(d0) !== d0) store.update((d) => oneScenePerStep(d));
+    promptOrphanEncounters();
+  }, 0);
+}
+
+let showTimelineOnRender = false;
+function showCampaignDefaultPanel() {
+  showTimelineOnRender = true;
+  render();
+}
+function applyCampaignDefaultPanel(profile) {
+  if (!showTimelineOnRender) return;
+  showTimelineOnRender = false;
+  if (!isModuleVisible(profile, 'colony')) return;
+  const slot = BUILTIN_POSITION_IDS.find((sl) => resolvePositionContentId(profile, sl) === 'colony');
+  // In a Storyboard position it's already on screen on desktop; on phone and
+  // tablet that position is a tab, so make it the active one.
+  if (slot) { if (isCompactTab()) { activeDrawer = slot; drawerCollapsed = false; } checkTimelineSoon(); return; }
+  drawerCollapsed = false;
+  openDrawerTab('colony');
 }
 
 function toggleDrawer(id) {
@@ -9968,12 +11130,12 @@ function openDrawerTab(id) {
   // Unconditional, not inside the "newly added" guard below, so re-focusing
   // an already-pinned other tab ends routing too, not just opening a new one.
   endOracleRoutingUnlessKept(id);
+  if (id === 'colony') checkTimelineSoon();
   if (!openDrawers.includes(id)) {
     openDrawers = [...openDrawers, id];
     if (id === 'oracle') oracleFilter = '';
     if (id === 'documents') { docFilter = ''; docTagFilters = new Set(); docTagEditorOpen = new Set(); refreshRefDocBlobKeys(); }
     if (id === 'settings') { settingsCampaignId = null; refreshRefDocBlobKeys(); }
-    if (id === 'graph') graphView = { scale: 1, x: 0, y: 0 };
     if (id === 'world-tracker') { worldTrackerTab = 'sectors'; worldTrackerSelectedSector = null; worldTrackerMigrateOpen = new Set(); }
     if (id === 'colony') colonyPanelTab = 'colony';
     // Direct request: every Party section (Roster included, per the later
@@ -9990,7 +11152,23 @@ function openDrawerTab(id) {
   // pinned open, or reopen it after removing a tracker; ensurePartyStarforgedTrackers
   // is idempotent, so a redundant call when both already exist is a no-op.
   if (id === 'party') syncPartyModuleTrackers();
+  // The Graph always starts on the active scene: selected and centred.
+  if (id === 'graph' && activeDrawer !== 'graph') startGraphOnScene();
+  // The Guide opens with its active document collapsed, so the list of
+  // Guide documents is easy to reach (on a phone above all).
+  if (id === 'guide' && activeDrawer !== 'guide') guideDocView = 'collapsed';
   activeDrawer = id;
+}
+
+// The Graph's start view: the active scene's Encounter (activeSceneEncounterId)
+// selected and in the middle of the frame; with no such record, the whole
+// graph as laid out. Also what Reset zoom/pan and the everything lens go back to.
+function startGraphOnScene() {
+  const doc = store.get();
+  graphTypes = [];
+  graphSceneId = activeSceneEncounterId(doc);
+  graphSelectedId = graphSceneId;
+  graphView = graphViewCentredOn(relationshipGraph(doc, graphSceneId), graphSceneId, { width: GRAPH_W, height: GRAPH_H }) || { scale: 1, x: 0, y: 0 };
 }
 
 // Colony/World Tracker action buttons that add a Journal entry also open
@@ -10181,6 +11359,13 @@ function onMouseDown(ev) {
   // listbox race (the suggestion would already be gone by the time the
   // click tried to use it).
   if (ev.target.closest('[data-mention-suggest-item]')) { ev.preventDefault(); return; }
+  // The Encounter's Save button (direct request, 2026-12-07: one click on
+  // Save must be enough). Without this, pressing it moves focus off the text
+  // box being typed in; that box saves on focus loss and redraws the panel,
+  // so the button under the pointer is replaced and the click never lands.
+  // Keeping focus put lets the click arrive; its handler commits the box
+  // (blurActiveField) before it saves.
+  if (ev.target.closest('[data-composer-add-encounter]')) { ev.preventDefault(); return; }
 
   // Rich-text toolbar (ADR 0018) — same mousedown-not-click reasoning as
   // above: preventDefault() here stops the button from ever stealing focus
@@ -10447,6 +11632,11 @@ const GUIDE_NODE_DRAG_TYPE = 'application/x-gmatlas-guide-node';
 // The Timeline's edit mode: an entry ("kind::id") dragged onto a turn,
 // step, act or scene (data-drop-tl, a moveStoryItem target).
 const TIMELINE_DRAG_TYPE = 'application/x-gmatlas-timeline';
+// A Tale's scene (tales.js), dragged onto another scene of it (goes before
+// it, in its stage) or onto a stage (goes last).
+const TALE_SCENE_DRAG_TYPE = 'application/x-gmatlas-tale-scene';
+// A Hex Detail corner row, moved onto an empty corner of the same hex.
+const HEX_CORNER_DRAG_TYPE = 'application/x-gmatlas-hex-corner';
 // Repositioning an already-placed Battlemap icon (docs/adr/0023) — a
 // separate MIME type from ENTITY_DRAG_TYPE below since dropping an ENTITY
 // onto the battlemap canvas means something different (place a NEW token)
@@ -10468,6 +11658,18 @@ const COMBAT_TRACKER_ENTRY_DRAG_TYPE = 'application/x-gmatlas-combat-tracker-ent
 
 function onDragStart(ev) {
   if (ev.target.closest && ev.target.closest('.hexcrawl-viewport')) { ev.preventDefault(); return; } // the map drags, not its pictures
+  const cornerSrc = ev.target.closest('[data-drag-hex-corner]');
+  if (cornerSrc) {
+    ev.dataTransfer.setData(HEX_CORNER_DRAG_TYPE, cornerSrc.dataset.dragHexCorner);
+    ev.dataTransfer.effectAllowed = 'move';
+    return;
+  }
+  const sceneSrc = ev.target.closest('[data-drag-scene]');
+  if (sceneSrc) {
+    ev.dataTransfer.setData(TALE_SCENE_DRAG_TYPE, sceneSrc.dataset.dragScene);
+    ev.dataTransfer.effectAllowed = 'move';
+    return;
+  }
   const tlSrc = ev.target.closest('[data-drag-tl]');
   if (tlSrc) {
     ev.dataTransfer.setData(TIMELINE_DRAG_TYPE, tlSrc.dataset.dragTl);
@@ -10530,6 +11732,8 @@ function onDragEnd(ev) {
 // A long-press on an Entities row arms it; the browser's own long-press
 // menu would otherwise open over it.
 function onContextMenu(ev) {
+  // No "Save image as" on a PDF's pages (ui/pdfViewer.js).
+  if (ev.target.closest('.pdfv-pages')) { ev.preventDefault(); return; }
   // A finger held on the hex map is about to drag it.
   if ((hexcrawlPan || hexcrawlPinch) && ev.target.closest('.hexcrawl-viewport')) ev.preventDefault();
   if ((castLongPress || Date.now() < suppressCastClickUntil) && ev.target.closest('[data-entity-list-row]')) ev.preventDefault();
@@ -10537,6 +11741,21 @@ function onContextMenu(ev) {
 
 function onDragOver(ev) {
   const types = ev.dataTransfer.types || [];
+  if (types.includes(HEX_CORNER_DRAG_TYPE)) {
+    const target = ev.target.closest('[data-drop-hex-corner]');
+    if (target) { ev.preventDefault(); target.classList.add('drop-hover'); }
+    return;
+  }
+  if (types.includes(TALE_SCENE_DRAG_TYPE)) {
+    const target = ev.target.closest('[data-drop-scene], [data-drop-stage]');
+    if (target) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      document.querySelectorAll('.drop-hover').forEach((x) => { if (x !== target) x.classList.remove('drop-hover'); });
+      target.classList.add('drop-hover');
+    }
+    return;
+  }
   if (types.includes(TIMELINE_DRAG_TYPE)) {
     const target = ev.target.closest('[data-drop-tl]');
     if (target) {
@@ -10617,6 +11836,34 @@ function onDragLeave(ev) {
 function onDrop(ev) {
   // An armed Entities row's drag is one-shot (see onDragEnd).
   if (entityLinkArmedId && ev.dataTransfer.getData(ENTITY_DRAG_TYPE) === entityLinkArmedId) disarmEntityLink();
+  const cornerRef = ev.dataTransfer.getData(HEX_CORNER_DRAG_TYPE);
+  if (cornerRef) {
+    const target = ev.target.closest('[data-drop-hex-corner]');
+    if (target) {
+      ev.preventDefault();
+      target.classList.remove('drop-hover');
+      const [mapId, q, r, from] = cornerRef.split('::');
+      const [toMap, tq, tr, to] = target.dataset.dropHexCorner.split('::');
+      // Only between corners of the same hex.
+      if (toMap === mapId && tq === q && tr === r) store.update((d) => moveHexCorner(d, mapId, Number(q), Number(r), Number(from), Number(to)));
+    }
+    return;
+  }
+  const taleSceneId = ev.dataTransfer.getData(TALE_SCENE_DRAG_TYPE);
+  if (taleSceneId) {
+    const target = ev.target.closest('[data-drop-scene], [data-drop-stage]');
+    document.querySelectorAll('.drop-hover').forEach((x) => x.classList.remove('drop-hover'));
+    if (!target) return;
+    ev.preventDefault();
+    const doc = store.get();
+    const onScene = target.dataset.dropScene;
+    const beforeScene = onScene ? (doc.scenes || []).find((x) => x.id === onScene) : null;
+    const stageId = beforeScene ? sceneStageId(doc, beforeScene) : String(target.dataset.dropStage || '').split('::')[2];
+    if (!stageId || onScene === taleSceneId) return;
+    if (sceneMoveBlocked(doc, taleSceneId, stageId) === 'has-steps') return toast(SCENE_STEPS_FIRST);
+    store.update((d) => withTurnStepListsOverlay(d, (c) => moveSceneInTale(c, taleSceneId, stageId, onScene || '')));
+    return toast(store.get() === doc ? MOVE_REFUSED : 'Moved');
+  }
   const tlRef = ev.dataTransfer.getData(TIMELINE_DRAG_TYPE);
   if (tlRef) {
     const target = ev.target.closest('[data-drop-tl]');
@@ -10627,6 +11874,7 @@ function onDrop(ev) {
       const before = store.get();
       store.update((d) => moveStoryItem(d, kind, id, target.dataset.dropTl));
       if (store.get() !== before) toast('Moved');
+      else if (!canMoveStoryItem(before, kind, id, target.dataset.dropTl)) toast(MOVE_REFUSED);
     }
     return;
   }
@@ -10982,10 +12230,69 @@ function placeArmedEncounter(mapId, qn, rn) {
   if (vi === null) return toast("This hex's 6 corners are all full");
   const key = hexcrawlPlacingIcon.key;
   store.update((d) => setHexThreat(d, mapId, qn, rn, vi, key));
-  entityPicker = { entityType: 'hexcrawl-vertex-conflict', mode: 'hexcrawl-vertex-conflict', scope: { mapId, q: qn, r: rn, vertexIndex: vi }, query: '' };
+  openCornerPicker(mapId, qn, rn, vi);
+}
+
+/** The picker for one corner icon: a corner is an Encounter (direct
+ *  request, 2026-12-25: "the center link of a hex... a location while the
+ *  corners should link to encounters"). */
+// What an armed Hexcrawl tool does to a clicked hex, the same on its centre
+// and anywhere else on it. An armed tool stays armed across many hexes, so a
+// GM can paint a whole biome without re-arming it; only Select or another
+// map clears it. An armed Encounter places itself at the next open corner,
+// except on the centre, where the click opens the centre's picker. Returns
+// NOT_ARMED when nothing armed applies.
+const NOT_ARMED = Symbol('not armed');
+function applyArmedHexTool(mapId, q, r, { onCentre }) {
+  const tool = hexcrawlPlacingIcon;
+  if (!tool) return NOT_ARMED;
+  const clearOr = (k) => (k === '__clear' ? '' : k);
+  switch (tool.layer) {
+    case 'geography': return store.update((d) => setHexGeography(d, mapId, q, r, tool.key));
+    // F8's Turf, and a star chart's star or world, go on (or come off) the hex.
+    case 'body': return store.update((d) => setHexBody(d, mapId, q, r, clearOr(tool.key)));
+    case 'turf': return store.update((d) => setHexTurf(d, mapId, q, r, clearOr(tool.key)));
+    case 'lake': return placeArmedLake(mapId, q, r);
+    case 'road': return placeRoadPoint(mapId, { q, r });
+    case 'threat':
+      if (isHexPlaceKey(tool.key)) return placeArmedLocation(mapId, q, r, tool.key);
+      return onCentre ? NOT_ARMED : placeArmedEncounter(mapId, q, r);
+    default: return NOT_ARMED;
+  }
+}
+
+/** Rolls a read rulebook table: {table, r}, or null when it is not read. */
+function rollBookTable(bookId, tableId) {
+  const table = findRulebookTable(store.getAppConfig().rulebookTables, bookId, tableId);
+  return table ? { table, r: rollRulebookTable(table) } : null;
+}
+
+/** Draws the entity picker set in `entityPicker` and focuses its empty search box. */
+function showEntityPicker() {
   renderEntityPickerOverlay();
   const inp = root.querySelector('[data-entity-picker-query]');
   if (inp) { inp.value = ''; inp.focus(); }
+}
+
+function openCornerPicker(mapId, q, r, vertexIndex) {
+  entityPicker = { entityType: 'hexcrawl-vertex-conflict', mode: 'hexcrawl-vertex-conflict', scope: { mapId, q, r, vertexIndex }, query: '' };
+  showEntityPicker();
+}
+
+/** A type armed from the Locations menu (Town, Ruins…) and a click on a
+ *  hex: it becomes the hex's centre Location (direct request, 2026-12-25).
+ *  The picker offers a new Location named for the type, or an existing one;
+ *  nothing is put on the map until one is chosen, so cancelling leaves no
+ *  icon behind. A hex that already has a Location opens it. */
+function placeArmedLocation(mapId, q, r, kindKey) {
+  const hex = getHex(store.get(), mapId, q, r);
+  if (hex.locationEntityId && getEntity(store.get(), hex.locationEntityId)) {
+    toast('This hex already has a Location');
+    openDrawerTab('entity-detail');
+    return store.update((d) => setActiveEntity(d, hex.locationEntityId));
+  }
+  entityPicker = { entityType: 'hexcrawl-location', mode: 'hexcrawl-location', scope: { mapId, q, r, kind: kindKey }, query: '' };
+  showEntityPicker();
 }
 
 /** Direct follow-up request: "create a lake overlay icon that drops in
@@ -11066,43 +12373,27 @@ function placeRiverEdgeClick(mapId, candidates) {
   return renderDrawerBody();
 }
 
-/** Direct follow-up request: "Create a road overlay that duplicates the
- *  river functionality using a brown line for a road that connects to
- *  locations, not lakes or oceans." Mirrors placeRiverEdgeClick above
- *  line for line — the only substitutions are hexcrawlRoadStart for
- *  hexcrawlRiverStart, addHexRoadSegment for addHexRiverSegment, and
- *  "this candidate hex has a linked Location" (locationEntityId) in place
- *  of "this candidate hex has a lake," with the 'location' sentinel
- *  standing in for 'lake'. See placeRiverEdgeClick's own doc comment for
- *  the full two-click-plus-auto-continue flow this shares. */
+/** A border click while the Road tool is armed — see placeRoadPoint. */
 function placeRoadEdgeClick(mapId, candidates) {
-  const locationCandidate = candidates.find((c) => getHex(store.get(), mapId, c.q, c.r).locationEntityId);
-  const start = hexcrawlRoadStart;
-  if (start) {
-    for (const s of start.candidates) {
-      const c = candidates.find((x) => x.q === s.q && x.r === s.r);
-      if (!c) continue;
-      if (c.edge === s.edge) { hexcrawlRoadStart = null; return renderDrawerBody(); }
-      store.update((d) => addHexRoadSegment(d, mapId, s.q, s.r, s.edge, c.edge));
-      const nb = edgeNeighbor(s.q, s.r, c.edge);
-      const nbHex = getHex(store.get(), mapId, nb.q, nb.r);
-      if (nbHex.locationEntityId) {
-        store.update((d) => addHexRoadSegment(d, mapId, nb.q, nb.r, nb.edge, 'location'));
-        hexcrawlRoadStart = null;
-      } else {
-        hexcrawlRoadStart = { mapId, candidates: [{ q: s.q, r: s.r, edge: c.edge }, { q: nb.q, r: nb.r, edge: nb.edge }] };
-      }
-      return renderDrawerBody();
-    }
-    // No common hex with the pending start — abandon it, fall through to
-    // treat this click as a fresh first click instead.
-  }
-  if (locationCandidate) {
-    store.update((d) => addHexRoadSegment(d, mapId, locationCandidate.q, locationCandidate.r, locationCandidate.edge, 'location'));
-    hexcrawlRoadStart = null;
-    return renderDrawerBody();
-  }
-  hexcrawlRoadStart = { mapId, candidates };
+  return placeRoadPoint(mapId, { candidates });
+}
+
+/** A road always takes exactly two points (direct request, 2026-12-25:
+ *  "Hexcrawl road creation between two points must be consistently
+ *  created"). A point is a border ({candidates}) or a hex's centre ({q, r},
+ *  a click anywhere else on the hex). The first click marks the start; the
+ *  second lays the road through every hex on the line between them
+ *  (addHexRoad) and the road carries on from there, so a third click
+ *  extends it. Clicking the current point again stops. */
+function placeRoadPoint(mapId, point) {
+  const start = hexcrawlRoadStart && hexcrawlRoadStart.mapId === mapId ? hexcrawlRoadStart : null;
+  if (!start) { hexcrawlRoadStart = { mapId, ...point }; return renderDrawerBody(); }
+  const same = point.candidates && start.candidates
+    ? point.candidates.some((c) => start.candidates.some((s) => s.q === c.q && s.r === c.r && s.edge === c.edge))
+    : !point.candidates && !start.candidates && start.q === point.q && start.r === point.r;
+  if (same) { hexcrawlRoadStart = null; return renderDrawerBody(); }
+  store.update((d) => addHexRoad(d, mapId, start, point));
+  hexcrawlRoadStart = { mapId, ...point };
   return renderDrawerBody();
 }
 
@@ -11480,13 +12771,7 @@ function onTouchStart(ev) {
         // add another tile where an entrance is not automatically
         // apparent..." — long-pressing a genuinely empty cell starts a
         // fresh Tile placement there, same as the "+" append handle.
-        const map = getDungeonMap(store.get(), mapId);
-        const isFirstTile = map && Object.keys(map.tiles).length === 0;
-        dungeonCrawlPending = {
-          mapId, x: Number(x), y: Number(y),
-          archetypeKey: isFirstTile ? DUNGEON_CRAWL_ENTRANCE_ARCHETYPE.key : pickRandomDungeonArchetype(DUNGEON_CRAWL_ARCHETYPES),
-          rotation: pickRandomDungeonRotation(),
-        };
+        dungeonCrawlPending = newDungeonPending(mapId, x, y);
       }
       dungeonCrawlSelected = null;
       renderDrawerBody();
@@ -11976,6 +13261,43 @@ function commitInlinePrompt() {
   const { kind, meta } = inlinePrompt;
   closeInlinePrompt();
 
+  if (kind === 'tl-held-how') {
+    if (values.mode === 'one') return chooseEachHeldRecord(meta.held, meta.anchorRect);
+    return settleHeldRecords(meta.held.map((r) => [r.id, 'delete']));
+  }
+  if (kind === 'tl-held-each') {
+    return settleHeldRecords(meta.held.map((r) => [r.id, values[`rec:${r.id}`] || 'leave']));
+  }
+  if (kind === 'step-scene') {
+    const makeActive = values.make !== 'no';
+    const into = values.into === 'active' ? 'active' : 'new';
+    if (into === 'new' && makeActive && composerHoldsUnsaved(store.get()) && !window.confirm('Play this step in a new scene now? This replaces the unsaved Encounter Composer. Save it first if you want to keep it.')) return;
+    store.update((d) => withTurnStepListsOverlay(d, (c) => playStepInScene(c, meta.slot, meta.stepId, { into, makeActive })));
+    const sc = (store.get().scenes || []).find((x) => (x.spansSteps || []).includes(meta.stepId) && !x.inactive);
+    if (!sc) return toast('That step could not be placed');
+    return toast(into === 'active' ? `${meta.title} added to Scene ${sc.number}` : `${meta.title}: Scene ${sc.number}${makeActive ? ', now the active scene' : ', waiting behind the active scene'}`);
+  }
+  if (kind === 'tl-new-scene') {
+    let made = null;
+    store.update((d) => withTurnStepListsOverlay(d, (c) => { const r = newSceneInStage(c, { ...meta, encounterId: values.enc || '', name: value }); made = r.sceneId; return r.campaign; }));
+    return toast(made ? 'New scene' : 'That stage is not in this Tale');
+  }
+  if (kind === 'tl-orphans') {
+    const choices = meta.orphans.map((r) => [r.id, values[`rec:${r.id}`] || 'new-scene']);
+    store.update((d) => choices.reduce((c, [rid, choice]) => settleStoryRecord(c, rid, choice), d));
+    const made = choices.filter(([, c]) => c === 'new-scene').length;
+    return toast(`${choices.length} Encounter${choices.length === 1 ? '' : 's'} placed${made ? ` (${made} in a new scene)` : ''}`);
+  }
+  if (kind === 'next-beat-summary') {
+    if (value) runNextBeat('summary', null, value);
+    return;
+  }
+  if (kind === 'next-beat-step') {
+    return runNextBeat('play', null, '', values.mode === 'next' ? 'next' : 'none');
+  }
+  if (kind === 'continue-step') {
+    return continueScene(values.mode === 'next' ? 'next' : 'none', null, meta && meta.slot);
+  }
   if (kind === 'image-link') {
     if (value) addImageFromLink(value, meta && meta.entityId);
     return;
@@ -12073,7 +13395,7 @@ function commitInlinePrompt() {
     dungeonCrawlPending = null; dungeonCrawlSelected = null; dungeonCrawlMergeMode = false; dungeonCrawlMergeSelection = new Set(); dungeonCrawlArmedDressing = '';
     let newMapId = null;
     store.update((d) => {
-      const r = createDungeonMap(d, values.name, values.pack || 'dungeon');
+      const r = createDungeonMap(d, values.name, values.pack || 'dungeon', { theme: values.theme || null });
       newMapId = r.id;
       return r.campaign;
     });
@@ -12086,12 +13408,19 @@ function commitInlinePrompt() {
     // in one continuous flow. entityPicker's own Cancel/✕ lets a GM leave
     // it unlinked (same as skipping Hexcrawl's own hex-center Location
     // picker) — this is an offer, not a requirement.
-    if (newMapId) {
+    // Made from a hex's "Put a dungeon here": it goes straight into that hex.
+    if (newMapId && meta && meta.hexPlace) {
+      placeDungeonInHexAndSay(newMapId, meta.hexPlace.mapId, meta.hexPlace.q, meta.hexPlace.r);
+    } else if (newMapId) {
       entityPicker = { entityType: 'dungeoncrawl-location', mode: 'dungeoncrawl-location', scope: { mapId: newMapId }, query: '' };
       renderEntityPickerOverlay();
     }
+  } else if (kind === 'journal-start-session') {
+    let number = 0;
+    store.update((d) => { const r = startSession(d, { inWorldDate: value }); number = r.number; return r.campaign; });
+    toast(`Session ${number} started. New entries belong to it.`);
   } else if (kind === 'dungeoncrawl-rename') {
-    store.update((d) => renameDungeonMap(d, meta.id, value));
+    store.update((d) => renameDungeonMapOrPlace(d, meta.id, value));
   } else if (kind === 'battlemap-icon-note') {
     store.update((d) => updateBattlemapIcon(d, meta.mapId, meta.iconId, { note: value }));
   } else if (kind === 'sector-corner-label') {
@@ -12208,6 +13537,101 @@ function appendToSceneSummary(text) {
   if (!text) return;
   const current = currentSceneSummary();
   sceneSummaryOverride = current ? `${current}\n\n${text}` : text;
+}
+
+// After a Timeline entry is deleted: what it held (Encounters, Conflicts,
+// Locations) is kept unless the GM says to delete it. Yes asks: all of them,
+// or one at a time; one at a time lists each with delete, assign to another
+// scene, or leave unassigned.
+const HELD_TYPE_WORD = { conflict: 'Encounter', 'faction-conflict': 'Conflict', location: 'Location' };
+function heldRecordLabel(r) { return `${r.name} (${HELD_TYPE_WORD[r.type] || r.type})`; }
+function askAboutHeldRecords(held, anchorRect) {
+  const alive = held.filter((r) => getEntity(store.get(), r.id));
+  if (!alive.length) return;
+  const names = alive.map(heldRecordLabel);
+  const list = names.length > 6 ? `${names.slice(0, 6).join(', ')} and ${names.length - 6} more` : names.join(', ');
+  if (!window.confirm(`It had ${alive.length} record${alive.length === 1 ? '' : 's'} in it: ${list}.\n\nDelete ${alive.length === 1 ? 'it' : 'them'} too? (Cancel keeps ${alive.length === 1 ? 'it' : 'them'}.)`)) return;
+  if (alive.length === 1) return chooseEachHeldRecord(alive, anchorRect);
+  openInlinePrompt('tl-held-how', {
+    fields: [{ key: 'mode', type: 'select', value: 'all', label: `Delete the ${alive.length} records`, options: [{ value: 'all', label: 'All of them' }, { value: 'one', label: 'One at a time' }] }],
+    meta: { held: alive, anchorRect }, anchorRect,
+  });
+}
+function chooseEachHeldRecord(held, anchorRect) {
+  const scenes = store.get().scenes || [];
+  const options = [
+    { value: 'delete', label: 'Delete it' },
+    ...scenes.map((sc) => ({ value: `scene:${sc.id}`, label: `Assign to Scene ${sc.number}${sc.title ? `: ${String(sc.title).slice(0, 40)}` : ''}` })),
+    { value: 'leave', label: 'Leave it unassigned' },
+  ];
+  openInlinePrompt('tl-held-each', {
+    fields: held.map((r) => ({ key: `rec:${r.id}`, type: 'select', value: 'delete', label: heldRecordLabel(r), options })),
+    meta: { held }, anchorRect,
+  });
+}
+function settleHeldRecords(choices) {
+  const done = { delete: 0, scene: 0, leave: 0 };
+  store.update((d) => choices.reduce((c, [rid, choice]) => { done[choice.startsWith('scene:') ? 'scene' : choice] += 1; return settleStoryRecord(c, rid, choice); }, d));
+  const parts = [done.delete && `${done.delete} deleted`, done.scene && `${done.scene} assigned`, done.leave && `${done.leave} left unassigned`].filter(Boolean);
+  toast(parts.join(', ') || 'Nothing changed');
+  // An Encounter left out of every scene is asked about straight away.
+  if (done.leave) promptOrphanEncounters();
+}
+
+// Every Encounter belongs to a scene (direct request, 2026-12-14): one in
+// none (left unassigned, or its scene gone) is found when the Timeline opens,
+// and the GM assigns it to a scene or starts a new scene for it. Closing the
+// prompt leaves it; the Timeline asks again next time it opens.
+function promptOrphanEncounters() {
+  if (inlinePrompt) return; // one question at a time
+  const doc = store.get();
+  const orphans = orphanEncounters(doc);
+  if (!orphans.length) return;
+  const options = [
+    { value: 'new-scene', label: 'Start a new scene for it' },
+    // A scene is one Encounter (tales.js): only a scene with none can take it.
+    ...(doc.scenes || []).filter((sc) => !sceneEncounter(doc, sc.id)).map((sc) => ({ value: `scene:${sc.id}`, label: `Assign to Scene ${sc.number}${sc.summary ? `: ${String(sc.summary).slice(0, 40)}` : ''}` })),
+  ];
+  const btn = root && root.querySelector('[data-drawer-open="colony"]');
+  openInlinePrompt('tl-orphans', {
+    fields: orphans.map((r) => ({ key: `rec:${r.id}`, type: 'select', value: 'new-scene', label: `Encounter "${r.name}" is in no scene`, options })),
+    meta: { orphans }, anchorRect: btn ? btn.getBoundingClientRect() : undefined,
+  });
+}
+
+// The Oracle panel's table list: `pick` is "index" (a table roll) or
+// "line label::index" (one line of a group roll). The chosen row becomes the
+// result, and the roll's text changes wherever it was written — its Journal
+// entry, or the Scene Summary when the roll went there.
+function pickOracleRow(pick) {
+  const res = oracleResult;
+  if (!res || !res.roll) return;
+  const sep = pick.lastIndexOf('::');
+  const label = sep < 0 ? '' : pick.slice(0, sep);
+  const index = Number(sep < 0 ? pick : pick.slice(sep + 2));
+  const path = res.key.split('>');
+  const doc = store.get();
+  const tables = tablesWithOverrides(doc.oracles && doc.oracles.overrides, doc.settings && doc.settings.genrePack);
+  const roll = repickRoll(tables, path, res.roll, index, label);
+  if (roll === res.roll) return;
+  const text = formatRoll(roll);
+  const oldText = res.text || formatRoll(res.roll);
+  oracleResult = { ...res, roll, text };
+  let where = '';
+  if (res.toSummary) {
+    const current = currentSceneSummary();
+    const revised = replaceLastText(current, oldText, text);
+    if (revised !== current) { sceneSummaryOverride = revised; where = 'Scene Summary'; }
+  } else if (res.journalId) {
+    const before = store.get();
+    if (reviseOracleJournalEntry(before, res.journalId, oldText, text) !== before) {
+      store.update((d) => reviseOracleJournalEntry(d, res.journalId, oldText, text));
+      where = 'Journal';
+    }
+  }
+  const chosen = roll.lines ? (roll.lines.find((l) => l.label === label) || {}).result : roll.result;
+  render();
+  toast(where ? `Changed to “${chosen}” in the ${where}` : `Changed to “${chosen}” (the ${res.toSummary ? 'Scene Summary' : 'Journal entry'} was edited since, so it was left as is)`);
 }
 
 // Whether the Navigator fills one of the Storyboard's three positions in
@@ -12448,6 +13872,31 @@ function renderNewCampaignWizard() {
 
 // ---- rendering ----------------------------------------------------------
 function render() {
+  // A redraw always draws the campaign root, even when the wiki's editor
+  // started it; then the wiki's editor follows.
+  if (root !== shellRoot) {
+    const saved = root;
+    root = shellRoot;
+    try { return render(); } finally { root = saved; }
+  }
+  renderCampaign();
+  fullDraws++;
+  notifyRender();
+  scheduleDraftRestore();
+}
+// Text a page refresh cut off goes back into its field once the field is
+// drawn (ui/fieldDrafts.js), after the redraw that drew it has finished.
+let draftRestoreQueued = false;
+function scheduleDraftRestore() {
+  if (draftRestoreQueued) return;
+  draftRestoreQueued = true;
+  queueMicrotask(() => { draftRestoreQueued = false; restoreFieldDrafts(); });
+}
+function notifyRender() {
+  for (const fn of renderListeners) { try { fn(); } catch (err) { console.error('Redraw listener failed:', err); } }
+}
+
+function renderCampaign() {
   const doc = store.get();
   if (!doc || !root) return;
 
@@ -12474,8 +13923,12 @@ function render() {
   campaignTitleEl.title = `${doc.meta.title} — switch campaign`;
 
   const bc = root.querySelector('[data-breadcrumb]');
-  const crumbs = doc.timeline.length ? doc.timeline : [{ label: doc.meta.title }, { label: `Scene ${doc.scenes.length}` }];
-  bc.innerHTML = crumbs.map((c, i) => `${i ? `<span class="sep">${uiIcon('chevron-right')}</span>` : ''}<span class="crumb">${escapeHtml(c.label || '')}</span>`).join(' ');
+  // The Timeline's Encounters, each opening its record (breadcrumbTrail),
+  // worked out from the Timeline on every render; scenes are not listed.
+  const crumbs = breadcrumbTrail(doc);
+  bc.innerHTML = crumbs.map((c, i) => `${i ? `<span class="sep">${uiIcon('chevron-right')}</span>` : ''}${c.entityId
+    ? `<a href="#" class="crumb crumb-link" data-open-entity="${escapeHtml(c.entityId)}" title="Open ${escapeHtml(c.label || 'this')}'s record">${escapeHtml(c.label || '')}</a>`
+    : `<span class="crumb">${escapeHtml(c.label || '')}</span>`}`).join(' ');
 
   // Rules Profile (design/adr/rules-profiles-multi-campaign.md): every
   // module-visibility/Storyboard-position decision below reads this one
@@ -12488,6 +13941,7 @@ function render() {
   if (activeDrawer && !BUILTIN_POSITION_IDS.includes(activeDrawer) && activeDrawer !== 'faction-events' && !isModuleVisible(profile, activeDrawer)) {
     activeDrawer = openDrawers[openDrawers.length - 1] || null;
   }
+  applyCampaignDefaultPanel(profile);
 
   const workspaceUi = buildDrawerUi();
   // Compact widths — phone AND tablet (design/UX-ROADMAP.md Steps 4/5):
@@ -12517,7 +13971,7 @@ function render() {
   const advisorMeta = drawerMeta(advisorContentId) || DRAWER_META.advisor;
   root.querySelector('[data-copilot-body]').innerHTML = renderPositionContent(advisorContentId, doc, workspaceUi);
   const copilotTitleEl = root.querySelector('[data-copilot-title]');
-  if (copilotTitleEl) copilotTitleEl.textContent = advisorMeta.label;
+  if (copilotTitleEl) copilotTitleEl.innerHTML = escapeHtml(advisorMeta.label) + (advisorContentId === 'colony' ? `<span class="card-head-extra">${timelineHeadExtra()}</span>` : '');
   if (copilotOpen && advisorSlotHidden(profile)) copilotOpen = false;
   if (activeDrawer === 'advisor' && advisorSlotHidden(profile)) activeDrawer = isCompactTab() ? 'composer' : (openDrawers[openDrawers.length - 1] || null);
   root.querySelector('[data-copilot]').dataset.open = String(copilotOpen);
@@ -12585,6 +14039,7 @@ function render() {
 
   paintSyncIndicators();
   fitHeaderToOneRow(root);
+  pinCockpitTop();
 
   const settingsMenuEl = root.querySelector('[data-settings-menu]');
   if (settingsMenuEl) {
@@ -12639,8 +14094,15 @@ function render() {
   if (compact && !activeDrawer) activeDrawer = 'composer';
   const drawer = root.querySelector('[data-drawer]');
   // A map can widen over two (Navigator) or all three Storyboard sections.
-  const span = MAXIMIZABLE_MAPS.includes(activeDrawer) && !compact && !anchoredPanels.includes(activeDrawer) ? mapSpan(activeDrawer) : 1;
-  drawer.classList.toggle('drawer-battlemap', activeDrawer === 'battlemap');
+  // The Oracle panel with its Table switch on takes the next section too,
+  // for the table list beside it.
+  const oracleWide = activeDrawer === 'oracle' && !!(doc.settings && doc.settings.oracleTableView);
+  // A slot tab widens as the map that fills it (see headExtraForDrawer).
+  const activeContent = activeDrawer ? resolveSlotContentId(activeDrawer, store.getActiveProfile()) : activeDrawer;
+  const span = !compact && !anchoredPanels.includes(activeDrawer)
+    ? (MAXIMIZABLE_MAPS.includes(activeContent) ? mapSpan(activeContent) : oracleWide ? 2 : 1)
+    : 1;
+  drawer.classList.toggle('drawer-battlemap', activeContent === 'battlemap');
   drawer.classList.toggle('drawer-span-2', span === 2);
   drawer.classList.toggle('drawer-span-3', span === 3);
   // drawerCollapsed ("peek behind the drawer") is ignored at compact
@@ -12767,6 +14229,7 @@ function render() {
   const viewer = root.querySelector('[data-doc-viewer]');
   const openTabs = docViewerOpenTabs;
   viewer.hidden = openTabs.length === 0;
+  if (!openTabs.length) closePdf();
   // Narrow the viewer to sit beside the (now-still-visible, see above)
   // drawer panel instead of covering it, desktop/tablet only — the same
   // --drawer-w token (tokens.css) the drawer's own width and the Advisor
@@ -12846,7 +14309,30 @@ function render() {
         pendingBlob = true;
       }
     }
-    if (activeSrc) {
+    // A PDF is drawn by GMAtlas's own viewer (ui/pdfViewer.js): search, and
+    // no download button, on every platform. Anything else, or a PDF that
+    // PDF.js cannot open, uses the browser's own viewer in the frame.
+    const pdfHost = viewer.querySelector('[data-doc-pdf-host]');
+    const pdfUrl = activeSrc ? activeSrc.split('#')[0] : '';
+    const ownPdf = !!(activeSrc && resolvedActive && resolvedActive.isPdf && canViewPdf() && !pdfViewFailed.has(pdfUrl));
+    if (ownPdf) {
+      frame.hidden = true;
+      frame.removeAttribute('src');
+      lastDocViewerSrc = null;
+      empty.hidden = true;
+      pdfHost.hidden = false;
+      showPdf(pdfHost, activeSrc, { page: resolvedActive.page }).then((ok) => {
+        if (ok) return;
+        pdfViewFailed.add(pdfUrl);
+        render();
+      });
+    } else {
+      pdfHost.hidden = true;
+      if (isPdfShown(pdfHost)) closePdf();
+    }
+    if (ownPdf) {
+      // drawn above
+    } else if (activeSrc) {
       frame.hidden = false;
       empty.hidden = true;
       if (lastDocViewerSrc !== activeSrc) {
@@ -12911,6 +14397,10 @@ function render() {
   renderDiceRollOverlay();
   syncBattlemapVideos();
   syncRememberedTocs();
+  // A rules profile whose rulebook was never read for its character terms
+  // is read once, in the background (ui/rulebookScan.js).
+  maybeScanRulebookTerms(store, toast);
+  maybeScanRulebookTables(store, toast);
 
   if (window.scrollX !== scrollX || window.scrollY !== scrollY) window.scrollTo(scrollX, scrollY);
   // A re-render just after revealComposerEncounter (the save it started
@@ -12929,8 +14419,11 @@ function renderSearchOverlay() {
   const overlay = root && root.querySelector('[data-search-overlay]');
   if (!overlay) return;
   overlay.hidden = !searchOpen;
+  const doc = store.get();
+  const filtersEl = overlay.querySelector('[data-search-filters]');
+  if (filtersEl) filtersEl.innerHTML = searchOpen ? renderSearchFilters(doc, searchFilters) : '';
   const resultsEl = overlay.querySelector('[data-search-results]');
-  if (resultsEl) resultsEl.innerHTML = searchOpen ? renderSearchPanel(store.get(), searchQuery, refDocBlobKeys) : '';
+  if (resultsEl) resultsEl.innerHTML = searchOpen ? renderSearchPanel(doc, searchQuery, refDocBlobKeys, { filters: searchFilters, recent: recentIds(doc.meta && doc.meta.id) }) : '';
 }
 
 /** What commitEntityPickerPick above actually does once a candidate
@@ -13004,12 +14497,21 @@ function commitEntityPickerPick(picker, id) {
     return renderDrawerBody();
   }
   if (picker.entityType === 'hexcrawl-location') {
-    const { mapId, q, r } = picker.scope || {};
-    return store.update((d) => setHexLocation(d, mapId, q, r, id));
+    const { mapId, q, r, kind } = picker.scope || {};
+    return store.update((d) => setHexLocation(d, mapId, q, r, id, kind));
   }
   if (picker.entityType === 'dungeoncrawl-location') {
     const { mapId } = picker.scope || {};
-    return store.update((d) => setDungeonMapLocation(d, mapId, id));
+    // Every floor of the dungeon shares its page, marked a 'dungeon' place.
+    return store.update((d) => linkDungeonPage(d, mapId, id));
+  }
+  if (picker.entityType === 'dungeoncrawl-room') {
+    const { mapId, x, y } = picker.scope || {};
+    return store.update((d) => linkDungeonRoom(d, mapId, x, y, id));
+  }
+  if (picker.entityType === 'battlemap-building') {
+    const { mapId } = picker.scope || {};
+    return store.update((d) => linkBattlemapBuilding(d, mapId, id));
   }
   if (picker.entityType === 'hexcrawl-vertex-conflict') {
     // Linking an EXISTING Encounter — unlike data-hexcrawl-vertex-conflict-
@@ -13150,9 +14652,27 @@ function commitEntityPickerPick(picker, id) {
 // 'hexcrawl-location'/'colony-encounter' aren't listed — they already had
 // their own bespoke create row before this request (a plain create isn't
 // enough for colony-encounter, which needs to roll stats too).
+// Where a faction made while assigning factions to an Encounter starts its
+// Home base (direct request, 2026-12-24): the Encounter's first Location.
+// The Encounter is the record the picker was opened from (its form, or an
+// Encounter's own Conflict list), else the Composer's for WHERE's faction link.
+function encounterHomeFor(doc, picker) {
+  if (!picker) return '';
+  const encId = picker.encounterScope || (picker.entityType === 'conflict-faction' ? picker.scope : '');
+  const rec = encId ? getEntity(doc, encId) : null;
+  if (rec && rec.type === 'conflict') return encounterLocationIds(doc, rec)[0] || '';
+  if (picker.entityType === 'where-faction-link') return (composerSnapshot(doc).locations[0] || {}).id || '';
+  return '';
+}
+
+// What a picker's Create button makes; null for a picker that only picks.
 const ENTITY_PICKER_CREATE_TYPE = {
   'where-faction-link': 'faction',
-  'composer-faction': 'faction',
+  'composer-faction': null,
+  'hexcrawl-location': null,
+  'colony-encounter': null,
+  'hexcrawl-vertex-conflict': null,
+  'turnstep-map': null,
   'conflict-faction': 'faction',
   'faction-conflict-side': 'faction',
   'fx-face': 'npc',
@@ -13169,10 +14689,11 @@ const ENTITY_PICKER_CREATE_TYPE = {
   'location-current': 'location',
   system: 'location',
   'dungeoncrawl-location': 'location',
+  'dungeoncrawl-room': 'location',
+  'battlemap-building': 'location',
 };
 function entityPickerCreateType(picker) {
   if (!picker) return null;
-  if (picker.entityType === 'hexcrawl-location' || picker.entityType === 'colony-encounter' || picker.entityType === 'hexcrawl-vertex-conflict' || picker.entityType === 'turnstep-map') return null;
   if (Object.prototype.hasOwnProperty.call(ENTITY_PICKER_CREATE_TYPE, picker.entityType)) return ENTITY_PICKER_CREATE_TYPE[picker.entityType];
   // The catch-all NPC-role pickers (protagonist/antagonist/bystander,
   // renderEntityPickerOverlay's own final else branch) all create an npc.
@@ -13230,6 +14751,8 @@ function renderEntityPickerOverlay() {
   }
   const query = (entityPicker.query || '').trim().toLowerCase();
   let candidates; let emptyMessage;
+  // Set only for a Protagonist/Antagonist picker: its Bestiary column.
+  let bestiaryColumn = null;
   if (entityPicker.entityType === 'asset') {
     const scenes = doc.scenes || [];
     const scene = scenes[scenes.length - 1];
@@ -13319,7 +14842,8 @@ function renderEntityPickerOverlay() {
       .filter((l) => !excludeIds.has(l.id) && !(l.tags || []).includes('star') && !(l.tags || []).includes('system'));
     emptyMessage = 'No other Location entities yet — add one in Entities first.';
   } else if (entityPicker.entityType === 'system') {
-    candidates = listEntities(doc, ['location']).filter((l) => (l.tags || []).includes('system'));
+    // A fantasy Realm is a place tagged as a world (placeTree.js isRealm).
+    candidates = listEntities(doc, ['location']).filter((l) => (isSciFiPlaces(doc.settings) ? (l.tags || []).includes('system') : isRealm(l)));
     // Direct follow-up request: "all scifi terms should be genre
     // specific... reference to 'Star' is only for scifi genre" — "System"
     // reads as a Realm for a fantasy/D&D 5e campaign (locationHierarchyTerms,
@@ -13353,6 +14877,10 @@ function renderEntityPickerOverlay() {
     // locationEntityId onto every new floor automatically).
     candidates = listEntities(doc, ['location']);
     emptyMessage = 'No Location entities yet — create one below.';
+  } else if (entityPicker.entityType === 'dungeoncrawl-room' || entityPicker.entityType === 'battlemap-building') {
+    // A room's or a building's page (design/WIKI-ROADMAP.md W3): any Location.
+    candidates = listEntities(doc, ['location']);
+    emptyMessage = 'No Location entities yet — create one below.';
   } else if (entityPicker.entityType === 'hexcrawl-vertex-conflict') {
     // A hex corner's own Encounter (direct follow-up request) — every
     // Conflict entity linked elsewhere stays listed (unlike Location, the
@@ -13368,9 +14896,12 @@ function renderEntityPickerOverlay() {
     candidates = listEntities(doc, ['conflict']).filter((c) => c.id !== currentLinkedId);
     emptyMessage = 'No Encounter entities yet — create one below.';
   } else if (entityPicker.entityType === 'composer-faction') {
-    const inPlay = new Set(composerSnapshot(doc).factions.map((f) => f.id));
+    // The Encounter it was opened from (a record's form, else the Composer's),
+    // so a faction taken off that record, the Party too, is offered again.
+    const view = entityPicker.encounterScope ? encounterFormView(doc, entityPicker.encounterScope) : doc;
+    const inPlay = new Set(composerSnapshot(view).factions.map((f) => f.id));
     candidates = listEntities(doc, ['faction']).filter((f) => !inPlay.has(f.id));
-    emptyMessage = 'No other Faction entities yet — create one below.';
+    emptyMessage = 'Every faction is already on this Encounter. Make new ones in Factions.';
   } else if (entityPicker.entityType === 'fx-face') {
     const fx = getEntity(doc, entityPicker.scope);
     const faces = new Set((fx && fx.faceIds) || []);
@@ -13455,8 +14986,16 @@ function renderEntityPickerOverlay() {
     // 2026-11-25): every NPC whatever its tags — Protagonists used to show
     // only #character NPCs and Antagonists only the rest — except one
     // already in any group of this Encounter (it's in once, under one role).
-    candidates = sceneActorCandidates(listEntities(doc, ['npc']), pickerActorScene(doc));
-    emptyMessage = 'No available NPCs — everyone is already in this Encounter, or create a new one below.';
+    // A faction can be a Protagonist or an Antagonist too (direct request,
+    // 2026-12-24), listed after the NPCs with its flag.
+    const withFactions = entityPicker.mode === 'protagonist' || entityPicker.mode === 'antagonist';
+    const npcs = sceneActorCandidates(listEntities(doc, ['npc']), pickerActorScene(doc));
+    const factions = withFactions ? sceneActorCandidates(listEntities(doc, ['faction']), pickerActorScene(doc)).map((f) => ({ ...f, pickIcon: 'flag' })) : [];
+    // Protagonists and Antagonists also take Bestiary entries (direct
+    // request, 2026-12-25), shown in their own column beside the NPCs.
+    if (withFactions) bestiaryColumn = sceneActorCandidates(listEntities(doc, ['lifeform']), pickerActorScene(doc));
+    candidates = [...npcs, ...factions];
+    emptyMessage = withFactions ? 'No available NPCs or factions — everyone is already in this Encounter, or create a new NPC below.' : 'No available NPCs — everyone is already in this Encounter, or create a new one below.';
   }
   candidates = candidates
     .filter((n) => !query || (n.name || '').toLowerCase().includes(query))
@@ -13487,7 +15026,7 @@ function renderEntityPickerOverlay() {
   // handler (above) does the actual clearing.
   const createLocationBtn = entityPicker.entityType === 'hexcrawl-location'
     ? `<div class="entity-picker-row-pair">
-        <button type="button" class="entity-picker-row entity-picker-row-create" data-hexcrawl-location-create>${uiIcon('map')} Create New Location</button>
+        <button type="button" class="entity-picker-row entity-picker-row-create" data-hexcrawl-location-create>${uiIcon('map')} Create New Location${entityPicker.scope && entityPicker.scope.kind && findHexcrawlThreat(entityPicker.scope.kind) ? ` (${escapeHtml(findHexcrawlThreat(entityPicker.scope.kind).label)})` : ''}</button>
         <button type="button" class="entity-picker-row entity-picker-row-remove" data-hexcrawl-location-unlink>${uiIcon('x')} Remove link</button>
       </div>`
     : '';
@@ -13538,7 +15077,8 @@ function renderEntityPickerOverlay() {
   const conflictLinkedId = conflictScope ? (getHex(store.get(), conflictScope.mapId, conflictScope.q, conflictScope.r).vertexConflicts[conflictScope.vertexIndex] || null) : null;
   const conflictLinkedEntity = conflictLinkedId ? getEntity(store.get(), conflictLinkedId) : null;
   const createConflictBtn = entityPicker.entityType === 'hexcrawl-vertex-conflict'
-    ? `<div class="entity-picker-row-pair">
+    ? `${conflictLinkedEntity ? '' : `<p class="dim small entity-picker-note">${conflictLinkedId ? 'This encounter icon links to a record that no longer exists.' : 'This encounter icon has no Encounter record yet.'} Create one, pick one below, or remove the link.</p>`}
+      <div class="entity-picker-row-pair">
         ${conflictLinkedEntity
           ? `<button type="button" class="entity-picker-row entity-picker-row-create" data-hexcrawl-vertex-conflict-open>${uiIcon('folder-open')} Open this Encounter</button>`
           : `<button type="button" class="entity-picker-row entity-picker-row-create" data-hexcrawl-vertex-conflict-create>${uiIcon('swords')} Create New Encounter</button>`}
@@ -13566,8 +15106,29 @@ function renderEntityPickerOverlay() {
   const clearPatronBtn = patronContract && patronContract.patronId
     ? `<button type="button" class="entity-picker-row entity-picker-row-remove" data-contract-patron-clear>${uiIcon('x')} Remove patron</button>`
     : '';
+  const pickRow = (n) => `<button type="button" class="entity-picker-row" data-entity-picker-select="${escapeHtml(n.id)}">${n.pickIcon ? `${uiIcon(n.pickIcon)} ` : ''}${escapeHtml(n.name || 'Unnamed')}</button>`;
+  if (bestiaryColumn) {
+    // Two columns, NPCs (and factions) | Bestiary, each with its own create.
+    const term = bestiaryTerm(doc.settings && doc.settings.genrePack);
+    const beasts = bestiaryColumn
+      .filter((n) => !query || (n.name || '').toLowerCase().includes(query))
+      .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    resultsEl.innerHTML = `<div class="entity-picker-columns">
+      <div class="entity-picker-column">
+        <p class="field-label sm">NPC</p>
+        <button type="button" class="entity-picker-row entity-picker-row-create" data-entity-picker-create="npc">${uiIcon('plus')} Create New NPC</button>
+        ${candidates.length ? candidates.map(pickRow).join('') : '<p class="dim small">No NPCs left to add.</p>'}
+      </div>
+      <div class="entity-picker-column">
+        <p class="field-label sm">${escapeHtml(term)}</p>
+        <button type="button" class="entity-picker-row entity-picker-row-create" data-entity-picker-create="lifeform">${uiIcon('plus')} Create New ${escapeHtml(term)} entry</button>
+        ${beasts.length ? beasts.map(pickRow).join('') : `<p class="dim small">No ${escapeHtml(term)} entries left to add.</p>`}
+      </div>
+    </div>`;
+    return;
+  }
   resultsEl.innerHTML = createLifeformBtn + createLocationBtn + createConflictBtn + turnStepMapCreateBtn + createGenericBtn + clearPatronBtn + (candidates.length
-    ? candidates.map((n) => `<button type="button" class="entity-picker-row" data-entity-picker-select="${escapeHtml(n.id)}">${n.pickIcon ? `${uiIcon(n.pickIcon)} ` : ''}${escapeHtml(n.name || 'Unnamed')}</button>`).join('')
+    ? candidates.map(pickRow).join('')
     : `<p class="dim small">${escapeHtml(emptyMessage)}</p>`);
 }
 
@@ -14164,6 +15725,7 @@ function diceRollCardHtml(label, method, r, meta) {
     </div>
     <div class="dice-roll-body">
       <div class="dice-roll-rows">${rowsHtml}</div>
+      ${meta && Array.isArray(meta.modNotes) && meta.modNotes.length ? `<div class="dice-roll-mods small"><span class="dim">Modifiers:</span> ${meta.modNotes.map((n) => `${escapeHtml(n.who)} ${n.value > 0 ? '+' : ''}${n.value} ${escapeHtml(MODIFIER_STAT_LABEL[n.stat] || n.stat)} <span class="dim">(${escapeHtml(String(n.from).slice(0, 60))})</span>`).join('; ')}</div>` : ''}
       ${outcomeLabel != null ? `<div class="dice-roll-outcome dice-outcome-${outcomeClass}">${escapeHtml(outcomeLabel.toUpperCase())}</div>` : ''}
     </div>`;
 }
@@ -14240,17 +15802,35 @@ function finishEntityNameEdit(cancel) {
 // drawer's own controls (Party's "+ Tracker", Trade's "+ Contract", ...)
 // stay inside their own body content, but Cast's search/filter/list
 // already fills that space. A no-op ('') for every other drawer id.
+// Both are tucked behind an icon (direct request, 2026-12-07): ＋ shows the
+// Generate… dropdown; the magnifying glass shows the search box, type chips
+// and tag filter in the body. The glass stays highlighted while any filter
+// is still narrowing the list, so a hidden filter is never a mystery.
 function castGenerateSelectHtml() {
   const genrePack = store.get().settings.genrePack;
-  return `<select class="entity-generate-select" data-entity-generate title="Create a new entity of this type">
+  const filtering = !!(entitySearch || entityTypeFilter || entityGroupBy || (entityTagFilters && entityTagFilters.size));
+  const select = entityGenerateOpen ? `<select class="entity-generate-select" data-entity-generate title="Create a new entity of this type">
     <option value="" selected>Generate…</option>
     ${ENTITY_TYPES.map((t) => `<option value="${t}">${entityTypeLabel(t, genrePack)}</option>`).join('')}
     <option value="generate-npc">🎲 NPC (rolled)</option>
     <option value="catalog-item">📦 Item (from catalog)</option>
-  </select>`;
+  </select>` : '';
+  return `${select}<button type="button" class="icon-btn${entityGenerateOpen ? ' active' : ''}" data-entity-generate-toggle aria-pressed="${entityGenerateOpen}" title="${entityGenerateOpen ? 'Hide Generate' : 'Generate a new entity'}" aria-label="Generate a new entity">${uiIcon(entityGenerateOpen ? 'minus' : 'plus')}</button>`
+    + `<button type="button" class="icon-btn${entityFiltersOpen || filtering ? ' active' : ''}" data-entity-filters-toggle aria-pressed="${entityFiltersOpen}" title="${entityFiltersOpen ? 'Hide search and filters' : (filtering ? 'Search and filters (a filter is on)' : 'Search and filters')}" aria-label="Search and filters">${uiIcon('search')}</button>`;
 }
-function headExtraForDrawer(id) {
+// The Timeline's 🔍: shows or hides its kind, entity and in-world-date
+// filters; lit while one is narrowing the list.
+function timelineHeadExtra() {
+  const filtering = !!(timelineKinds.size || timelineEntityId || timelineByDate);
+  return `<button type="button" class="icon-btn${timelineFiltersOpen || filtering ? ' active' : ''}" data-tl-filters-toggle aria-pressed="${timelineFiltersOpen}" title="${timelineFiltersOpen ? 'Hide search and filters' : (filtering ? 'Search and filters (a filter is on)' : 'Search and filters')}" aria-label="Search and filters">${uiIcon('search')}</button>`;
+}
+function headExtraForDrawer(tabId) {
+  // A Storyboard slot's tab (Composer/Navigator/Advisor) gets the head of
+  // whatever fills it: a Hexcrawl a profile put in the Advisor slot still
+  // gets its ＋, maximize and widen controls (direct bug report, 2026-12-25).
+  const id = resolveSlotContentId(tabId, store.getActiveProfile());
   if (id === 'cast') return castGenerateSelectHtml();
+  if (id === 'colony') return timelineHeadExtra();
   const headEntity = entityForDrawer(store.get(), id);
   if (headEntity) return entityHeadControlsHtml(headEntity);
   if (id === 'hexcrawl') return hexcrawlHeadExtra(mapMaximizeButtonHtml(id, false) + mapSpanControlsHtml(id));
@@ -14263,6 +15843,12 @@ function headExtraForDrawer(id) {
   // the toggle icon lives in its head-extra slot; the tip text itself still
   // unfolds inside the drawer body (guide()/documents()), reading
   // ui.helpOpen the same way every other instance does.
+  // The Gallery's search, tags and notes group: its arrow sits here, left of
+  // the panel's close button; lit while a search or tag filter is on.
+  if (id === 'gallery') {
+    const filtering = !!galleryFilter.trim() || galleryTagFilters.size > 0;
+    return `<button type="button" class="icon-btn${filtering ? ' active' : ''}" data-gallery-details-toggle aria-expanded="${galleryDetailsOpen}" title="${galleryDetailsOpen ? 'Hide search and tags' : `Search and tags${filtering ? ' (a filter is on)' : ''}`}" aria-label="Search and tags">${galleryDetailsOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')}</button>`;
+  }
   if (id === 'guide') return helpToggle('guide-intro');
   if (id === 'documents') return helpToggle('documents-intro');
   // Direct follow-up request: "The tooltip must be on the top row right-
@@ -14276,21 +15862,21 @@ function headExtraForDrawer(id) {
 // Every ephemeral UI flag a drawer template might read, in one place.
 function buildDrawerUi() {
   return {
-    encounterFormHtml, timelineKinds, timelineEntityId, timelineCollapsed, timelineEditing,
-    oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleResult, oracleRouteToNavigator: oracleRoutingActive(), navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView,
-    fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen,
-    entitySearch, entityTypeFilter, entityTagFilters, entityTagListOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),
-    enhancementDraft, expandedEnhancements, basesOfInfluenceToggled, expandedConflictDepth, expandedSceneFields, collapsedToolbars, expandedPartyMembers, expandedPartyStatField, collapsedOverview, expandedRelationships, collapsedEntityTags, expandedContracts, tradeLocationTagFilter, mechanicsScanning, tocScanning, tocOfferOpen, tocLibrary: store.getAppConfig().tocLibrary || {}, canScanToc: canScanToc(), lensPickerOpen, lensDraw, whyLensPickerOpen, whyLensDraw, suggestedOracleEntries, dismissedStoryOptionIds, selectedStoryOptionIds, expandedDashboardSections, expandedSceneNpcs, expandedLocationDetails, expandedFactionsNearby, collapsedActorGroups, inspirationDrafts, refDocBlobKeys, refDocBlobKeysLoaded, p2pOffer: p2pOffer(), p2pBook, expandedWhatConflicts,
+    encounterFormHtml, timelineKinds, timelineEntityId, timelineCollapsed, timelineBrief, timelineEditing, timelineByDate, timelineFiltersOpen, nextBeatOpen,
+    oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleResult, oracleListTab, oracleRouteToNavigator: oracleRoutingActive(), navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docMissingListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView, graphSceneId, graphSelectedId, graphTypes,
+    fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen, entityBioEditing, timelineAddStepFor, timelineTale,
+    entitySearch, entityTypeFilter, entityGroupBy, entityTagFilters, entityTagListOpen, entityFiltersOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),
+    enhancementDraft, expandedEnhancements, basesOfInfluenceToggled, expandedConflictDepth, expandedSceneFields, collapsedToolbars, expandedPartyMembers, expandedPartyStatField, collapsedOverview, expandedRelationships, collapsedEntityTags, expandedContracts, tradeLocationTagFilter, mechanicsScanning, tocScanning, tocOfferOpen, tocLibrary: store.getAppConfig().tocLibrary || {}, rulebookTerms: store.getAppConfig().rulebookTerms || {}, rulebookTables: store.getAppConfig().rulebookTables || {}, rbOracleOpen, rbOracleTab, rbGlossaryQuery, rbGlossaryCategory, rbOracleResult, rbScanning, canScanToc: canScanToc(), lensPickerOpen, lensDraw, whyLensPickerOpen, whyLensDraw, suggestedOracleEntries, dismissedStoryOptionIds, selectedStoryOptionIds, expandedDashboardSections, expandedSceneNpcs, expandedLocationDetails, expandedFactionsNearby, collapsedActorGroups, inspirationDrafts, refDocBlobKeys, refDocBlobKeysLoaded, p2pOffer: p2pOffer(), p2pBook, expandedWhatConflicts,
     factionsActive: isModuleVisible(store.getActiveProfile(), 'faction-events'),
-    composerWizardStep, composerTab, composerWizardResults, composerWizardOffset, composerWizardTargets, composerWizardOffer: composerWizardOffer(), guideReorderMode, shadowdarkImportResult,
-    wikiReadIds, wikiPlayerView, wikiRedLinkPick, wikiSettingsOpen, wikiSearch, wikiType, weaponPick,
+    composerWizardStep, composerTab, composerWizardResults, composerWizardOffset, composerWizardTargets, composerWizardOffer: composerWizardOffer(), guideReorderMode, guideDocView, shadowdarkImportResult,
+    wikiReadIds, wikiPlayerView, wikiRedLinkPick, wikiSettingsOpen, wikiGraphDepth, wikiSearch, wikiType, wikiTopicsOpen, weaponPick,
     advisorOracleResults, advisorDrafts, advisorConsequenceDraw, sceneSummaryOverride,
     expandedGuideNodes, guideRenameOpen,
     partyTrackerAddOpen, partyTrackerDraftKind, partyTrackerDraftName, partyTrackersEditOpen, collapsedPartySections,
     tradeLocationId, tradeContractAddOpen,
-    journalEditOpen, graphFilter, graphLens, helpOpen, settingsMenuOpen, settingsTab, rulesetsSubTab, aboutOpen,
-    galleryFilter, galleryTagFilters, galleryTagListOpen, galleryUploadDraft, linkFetchState, drive: driveUi(),
-    battlemapPlacingIcon, battlemapCamera,
+    journalEditOpen, journalEventDate, graphFilter, graphLens, helpOpen, settingsMenuOpen, settingsTab, rulesetsSubTab, aboutOpen,
+    galleryFilter, galleryTagFilters, galleryTagListOpen, galleryDetailsOpen, galleryUploadDraft, linkFetchState, drive: driveUi(),
+    battlemapPlacingIcon, battlemapCamera, battlemapGalleryPickOpen, battlemapGallerySearch, battlemapGalleryTags,
     hexcrawlPlacingIcon, hexcrawlPaletteMenu, hexcrawlCamera, hexcrawlSelectedHex, hexcrawlRange, hexcrawlRiverStart, hexcrawlRoadStart,
     dungeonCrawlPending, dungeonCrawlSelected, dungeonCrawlDetailZoom, dungeonCrawlMergeMode, dungeonCrawlMergeSelection, dungeonCrawlArmedDressing, dungeonCrawlConvertEntrance,
     contentPackFlags, contentPackImporting, dataPackImporting, licenseDocLoading, canLoadReference: canLoadRulesetReference(),
@@ -14355,8 +15941,10 @@ function replaceBodyPreservingScroll(body, html) {
   const bodyScrollTop = body.scrollTop;
   const guideEditor = body.querySelector('[data-guide-input]');
   const guideScrollTop = guideEditor ? guideEditor.scrollTop : null;
+  const kept = keptScrolls(body);
   body.innerHTML = html;
   body.scrollTop = bodyScrollTop;
+  restoreKeptScrolls(body, kept);
   if (guideScrollTop != null) {
     const newGuideEditor = body.querySelector('[data-guide-input]');
     if (newGuideEditor) newGuideEditor.scrollTop = guideScrollTop;
@@ -14374,8 +15962,35 @@ function replaceBodyPreservingScroll(body, html) {
 // back to the top; this captures/restores each independently instead.
 function replaceWorkspacePreservingScroll(el, html) {
   const scrollTops = [...el.querySelectorAll('.workspace-card-body')].map((s) => s.scrollTop);
+  const kept = keptScrolls(el);
   el.innerHTML = html;
   el.querySelectorAll('.workspace-card-body').forEach((s, i) => { if (scrollTops[i] != null) s.scrollTop = scrollTops[i]; });
+  restoreKeptScrolls(el, kept);
+}
+
+// An inner list that scrolls on its own (the Oracle panel's table list)
+// keeps its place across a redraw: it carries data-keep-scroll="name".
+function keptScrolls(el) {
+  const out = new Map();
+  el.querySelectorAll('[data-keep-scroll]').forEach((s) => out.set(s.dataset.keepScroll, s.scrollTop));
+  return out;
+}
+function restoreKeptScrolls(el, kept) {
+  el.querySelectorAll('[data-keep-scroll]').forEach((s) => {
+    if (kept.has(s.dataset.keepScroll)) s.scrollTop = kept.get(s.dataset.keepScroll);
+  });
+}
+
+// After a new roll, each table list scrolls so the rolled row sits in view.
+function scrollOracleListsToPick() {
+  if (!oracleListScrollPending || !root) return;
+  const lists = root.querySelectorAll('[data-oracle-list]');
+  if (!lists.length) return;
+  oracleListScrollPending = false;
+  lists.forEach((list) => {
+    const row = list.querySelector('.oracle-pick.is-picked');
+    if (row) list.scrollTop = Math.max(0, row.offsetTop - (list.clientHeight - row.offsetHeight) / 2);
+  });
 }
 
 // Faction Events (docs/adr/0031/0032) renders via its own pure function
@@ -14498,6 +16113,8 @@ function openFactionsPanel(factionId = '') {
 }
 
 function renderDrawerBody() {
+  drawerBodyDraws++;
+  scheduleDraftRestore();
   const doc = store.get();
   const body = root && root.querySelector('[data-drawer-body]');
   const drawerEl = root && root.querySelector('[data-drawer]');
@@ -14519,6 +16136,7 @@ function renderDrawerBody() {
   // openDrawerTab's own "genuinely new" guard) so switching straight from
   // an already-pinned tab, not just opening it fresh, also resets it.
   if (switchedDrawer && activeDrawer === 'colony') {
+    checkTimelineSoon();
     setSectionsCollapsed(CAMPAIGN_SECTION_KEYS.filter((sec) => !CAMPAIGN_GUIDE_KEYS.has(sec.key)), true);
     setSectionsCollapsed(CAMPAIGN_SECTION_KEYS.filter((sec) => CAMPAIGN_GUIDE_KEYS.has(sec.key)), false);
   }
@@ -14555,6 +16173,7 @@ function renderDrawerBody() {
   // Same one-time sizing pass as render()'s — expanding a contract row only
   // comes through here, and its seeded text needs to open at full height.
   if (root) root.querySelectorAll('.oracle-field-textarea').forEach(autoGrowSceneField);
+  scrollOracleListsToPick();
   syncBattlemapVideos();
   // Clicking any entity link (inline mention, WHO/WHERE chip, relationship
   // chip, graph node, ...) sets this so the Cast inspector's name field is

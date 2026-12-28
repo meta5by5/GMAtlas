@@ -12,6 +12,7 @@ import { getEntity, createEntity } from './entities.js';
 import { getCurrentTurnStep, advanceTurnStep } from './turnSteps.js';
 import { getColonyFields } from './colony.js';
 import { campaignHistory } from './factionChanges.js';
+import { campaignTimeline } from './encounters.js';
 import { isTurnStepSystemActive } from '../data/rulesConstitution.js';
 import { TURN_WORKFLOWS, THREE_ACT_TEMPLATE, EXTRA_ACT, STORY_OPENING } from '../data/storyStructures.js';
 
@@ -363,6 +364,94 @@ export function stampNewStoryItems(before, after, ref, { at } = {}) {
   return ref.kind === 'turn' && ref.stepId ? completePastEncounters(next, ref) : next;
 }
 
+// --- one scene per turn step -------------------------------------------------
+// A turn step is played in one scene of its Campaign Turn (direct request,
+// 2026-12-12). A scene's steps are its spansSteps, or the step it was filed
+// at. The step is free again only when that scene, or the logged step, is
+// deleted.
+
+/** The turn steps scene `s` covers. */
+export function sceneSteps(s) {
+  if (!s) return [];
+  if (Array.isArray(s.spansSteps)) return s.spansSteps;
+  const r = s.storyRef;
+  return r && r.kind === 'turn' && r.stepId ? [r.stepId] : [];
+}
+
+/** A key naming one Campaign Turn of one workflow, from a turn stamp ('' for none). */
+export function turnKey(r) {
+  if (!r || r.kind !== 'turn') return '';
+  return r.turnId ? `id:${r.turnId}` : `${r.slot || ''}:${Math.max(1, Number(r.turn) || 1)}`;
+}
+
+// One key per Campaign Turn whichever way it was stamped: a stamp with a
+// turnId and an older one with only slot and number name the same turn.
+function sameTurnKey(campaign, r) {
+  if (!r || r.kind !== 'turn') return '';
+  if (r.turnId) {
+    const t = (((campaign && campaign.story) || {}).turns || []).find((x) => x && x.id === r.turnId);
+    if (t) return `${t.slot || ''}:${Math.max(1, Number(t.number) || 1)}`;
+  }
+  return `${r.slot || ''}:${Math.max(1, Number(r.turn) || 1)}`;
+}
+
+// The Campaign Turn scene `s` plays step `stepId` in: the scene's own turn,
+// else (a scene filed in an act) the turn its logged step was filed in.
+function stepTurnOf(campaign, s, stepId) {
+  const own = sameTurnKey(campaign, s.storyRef);
+  if (own) return own;
+  const j = (campaign.journal || []).find((x) => x && x.sceneId === s.id && x.storyRef && x.storyRef.stepId === stepId);
+  return j ? sameTurnKey(campaign, j.storyRef) : '';
+}
+
+/** The scene step `stepId` of Campaign Turn `ref` (a turn stamp, or
+ *  {slot, turn}) is played in, or null. A scene set aside doesn't hold it. */
+export function stepOwner(campaign, ref, stepId) {
+  const wantKey = sameTurnKey(campaign, { kind: 'turn', ...ref });
+  for (const s of campaign.scenes || []) {
+    if (!s || s.inactive || !sceneSteps(s).includes(stepId)) continue;
+    // Same test oneScenePerStep keeps to, so a step offered as free is one
+    // the cleanup lets the scene keep.
+    if (stepTurnOf(campaign, s, stepId) === wantKey) return s;
+  }
+  return null;
+}
+
+/** Keeps every turn step in one scene of its Campaign Turn: the earliest
+ *  scene that claims it keeps it, later ones drop it, and a logged step
+ *  names the scene that has it. Returns the campaign unchanged when it
+ *  already holds. */
+export function oneScenePerStep(campaign) {
+  const scenes = (campaign && campaign.scenes) || [];
+  const owner = new Map();
+  let changed = false;
+  const nextScenes = scenes.map((s) => {
+    if (!s || s.inactive) return s;
+    const mine = sceneSteps(s);
+    const seen = new Set();
+    const keep = mine.filter((id) => {
+      if (seen.has(id)) return false; // listed twice in one scene
+      seen.add(id);
+      const k = stepTurnOf(campaign, s, id);
+      if (!k) return true;
+      if (owner.has(`${k}|${id}`)) return false;
+      owner.set(`${k}|${id}`, s.id);
+      return true;
+    });
+    if (keep.length === mine.length) return s;
+    changed = true;
+    return { ...s, spansSteps: keep };
+  });
+  const nextJournal = (campaign.journal || []).map((j) => {
+    if (!j || j.timeline !== 'turn-step' || !j.sceneId || !j.storyRef || !j.storyRef.stepId) return j;
+    const has = owner.get(`${sameTurnKey(campaign, j.storyRef)}|${j.storyRef.stepId}`);
+    if (!has || has === j.sceneId) return j;
+    changed = true;
+    return { ...j, sceneId: has };
+  });
+  return changed ? { ...campaign, scenes: nextScenes, journal: nextJournal } : campaign;
+}
+
 /** Play has moved on to the step `ref` (something new was filed there):
  *  every Active Encounter at another step of that workflow is now Complete
  *  (direct request, 2026-11-27). Mutates and returns `campaign`, a draft
@@ -402,7 +491,7 @@ export function upcomingTurnSteps(campaign, slot, n = 3) {
     const next = advanceTurnStep(c, slot);
     const nc = getCurrentTurnStep(next, slot);
     if (!nc || (nc.group.id === cur.group.id && nc.index === cur.index)) break;
-    out.push({ groupLabel: nc.group.label || '', index: nc.index, total: nc.total, text: firstLine(nc.step.text) });
+    out.push({ id: nc.step.id, groupLabel: nc.group.label || '', index: nc.index, total: nc.total, text: firstLine(nc.step.text), fullText: String(nc.step.text || '') });
     c = next; cur = nc;
   }
   return out;
@@ -566,4 +655,43 @@ export function setStoryStructure(campaign, value) {
   const next = clone(campaign);
   next.settings = { ...(next.settings || {}), storyStructure: value };
   return next;
+}
+
+/** The record (entity id) of the Campaign Turn or act a story ref is filed
+ *  under, or ''. */
+export function storyRecordFor(campaign, ref) {
+  const story = (campaign && campaign.story) || {};
+  const ok = (id) => (id && getEntity(campaign, id) ? id : '');
+  if (!ref) return '';
+  if (ref.kind === 'turn') {
+    const t = (story.turns || []).find((x) => (ref.turnId && x.id === ref.turnId) || (!ref.turnId && x.slot === ref.slot && Number(x.number) === Number(ref.turn)));
+    return ok(t && t.entityId);
+  }
+  if (ref.kind === 'act') {
+    if (!ref.actId) return ok(story.openingEntityId);
+    const a = (story.acts || []).find((x) => x.id === ref.actId);
+    return ok(a && a.entityId);
+  }
+  return '';
+}
+
+/** The header breadcrumb (direct request, 2026-12-25): the Timeline's
+ *  Encounters, latest last, each opening its record. Scenes have no record
+ *  of their own, so they are not listed. Worked out from the Timeline
+ *  (encounters.js campaignTimeline) every time, so it always matches it,
+ *  from the moment a campaign loads. With no Encounter yet, the campaign
+ *  title, opening the current turn or act. Returns [{label, entityId}]. */
+export const BREADCRUMB_LENGTH = 6;
+export function breadcrumbTrail(campaign) {
+  const encounters = [];
+  for (const it of campaignTimeline(campaign)) {
+    if (it.kind === 'scene') encounters.push(...(it.encounters || []));
+    else if (it.kind === 'encounter') encounters.push(it);
+  }
+  if (!encounters.length) {
+    const scenes = (campaign && campaign.scenes) || [];
+    const last = scenes[scenes.length - 1];
+    return [{ label: (campaign && campaign.meta && campaign.meta.title) || '', entityId: storyRecordFor(campaign, last ? last.storyRef : storyRefNow(campaign)) }];
+  }
+  return encounters.slice(-BREADCRUMB_LENGTH).map((e) => ({ label: e.label || 'Unnamed encounter', entityId: e.id }));
 }

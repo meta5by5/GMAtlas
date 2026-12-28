@@ -19,3 +19,6 @@ src/data/siteContent.js
 # design-shots.mjs output (before/after pictures)
 design/shots/
 design/blocks.html
+
+# Test screenshots for review; not tracked.
+design/test_screenshots_ignore/

@@ -345,6 +345,28 @@ function locationProximityBlock(doc, ui) {
     </div>`;
 }
 
+/** What used to be the Advisor's Quick apply card, now in the Navigator's
+ *  Generators section (direct request, 2026-12-25): Continue Story, What
+ *  Happens Next? (its lens picker), Restart Story, and the story shifts. */
+export function quickApplyHtml(doc, ui) {
+  const a = advise(doc);
+  return `<div class="nav-quick-apply">
+      <div class="copilot-quick">
+        <button class="btn primary sm" data-continue-story>${uiIcon('play')} Continue Story</button>
+        <button class="btn sm" data-what-next>What Happens Next?</button>
+        <button class="btn sm" data-restart-story title="Start the narrative over — WHO/WHERE/WHAT/WHY/HOW, scenes, Journal, Threads, Foreshadowing, and World State Flags. Entities and their progress are untouched; for a full wipe use New Campaign in Settings.">${uiIcon('rotate-ccw')} Restart Story</button>
+      </div>
+      ${lensPickerHtml(ui.lensPickerOpen, ui.lensDraw)}
+      <div class="copilot-quick">
+        ${a.quickActions.map((q) => `<button class="chip" data-shift="${esc(q)}">${uiIcon('zap')} ${esc(q)}</button>`).join('')}
+        <button class="chip" data-continue-story title="Generate the next scene">${uiIcon('play')} Scene</button>
+      </div>
+      <div class="copilot-quick">
+        ${WHAT_ACTIONS.map((act) => `<button class="chip sm" data-shift="${esc(act)}">${uiIcon('zap')} ${esc(act)}</button>`).join('')}
+      </div>
+    </div>`;
+}
+
 export function renderCopilot(doc, ui) {
   const a = advise(doc);
   return `
@@ -363,22 +385,6 @@ export function renderCopilot(doc, ui) {
       <button class="copilot-action" data-roll="${esc(a.suggestedOraclePath.join('>'))}">${uiIcon('dices')} ${esc(a.suggestedOracle)}</button>
     </div>
     ${rulesLensBlock(doc)}
-    <div class="copilot-card">
-      <h3>Quick apply</h3>
-      <div class="copilot-quick">
-        <button class="btn primary sm" data-continue-story>${uiIcon('play')} Continue Story</button>
-        <button class="btn sm" data-what-next>What Happens Next?</button>
-        <button class="btn sm" data-restart-story title="Start the narrative over — WHO/WHERE/WHAT/WHY/HOW, scenes, Journal, Threads, Foreshadowing, and World State Flags. Entities and their progress are untouched; for a full wipe use New Campaign in Settings.">${uiIcon('rotate-ccw')} Restart Story</button>
-      </div>
-      ${lensPickerHtml(ui.lensPickerOpen, ui.lensDraw)}
-      <div class="copilot-quick">
-        ${a.quickActions.map((q) => `<button class="chip" data-shift="${esc(q)}">${uiIcon('zap')} ${esc(q)}</button>`).join('')}
-        <button class="chip" data-continue-story title="Generate the next scene">${uiIcon('play')} Scene</button>
-      </div>
-      <div class="copilot-quick">
-        ${WHAT_ACTIONS.map((act) => `<button class="chip sm" data-shift="${esc(act)}">${uiIcon('zap')} ${esc(act)}</button>`).join('')}
-      </div>
-    </div>
     ${a.overlooked && a.overlooked.length ? `
     <div class="copilot-card copilot-overlooked">
       <h3>What did I overlook?</h3>

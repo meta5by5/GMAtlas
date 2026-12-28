@@ -72,7 +72,7 @@ async function walkOutline(pdf, items, depth, out, seen) {
 
 async function scanOutline(pdfjsLib, source) {
   let pdf;
-  try { pdf = await pdfjsLib.getDocument(source).promise; } catch { return { entries: [], seenCount: 0 }; }
+  try { pdf = await pdfjsLib.getDocument({ url: source, isEvalSupported: false }).promise; } catch { return { entries: [], seenCount: 0 }; }
   const outline = await pdf.getOutline();
   if (!outline || !outline.length) return { entries: [], seenCount: 0 };
   const out = [];

@@ -81,6 +81,9 @@ export const HEXCRAWL_THREAT_ICONS = [
   { key: 'town', label: 'Town', glyph: '🏘️' },
   { key: 'city', label: 'City', glyph: '🏙️' },
   { key: 'keep', label: 'Keep', glyph: '🏰' },
+  // A dungeon in the hex: Hex Detail's "Put a dungeon here" fills one when
+  // the hex's center is taken, linked to the dungeon's page (vertexPlaces).
+  { key: 'dungeon', label: 'Dungeon', glyph: '🕳️' },
   { key: 'unknown', label: 'Unknown', glyph: '❓' },
 ];
 
@@ -97,6 +100,14 @@ export const HEXCRAWL_STARCHART_THREAT_ICONS = [
   { key: 'space-anomaly', label: 'Anomaly', glyph: '🌀' },
   { key: 'unknown', label: 'Unknown', glyph: '❓' },
 ];
+
+/** A type picked from the Locations menu is a place: it becomes the hex's
+ *  centre Location (hex.locationEntityId, with hex.locationKind the type).
+ *  'unknown' is the Encounter button's, and goes in a corner as an
+ *  Encounter (hex.vertexConflicts). */
+export function isHexPlaceKey(key) {
+  return !!key && key !== 'unknown';
+}
 
 export function findHexcrawlThreat(key) {
   return HEXCRAWL_THREAT_ICONS.find((i) => i.key === key) || HEXCRAWL_STARCHART_THREAT_ICONS.find((i) => i.key === key) || null;

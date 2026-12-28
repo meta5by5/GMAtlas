@@ -63,6 +63,20 @@ export function openPopout(kind) {
   return win;
 }
 
+/** Opens the app at `hash` (a #/wiki link) in a new tab ('tab') or a new
+ *  window ('window'), linked like a pop-out so edits go both ways. Returns
+ *  false when the browser blocked it. */
+export function openLinkedPage(hash, mode = 'tab') {
+  const url = `${location.href.split(/[?#]/)[0]}?popout=page${hash}`;
+  const win = mode === 'window'
+    ? window.open(url, '_blank', 'popup,width=1100,height=900')
+    : window.open(url, '_blank');
+  if (!win) return false;
+  peers.add(win);
+  try { win.focus(); } catch { /* fine */ }
+  return true;
+}
+
 /** From the pop-out: asks the main window to open an entity. False if the
  *  main window is gone. */
 export function openEntityInMainWindow(id) {

@@ -15,6 +15,7 @@
 // Pure and DOM-free: every mutator takes a campaign and returns a new one.
 
 import { getEntity, listEntities, listMovingFactions } from './entities.js';
+import { factionsInRegion, getCurrentWhereLocations } from './factionTurnEngine.js';
 import { normalizeFactionsState, factionsState } from './factionState.js';
 import {
   factionProfile, stanceOf, currentFactionTurn, changeStanding, setFactionProfile, addFactionMemory,
@@ -748,9 +749,18 @@ export function proposeFactionTurn(campaign, { seed = Date.now(), cause = 'butto
     const action = buildAction(campaign, f, choice, { rng, style, candidates, relevance: { score: rel.score, reasons: rel.reasons } });
     actions.push(finishAction(campaign, action));
   }
+  const fullTurn = !reaction && !settings.frozen;
+  // A turn where nobody moved (direct request, 2026-12-24): 1 to half of the
+  // factions in the region, picked at random, develop themselves or reach
+  // out, never against another faction (QUIET_DEVELOP_FAMILIES). Not in
+  // Passive mode, where only a trigger moves a faction; within the budget.
+  let quietDevelopment = false;
+  if (!actions.length && fullTurn && !onlyFactionIds && mode !== 'passive') {
+    const extra = quietDevelopmentActions(campaign, considered.map((x) => x.f), { seed, style, facs, pressure, settings }).slice(0, budget.events);
+    if (extra.length) { actions.push(...extra); quietDevelopment = true; }
+  }
   // F8, Advanced factions only, on a full turn: coup checks (seeded) and
   // the turn's pool income, both recorded at commit like any move.
-  const fullTurn = !reaction && !settings.frozen;
   const internal = fullTurn ? proposeInternalPolitics(campaign, { seed }).filter((i) => !onlyFactionIds || onlyFactionIds.includes(i.factionId)) : [];
   const income = fullTurn ? poolIncomePlan(campaign, listMovingFactions(campaign).filter((f) => !onlyFactionIds || onlyFactionIds.includes(f.id))) : [];
   return {
@@ -758,12 +768,57 @@ export function proposeFactionTurn(campaign, { seed = Date.now(), cause = 'butto
     id: rid('frun'), seed: String(seed), cause, mode, pressure, style,
     turn: reaction ? currentFactionTurn(campaign) : currentFactionTurn(campaign) + 1, createdAt: at || new Date().toISOString(),
     status: 'preview', rerollOf: '', reaction: !!reaction, frozen: settings.frozen,
+    quietDevelopment,
     budget: { factions: budget.factions, events: budget.events, loud: Number.isFinite(loudCap) ? loudCap : null, loudUsed: loud },
     triggerIds: answers.map((t) => t.id),
     considered: considered.map(({ f, rel }) => ({ factionId: f.id, score: rel.score, reasons: rel.reasons, acting: actingIds.has(f.id), skip: rel.skip || (actingIds.has(f.id) ? '' : 'over this run’s faction budget') })),
     actions,
     eventIds: [],
   };
+}
+
+// The moves a faction makes to grow on a quiet turn: on itself, or
+// reaching toward a place; nothing aimed at another faction.
+export const QUIET_DEVELOP_FAMILIES = ['build', 'recruit', 'invest', 'consolidate', 'expand'];
+
+/** The factions a quiet turn draws from: those in the region of the scene's
+ *  places when there are any there, else every faction considered. */
+function quietPool(campaign, factions) {
+  const here = new Set();
+  for (const loc of getCurrentWhereLocations(campaign)) {
+    for (const { faction } of factionsInRegion(campaign, loc.id, { maxDepth: 6 })) here.add(faction.id);
+  }
+  const live = factions.filter((f) => !factionProfile(f).paused);
+  const inRegion = live.filter((f) => here.has(f.id));
+  return inRegion.length ? inRegion : live;
+}
+
+/** 1 to half (at least 1) of the quiet pool, seeded, each with one
+ *  development move. */
+export function quietDevelopmentActions(campaign, factions, { seed = Date.now(), style = 'gmatlas', facs, pressure = 'steady', settings } = {}) {
+  const pool = quietPool(campaign, factions || []).slice().sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  if (!pool.length) return [];
+  const rng = makeRng(hashSeed(`${seed}:quiet`));
+  const most = Math.max(1, Math.floor(pool.length / 2));
+  const count = 1 + Math.floor(rng() * most);
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const list = facs || livingFactions(campaign);
+  const out = [];
+  for (const f of pool.slice(0, count)) {
+    const frng = makeRng(hashSeed(`${seed}:quiet:${f.id}`));
+    const cands = candidateActions(campaign, f, { pressure, rng: frng, facs: list, settings }).filter((c) => QUIET_DEVELOP_FAMILIES.includes(c.family));
+    let choice = cands[0] || null;
+    if (!choice) {
+      const fam = FAMILY.get(QUIET_DEVELOP_FAMILIES[Math.floor(frng() * 4)]);
+      choice = { family: fam.id, target: resolveTarget(fam, factionTargets(campaign, f, list)) || { kind: 'self', id: '' }, score: 0, why: [] };
+    }
+    const why = ['No faction moved this turn, so it grows on its own', ...(choice.why || [])].slice(0, 3);
+    const candidates = [{ family: choice.family, label: FAMILY.get(choice.family).label, targetId: choice.target.id, score: choice.score, why, chosen: true }];
+    const action = buildAction(campaign, f, { ...choice, why }, { rng: frng, style, candidates, relevance: { score: 0, reasons: ['a quiet turn'] } });
+    action.development = true;
+    out.push(finishAction(campaign, action));
+  }
+  return out;
 }
 
 function trimRuns(f) {

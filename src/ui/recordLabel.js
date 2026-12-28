@@ -4,7 +4,7 @@
 
 import { uiIcon } from './uiIcon.js';
 import { imageSrc } from './imageSrc.js';
-import { typeArt } from './mapArt.js';
+import { typeArt, entityArt } from './mapArt.js';
 import { entityTypeLabel } from '../domain/entities.js';
 import { hasCharacterTag } from '../domain/statblocks.js';
 import { getGalleryImage } from '../domain/gallery.js';
@@ -37,5 +37,5 @@ export function recordStatus(e) {
 /** Its picture, or its kind's drawing. */
 export function recordThumb(doc, e) {
   const src = e.thumbnailId ? imageSrc(getGalleryImage(doc, e.thumbnailId)) : '';
-  return `<span class="record-thumb" aria-hidden="true">${src ? `<img src="${esc(src)}" alt="">` : typeArt(doc, e.type)}</span>`;
+  return `<span class="record-thumb" aria-hidden="true">${src ? `<img src="${esc(src)}" alt="">` : entityArt(doc, e)}</span>`;
 }

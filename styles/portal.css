@@ -74,6 +74,9 @@
 .portal .portal-card p { margin: 0 0 var(--sp-3); font-size: 0.9rem; }
 .portal .portal-link-list { list-style: none; margin: 0; padding: 0; }
 .portal .portal-link-list li { padding: 0.3rem 0; }
+.portal .portal-wiki-topic { border-top: 1px solid var(--border); }
+.portal .portal-wiki-topic > summary { cursor: pointer; padding: 0.4rem 0; font-weight: 600; }
+.portal .portal-wiki-topic > .portal-link-list { padding: 0 0 0.4rem 1rem; }
 .portal .portal-result-list { list-style: none; margin: 0 auto; padding: 0; max-width: 40rem; }
 .portal .portal-result-list a {
   display: flex;
@@ -311,6 +314,10 @@
 .portal .portal-btn.is-on { border-color: var(--accent); color: var(--accent); }
 .portal .portal-wiki-page { padding: var(--sp-4) var(--sp-6) var(--sp-6); background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius); }
 .portal .portal-wiki-page .wiki-title h2 { font-size: 2rem; }
+/* Editing a page in the wiki: the Entity Editor's own form (cockpit.css styles it). */
+.portal .portal-wiki-editbar { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-3); }
+.portal .portal-wiki-editbar h1 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 1.6rem; overflow-wrap: anywhere; }
+.portal .portal-wiki-editor { padding: var(--sp-4); background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius); font-size: var(--fs-md); }
 .portal .wiki-redlink-pick { margin: 0 0 var(--sp-4); }
 
 /* Wiki frame: the sections menu on the left, the page or list beside it. */
@@ -356,3 +363,14 @@
   .portal .portal-wiki-sections a[aria-current="page"] { box-shadow: none; border-color: var(--accent); }
   .portal .portal-wiki-page { padding: var(--sp-3); }
 }
+
+/* W5: the wiki's page switcher, at the top of its left nav. */
+.portal .portal-wiki-switch { display: grid; gap: var(--sp-2); }
+.portal .portal-wiki-switch .portal-search { width: 100%; }
+.portal .portal-wiki-switch h2 { margin-top: var(--sp-2); }
+.portal .portal-switch-list { margin: 0; }
+
+/* Active Campaigns: a Public page's facts (design/adr/public-wiki.md). */
+.public-wiki-facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-1) var(--sp-3); margin: 0 0 var(--sp-3); }
+.public-wiki-facts dt { color: var(--text-dim); }
+.public-wiki-facts dd { margin: 0; }

@@ -9,6 +9,7 @@ import { mountPortal } from './ui/portal/index.js';
 import { account } from './core/account.js';
 import { sync } from './core/sync.js';
 import { p2p } from './core/p2p.js';
+import { publicWikiPublisher } from './core/publicWiki.js';
 
 const TEXT_INPUT = /^(text|search|email|url|tel|number|password|date|datetime-local|month|time|week)$/;
 
@@ -38,6 +39,8 @@ function isTypingInCampaign() {
   // Device-to-device file transfer (Phase S3): inert unless the account has
   // p2p.transfer and the open synced campaign is open on another device.
   p2p.start({ store, sync, account });
+  // Public wiki pages (design/adr/public-wiki.md): inert unless signed in.
+  publicWikiPublisher.start({ store, account });
 
   // Register the service worker for offline / installable PWA (ignored on file://).
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

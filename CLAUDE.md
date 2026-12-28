@@ -52,7 +52,8 @@ non-trivial change; this file only covers day-to-day mechanics.
   sign-in, multi-device sync, account-wide licensing, multiplayer tables,
   the admin panel and the portal surface, phased S0–S6.
 - **`design/WIKI-ROADMAP.md`** — the campaign wiki & journal (W0–W6;
-  W1–W2 built) and Google Drive (D1–D4; D1, connecting Drive, built), mapped
+  W1–W7 built; W7 is Public pages and Active Campaigns,
+  design/adr/public-wiki.md) and Google Drive (D1–D4; D1, connecting Drive, built), mapped
   onto the existing entities, mentions and maps.
 - **`design/Faction-baseline.md`** — the governing design for Factions:
   the Living Faction Engine SRS (a local-only PDF under the gitignored
@@ -88,6 +89,8 @@ non-trivial change; this file only covers day-to-day mechanics.
    scribe(fn)`, sync `export()`, async `import()`/`newCampaign()`/
    `bindFile()`/`restoreBackup()`. A few legacy `localStorage` keys are read
    once on first boot only, as a lossless fallback — never written again.
+   The one key it writes is `gmatlas.fieldDrafts`, unsaved typing kept
+   across a refresh (design/adr/field-drafts.md).
    Nothing else touches `localStorage`/`indexedDB` directly.
 3. **The domain layer (`src/domain/*.js`) is pure and DOM-free.** Every
    mutator takes a campaign object and returns a NEW one (clone, never
@@ -124,14 +127,14 @@ src/
     store.js       the ONLY persistence access (IndexedDB); pubsub via subscribe()
     migrate.js     legacy key absorption, lossless
     buildInfo.js   hand-maintained phase/version/changelog (Settings → Build)
-  data/            70 files — every game-content catalog (oracle tables x3 genre
+  data/            82 files — every game-content catalog (oracle tables x3 genre
                    packs, genre pack registry, rulesets, statblock/gear templates,
                    gear catalog, Rules Constitution provider registry, two
                    interchangeable faction content catalogs, trade economy/
                    commodities/biomes, UWP tables, suggestion lenses, enhancement
                    types, battlemap icons, Reference Library manifest). All content
                    is data — no ruleset vocabulary belongs in src/domain/.
-  domain/          83 files, pure/DOM-free, covered by tests/domain.test.js.
+  domain/          101 files, pure/DOM-free, covered by tests/domain.test.js.
                    session.js/context.js/scenes.js/copilot.js/recap.js orchestrate
                    the WHO/WHERE/WHAT/WHY/HOW model and Co-Pilot; oracles.js is the
                    roll engine; entities.js/statblocks.js/threads.js/graph.js/
@@ -153,7 +156,8 @@ src/
                    (resource pools), factionAnalytics.js; trade.js/missions.js/
                    enhancements.js/expeditions.js are economy & jobs;
                    storyStructure.js is how the story is told (Acts and Scenes, or
-                   Campaign Turns and Turn Steps) and ties play to it, timelineEdit.js
+                   Campaign Turns and Turn Steps) and ties play to it, tales.js its Tales,
+                   Stages and one-Encounter Scenes for turn games, timelineEdit.js
                    the Timeline's edit mode (design/adr/story-structure.md);
                    documents.js/guide.js/mechanicsIndex.js/toc.js/worldbuilding.js/
                    hostileLocations.js are content & reference; party.js/colony.js/
@@ -163,7 +167,10 @@ src/
                    torchTimer.js/shadowdarkImport.js (Shadowdark) are 2026-11-08
                    additions (design/adr/composer-encounters-and-panels.md,
                    shadowdark-ruleset.md); wiki.js is the campaign wiki's
-                   links/backlinks/rename/playerSafe (design/WIKI-ROADMAP.md); search.js/
+                   links/backlinks/rename/playerSafe and wikiExport.js its Markdown
+                   export (design/WIKI-ROADMAP.md); loreImport.js is Import Lore, a
+                   Markdown file as a Lore record's numbered sub-pages
+                   (design/adr/lore-import.md); search.js/
                    activities.js/contentPack.js/titleCase.js are cross-cutting;
                    inlineBlobs.js/syncOps.js/licensing.js are sync groundwork
                    (design/adr/sync-groundwork.md); imageTransfer.js moves images
@@ -276,10 +283,12 @@ production release.
   unless it earns a permanent place.
 - **One explicit, version-pinned exception to zero-dependency**:
   `assets/vendor/pdfjs/` (PDF.js legacy UMD build, vendored not
-  npm-installed, loaded via a plain `<script>` tag) powers the Guide's Game
-  Mechanics Index and TOC-scan PDF features. Both require the app be served
-  over `http(s)` (`npm run serve`) — Chromium blocks a `file://` page from
-  reading another `file://` resource's bytes at all. Every other feature
+  npm-installed, loaded via a plain `<script>` tag) powers the document
+  viewer (`ui/pdfViewer.js`, design/adr/pdf-viewer.md) and the Guide's Game
+  Mechanics Index and TOC-scan PDF features. The scans require the app be
+  served over `http(s)` (`npm run serve`), because Chromium blocks a
+  `file://` page from reading another `file://` resource's bytes at all. The
+  viewer also works under `file://` for a copy stored in the browser. Every other feature
   works via plain `file://` double-click; this carve-out doesn't extend to
   anything else.
 - **Second runtime exception: Google's own scripts** (Identity Services
@@ -413,6 +422,15 @@ built; 13c–13k are roadmap only. `PROGRESS.md` has the full ledger;
   decision conflicts with an older one, the newer one wins outright and
   replaces the old claim — it doesn't sit alongside it as a second "valid"
   option.
+
+## Prompt/response log (required)
+
+`design/prompt_output/prompt_output_YYYY-MM-DD.md` is a committed copy of
+every prompt and its final reply, mid-turn messages included. A Stop hook in
+`.claude/settings.json` runs `node scripts/prompt-output.js` after every
+turn. Don't remove the hook. Commit the changed day files along with the work.
+The script keeps the entries of sessions whose transcripts have been cleaned
+up, so re-running it never loses an entry.
 
 ## Testing posture
 

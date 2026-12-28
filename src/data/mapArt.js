@@ -28,6 +28,8 @@ export const MAP_ART = {
   town: { fantasy: HOUSE(4, 26) + HOUSE(28, 28) + f('M18 22v20h12V22l-6-9z') + l('M24 13V5'), scifi: f('M4 40a10 10 0 0 1 20 0zM24 40a10 10 0 0 1 20 0z') + f('M15 30a9 9 0 0 1 18 0v4H15z') + l('M24 21V8M2 40h44') + dot(24, 7, 2.5) },
   city: { fantasy: f('M3 42V22h9v20zM36 42V20h9v22z') + f('M12 42V28h24v14z') + f('M18 28V12l6-8 6 8v16z') + l('M3 22v-4M12 22v-4M36 20v-4M45 20v-4') + k('M21 42v-7h6v7z'), scifi: f('M4 42a20 24 0 0 1 40 0z') + l('M2 42h44') + k('M13 42V28h5v14zM21 42V17h6v25zM30 42V25h5v17z') },
   keep: { fantasy: f('M9 43V10h6v5h5v-5h8v5h5v-5h6v33z') + k('M20 43V33c0-6 8-6 8 0v10z') + l('M16 23v4M32 23v4'), scifi: f('M4 42l6-16h28l6 16z') + f('M16 26v-9h16v9z') + l('M24 17V5M18 9h12M12 34h24') },
+  // A dungeon: an arched doorway with steps going down into the dark.
+  dungeon: f('M6 43V20C6 9 14 4 24 4s18 5 18 16v23z') + l('M13 43V22c0-7 5-11 11-11s11 4 11 11v21') + k('M18 24c0-4 3-6 6-6s6 2 6 6z') + l('M13 43h22M15 37h18M17 31h14') + l('M2 43h44'),
   unknown: QUESTION,
   // Five Leagues' Location kinds.
   settlement: HOUSE(4, 26) + HOUSE(28, 28) + f('M18 22v20h12V22l-6-9z'),

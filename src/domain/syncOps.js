@@ -496,6 +496,15 @@ export function createReplica(doc) {
 /** Merges ops into a replica and returns the new replica (the input is
  *  untouched). Order, duplicates and lateness don't matter: any two
  *  replicas that have applied the same set of ops hold the same document. */
+/** Ops from another device, without those on a path the policy scopes
+ *  `local` or `overlay`: a device that still sends one (an older build)
+ *  never changes this device's own state, such as which documents it has
+ *  open (direct request, 2026-12-25). */
+export function remoteOpsFor(ops, policy) {
+  if (!policy) return ops || [];
+  return (ops || []).filter((op) => !LOCAL_SCOPES.has(syncScopeFor(policy, op.p || [])));
+}
+
 export function applyOps(replica, ops) {
   const doc = clone(replica.doc);
   const meta = clone(replica.meta);

@@ -29,6 +29,7 @@ export const CAMPAIGN_SYNC_POLICY = {
   story: 'gm', // the story's Acts (domain/storyStructure.js)
   journal: 'gm',
   journalDraft: 'local',
+  journalTrash: 'local', // undo for deleted entries (domain/journalTrash.js)
   timeline: 'gm',
   threads: 'gm',
   foreshadowing: 'gm',
@@ -42,6 +43,13 @@ export const CAMPAIGN_SYNC_POLICY = {
   director: 'gm',
   oracles: 'gm',
   documents: 'gm',
+  // Which documents this browser has open, and at which page, is its own:
+  // opening one never opens it in another session on the same campaign,
+  // which may be reviewing something else (direct request, 2026-12-25).
+  'documents.openTabs': 'local',
+  'documents.activeTab': 'local',
+  'documents.tabPages': 'local',
+  'documents.lastPages': 'local',
   gallery: 'gm',
   battlemaps: 'gm',
   worldTracker: 'gm',
@@ -54,6 +62,7 @@ export const CAMPAIGN_SYNC_POLICY = {
   turnStepSlotAssignments: 'gm',
   crewTaskProgress: 'gm',
   guide: 'gm',
+  'guide.activeId': 'local', // the Guide document this browser shows
   trade: 'gm',
   mechanicsIndex: 'gm',
   settings: 'gm',
@@ -74,6 +83,10 @@ export const APP_CONFIG_SYNC_POLICY = {
   profiles: 'account',
   turnStepLists: 'account',
   tocLibrary: 'account',
+  // Rulebook descriptions quote the book: kept on this device only
+  // (ui/rulebookScan.js).
+  rulebookTerms: 'local',
+  rulebookTables: 'local',
   // Self-attested book ownership: follows the user (roadmap section 4.5).
   licenses: 'account',
   licensesVersion: 'local',

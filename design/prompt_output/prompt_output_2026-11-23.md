@@ -2,7 +2,7 @@
 
 ## Session 43364e2d-f97c-4906-8f76-fb5b33358c67
 
-### 1. Prompt (01:00)
+### 1. Prompt (00:00)
 
 continue with the faction coding
 
@@ -45,7 +45,7 @@ F4, the Review Queue, is finished. It's committed on `main` (eb28885), merged in
 
 The design is written up in [faction-review-queue.md](design/adr/faction-review-queue.md). Next is F5: Conflicts as full entities, the seven-stage ladder and pressure Threads.
 
-### 2. Prompt (10:35)
+### 2. Prompt (09:35)
 
 For logging, I don't want to change any of the log functionality, I just want a copyof my prompts and the structured responses for review in a markdown format. I want it to capture all of these across all sessions now and going forward in date stamped prompt_output files.
 
@@ -53,7 +53,7 @@ For logging, I don't want to change any of the log functionality, I just want a 
 
 I'll write a separate script and leave `export_log.py` untouched. It will write one markdown file per day, `prompt_output_YYYY-MM-DD.md`, covering every session. Each entry is your prompt followed by my final reply to it. The progress notes I write between tool calls are left out.
 
-### 3. Prompt (10:36)
+### 3. Prompt (09:36)
 
 Continue the processing for "For logging, I don't want to change any of the log functionality, I just want a copyof my prompts and the structured responses for review in a markdown format. I want it to capture all of these across all sessions now and going forward in date stamped prompt_output files.", commit an changes and then continue the faction design.
 
@@ -96,7 +96,7 @@ Your prompts and responses are now kept as daily markdown files, and F5 (Conflic
 
 The design is written up in [conflicts-and-fates.md](design/adr/conflicts-and-fates.md). Next is F6: turning Hooks into Missions and Encounters, territory, and the session-start roll.
 
-### 4. Prompt (13:21)
+### 4. Prompt (12:21)
 
 continue
 
@@ -142,7 +142,7 @@ The design is written up in [playable-content.md](design/adr/playable-content.md
 
 Next is F7: modes, per-faction overrides, and scheduling turns from the campaign's turn steps.
 
-### 5. Prompt (14:22)
+### 5. Prompt (13:22)
 
 continue with f7
 
@@ -178,7 +178,7 @@ F7 (Modes and scheduling) is built and committed on `main` (933cc25). It's merge
 
 The design is in [faction-modes-scheduling.md](design/adr/faction-modes-scheduling.md). Today's prompt/response copy is committed (f69f887). Only F8 remains: the optional advanced features.
 
-### 6. Prompt (16:47)
+### 6. Prompt (15:47)
 
 continue with f8
 
@@ -221,7 +221,7 @@ F8, the last faction phase, is built and committed on `main` (a98eb7c). It's mer
 
 The design is in [faction-advanced.md](design/adr/faction-advanced.md). Today's prompt/response copy is committed (a5d02ba). With F8 done, the faction roadmap is complete except the multiplayer player view.
 
-### 7. Prompt (17:10)
+### 7. Prompt (16:10)
 
 enhance the wiki so that a version of content can be published from .md file for things like FAQ, Instructions for all the app features, membership information (and payment when depoyed) and so on that is accessible without logging in and linked from the main screen. Make the main screen and those wiki pages use a separate CSS that will be a professional branding of GMAtlas.
 
@@ -259,7 +259,7 @@ I've built the published site and checked it, but it isn't committed yet. I'm wa
 
 The design is in [published-site.md](design/adr/published-site.md). Once the older checks finish I'll commit on `main`, merge into `server` and deploy to dev.
 
-### 8. Prompt (23:28)
+### 8. Prompt (22:28)
 
 <task-notification>
 <task-id>bw7jgix4j</task-id>

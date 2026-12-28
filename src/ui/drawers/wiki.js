@@ -6,13 +6,18 @@
 import { uiIcon } from '../uiIcon.js';
 import { recordLabel, recordStatus } from '../recordLabel.js';
 import { helpTip } from '../helpTip.js';
+import { currentGlossary } from '../rulebookText.js';
 import { ENTITY_TYPES, entityTypeLabel } from '../../domain/entities.js';
 import {
-  pageFor, playerSafe, recordSections, wikiIndex, unresolvedLinks, splitGmBlocks, wikiLinksToMentions,
-  PLACE_KINDS, PLACE_KIND_LABEL, entityVisibility,
+  pageFor, playerSafe, recordSections, wikiIndex, wikiTopicGroups, unresolvedLinks, splitGmBlocks, wikiLinksToMentions,
+  PLACE_KINDS, PLACE_KIND_LABEL, entityVisibility, sharedWithPlayers,
 } from '../../domain/wiki.js';
 import { buildMentionEditorHTML } from '../mentionEditor.js';
 import { listEntities, getEntity } from '../../domain/entities.js';
+import { getHex } from '../../domain/hexcrawls.js';
+import { mapPlacesFor } from '../../domain/mapPlaces.js';
+import { neighbourhood, computeLayout, labelsAbove } from '../../domain/graph.js';
+import { entitySessions } from '../../domain/journal.js';
 import { standing, stanceLabel } from '../../domain/factionProfile.js';
 import { factionEventList } from '../../domain/factionChanges.js';
 import { territoryEdges } from '../../domain/territory.js';
@@ -47,10 +52,12 @@ export function plainSnippet(text, max = 160) {
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 }
 
-function visibilityBadge(v) {
-  return v === 'players'
-    ? `<span class="wiki-badge wiki-badge-shared" title="Players can see this page">${uiIcon('eye')} Shared</span>`
-    : '<span class="wiki-badge" title="Only the GM sees this page">GM only</span>';
+/** Who can see this entity's page: a two-button switch, GM only or
+ *  Players, used on the entity record and on its wiki page alike. */
+export function visibilitySwitch(e) {
+  const v = entityVisibility(e);
+  const btn = (value, icon, label, title) => `<button type="button" class="vis-switch-btn${v === value ? ' active' : ''}" data-entity-visibility="${esc(e.id)}::${value}" aria-pressed="${v === value}" title="${title}">${uiIcon(icon)} ${label}</button>`;
+  return `<span class="vis-switch" role="group" aria-label="Who can see this page">${btn('gm', 'lock', 'GM only', 'Only the GM sees this page')}${btn('players', 'eye', 'Players', 'Players can see this page (GM-only text stays hidden)')}${btn('public', 'users', 'Public', 'Players can see this page, and every signed-in GMAtlas user can read its player-safe copy in the wiki&#39;s Active Campaigns. That copy is kept on the GMAtlas service without the campaign&#39;s encryption.')}</span>`;
 }
 
 function playerViewToggle(ui) {
@@ -98,9 +105,16 @@ function linkList(items, extra = () => '') {
   return `<ul class="wiki-list">${items.map((i) => `<li>${entityLink(i.id, i.name)}${extra(i)}</li>`).join('')}</ul>`;
 }
 
-function infoboxHtml(page) {
+// The quick facts box. In the GM view, the Place row links to where the
+// place is on its map (direct request, 2026-12-08), so a page and its map
+// lead to each other.
+function infoboxHtml(page, doc = null) {
   if (!page.infobox.length) return '';
-  return `<aside class="wiki-infobox"><dl>${page.infobox.map((f) => `<dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd>`).join('')}</dl></aside>`;
+  const spot = doc ? mapPlacesFor(doc, page.id)[0] : null;
+  const value = (f) => (f.key === 'placeKind' && spot
+    ? `<button type="button" class="wiki-link" data-map-open="map:${esc(spot.mapType)}:${esc(spot.mapId)}${spot.focus ? `:${esc(spot.focus)}` : ''}" title="Show on the map">${uiIcon('map-pin')} ${esc(f.value)} on ${esc(spot.mapName || 'the map')}${spot.focus ? ` (${esc(spot.focus)})` : ''}</button>`
+    : esc(f.value));
+  return `<aside class="wiki-infobox"><dl>${page.infobox.map((f) => `<dt>${esc(f.label)}</dt><dd>${value(f)}</dd>`).join('')}</dl></aside>`;
 }
 
 function breadcrumbHtml(page) {
@@ -114,7 +128,6 @@ function relationsHtml(page, withNotes) {
 
 function pageSettingsHtml(doc, e, ui) {
   const open = ui.wikiSettingsOpen && ui.wikiSettingsOpen.has(e.id);
-  const vis = entityVisibility(e);
   const placeSelect = e.type === 'location'
     ? `<label class="field-label">Place kind
         <select data-wiki-place-kind="${esc(e.id)}">
@@ -127,25 +140,26 @@ function pageSettingsHtml(doc, e, ui) {
     ${open ? `<div class="wiki-settings-body">
       <label class="field-label">Also known as <span class="field-label-hint">(comma-separated)</span>
         <input data-wiki-aliases="${esc(e.id)}" value="${esc((e.aliases || []).join(', '))}" placeholder="Other names this page answers to"></label>
-      <label class="field-label">Who can see this page
-        <select data-wiki-visibility="${esc(e.id)}">
-          <option value="gm" ${vis === 'gm' ? 'selected' : ''}>GM only</option>
-          <option value="players" ${vis === 'players' ? 'selected' : ''}>Shared with players</option>
-        </select></label>
       ${placeSelect}
       ${helpTip(`Link pages by typing <code>[[Name]]</code>, <code>[[Name|shown text]]</code> or <code>@Name</code>. Put GM-only text between a line <code>:::gm</code> and a line <code>:::</code>.`)}
     </div>` : ''}
   </div>`;
 }
 
+/** Save the whole wiki as Markdown: the GM copy, or the players' copy while
+ *  Player View is on (W6). */
+export function wikiExportButton(player, cls = 'btn ghost sm') {
+  return `<button type="button" class="${cls}" data-wiki-export="${player ? 'players' : 'gm'}" title="${player ? 'Save the pages shared with players as Markdown files in a zip: no GM text' : 'Save every page as Markdown files in a zip (the GM copy)'}">${uiIcon('download')} Export</button>`;
+}
+
 function pageBar(e, ui, crumbs) {
+  const player = !!ui.wikiPlayerView;
   return `<div class="wiki-page-bar">
     ${crumbs || '<span></span>'}
-    <span class="wiki-page-actions">${playerViewToggle(ui)}<button type="button" class="btn ghost sm" data-wiki-edit="${esc(e.id)}" title="Edit this entity">${uiIcon('pencil')} Edit</button></span>
+    <span class="wiki-page-actions">${playerViewToggle(ui)}<button type="button" class="icon-btn" data-wiki-export-page="${esc(e.id)}" data-wiki-export-copy="${player ? 'players' : 'gm'}" title="${player ? 'Save this page as players see it, as a Markdown file' : 'Save this page as a Markdown file'}" aria-label="Export this page as Markdown">${uiIcon('download')}</button><button type="button" class="btn ghost sm" data-wiki-edit="${esc(e.id)}" title="Edit this entity">${uiIcon('pencil')} Edit</button></span>
   </div>`;
 }
 
-const NONE = '<span class="wiki-none">{none}</span>';
 
 // Engine-derived sections on faction and Conflict pages (design/FACTION-
 // ROADMAP.md U12). Player View shows only public and player-known events
@@ -203,14 +217,81 @@ function knowledgeWikiHtml(doc, e, playerView) {
 }
 const secId = (id) => `wiki-sec-${id}`;
 
+// "On the map" (design/WIKI-ROADMAP.md W3): every spot on the maps this page
+// is bound to, each with Show on map. A hex also gets a small map of it and
+// its six neighbours (a neighbour with a page links to it) and its notes.
+const MAP_ICON = { hexcrawl: 'hexagon', dungeoncrawl: 'brick-wall', battlemap: 'map' };
+function miniHexMapHtml(doc, spot) {
+  const size = 14; const w = Math.sqrt(3) * size;
+  const cells = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]];
+  const corners = (cx, cy) => Array.from({ length: 6 }, (_, i) => { const t = Math.PI / 180 * (60 * i - 30); return `${(cx + size * Math.cos(t)).toFixed(1)},${(cy + size * Math.sin(t)).toFixed(1)}`; }).join(' ');
+  const hexes = cells.map(([dq, dr]) => {
+    const q = spot.q + dq; const r = spot.r + dr;
+    const cx = 50 + w * (dq + dr / 2); const cy = 50 + size * 1.5 * dr;
+    const h = getHex(doc, spot.mapId, q, r);
+    const loc = h.locationEntityId ? getEntity(doc, h.locationEntityId) : null;
+    const cls = dq === 0 && dr === 0 ? 'wiki-minihex-here' : loc ? 'wiki-minihex-page' : 'wiki-minihex';
+    const poly = `<polygon class="${cls}" points="${corners(cx, cy)}"><title>${esc(loc ? loc.name || 'Unnamed' : `Hex ${q},${r}`)}</title></polygon>`;
+    return loc && !(dq === 0 && dr === 0) ? `<g class="wiki-minihex-link" data-open-entity="${esc(loc.id)}">${poly}</g>` : poly;
+  }).join('');
+  return `<svg class="wiki-minihex-map" viewBox="0 0 100 100" role="img" aria-label="Hex ${spot.q},${spot.r} and its neighbours">${hexes}</svg>`;
+}
+function mapSpotsHtml(doc, e) {
+  const spots = mapPlacesFor(doc, e.id);
+  if (!spots.length) return '';
+  return `<ul class="wiki-map-spots">${spots.map((s) => `<li class="wiki-map-spot">
+      ${s.kind === 'hex' || s.kind === 'hex-corner' ? miniHexMapHtml(doc, s) : ''}
+      <div>
+        <div>${uiIcon(MAP_ICON[s.mapType] || 'map')} <b>${esc(s.mapName || 'Map')}</b> <span class="dim small">${esc(s.label)}</span></div>
+        <button type="button" class="btn ghost sm" data-map-open="map:${esc(s.mapType)}:${esc(s.mapId)}${s.focus ? `:${esc(s.focus)}` : ''}">${uiIcon('map-pin')} Show on map</button>
+        ${s.notes ? `<div class="wiki-snippet">${esc(plainSnippet(s.notes, 280))}</div>` : ''}
+      </div>
+    </li>`).join('')}</ul>`;
+}
+
+// Connections (W5): a small map of the page and what it links to, one or two
+// steps out. Click a circle to go to that page. In Player View only shared
+// pages show.
+function connectionsHtml(doc, e, ui, player) {
+  const depth = ui.wikiGraphDepth === 2 ? 2 : 1;
+  const g = neighbourhood(doc, e.id, { depth, keep: player ? (x) => !!x && sharedWithPlayers(x) : () => true });
+  if (!g || g.nodes.length < 2) return '';
+  const W = 520; const H = g.nodes.length > 10 ? 360 : 280;
+  const pos = computeLayout(g, { width: W, height: H, pad: 36 });
+  const above = labelsAbove(g.nodes, pos, { height: H, textSize: 14 });
+  const clip = (s) => (String(s).length > 22 ? `${String(s).slice(0, 21)}…` : String(s));
+  const genre = doc.settings && doc.settings.genrePack;
+  const edges = g.edges.map((x) => {
+    const a = pos.get(x.a); const b = pos.get(x.b);
+    return a && b ? `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" class="graph-edge"/>` : '';
+  }).join('');
+  const nodes = g.nodes.map((n) => {
+    const p = pos.get(n.id); if (!p) return '';
+    const r = n.depth === 0 ? 11 : n.depth === 1 ? 8 : 6;
+    const up = above.has(n.id);
+    const shape = n.type === 'faction'
+      ? `<rect x="${(p.x - r).toFixed(1)}" y="${(p.y - r).toFixed(1)}" width="${2 * r}" height="${2 * r}" class="node-faction"/>`
+      : `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" class="node-${esc(n.type)}"/>`;
+    const label = `<text x="${p.x.toFixed(1)}" y="${(up ? p.y - r : p.y + r).toFixed(1)}" dy="${up ? '-0.35em' : '1.1em'}" class="graph-node-label">${esc(clip(n.name))}</text>`;
+    const open = n.depth === 0 ? '' : ` data-wiki-open="${esc(n.id)}" tabindex="0" role="link" aria-label="${esc(n.name)}"`;
+    return `<g class="graph-node${n.depth === 0 ? ' sel' : ''}"${open}><title>${esc(n.name)} · ${esc(entityTypeLabel(n.type, genre))}</title>${shape}${label}</g>`;
+  }).join('');
+  const btn = (d, text) => `<button type="button" class="chip sm${depth === d ? ' active' : ''}" data-wiki-graph-depth="${d}" aria-pressed="${depth === d}">${text}</button>`;
+  return `<div class="wiki-connections">
+    <div class="wiki-connections-bar">${btn(1, 'Direct links')}${btn(2, 'Two steps out')} ${helpTip('The pages this one links to (and, two steps out, what they link to). Click a circle to go to that page.')}</div>
+    <svg class="graph-svg wiki-connections-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Connections of ${esc(e.name || 'this page')}">
+      <g class="graph-edges">${edges}</g><g class="graph-nodes">${nodes}</g>
+    </svg>
+  </div>`;
+}
+
 function refHtml(r) {
   return r.id ? entityLink(r.id, r.name) : esc(r.name);
 }
 
 function fieldValueHtml(doc, f) {
-  if (f.empty) return NONE;
   switch (f.kind) {
-    case 'long': return textHtml(doc, f.value) || NONE;
+    case 'long': return textHtml(doc, f.value);
     case 'ref': return refHtml(f.value);
     case 'refs': return f.value.map(refHtml).join(', ');
     case 'list': return `<span class="wiki-chips">${f.value.map((v) => `<span class="wiki-chip">${esc(v)}</span>`).join('')}</span>`;
@@ -222,12 +303,14 @@ function fieldValueHtml(doc, f) {
 
 const WIDE_KINDS = new Set(['long', 'items', 'object']);
 
-/** The full record as cards, one per section, every field shown and unset
- *  ones as {none}. */
+/** The record as cards, one per section. recordSections already keeps only
+ *  the set fields the entity record shows, so nothing here is empty. */
 function recordHtml(doc, sections) {
-  return `<div class="wiki-record">${sections.map((s) => `<section class="wiki-record-card" id="${secId(s.id)}">
+  const cards = sections.map((s) => ({ s, fields: s.fields.map((f) => ({ f, html: fieldValueHtml(doc, f) })).filter((x) => x.html) })).filter((c) => c.fields.length);
+  if (!cards.length) return '';
+  return `<div class="wiki-record">${cards.map(({ s, fields }) => `<section class="wiki-record-card" id="${secId(s.id)}">
       <h4>${esc(s.title)}</h4>
-      ${s.fields.length ? `<dl class="wiki-fields">${s.fields.map((f) => `<div class="wiki-field${WIDE_KINDS.has(f.kind) ? ' wide' : ''}${f.empty ? ' is-empty' : ''}"><dt>${esc(f.label)}</dt><dd>${fieldValueHtml(doc, f)}</dd></div>`).join('')}</dl>` : `<p>${NONE}</p>`}
+      <dl class="wiki-fields">${fields.map(({ f, html }) => `<div class="wiki-field${WIDE_KINDS.has(f.kind) ? ' wide' : ''}"><dt>${esc(f.label)}</dt><dd>${html}</dd></div>`).join('')}</dl>
     </section>`).join('')}</div>`;
 }
 
@@ -239,29 +322,35 @@ function part(id, title, body, sub) {
 
 function gmParts(doc, e, ui) {
   const page = pageFor(doc, e.id);
-  const journalById = new Map((doc.journal || []).map((j) => [j.id, j]));
   const groups = new Map();
   for (const src of page.linkedFrom) {
     if (!groups.has(src.kind)) groups.set(src.kind, []);
     groups.get(src.kind).push(src);
   }
   const linkedFromHtml = [...groups].map(([kind, list]) => `<div class="wiki-rel-group"><h4>${esc(SOURCE_GROUP_LABEL[kind] || kind)}</h4><ul class="wiki-list">${list.map((s) => `<li>${sourceHtml(s)}</li>`).join('')}</ul></div>`).join('');
-  const sessionsHtml = page.sessions.length
-    ? `<ol class="wiki-sessions">${page.sessions.map((s) => {
-      const j = journalById.get(s.id);
-      return `<li><button type="button" class="wiki-link" data-wiki-source-journal="${esc(s.id)}">${esc(String(s.createdAt || '').slice(0, 10))}</button> <span class="dim small">${esc(j ? j.source || '' : '')}</span><div class="wiki-snippet">${esc(plainSnippet(j && j.text))}</div></li>`;
-    }).join('')}</ol>`
+  // By session (W4): each session it's mentioned in, or that it came to
+  // (a Party member), with that session's in-world date and the entries.
+  const bySession = entitySessions(doc, e.id);
+  const sessionsHtml = bySession.length
+    ? `<ol class="wiki-sessions">${bySession.map((s) => `<li>
+        <b>${s.number ? `Session ${s.number}` : 'Before the first session'}</b>${s.inWorldDate ? ` <span class="dim small">· ${esc(s.inWorldDate)}</span>` : ''}${s.attended ? ' <span class="chip sm">Came</span>' : ''}
+        ${s.entries.map((j) => `<div><button type="button" class="wiki-link" data-wiki-source-journal="${esc(j.id)}">${esc(j.inWorldDate || String(j.createdAt || '').slice(0, 10))}</button> <span class="dim small">${esc(j.source || '')}</span><div class="wiki-snippet">${esc(plainSnippet(j.text))}</div></div>`).join('')}
+      </li>`).join('')}</ol>`
     : '';
-  const record = recordSections(doc, e.id) || [];
+  const record = recordSections(doc, e.id, { glossary: currentGlossary() }) || [];
   const parts = [
-    part('overview', 'Overview', leadHtml(textHtml(doc, e.overview || ''), e.overview) || `<p>${NONE}</p>`),
-    part('gm-notes', 'GM notes', (e.revealed || '').trim()
+    part('overview', 'Overview', leadHtml(textHtml(doc, e.overview || ''), e.overview)),
+    part('lore-summary', 'Summary', e.type === 'lore' && e.summary ? textHtml(doc, e.summary) : ''),
+    part('lore-detail', 'Detail', e.type === 'lore' && e.detail ? textHtml(doc, e.detail) : ''),
+    part('gm-notes', 'Secret / hidden (GM)', plainSnippet(e.revealed || '').replace(/<[^>]*>|&nbsp;/g, '').trim()
       ? `<div class="wiki-text wiki-gm-block"><span class="wiki-gm-tag">GM only</span>${buildMentionEditorHTML(doc, wikiLinksToMentions(e.revealed))}</div>`
-      : `<p>${NONE}</p>`),
+      : ''),
     part('details', 'Details', recordHtml(doc, record), record.map((s) => ({ id: s.id, title: s.title }))),
     part('contains', 'Contains', linkList(page.children, (c) => (c.placeKind ? ` <span class="dim small">${esc(PLACE_KIND_LABEL[c.placeKind])}</span>` : ''))),
     part('here', 'Here', linkList(page.here)),
+    part('on-the-map', 'On the map', mapSpotsHtml(doc, e)),
     part('relationships', 'Relationships', relationsHtml(page, true)),
+    part('connections', 'Connections', connectionsHtml(doc, e, ui, false)),
     part('standing', 'Standing', factionStandingHtml(doc, e, false)),
     part('territory', 'Territory', territoryWikiHtml(doc, e, false)),
     part('hooks', 'Hooks', hooksWikiHtml(doc, e, false)),
@@ -275,13 +364,13 @@ function gmParts(doc, e, ui) {
     <header class="wiki-title">
       <div class="class-label">${esc(recordLabel(doc, e))}</div>
       <h2>${esc(page.name)}</h2>
-      <div class="wiki-sub">${recordStatus(e)} ${visibilityBadge(page.visibility)}</div>
+      <div class="wiki-sub">${recordStatus(e)} ${visibilitySwitch(e)}</div>
       ${page.aliases.length ? `<div class="wiki-aka dim small">Also known as ${page.aliases.map(esc).join(', ')}</div>` : ''}
     </header>
     ${redLinkChooser(doc, ui.wikiRedLinkPick)}
     <div class="wiki-layout">
       <div class="wiki-main">${parts.map((p) => p.html).join('')}</div>
-      ${infoboxHtml(page)}
+      ${infoboxHtml(page, doc)}
     </div>
     ${pageSettingsHtml(doc, e, ui)}
   </article>`;
@@ -295,17 +384,20 @@ function playerParts(doc, e, ui) {
       parts: [],
       html: `<article class="wiki-page wiki-player" data-wiki-page="${esc(e.id)}">
       ${pageBar(e, ui, '')}
-      <p class="wiki-hidden-note">${uiIcon('lock')} Players can’t see this page. Share it in Edit's page settings, or turn Player View off.</p>
+      <p class="wiki-hidden-note">${uiIcon('lock')} Players can’t see this page. Turn Player View off and set it to Players to share it.</p>
     </article>`,
     };
   }
   const crumbs = safe.breadcrumb.length ? breadcrumbHtml({ ...safe }) : '';
   const parts = [
-    part('overview', 'Overview', safe.overview ? leadHtml(`<div class="wiki-text">${buildMentionEditorHTML(doc, wikiLinksToMentions(safe.overview))}</div>`, safe.overview) : `<p>${NONE}</p>`),
+    part('overview', 'Overview', safe.overview ? leadHtml(`<div class="wiki-text">${buildMentionEditorHTML(doc, wikiLinksToMentions(safe.overview))}</div>`, safe.overview) : ''),
+    part('lore-summary', 'Summary', safe.summary ? `<div class="wiki-text">${buildMentionEditorHTML(doc, wikiLinksToMentions(safe.summary))}</div>` : ''),
+    part('lore-detail', 'Detail', safe.detail ? `<div class="wiki-text">${buildMentionEditorHTML(doc, wikiLinksToMentions(safe.detail))}</div>` : ''),
     part('details', 'Details', safe.record.length ? recordHtml(doc, safe.record) : '', safe.record.map((s) => ({ id: s.id, title: s.title }))),
     part('contains', 'Contains', linkList(safe.children)),
     part('here', 'Here', linkList(safe.here)),
     part('relationships', 'Relationships', relationsHtml(safe, false)),
+    part('connections', 'Connections', connectionsHtml(doc, e, ui, true)),
     part('standing', 'Standing', factionStandingHtml(doc, e, true)),
     part('territory', 'Territory', territoryWikiHtml(doc, e, true)),
     part('knowledge', 'What is known', knowledgeWikiHtml(doc, e, true)),
@@ -350,21 +442,29 @@ export function wikiReadButton(e) {
 export function wikiPanel(doc, ui = {}) {
   const genre = doc.settings && doc.settings.genrePack;
   const player = !!ui.wikiPlayerView;
-  const rows = wikiIndex(doc, { search: ui.wikiSearch || '', type: ui.wikiType || '' }).filter((r) => !player || r.visibility === 'players');
-  const byType = new Map();
-  for (const r of rows) {
-    if (!byType.has(r.type)) byType.set(r.type, []);
-    byType.get(r.type).push(r);
-  }
-  const groupsHtml = [...byType].sort((a, b) => entityTypeLabel(a[0], genre).localeCompare(entityTypeLabel(b[0], genre))).map(([type, list]) => `
-    <div class="wiki-index-group">
-      <h4>${esc(entityTypeLabel(type, genre))} <span class="dim small">${list.length}</span></h4>
-      <ul class="wiki-list">${list.map((r) => `<li>
+  const rows = wikiIndex(doc, { search: ui.wikiSearch || '', type: ui.wikiType || '' }).filter((r) => !player || sharedWithPlayers(r.visibility));
+  // Each type lists its topics — tags, or Zone/System/Planet for Locations
+  // (wikiTopicGroups) — closed until clicked. ui.wikiTopicsOpen remembers
+  // the open ones ("type|topic") across redraws; a search opens them all.
+  const openTopics = ui.wikiTopicsOpen || new Set();
+  const openAll = !!(ui.wikiSearch || '').trim();
+  const rowHtml = (r) => `<li>
         <button type="button" class="wiki-link" data-wiki-open="${esc(r.id)}">${esc(r.name)}</button>
         ${r.placeKind ? `<span class="dim small">${esc(PLACE_KIND_LABEL[r.placeKind])}</span>` : ''}
-        ${!player && r.visibility === 'players' ? `<span class="wiki-badge wiki-badge-shared" title="Shared with players">${uiIcon('eye')}</span>` : ''}
+        ${!player && sharedWithPlayers(r.visibility) ? `<span class="wiki-badge wiki-badge-shared" title="${r.visibility === 'public' ? 'Public: shared with players and listed in Active Campaigns' : 'Shared with players'}">${uiIcon(r.visibility === 'public' ? 'users' : 'eye')}</span>` : ''}
         ${!player && r.linkCount ? `<span class="dim small" title="Places that link here">${uiIcon('undo-2')} ${r.linkCount}</span>` : ''}
-      </li>`).join('')}</ul>
+      </li>`;
+  const groupsHtml = wikiTopicGroups(doc, rows).map((sec) => `
+    <div class="wiki-index-group">
+      <h4>${esc(sec.label)} <span class="dim small">${sec.count}</span></h4>
+      ${sec.topics.map((t) => {
+        const key = `${sec.type}|${t.id}`;
+        const open = openAll || openTopics.has(key);
+        return `<div class="wiki-topic">
+          <button type="button" class="wiki-topic-toggle" data-wiki-topic-toggle="${esc(key)}" aria-expanded="${open}">${uiIcon(open ? 'chevron-down' : 'chevron-right')} ${esc(t.label)} <span class="dim small">${t.items.length}</span></button>
+          ${open ? `<ul class="wiki-list">${t.items.map(rowHtml).join('')}</ul>` : ''}
+        </div>`;
+      }).join('')}
     </div>`).join('');
   const red = player ? [] : unresolvedLinks(doc);
   const redHtml = red.length ? `<div class="wiki-index-group wiki-redlinks">
@@ -378,6 +478,7 @@ export function wikiPanel(doc, ui = {}) {
       <input class="drawer-search" data-wiki-search value="${esc(ui.wikiSearch || '')}" placeholder="Search pages, aliases, tags…">
       <select data-wiki-type aria-label="Type">${typeOptions}</select>
       ${playerViewToggle(ui)}
+      ${wikiExportButton(player)}
     </div>
     ${ui.wikiRedLinkPick ? redLinkChooser(doc, ui.wikiRedLinkPick) : ''}
     ${groupsHtml || `<p class="dim small">${player ? 'No pages are shared with players yet.' : 'No pages match.'}</p>`}

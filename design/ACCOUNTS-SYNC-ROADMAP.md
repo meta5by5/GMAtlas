@@ -462,7 +462,9 @@ S→C revoked    { reason }                             // membership or feature
   when every device is lost.
 - **Benefits:**
   - The server never holds readable campaign text, including
-    transcriptions of third-party books.
+    transcriptions of third-party books. The one exception is a wiki page
+    the GM sets to Public: its player-safe plain-text copy is published
+    in the clear for other signed-in users (design/adr/public-wiki.md).
   - The admin panel can't see campaign content even by mistake.
   - Breach and privacy exposure shrinks to account metadata.
 - **Cost:** the server can't compact or search content (clients compact,

@@ -40,6 +40,7 @@ import {
 import { createCampaign, renameCampaignEntry, setActiveCampaign, createRulesProfile, reassignCampaignProfile, backfillDefaultCrewTasks, grandfatherCampaignPanelActivation, migrateLicensesFromActivations, migrateLicensesV2, backfillDnd5eStoryboardProfile, backfillFiveLeaguesStoryboardProfile, backfillGenrePackRename, upgradeFivePfhProfile, renameFiveLeaguesProfile } from '../domain/rulesProfiles.js';
 import { createTurnStepList, hoistLegacyProfileTurnSteps, backfillTurnStepListInventory, fixPlanetfallBranching } from '../domain/turnStepLists.js';
 import { ensureRulesetGuideDefault } from '../domain/rulesetGuide.js';
+import { ensurePartyFaction } from '../domain/entities.js';
 import { TURN_STEPS_5PFH } from '../data/turnStepsDefault5pfh.js';
 import { PLANETFALL_TURN_STEPS } from '../data/turnStepListPlanetfall.js';
 import { TURN_STEPS_FIVE_LEAGUES } from '../data/turnStepListFiveLeagues.js';
@@ -48,13 +49,18 @@ import { listInlineBlobs, applyMovedBlobs, blobKeysToInline, inlineBlobsForExpor
 import { documentsToRekey, rekeyDocumentBlobs, resolveBlobAlias } from '../domain/documents.js';
 import { rekeyTocLibrary } from '../domain/toc.js';
 import { effectiveLicenses } from '../domain/licensing.js';
-import { diffDoc, applyOps, nextHlc, observeHlc, createReplica, syncedView, withLocalPaths, withoutInlineBytes } from '../domain/syncOps.js';
+import { diffDoc, applyOps, nextHlc, observeHlc, createReplica, syncedView, withLocalPaths, withoutInlineBytes, remoteOpsFor } from '../domain/syncOps.js';
 import { CAMPAIGN_SYNC_POLICY } from '../data/syncPolicy.js';
 import { withRulesetFallback } from '../data/rulesConstitution.js';
 import { accountSettingsView, withAccountSettings, joinAccountSettings, remapCampaignProfiles, remapTurnStepSlots } from '../domain/accountSettings.js';
 const STORAGE_KEY = 'sagaatlas.campaign'; // legacy localStorage key — read-only fallback for pre-IndexedDB campaigns, never written again
 const BACKUP_KEY = 'sagaatlas.campaign.backup'; // ditto
 const MIGRATED_FLAG = 'sagaatlas.migratedFromLegacy';
+// Text typed but not yet saved, kept across a page refresh
+// (design/adr/field-drafts.md). The one thing written to localStorage:
+// it has to be written while the page is closing, and only a synchronous
+// write is sure to finish then (an IndexedDB write started there is cut off).
+const FIELD_DRAFTS_KEY = 'gmatlas.fieldDrafts';
 
 const DB_NAME = 'gmatlas';
 // Bumped 1 -> 2 to add DOC_BLOB_STORE (Reference Library doc bytes, direct
@@ -691,6 +697,9 @@ function createStore() {
     appConfig = { ...appConfig, campaigns: appConfig.campaigns.map((c) => (c.id === created.doc.meta.id ? { ...c, edited: false, owner: owner || undefined } : c)) };
     let newDoc = backfillCampaignTurnStepSlots(created.doc);
     newDoc = ensureRulesetGuideDefault(newDoc, chosenProfile && chosenProfile.ruleset && chosenProfile.ruleset.statRuleset);
+    // Every campaign starts with the Party faction (loading an older one adds
+    // it too: migrate.js).
+    ensurePartyFaction(newDoc);
     docs.set(created.doc.meta.id, newDoc);
     const database = await db();
     await idbPut(database, APP_CONFIG_KEY, appConfig);
@@ -1127,9 +1136,12 @@ function createStore() {
     let meta = st.meta;
     let hlc = st.hlc;
     let base = st.base;
-    if (ops && ops.length) {
-      const merged = applyOps({ doc: current, meta: st.meta }, ops);
-      nextDoc = merged.doc;
+    // Another device's own state (open documents, drafts) never lands here,
+    // and a parent set by another device keeps this device's local paths.
+    const mine = remoteOpsFor(ops, CAMPAIGN_SYNC_POLICY);
+    if (mine.length) {
+      const merged = applyOps({ doc: current, meta: st.meta }, mine);
+      nextDoc = withLocalPaths(merged.doc, current, CAMPAIGN_SYNC_POLICY);
       meta = merged.meta;
       base = withoutInlineBytes(nextDoc);
       const latest = ops.reduce((m, op) => (op.t > m ? op.t : m), '');
@@ -1495,8 +1507,24 @@ function createStore() {
     await w.close();
   }
 
+  // --- Field drafts (design/adr/field-drafts.md) -------------------------
+  function readFieldDrafts() {
+    try { return safeParse(globalThis.localStorage && globalThis.localStorage.getItem(FIELD_DRAFTS_KEY)) || {}; } catch { return {}; }
+  }
+  function writeFieldDrafts(drafts) {
+    try {
+      const ls = globalThis.localStorage;
+      if (!ls) return;
+      if (drafts && Object.keys(drafts).length) ls.setItem(FIELD_DRAFTS_KEY, JSON.stringify(drafts));
+      else ls.removeItem(FIELD_DRAFTS_KEY);
+    } catch (e) {
+      console.warn('field drafts not saved', e);
+    }
+  }
+
   return {
     load, get, update, subscribe, onPersistError, onDocSaved, applyPeerDoc,
+    readFieldDrafts, writeFieldDrafts,
     export: exportDocument, import: importDocument, newCampaign,
     supportsFileBinding, bindFile, saveBoundFile,
     storageInfo, restoreBackup,

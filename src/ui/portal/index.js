@@ -27,7 +27,8 @@ import {
 } from './account.js';
 import { store } from '../../core/store.js';
 import { BUILD } from '../../core/buildInfo.js';
-import { wikiPortalView, bindWikiPortal, onWikiClick, onWikiInput, onWikiChange, wikiEnabled } from './wiki.js';
+import { activeCampaignsView, bindActiveCampaigns, onActiveCampaignsClick } from './activeCampaigns.js';
+import { wikiPortalView, bindWikiPortal, onWikiClick, onWikiInput, onWikiChange, onWikiKeydown, wikiEnabled, wikiEditing, afterWikiPaint, onWikiEditorEvent } from './wiki.js';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -43,6 +44,12 @@ export function mountPortal(portalEl, appEl) {
   portalEl.addEventListener('click', onClick);
   portalEl.addEventListener('submit', onSubmit);
   portalEl.addEventListener('change', onChange);
+  // The wiki's page switcher: Enter opens the first page, Escape clears.
+  portalEl.addEventListener('keydown', (e) => { if (onWikiKeydown(e)) e.stopPropagation(); });
+  // The wiki's in-place editor runs the campaign's own handlers for these too.
+  portalEl.addEventListener('dblclick', onWikiEditorEvent);
+  portalEl.addEventListener('focusout', onWikiEditorEvent);
+  portalEl.addEventListener('mousedown', onWikiEditorEvent);
   window.addEventListener('hashchange', route);
   // Account events repaint only the account screens (and the site's
   // header), so a background session refresh never wipes a half-typed
@@ -51,7 +58,9 @@ export function mountPortal(portalEl, appEl) {
   // The wiki pages follow the open campaign as it changes (a page shared,
   // an alias added, an edit made on another device).
   bindWikiPortal(paint);
-  store.subscribe(() => { if (current && isWikiView(current) && !portalRoot.hidden) paint(false); });
+  bindActiveCampaigns(paint);
+  // While a page's editor is showing, it follows the campaign's redraws itself.
+  store.subscribe(() => { if (current && isWikiView(current) && !portalRoot.hidden && !wikiEditing()) paint(false); });
   // A brand-new install (no campaign edited yet) opened with no route
   // starts on the landing page. Anyone with a campaign in progress goes
   // straight to it, as before.
@@ -68,7 +77,7 @@ function isFreshVisit() {
 }
 
 let current = null;
-const isWikiView = (r) => r.view === 'wiki' || r.view === 'wiki-page';
+const isWikiView = (r) => r.view === 'wiki' || r.view === 'wiki-page' || r.view === 'wiki-active';
 const SITE_VIEWS = new Set(['home', 'help', 'section', 'article']);
 const AREA_LABEL = { site: 'Help', account: 'Account', wiki: 'Wiki' };
 
@@ -116,11 +125,13 @@ function paint(fresh) {
           : helpHome();
     portalRoot.innerHTML = siteFrame(content, r);
   } else {
-    const content = isWikiView(r) ? wikiPortalView(r)
+    const content = r.view === 'wiki-active' ? activeCampaignsView(r)
+      : isWikiView(r) ? wikiPortalView(r)
       : r.view === 'sign-in' ? signInView()
         : r.view === 'oauth' ? oauthView()
           : accountView(r.section);
     portalRoot.innerHTML = frame(content, area);
+    if (isWikiView(r) && r.view !== 'wiki-active') afterWikiPaint(portalRoot);
   }
   if (fresh) portalRoot.scrollTop = 0;
   // innerHTML ignores `autofocus`; honour it so each sign-in step is ready
@@ -153,6 +164,7 @@ function onInput(e) {
 
 function onClick(e) {
   if (onAccountClick(e)) return;
+  if (current && current.view === 'wiki-active' && onActiveCampaignsClick(e)) return;
   if (onWikiClick(e)) return;
   const jump = e.target.closest('[data-help-jump]');
   if (jump) {

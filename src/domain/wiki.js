@@ -8,31 +8,46 @@
 // rename rewrites every mention of the old name and keeps it as an alias
 // (decision 3.5).
 
+import { PUBLIC_WIKI_LIMITS } from '../data/publicWiki.js';
 import {
   getEntity, findByName, listEntities, parseMentions, getContainingLocation, getContainedLocations,
-  RELATIONSHIP_TYPES, RELATIONSHIP_TYPE_LABEL, entityTypeLabel, groupLocationLinks,
+  RELATIONSHIP_TYPES, RELATIONSHIP_TYPE_LABEL, entityTypeLabel, groupLocationLinks, groupLocationList,
 } from './entities.js';
 import { findDocumentTabByTitle } from './documents.js';
 import { findMapByName } from './mapMentions.js';
-import { WIKI_COMMON_SECTION, WIKI_RECORD_SECTIONS, WIKI_RECORD_SKIP } from '../data/wikiRecordFields.js';
+import { WIKI_COMMON_SECTION, WIKI_RECORD_SECTIONS } from '../data/wikiRecordFields.js';
+import { placeTheme, themeLabel } from './placeDetails.js';
+import { characterBonusLines } from './characterBonuses.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 const lower = (s) => String(s || '').trim().toLowerCase();
 
 /** What kind of place a Location is (roadmap decision 3.3). Optional: a
  *  location without one is just a location. */
-export const PLACE_KINDS = ['region', 'hex', 'site', 'building', 'floor', 'dungeon', 'level', 'room', 'other'];
+export const PLACE_KINDS = ['realm', 'region', 'hex', 'site', 'building', 'floor', 'dungeon', 'level', 'room', 'other'];
 export const PLACE_KIND_LABEL = {
-  region: 'Region', hex: 'Hex', site: 'Site', building: 'Building', floor: 'Floor',
+  realm: 'Realm', region: 'Region', hex: 'Hex', site: 'Site', building: 'Building', floor: 'Floor',
   dungeon: 'Dungeon', level: 'Level', room: 'Room', other: 'Other',
 };
 
-/** Who can see an entity's page. Everything is GM-only until set otherwise,
- *  which is what every campaign has today (roadmap decision 3.6). */
-export const VISIBILITY = ['gm', 'players'];
+/** Who can see an entity's page. Everything is GM-only until set otherwise
+ *  (roadmap decision 3.6). Players see a page set to Players or Public;
+ *  Public pages are also listed, player-safe, for every signed-in user
+ *  under the wiki's Active Campaigns (design/adr/public-wiki.md). */
+export const VISIBILITY = ['gm', 'players', 'public'];
 export function entityVisibility(entity) {
-  return entity && entity.visibility === 'players' ? 'players' : 'gm';
+  const v = entity && entity.visibility;
+  return v === 'players' || v === 'public' ? v : 'gm';
 }
+
+/** Whether players see a page: an entity, or a visibility value. */
+export function sharedWithPlayers(x) {
+  const v = typeof x === 'string' ? x : entityVisibility(x);
+  return v === 'players' || v === 'public';
+}
+
+// Whether a page is in the copy made for `audience` ('players' or 'public').
+const inAudience = (e, audience) => !!e && (audience === 'public' ? entityVisibility(e) === 'public' : sharedWithPlayers(e));
 
 // --- link syntax --------------------------------------------------------------
 
@@ -295,7 +310,7 @@ export function setPlaceKind(campaign, id, kind) {
 const INFOBOX_FIELDS = {
   npc: [['currentGoal', 'Current goal']],
   faction: [['agenda', 'Agenda'], ['leadership', 'Leadership'], ['hq', 'HQ'], ['force', 'Force'], ['cunning', 'Cunning'], ['wealth', 'Wealth']],
-  location: [['objectType', 'Kind of world'], ['biome', 'Biome'], ['developmentLevel', 'Development'], ['population', 'Population'], ['techLevel', 'Tech level'], ['starport', 'Starport']],
+  location: [['objectType', 'Location type'], ['biome', 'Biome'], ['developmentLevel', 'Economy'], ['population', 'Population'], ['techLevel', 'Tech level'], ['starport', 'Starport']],
   conflict: [['status', 'Status'], ['statedCause', 'Stated cause']],
   'faction-conflict': [['stage', 'Stage'], ['conflictStatus', 'Status'], ['stakesKind', 'Stakes'], ['stakes', 'At stake']],
 };
@@ -308,9 +323,11 @@ export function pageFor(campaign, id, { index } = {}) {
   const genre = campaign.settings && campaign.settings.genrePack;
   const infobox = [];
   if (e.type === 'location' && e.placeKind) infobox.push({ key: 'placeKind', label: 'Place', value: PLACE_KIND_LABEL[e.placeKind] || e.placeKind });
+  // Only facts the page's record shows: set, and right for this genre and tags.
+  const shown = new Set(recordSections(campaign, id).flatMap((s) => s.fields.map((f) => f.key)));
   for (const [key, label] of INFOBOX_FIELDS[e.type] || []) {
     const v = e[key];
-    if (v !== undefined && v !== null && String(v).trim() !== '') infobox.push({ key, label, value: String(v) });
+    if (shown.has(key) && v !== undefined && v !== null && String(v).trim() !== '') infobox.push({ key, label, value: String(v) });
   }
 
   const breadcrumb = [];
@@ -418,8 +435,8 @@ function shownText(inner, wiki) {
 /** `text` with every link to something a player can't open turned into its
  *  plain shown text: GM-only entities, documents, maps and red links. Links
  *  to pages shared with players stay links. */
-export function unlinkHidden(campaign, text) {
-  const shared = (name) => { const e = findByName(campaign, name); return !!e && entityVisibility(e) === 'players'; };
+export function unlinkHidden(campaign, text, audience = 'players') {
+  const shared = (name) => inAudience(findByName(campaign, name), audience);
   return String(text || '')
     .replace(/\[\[([^\[\]\n]+?)\]\]/g, (whole, inner) => {
       const bar = inner.indexOf('|');
@@ -439,14 +456,14 @@ const PLAYER_INFOBOX_KEYS = new Set(['placeKind', 'objectType', 'biome', 'develo
  *  whitelist, so a GM field added later stays hidden until listed here:
  *  name, type, place kind, the player-known `overview` without its GM
  *  blocks or links to hidden pages, public infobox facts (also as `record`
- *  sections, unset ones included), and only those
+ *  sections, set ones only), and only those
  *  places, occupants and relations that are themselves shared. Relationship
  *  notes, `revealed`, GM notes, aliases and backlinks are never included. */
-export function playerSafe(campaign, id) {
+export function playerSafe(campaign, id, { audience = 'players' } = {}) {
   const e = getEntity(campaign, id);
-  if (!e || entityVisibility(e) !== 'players') return null;
+  if (!inAudience(e, audience)) return null;
   const page = pageFor(campaign, id, { index: new Map() });
-  const shared = (x) => { const o = getEntity(campaign, x.id); return !!o && entityVisibility(o) === 'players'; };
+  const shared = (x) => inAudience(getEntity(campaign, x.id), audience);
   const relations = page.relations
     .map((g) => ({ type: g.type, label: g.label, items: g.items.filter(shared).map((i) => ({ id: i.id, name: i.name, type: i.type })) }))
     .filter((g) => g.items.length);
@@ -456,7 +473,11 @@ export function playerSafe(campaign, id) {
     type: page.type,
     typeLabel: page.typeLabel,
     placeKind: page.placeKind,
-    overview: unlinkHidden(campaign, stripGmBlocks(e.overview || '')),
+    overview: unlinkHidden(campaign, stripGmBlocks(e.overview || ''), audience),
+    // A Lore record's Summary and Detail are for players too; its Secret
+    // (revealed) never is.
+    summary: e.type === 'lore' ? unlinkHidden(campaign, stripGmBlocks(e.summary || ''), audience) : '',
+    detail: e.type === 'lore' ? unlinkHidden(campaign, stripGmBlocks(e.detail || ''), audience) : '',
     infobox: page.infobox.filter((f) => PLAYER_INFOBOX_KEYS.has(f.key)),
     // The record, cut to the same whitelist; sections left with nothing go.
     record: recordSections(campaign, id)
@@ -505,10 +526,15 @@ function objectLines(campaign, obj) {
 
 // One line for an item in a list of records: its text/summary/name first,
 // then its other fields.
+// Keys a list row keeps for the app's own use, not for reading.
+const ITEM_BOOKKEEPING = new Set(['id', 'sourceRef', 'source', 'tableId', 'bookId', 'entityId', 'awardedAt']);
+
 function itemLine(campaign, item) {
   if (item === null || typeof item !== 'object') return String(item);
+  // A labelled row (a background detail) reads "Capabilities: Agility increase".
+  if (typeof item.label === 'string' && typeof item.text === 'string') return `${item.label}: ${item.text}`;
   const lead = ['text', 'summary', 'name', 'catalogId'].find((k) => typeof item[k] === 'string' && item[k].trim());
-  const rest = objectLines(campaign, Object.fromEntries(Object.entries(item).filter(([k]) => k !== lead)));
+  const rest = objectLines(campaign, Object.fromEntries(Object.entries(item).filter(([k]) => k !== lead && !ITEM_BOOKKEEPING.has(k))));
   return [lead ? item[lead] : '', ...rest].filter(Boolean).join(' · ');
 }
 
@@ -541,55 +567,81 @@ function fieldOf(campaign, e, key, label, kind) {
   return f;
 }
 
-const STATBLOCK_META = new Set(['fields', 'kind', 'ruleset', 'name', 'templateId', 'id']);
+const STATBLOCK_META = new Set(['fields', 'kind', 'ruleset', 'name', 'templateId', 'id', 'archived']);
 
 function statblockTitle(g) {
   const bits = [g.name, g.ruleset, g.kind].filter((x) => typeof x === 'string' && x.trim()).map(humanizeKey);
   return `Statblock${bits.length ? ` · ${bits.join(' ')}` : ''}`;
 }
 
-/** Every field of an entity's record, in the page's sections: Basics, the
- *  type's own sections (data/wikiRecordFields.js), each statblock, and an
- *  "Other fields" section for anything the record carries that the catalog
- *  doesn't name. Unset fields are included with `empty: true` so a page can
- *  show them as unset. Each section is `{id, title, fields: [{key, label,
- *  kind, empty, value}]}`; values are display-ready (entity ids resolved to
- *  `{id, name}`). Null for an unknown id. */
-export function recordSections(campaign, id) {
+// Does a catalog section or field apply to this entity in this genre? The
+// same rules the entity record's cards use (data/wikiRecordFields.js).
+function ruleApplies(rule, genre, tags, kind = '') {
+  if (!rule) return true;
+  if (rule.kinds && !rule.kinds.includes(kind)) return false;
+  if (rule.genres && !rule.genres.includes(genre)) return false;
+  if (rule.notGenres && rule.notGenres.includes(genre)) return false;
+  if (rule.tags && !rule.tags.some((t) => tags.has(t))) return false;
+  if (rule.notTags && rule.notTags.some((t) => tags.has(t))) return false;
+  return true;
+}
+
+/** The fields a wiki page shows for an entity, in the page's sections:
+ *  Basics, the type's own sections (data/wikiRecordFields.js), and each
+ *  active statblock. Only fields that are set, and only those the entity
+ *  record shows for this genre and these tags; a section left with nothing
+ *  is dropped (direct request, 2026-12-08). Each section is `{id, title,
+ *  fields: [{key, label, kind, empty, value}]}`; values are display-ready
+ *  (entity ids resolved to `{id, name}`). Null for an unknown id. */
+export function recordSections(campaign, id, { glossary = [] } = {}) {
   const e = getEntity(campaign, id);
   if (!e) return null;
-  const genre = (campaign.settings && campaign.settings.genrePack) || '';
+  const genre = (campaign.settings && campaign.settings.genrePack) || 'sci-fi-generic';
+  const tags = new Set((Array.isArray(e.tags) ? e.tags : []).map((t) => lower(String(t).trim())));
   const out = [];
+  const add = (sid, title, fields) => {
+    const set = fields.filter((f) => !f.empty);
+    if (set.length) out.push({ id: sid, title, fields: set });
+  };
 
-  const basics = { id: WIKI_COMMON_SECTION.id, title: WIKI_COMMON_SECTION.title, fields: WIKI_COMMON_SECTION.fields.map(([k, l, kind]) => fieldOf(campaign, e, k, l, kind)) };
-  const vis = basics.fields.find((f) => f.key === 'visibility');
-  if (vis) Object.assign(vis, { empty: false, value: entityVisibility(e) === 'players' ? 'Shared with players' : 'GM only' });
-  out.push(basics);
+  // Basics opens with every modifier and bonus the character's picks grant
+  // (Character Type, Origin, Background, Skills, gear), above the tags.
+  const bonuses = e.type === 'npc' || e.type === 'lifeform' ? characterBonusLines(e, glossary) : [];
+  add(WIKI_COMMON_SECTION.id, WIKI_COMMON_SECTION.title, [
+    { key: 'bonuses', label: 'Modifiers & bonuses', kind: 'items', empty: !bonuses.length, value: bonuses },
+    ...WIKI_COMMON_SECTION.fields.map(([k, l, kind]) => fieldOf(campaign, e, k, l, kind)),
+  ]);
 
-  const named = new Set([...WIKI_RECORD_SKIP, ...WIKI_COMMON_SECTION.fields.map((f) => f[0])]);
+  // A Location's theme shows by name, and it may come from its map or the
+  // place it sits in (domain/placeDetails.js placeTheme).
+  const placeKind = e.type === 'location' ? (e.placeKind || '') : '';
+  const view = e.type === 'location' ? { ...e, siteTheme: themeLabel(placeTheme(campaign, id).key) } : e;
   for (const s of WIKI_RECORD_SECTIONS[e.type] || []) {
-    for (const [k] of s.fields) named.add(k);
-    const fields = s.fields.map(([k, l, kind]) => fieldOf(campaign, e, k, l, kind));
-    const inGenre = (!s.genres || s.genres.includes(genre)) && (!s.notGenres || !s.notGenres.includes(genre));
-    if (inGenre || fields.some((f) => !f.empty)) out.push({ id: s.id, title: s.title, fields });
+    if (!ruleApplies(s, genre, tags, placeKind)) continue;
+    add(s.id, s.title, s.fields.filter((f) => ruleApplies(f[3], genre, tags, placeKind)).map(([k, l, kind]) => fieldOf(campaign, view, k, l, kind)));
   }
 
+  // Statblocks the record shows as live sheets; an inactive (archived) one
+  // is only a "kept" note there, so the page leaves it out.
   (Array.isArray(e.statblocks) ? e.statblocks : []).forEach((g, i) => {
-    const fields = (g && Array.isArray(g.fields) ? g.fields : []).map((sf) => {
+    if (!g || g.archived) return;
+    const fields = (Array.isArray(g.fields) ? g.fields : []).map((sf) => {
       const blank = isBlank(sf.value);
       const value = blank ? null : sf.track && sf.max !== undefined && sf.max !== null ? `${sf.value} / ${sf.max}` : String(sf.value);
       return { key: String(sf.key || ''), label: String(sf.key || 'Field'), kind: 'text', empty: blank, value };
     });
     // Whatever else the sheet carries (weapons, items, attacks, gear, skills).
-    for (const k of Object.keys(g || {}).filter((x) => !STATBLOCK_META.has(x)).sort()) {
+    for (const k of Object.keys(g).filter((x) => !STATBLOCK_META.has(x)).sort()) {
       fields.push(fieldOf(campaign, g, k, humanizeKey(k), guessKind(k, g[k])));
     }
-    out.push({ id: `statblock-${i}`, title: statblockTitle(g || {}), fields });
+    add(`statblock-${i}`, statblockTitle(g), fields);
   });
-
-  const other = Object.keys(e).filter((k) => !named.has(k)).sort()
-    .map((k) => fieldOf(campaign, e, k, humanizeKey(k), guessKind(k, e[k])));
-  if (other.length) out.push({ id: 'other', title: 'Other fields', fields: other });
+  // An NPC's or creature's sheet leads the page: the first statblock card
+  // sits left of Basics in the two-column layout.
+  if (e.type === 'npc' || e.type === 'lifeform') {
+    const sb = out.findIndex((x) => x.id.startsWith('statblock-'));
+    if (sb > 0) out.unshift(out.splice(sb, 1)[0]);
+  }
   return out;
 }
 
@@ -606,8 +658,94 @@ export function wikiIndex(campaign, { search = '', type = '' } = {}) {
       name: e.name || 'Unnamed',
       type: e.type,
       placeKind: e.type === 'location' ? (e.placeKind || null) : null,
+      tags: Array.isArray(e.tags) ? [...e.tags] : [],
       visibility: entityVisibility(e),
       linkCount: (index.get(e.id) || []).length,
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The wiki front page's topics (direct request, 2026-12-07): one section
+ *  per entity type, and inside it one group per tag, each listing the pages
+ *  that carry it (a page with two tags is in both). Pages with no tag go in
+ *  "No tag", last. Locations are grouped by Zone, System, Planet and "linked
+ *  to the planet" instead (entities.js groupLocationList). `rows` come from
+ *  wikiIndex. Returns `[{ type, label, count, topics: [{ id, label, items }] }]`,
+ *  sections sorted by label. */
+export function wikiTopicGroups(campaign, rows) {
+  const genre = campaign.settings && campaign.settings.genrePack;
+  const byType = new Map();
+  for (const r of rows || []) {
+    if (!byType.has(r.type)) byType.set(r.type, []);
+    byType.get(r.type).push(r);
+  }
+  const sections = [];
+  for (const [type, list] of byType) {
+    let topics;
+    if (type === 'location') {
+      const rowById = new Map(list.map((r) => [r.id, r]));
+      const locs = list.map((r) => getEntity(campaign, r.id)).filter(Boolean);
+      topics = groupLocationList(campaign, locs).map((g) => ({ id: `place:${g.id}`, label: g.label, items: g.items.map((e) => rowById.get(e.id)) }));
+    } else {
+      const tagged = new Map();
+      const untagged = [];
+      for (const r of list) {
+        const tags = [...new Set((r.tags || []).map((t) => String(t).trim()).filter(Boolean))];
+        if (!tags.length) { untagged.push(r); continue; }
+        for (const t of tags) {
+          const key = t.toLowerCase();
+          if (!tagged.has(key)) tagged.set(key, { id: `tag:${key}`, label: `#${t}`, items: [] });
+          tagged.get(key).items.push(r);
+        }
+      }
+      topics = [...tagged.values()].sort((a, b) => a.label.localeCompare(b.label));
+      if (untagged.length) topics.push({ id: 'tag:', label: 'No tag', items: untagged });
+    }
+    sections.push({ type, label: entityTypeLabel(type, genre), count: list.length, topics });
+  }
+  return sections.sort((a, b) => a.label.localeCompare(b.label));
+}
+
+// --- Public pages: Active Campaigns (design/adr/public-wiki.md) ------------------
+
+/** Page text as plain words for a reader outside the campaign: markup goes,
+ *  and every link (wiki, mention or @name) becomes its shown text. */
+export function plainPageText(text) {
+  return String(text || '')
+    .replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|h\d)>/gi, '\n').replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+    .replace(/!\[([^\]\n]*)\]\(gallery:[\w-]+\)/g, (whole, alt) => alt)
+    .replace(/(^|[^@])\[([^\]\n]+)\]\((?:https?:|color:)[^)\s]*\)/g, (whole, pre, label) => `${pre}${label}`)
+    .replace(/\[\[([^\[\]\n]+?)\]\]/g, (whole, inner) => shownText(inner, true))
+    .replace(/@\[([^\]]+)\]/g, (whole, inner) => shownText(inner, false))
+    .replace(/(^|[^\w@[\]])@([A-Za-z0-9_''-]+)/g, (whole, pre, name) => `${pre}${name}`)
+    .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+export { PUBLIC_WIKI_LIMITS };
+
+/** The campaign's Public pages as everyone signed in may read them: each
+ *  page's playerSafe copy for the 'public' audience (so it names and links
+ *  only other Public pages), as plain text. { title, genre, pages: [{ id,
+ *  name, typeLabel, overview, facts: [{label, value}], related: [{id, name}]
+ *  }] }, pages by name. No images, documents or GM text. */
+export function publicWiki(campaign) {
+  const L = PUBLIC_WIKI_LIMITS;
+  const items = ((campaign && campaign.entities && campaign.entities.items) || []).filter((e) => entityVisibility(e) === 'public');
+  const pages = items.map((e) => playerSafe(campaign, e.id, { audience: 'public' })).filter(Boolean).map((p) => {
+    const seen = new Set([p.id]);
+    const related = [...p.breadcrumb, ...p.children, ...p.here, ...p.relations.flatMap((g) => g.items)]
+      .filter((x) => x && x.id && !seen.has(x.id) && seen.add(x.id))
+      .slice(0, L.related).map((x) => ({ id: x.id, name: String(x.name || 'Unnamed').slice(0, 200) }));
+    return {
+      id: p.id,
+      name: String(p.name || 'Unnamed').slice(0, 200),
+      typeLabel: String(p.typeLabel || '').slice(0, 60),
+      overview: [p.overview, p.summary, p.detail].map(plainPageText).filter(Boolean).join('\n\n').slice(0, L.textChars),
+      facts: p.infobox.slice(0, L.facts).map((f) => ({ label: String(f.label || '').slice(0, 60), value: String(f.value || '').slice(0, 200) })),
+      related,
+    };
+  }).sort((a, b) => a.name.localeCompare(b.name)).slice(0, L.pages);
+  const meta = (campaign && campaign.meta) || {};
+  return { title: String(meta.title || 'Campaign').slice(0, 120), genre: String((campaign && campaign.settings && campaign.settings.genrePack) || ''), pages };
 }

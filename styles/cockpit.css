@@ -282,6 +282,9 @@ h1, h2, h3, .dashboard-section-title, .drawer-title-name, .mc-header .campaign-t
 }
 .mc-breadcrumb .crumb { color: var(--text-dim); }
 .mc-breadcrumb .crumb:last-child { color: var(--text); }
+/* Each breadcrumb item opens its record. */
+.mc-breadcrumb a.crumb-link { text-decoration: none; }
+.mc-breadcrumb a.crumb-link:hover, .mc-breadcrumb a.crumb-link:focus-visible { color: var(--accent); text-decoration: underline; }
 .mc-breadcrumb .sep { opacity: 0.5; }
 
 /* --- Adaptive workspace (primary) ----------------------------------- */
@@ -462,6 +465,10 @@ h1, h2, h3, .dashboard-section-title, .drawer-title-name, .mc-header .campaign-t
   overflow: auto;
 }
 .mc-copilot h2 { margin: 0 var(--sp-6) 5px 0; font-size: var(--fs-xl); }
+/* A panel's own title-row controls in a Storyboard card or the right-hand
+   column (the Timeline's 🔍), right-aligned as in the side panel's head. */
+:is(.workspace-card, .mc-copilot) h2:has(.card-head-extra) { display: flex; align-items: center; gap: var(--sp-2); }
+.card-head-extra { margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-1); }
 .copilot-card {
   
   
@@ -1250,6 +1257,8 @@ button.actor-group-toggle { background: none; border: none; padding: 0; cursor: 
 .copilot-action { width: 100%; text-align: left; background: var(--bg-inset); color: var(--accent); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.5rem 0.6rem; font-size: var(--fs-sm); }
 .copilot-action:hover { border-color: var(--accent); }
 .copilot-quick { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+/* The former Advisor Quick apply, in the Navigator's Generators section. */
+.nav-quick-apply { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); }
 
 /* Drawer contents */
 .mc-drawer-body { font-size: var(--fs-md); }
@@ -1258,6 +1267,22 @@ button.actor-group-toggle { background: none; border: none; padding: 0; cursor: 
 /* The Journal compose box's ➜📖 submit (an icon button, like a chat
    "send") and Clear, left-aligned under the text box. */
 .journal-submit-row { display: flex; justify-content: flex-start; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
+/* Sessions, quick events and in-world dates (design/WIKI-ROADMAP.md W4). */
+.journal-session-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin: var(--sp-2) 0; }
+.journal-session-now { font-weight: 600; }
+.journal-event-row { display: flex; gap: var(--sp-2); align-items: center; margin-bottom: var(--sp-2); }
+.journal-event-input { flex: 1 1 auto; min-width: 0; }
+.journal-event-date { flex: 0 0 8rem; min-width: 0; }
+.journal-event-row .btn { flex: none; white-space: nowrap; }
+.journal-session-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin: var(--sp-4) 0 var(--sp-1); padding-bottom: var(--sp-1); border-bottom: 1px solid var(--border); }
+.journal-attendees { display: inline-flex; flex-wrap: wrap; gap: var(--sp-1); }
+.journal-entry-session { border-left: 3px solid var(--accent); }
+.journal-date { white-space: nowrap; }
+.journal-entry-fields { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+.journal-session-input { width: 5rem; }
+.timeline-inworld { list-style: none; margin: var(--sp-2) 0; padding: 0; }
+.timeline-inworld-row { padding: var(--sp-2) 0; border-bottom: 1px solid var(--border); }
+.timeline-inworld-date { font-weight: 600; margin-right: var(--sp-1); }
 .journal-submit { min-width: 2.75rem; min-height: 2.25rem; padding: 0.3rem 0.7rem; font-size: var(--fs-xl); line-height: 1; letter-spacing: -0.05em; }
 .doc-card {
   
@@ -1460,6 +1485,17 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .hexcrawl-map-name { flex: 1 1 12rem; min-width: 8rem; font-weight: 600; }
 .battlemap-toolbar select, .battlemap-grid-size-input { width: auto; }
 .battlemap-palette { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-bottom: var(--sp-2); }
+.dc-floor-plan { margin: var(--sp-1) 0 var(--sp-2); }
+.dc-floor-plan-body > summary { cursor: pointer; margin: var(--sp-1) 0; }
+.dc-plan-list { margin: 0 0 var(--sp-2); padding-left: 18px; font-size: var(--fs-sm); }
+.dc-plan-list li { margin: 2px 0; }
+.dc-room-role { margin: var(--sp-1) 0; }
+.battlemap-gallery-picker { margin-bottom: var(--sp-2); }
+.battlemap-gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--sp-1); max-height: 260px; overflow-y: auto; }
+.battlemap-gallery-item { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 2px; background: none; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); cursor: pointer; font: inherit; }
+.battlemap-gallery-item.sel { border-color: var(--accent); }
+.battlemap-gallery-item img, .battlemap-gallery-video { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: flex; align-items: center; justify-content: center; }
+.battlemap-gallery-title { font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Battlemap's collapsible "Maps" / "Map Objectives" groups; the zoom
    controls ride on the Map Objectives header row (right-aligned), so they
    stay reachable while it's collapsed. */
@@ -1823,6 +1859,19 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .hexcrawl-starchart .hex-shape-outline { stroke: rgba(120, 165, 230, 0.38); stroke-width: 1; }
 .hexcrawl-starchart .hex-shape-outline.active { stroke: var(--accent); stroke-width: 2.5; }
 .hexcrawl-starchart .hex-geo-glyph { opacity: 1; }
+.timeline-scene-steps { display: flex; flex-direction: column; gap: 2px; margin-top: var(--sp-1); }
+.timeline-scene-step { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1); }
+.timeline-scene-step .timeline-step-move { margin-left: auto; max-width: 14em; }
+.timeline-encounter > .timeline-scene-steps { margin-left: var(--sp-2); }
+/* An NPC's biography, right of its thumbnail. */
+.entity-bio { flex: 1 1 auto; min-width: 0; border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-2); display: flex; flex-direction: column; gap: var(--sp-1); }
+.entity-bio-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.entity-bio-row { display: flex; align-items: center; gap: var(--sp-2); }
+.entity-bio-label { color: var(--text-dim); min-width: 8em; }
+.entity-bio-value { font-weight: 600; }
+.entity-bio .five-leagues-type-origin-row { flex-wrap: wrap; }
+.timeline-add-step { margin-top: var(--sp-1); }
+.timeline-add-step select { max-width: 100%; font-size: var(--fs-xs); }
 .hex-star-body { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: none; object-fit: contain; pointer-events: none; }
 .hex-center-star { background: transparent; border: none; box-shadow: none; padding: 0; }
 .hex-center-star:hover, .hex-center-star:focus-visible { background: transparent; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75); }
@@ -1842,7 +1891,10 @@ button.doc-badge:hover { background: var(--accent-soft); }
 /* Settings: an unlicensed fantasy game system playing Ironsworn. */
 .ruleset-fallback-note { margin: var(--sp-1) 0; padding: var(--sp-1) var(--sp-2); border-left: 3px solid var(--accent); background: var(--tier2-bg); }
 .dc-entrance-alert { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: var(--sp-2) 0; padding: var(--sp-2); border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--tier2-bg); font-size: var(--fs-md); }
-.hex-detail-threat-row { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-1); }
+.hex-detail-threat-row { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-1); border-radius: var(--radius-sm); }
+.hex-detail-threat-row.hex-corner-draggable { cursor: grab; }
+.hex-detail-threat-row.hex-corner-draggable .icon { color: var(--text-dim); }
+.hex-detail-threat-row.drop-hover { outline: 2px dashed var(--accent); }
 /* Direct follow-up request (river feature): a hex's 6 edge midpoints —
    invisible at rest, same "real full-size hit target, hover-revealed"
    posture as .hex-vertex, just smaller and elongated along the border
@@ -1890,6 +1942,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
    ever end at a border or a hex's own Location). */
 .hex-road { fill: none; stroke: #8a5a2b; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .hex-road-hit-layer { pointer-events: none; }
+.hex-road-start { fill: #2d6a8f; stroke: #fff; stroke-width: 2; pointer-events: none; }
 .hex-road-hit { fill: none; stroke: transparent; stroke-width: 14; stroke-linecap: round; pointer-events: stroke; cursor: pointer; }
 .hex-road-hit:hover { stroke: rgba(255,255,255,0.25); }
 
@@ -1898,7 +1951,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
    cells approach as .wt-grid just below is enough; no camera needed. */
 .dungeoncrawl-grid {
   display: grid; grid-template-columns: repeat(6, 1fr);
-  gap: 3px; max-width: 480px; margin: 0 auto;
+  gap: 1.5px; max-width: 480px; margin: 0 auto; /* half the old 3px (direct request) */
 }
 .dungeoncrawl-cell {
   position: relative; aspect-ratio: 1; min-width: 44px; min-height: 44px;
@@ -2283,6 +2336,10 @@ button.doc-badge:hover { background: var(--accent-soft); }
   font-size: var(--fs-xs); cursor: pointer;
 }
 .photo-edit-btn:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+/* The chain link sits at 7 o'clock, the pencil at 5 (direct request, 2026-12-13). */
+.photo-link-badge { left: 25%; }
+.inspector-photo-empty-wrap { width: 100%; }
+.inspector-photo-empty-wrap .photo-edit-btn { top: 100%; }
 .inspector-photo-empty {
   display: flex; align-items: center; justify-content: center; width: 100%;
   aspect-ratio: 1 / 1; border: 1px dashed var(--border); border-radius: var(--radius-sm);
@@ -2433,6 +2490,14 @@ button.doc-badge:hover { background: var(--accent-soft); }
 /* Relationship graph (Phase 3B) */
 .graph-legend { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin-bottom: var(--sp-2); font-size: var(--fs-xs); color: var(--text-dim); }
 .graph-legend-item { display: inline-flex; align-items: center; gap: 4px; }
+/* Each legend entry is a button that filters the Graph to its type, drawn
+   as the plain legend text it was; the chosen one is underlined. */
+button.graph-legend-item { padding: 0; background: none; border: 0; font: inherit; color: inherit; cursor: pointer; }
+button.graph-legend-item:hover { text-decoration: underline; }
+button.graph-legend-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-xs); }
+button.graph-legend-item.is-on { text-decoration: underline; text-underline-offset: 3px; }
+/* A link that runs through entities the filter hides. */
+.graph-edge.graph-edge-implied { stroke-dasharray: 3 3; }
 .graph-legend-item .dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; display: inline-block; }
 .graph-toolbar { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
 /* The drawing shrinks to fit its panel, so its text grows to make up for it:
@@ -2872,7 +2937,7 @@ button.doc-badge:hover { background: var(--accent-soft); }
   
   
 }
-.inline-prompt-fields { display: flex; flex-direction: column; gap: var(--sp-2); }
+.inline-prompt-fields { display: flex; flex-direction: column; gap: var(--sp-2); max-height: 60vh; overflow-y: auto; } /* a long list (a deleted scene's records, one at a time) scrolls */
 .inline-prompt-label { display: block; font-size: var(--fs-xs); letter-spacing: 0.08em; color: var(--text-dim); text-transform: uppercase; }
 .inline-prompt-label .inline-prompt-input { margin-top: 0.3rem; }
 .inline-prompt-row { display: flex; gap: 0.3rem; align-items: center; justify-content: flex-end; margin-top: var(--sp-2); }
@@ -2926,8 +2991,35 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .doc-missing-p2p { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); }
 .doc-missing-p2p:empty { display: none; }
 .doc-missing-error { color: var(--danger, var(--text-dim)); margin: 0; }
+.doc-missing-toggle { text-align: left; white-space: normal; }
+.doc-missing-list { flex-basis: 100%; margin: 0; padding-left: var(--sp-6); display: flex; flex-direction: column; gap: var(--sp-1); }
 .mc-doc-viewer iframe { flex: 1; border: none; width: 100%; background: #fff; }
 .mc-doc-viewer iframe[hidden] { display: none; }
+/* GMAtlas's own PDF view (ui/pdfViewer.js): a toolbar with search, the
+   pages on canvases below it, each search match a box over its page. */
+.doc-pdf-host { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.doc-pdf-host[hidden] { display: none; }
+.pdfv-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--border); background: var(--bg-raised);
+}
+.pdfv-group { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.pdfv-page-input { width: 4.5em; text-align: center; }
+.pdfv-zoom { min-width: 4.2em; }
+.pdfv-search { flex: 1 1 16rem; min-width: 0; }
+.pdfv-search-input { flex: 1; min-width: 6rem; }
+.pdfv-search-count { white-space: nowrap; min-width: 4.5em; }
+.pdfv-pages {
+  flex: 1; min-height: 0; overflow: auto; padding: var(--sp-3);
+  display: flex; flex-direction: column; align-items: center; gap: var(--sp-3);
+  background: var(--bg-inset);
+  -webkit-touch-callout: none; user-select: none;
+}
+.pdfv-loading { margin: auto; }
+.pdfv-page { position: relative; flex: none; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); max-width: none; }
+.pdfv-page canvas { display: block; }
+.pdfv-hit { position: absolute; background: rgba(255, 200, 0, 0.35); border-radius: 2px; pointer-events: none; mix-blend-mode: multiply; }
+.pdfv-hit.current { background: rgba(255, 120, 0, 0.55); outline: 2px solid rgba(255, 120, 0, 0.9); }
 
 /* Faction Events (docs/adr/0031-swn-faction-turn-engine.md, docs/adr/0032)
    is an ordinary drawer tab now, not its own fixed panel — .mc-drawer's
@@ -3329,6 +3421,33 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .oracle-result-lines dt { font-size: var(--fs-sm); color: var(--text-dim); }
 .oracle-result-lines dd { margin: 0 0 var(--sp-2); font-size: var(--fs-xl); font-weight: 600; line-height: 1.25; }
 .oracle-result-clear { position: absolute; top: var(--sp-1); right: var(--sp-1); }
+/* The Table switch: the rolled table's list beside the Oracle panel (the
+   drawer widens over the next section for it; narrow, it wraps below). */
+.oracle-table-switch { white-space: nowrap; }
+.oracle-split { display: flex; flex-wrap: wrap; gap: var(--sp-4); align-items: flex-start; }
+.oracle-split-main { flex: 1 1 20rem; min-width: 0; }
+.oracle-table-view {
+  flex: 1 1 18rem; min-width: 0; position: sticky; top: 0;
+  display: flex; flex-direction: column; max-height: calc(100vh - var(--header-h, 3rem) - 7rem);
+  padding: var(--sp-3); background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.oracle-table-view-head { display: flex; align-items: flex-start; gap: var(--sp-2); margin: 0 0 var(--sp-2); }
+.oracle-table-view-title { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-md); overflow-wrap: anywhere; }
+.oracle-table-view-actions { flex: none; display: flex; gap: 2px; margin-left: auto; }
+/* A group roll: one tab per table it rolled. */
+.oracle-list-tabs { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: var(--sp-2); border-bottom: 1px solid var(--border); }
+.oracle-list-tab { padding: 0.3rem 0.6rem; background: transparent; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--text-dim); font: inherit; font-size: var(--fs-sm); cursor: pointer; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oracle-list-tab:hover { color: var(--text); background: var(--bg-hover); }
+.oracle-list-tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.oracle-list-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.oracle-pick-list { list-style: none; margin: 0; padding: 0; position: relative; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+.oracle-pick { display: flex; gap: var(--sp-2); width: 100%; text-align: left; padding: 0.3rem 0.4rem; background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm); color: inherit; font: inherit; cursor: pointer; }
+.oracle-pick:hover { background: var(--bg-hover); }
+.oracle-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.oracle-pick.is-picked { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
+.oracle-pick-num { flex: none; min-width: 2.2em; font-family: var(--font-mono); color: var(--text-dim); text-align: right; }
+.oracle-pick.is-picked .oracle-pick-num { color: var(--accent); }
+.oracle-pick-text { min-width: 0; overflow-wrap: anywhere; }
 .oracle-group-children { margin-left: var(--sp-3); }
 
 /* Party — one full-width card per member (was a wrapping row of ~13rem-cap
@@ -3362,11 +3481,13 @@ button.doc-badge:hover { background: var(--accent-soft); }
 /* Direct request: "size the boxes smaller to the scale of the statblock
    boxes" — smaller than even .track-row-compact's own 18px, since several
    of these need to fit inline on a name row rather than their own line.
-   overflow-x is the same escape valve every other tight row in this app
+   (They now stack one per line; see .party-headline-counters below.) The old
+   overflow-x was the same escape valve every other tight row in this app
    already falls back on if a GM configures several headline fields. */
 .party-member-name { min-width: 6.25rem; }
-.party-headline-counters { display: flex; min-width: 0; align-items: center; gap: var(--sp-2); flex: 0 1 auto; overflow-x: auto; max-width: 60%; }
-.party-headline-counter { display: flex; align-items: center; gap: 3px; flex: 0 0 auto; }
+/* One headline field per row at every width — the way a phone shows them. */
+.party-headline-counters { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; gap: 2px; flex: 0 1 auto; max-width: 60%; }
+.party-headline-counter { display: flex; align-items: center; justify-content: flex-end; gap: 3px; flex: 0 0 auto; }
 .party-headline-counter-label { font-size: var(--fs-xs); letter-spacing: 0.04em; color: var(--text-dim); text-transform: uppercase; white-space: nowrap; }
 /* Direct follow-up request: "the single value total that is at the end of
    the counter" — a plain number badge, replacing the earlier row-of-boxes
@@ -3602,6 +3723,15 @@ input[type="number"] { -moz-appearance: textfield; }
 .entity-picker-row-remove { color: var(--danger); }
 .entity-picker-row-pair { display: flex; gap: var(--sp-2); border-bottom: 1px solid var(--border); margin-bottom: 0.2rem; padding-bottom: 0.6rem; }
 .entity-picker-row-pair .entity-picker-row { flex: 1 1 0; width: auto; text-align: center; }
+/* A Protagonist/Antagonist picker: NPC | Bestiary side by side, stacking
+   on a narrow screen. */
+.entity-picker-columns { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); align-items: start; }
+.entity-picker-column { min-width: 0; display: flex; flex-direction: column; }
+.entity-picker-column + .entity-picker-column { border-left: 1px solid var(--border); padding-left: var(--sp-3); }
+@media (max-width: 480px) {
+  .entity-picker-columns { grid-template-columns: 1fr; }
+  .entity-picker-column + .entity-picker-column { border-left: 0; padding-left: 0; border-top: 1px solid var(--border); padding-top: var(--sp-2); }
+}
 
 /* Turn Step widget (Colony) + Step Text row (design/adr/rules-profiles-
    multi-campaign.md) */
@@ -3932,6 +4062,14 @@ input[type="number"] { -moz-appearance: textfield; }
 /* Set aside by a retelling (reopenEncounter): kept, dimmed. */
 .timeline-inactive { opacity: .5; }
 .timeline-reopen { cursor: pointer; }
+/* An Encounter's status as an icon on the Timeline, and its switch on the record. */
+.timeline-status { display: inline-flex; align-items: center; color: var(--text-dim); }
+.timeline-status-active { color: var(--accent); }
+/* A scene's turn steps on its Encounter's record (tales.js). */
+.encounter-step-goals { display: flex; flex-direction: column; gap: var(--sp-1); margin: var(--sp-3) 0 var(--sp-2); }
+.encounter-step-goal { display: flex; align-items: baseline; gap: var(--sp-2); }
+.encounter-step-goal input { flex: none; width: auto; }
+.encounter-status-switch { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1); margin: var(--sp-2) 0; }
 .timeline-empty { flex-basis: 100%; }
 /* The Timeline's edit mode. */
 .timeline-edit-name { flex: 1 1 10rem; min-width: 0; width: auto; text-align: left; color: var(--text); }
@@ -3985,12 +4123,19 @@ input[type="number"] { -moz-appearance: textfield; }
 .wiki-aka { margin-top: 2px; font-style: italic; }
 .wiki-badge { font-size: var(--fs-xs); padding: 1px 6px; white-space: nowrap; }
 .wiki-badge-shared { border-color: var(--accent); color: var(--accent); }
+/* Who can see this page: GM only / Players, on the record and its wiki page. */
+.vis-switch { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+.vis-switch-btn { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; font-size: var(--fs-xs); background: none; border: 0; color: var(--text-dim); cursor: pointer; white-space: nowrap; }
+.vis-switch-btn + .vis-switch-btn { border-left: 1px solid var(--border); }
+.vis-switch-btn.active { background: var(--accent); color: var(--on-accent); }
+.vis-switch-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.place-details-head { display: flex; flex-wrap: wrap; align-items: end; gap: var(--sp-2); }
+.place-details-head .field-label { flex: 1 1 10rem; }
+.entity-wiki-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2, 8px); margin: var(--sp-1, 4px) 0 var(--sp-2, 8px); }
+/* One column: the quick facts box on top, the details below it at full
+   width (direct request, 2026-12-08: a side column squeezed the details). */
 .wiki-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3, 12px); margin-top: var(--sp-3, 12px); }
-@container (min-width: 560px) {
-  .wiki-layout { grid-template-columns: minmax(0, 1fr) 14rem; }
-  .wiki-infobox { order: 2; }
-}
-.wiki-infobox { order: -1; align-self: start; padding: var(--sp-2, 8px); font-size: var(--fs-sm); }
+.wiki-infobox { order: -1; justify-self: start; max-width: 100%; padding: var(--sp-2, 8px); font-size: var(--fs-sm); }
 .wiki-infobox dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; }
 .wiki-infobox dt { color: var(--text-dim); }
 .wiki-infobox dd { margin: 0; overflow-wrap: anywhere; }
@@ -4015,6 +4160,22 @@ input[type="number"] { -moz-appearance: textfield; }
 .wiki-index-bar { display: flex; flex-wrap: wrap; gap: var(--sp-1, 4px); align-items: center; margin-bottom: var(--sp-2, 8px); }
 .wiki-index-bar .drawer-search { flex: 1 1 12rem; }
 .wiki-index-group { margin-bottom: var(--sp-2, 8px); }
+.wiki-map-spots { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.wiki-map-spot { display: flex; gap: var(--sp-2); align-items: flex-start; }
+.wiki-minihex-map { width: 96px; height: 96px; flex: none; }
+.wiki-minihex-map polygon { stroke: var(--border); stroke-width: 1; fill: var(--bg-inset); }
+.wiki-minihex-map .wiki-minihex-page { fill: var(--accent); fill-opacity: .25; }
+.wiki-minihex-map .wiki-minihex-here { fill: var(--accent); stroke: var(--accent-strong); stroke-width: 1.6; }
+.wiki-minihex-link { cursor: pointer; }
+.map-here-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin: var(--sp-1) 0; }
+.hex-dungeon-item { display: inline-flex; align-items: center; gap: var(--sp-1); margin-right: var(--sp-3); text-transform: none; }
+.wiki-topic-toggle { display: flex; align-items: center; gap: 4px; width: 100%; background: none; border: 0; border-top: 1px solid var(--border); color: var(--text); padding: 4px 0; cursor: pointer; text-align: left; font: inherit; }
+.wiki-topic > .wiki-list { padding-left: 18px; }
+.entity-list-group-head { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--text-dim); margin: 8px 0 2px; }
+/* Locations as a tree (placeTree.js): each level indented, a line to its parent. */
+.entity-tree-row { position: relative; padding-left: calc(var(--tree-depth, 0) * var(--sp-4)); }
+.entity-tree-row > .entity-list-row { width: 100%; }
+.entity-tree-branch { position: absolute; left: calc(var(--tree-depth, 0) * var(--sp-4) - var(--sp-3)); top: 0; bottom: 50%; width: var(--sp-2); border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); pointer-events: none; }
 .wiki-page-actions .btn.active, .wiki-index-bar .btn.active { border-color: var(--accent); color: var(--accent); }
 /* The full record: a card per section, every field shown, unset ones {none}. */
 .wiki-section { scroll-margin-top: 5rem; }
@@ -4073,9 +4234,17 @@ input[type="number"] { -moz-appearance: textfield; }
 .statblock-weapons-head-actions .icon-btn { padding-block: 0; }
 /* Party tab number trackers: one row of number textfields, like Luck /
    Will / XP on a character sheet (direct request, 2026-11-12). */
-.party-tracker-numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-1); margin-bottom: var(--sp-2); }
-.party-tracker-number { width: auto; justify-content: space-between; gap: var(--sp-1); padding-inline: 0.35rem; }
-.party-tracker-number .statblock-key { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+/* One tracker per line, the label at full width (direct request, 2026-12-25). */
+.party-tracker-numbers { display: flex; flex-direction: column; gap: var(--sp-1); margin-bottom: var(--sp-2); }
+.party-tracker-number { width: auto; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: var(--sp-2); padding-inline: 0.35rem; }
+.party-tracker-number .statblock-key { min-width: 0; flex: 1 1 auto; white-space: normal; overflow-wrap: normal; }
+.party-tracker-number .num-stepper { display: inline-flex; align-items: center; gap: 2px; }
+.party-tracker-number .attr-val-input { width: 3.2rem; }
+.party-quests-count { min-width: 3.2rem; font-weight: 700; }
+.party-friend-list { display: flex; flex-direction: column; gap: var(--sp-2); }
+.party-friend-row { display: flex; flex-direction: column; gap: var(--sp-1); border-bottom: 1px solid var(--border); padding-bottom: var(--sp-2); }
+.party-friend-head { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; }
+.party-friend-head .icon-btn { margin-left: auto; }
 .party-tracker-number .number-row-input-wrap { flex: 0 0 auto; }
 
 /* Conflict entity (type 'faction-conflict'): the seven-stage ladder. The
@@ -4398,7 +4567,6 @@ input[type="number"] { -moz-appearance: textfield; }
   #app :is(input, select, textarea, [contenteditable="true"]) { font-size: var(--fs-read); }
   #app .rel-add input { padding-inline: 0.3rem; }
   #app :is(input, textarea)::placeholder { font-size: var(--fs-md); }
-  .party-headline-counters { flex-wrap: wrap; overflow-x: visible; }
 }
 
 /* --- Large text on a narrow screen (GRAPHIC-DESIGN-SPEC 4.6) -------------------
@@ -4435,3 +4603,69 @@ html.popout-dungeoncrawl .mc-drawer {
   top: 0; right: 0; left: 0; width: auto; border-left: 0; box-shadow: none;
 }
 html.popout-dungeoncrawl .dungeoncrawl-grid { max-width: min(100%, max(480px, calc(100vh - 12rem))); }
+
+/* "What happens next…" after the Timeline's last entry (domain/nextBeat.js). */
+.next-beat { margin-top: var(--sp-3); display: grid; gap: var(--sp-2); }
+.next-beat > .btn { justify-self: start; }
+.next-beat-panel { display: grid; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-inset); }
+.next-beat-panel p { margin: 0; }
+.next-beat-needs { color: var(--warn); display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.next-beat-options { display: grid; gap: var(--sp-1); }
+.next-beat-option { display: grid; gap: 2px; text-align: left; padding: var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-raised); color: var(--text); cursor: pointer; font: inherit; }
+.next-beat-option:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+.next-beat-option.recommended { border-color: var(--accent); }
+.next-beat-label { font-weight: 600; display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; }
+
+/* What an Encounter needs: scene details, a place, NPCs. */
+.encounter-checklist { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin: var(--sp-1) 0; }
+.encounter-checklist .chip.done { color: var(--ok); }
+.encounter-checklist .chip.missing { color: var(--warn); border-style: dashed; cursor: pointer; }
+
+/* W5: the search box's filter row, and a wiki page's Connections graph. */
+.search-filters { display: flex; flex-wrap: wrap; gap: var(--sp-1); padding: 0 var(--sp-2) var(--sp-2); }
+.search-filters select { flex: 1 1 8rem; min-width: 0; }
+.wiki-connections { display: grid; gap: var(--sp-2); }
+.wiki-connections-bar { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; }
+.wiki-connections-svg { max-width: 560px; cursor: default; }
+.wiki-connections-svg .graph-node-label { font-size: var(--fs-xs); }
+/* The faction page's crest takes the photo badges (pencil, chain link). */
+.fx-crest-edit { flex: none; align-self: flex-start; margin-bottom: var(--sp-2); }
+.fx-name-input { width: 100%; font: inherit; color: inherit; background: transparent; border: 1px solid transparent; border-radius: var(--radius-xs); padding: 0 var(--sp-1); margin-left: calc(-1 * var(--sp-1)); }
+.fx-name-input:hover, .fx-name-input:focus { border-color: var(--border-control); background: var(--bg-inset); }
+.gallery-details { margin-bottom: var(--sp-2); }
+.guide-doc-controls { flex: none; display: flex; gap: 2px; margin-left: auto; }
+/* Entities panel Group by: each Faction, Location or Encounter heads a group,
+   its linked records indented under it by type. */
+.entity-group-by { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
+.entity-group { margin-bottom: var(--sp-3); padding-bottom: var(--sp-2); border-bottom: 1px solid var(--border); }
+.entity-group-sub { margin-left: var(--sp-4); padding-left: var(--sp-2); border-left: 2px solid var(--border); }
+.entity-group-sub-head { margin: var(--sp-2) 0 var(--sp-1); font-size: var(--fs-sm); color: var(--text-dim); font-weight: 600; }
+.entity-group-none { margin: var(--sp-1) 0 0 var(--sp-4); }
+/* A Timeline item's icon is a button: it folds the item to its title. */
+.campaign-timeline button.timeline-dot-btn { padding: 0; cursor: pointer; line-height: 1; }
+.campaign-timeline button.timeline-dot-btn:hover { border-color: var(--accent); color: var(--accent); }
+.campaign-timeline button.timeline-dot-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.campaign-timeline .timeline-active > button.timeline-dot-btn { padding: 5px; }
+.campaign-timeline .timeline-node.is-brief > :not(.timeline-dot):not(.timeline-label):not(.timeline-drag):not(.timeline-edit-name):not(.timeline-edit-num):not(.icon-btn) { display: none; }
+.campaign-timeline .timeline-node.is-brief > .timeline-dot { border-style: dashed; }
+.timeline-group-icon { padding: 0; }
+
+/* An NPC's Faction memberships (2026-12-14). */
+.membership-list { display: flex; flex-direction: column; gap: var(--sp-1); margin: var(--sp-2) 0; }
+.membership-row { display: flex; align-items: center; gap: var(--sp-2); }
+.membership-row .rel-chip-name { flex: 1; text-align: left; }
+.membership-row .record-thumb { width: 100%; height: 100%; }
+.membership-add { max-width: 100%; }
+
+/* Navigator: Up next shows each step in full, with its page links (2026-12-14). */
+.workflow-upcoming-text, .workflow-upcoming-text * { display: inline; margin: 0; }
+.workflow-add-to-scene { max-width: 100%; margin-top: var(--sp-1); }
+
+/* A Gallery picture in rich text (Import Lore, design/adr/lore-import.md). */
+.rt-image { display: block; max-width: 100%; height: auto; margin: var(--sp-2) 0; }
+.rt-image-missing { display: inline-block; padding: var(--sp-1) var(--sp-2); border: 1px dashed var(--border); color: var(--text-dim); }
+/* A Lore record's Summary, Detail and its imported sections. */
+.lore-field { margin-top: var(--sp-2); }
+.lore-subpages ol { margin: var(--sp-1) 0 var(--sp-2); padding-left: var(--sp-6); }
+.lore-subpages li { margin: var(--sp-1) 0; }
+.lore-parent { margin: var(--sp-1) 0; }

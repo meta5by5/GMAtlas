@@ -2,7 +2,7 @@
 
 ## Session 43364e2d-f97c-4906-8f76-fb5b33358c67
 
-### 1. Prompt (17:26)
+### 1. Prompt (16:26)
 
 <ide_opened_file>The user opened the file c:\Dev\GMAtlas\design\onetimecmd.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
 
@@ -30,7 +30,7 @@ After that, device-to-device transfers work even when the two devices can't conn
 
 When you want S4 (store and billing), I'll build it provider-neutral, as you chose: catalog, cart, orders and redeem codes behind an adapter with a fake test provider.
 
-### 2. Prompt (18:14)
+### 2. Prompt (17:14)
 
 <ide_opened_file>The user opened the file c:\Dev\GMAtlas\requirements\PLANETFALL_world_tracker.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
 
@@ -45,7 +45,7 @@ I've added this session to `PROGRESS.md`, the project's dated status ledger, as 
 
 The change is saved but not committed. You're on `server`, so it would go there and reach `main` with the next merge. Say if you want it committed.
 
-### 3. Prompt (18:18)
+### 3. Prompt (17:18)
 
 postpone TURN Relay and realtime collaboration and write the roadmap to a separate ADR for future implementation
 
@@ -83,7 +83,7 @@ I read "real-time collaboration" as more than one person in a campaign at once: 
 
 All 847 tests pass, and the two smoke tests that touch these screens pass with no console errors. Nothing is committed or deployed yet. It's on `server`, alongside last turn's `PROGRESS.md` entries. Say if you want it committed.
 
-### 4. Prompt (18:22)
+### 4. Prompt (17:22)
 
 <ide_opened_file>The user opened the file c:\Dev\GMAtlas\PROGRESS.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
 
@@ -102,7 +102,7 @@ The complete raw record does exist. Claude Code keeps a transcript of every sess
 
 Those files are JSON lines, which aren't easy to read. I can turn them into a readable Markdown log: your prompts and my replies in order, without the tool-call noise. Tell me where to put it: in the repo (for example `sessions/2026-11-07.md`, committed or ignored by git) or outside it. Then each later session can be added to the same file.
 
-### 5. Prompt (18:29)
+### 5. Prompt (17:29)
 
 <ide_opened_file>The user opened the file c:\Dev\GMAtlas\design\server-build-details.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
 
@@ -110,11 +110,27 @@ yes, convert each jsonl to markdown and save to sessions/{date of jsonl}.md
 
 #### Response
 
-Before converting, a quick look at the file you just opened. It may be the "same file" from your earlier request.
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 6. Prompt (18:31)
+### 6. Prompt (17:29)
+
+what else is pending to be created that isn't already deferred intentionally?
+
+#### Response
+
+_(no text reply)_
+
+### 7. Prompt (17:31)
 
 revisiting my prompt, 'yes, convert each jsonl to markdown and save to sessions/{date of jsonl}.md' I really want to keep a session history file using the same approach as you stored in design/server-build-details.md. so please convert this session and previous sessions for the past 5 days to that format and save as files named for the date of the logged information.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 8. Prompt (17:32)
+
+what else is pending to be created that isn't already deferred intentionally?
 
 #### Response
 
@@ -168,11 +184,39 @@ Core app (from the roadmap and the Constitution's "what doesn't exist" list):
 
 One request I haven't acted on: [design/onetimecmd.md](design/onetimecmd.md) asks for a roadmap for the campaign wiki, covering wiki pages for entities, hexes, dungeons and buildings, the journal, and Google Drive backup and sharing. No roadmap for that exists yet. Its real-time co-editing part would fall under the collaboration you've just deferred.
 
-### 7. Prompt (18:46)
+### 9. Prompt (17:46)
 
 <ide_opened_file>The user opened the file c:\Dev\GMAtlas\sessions\2026-11-04.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
 
 create a list that serves as a config file with sections for features to be deferred, to be added, to be ignored and to be deleted from code and documentation. Then add a list of all features that have been documented at any time that are not implemented into a pending section that I would move to the other sections. The purpose is to clean up orphaned or incomplete design requests and clean up all documentation in ADR to reflect only what actually exists in the application.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 10. Prompt (17:47)
+
+implement these one-off changes: 
+
+<pasted_content id="3111">
+Move the colony and starship tabs on campaign panel to party panel where all party fields are moved to a tab on the same row with colony and starship. This makes the Party section title a tab button matching the other two on the same row. The + button to add party members remains unchanged but displayed only when on the Party tab.
+
+Rename World panel to Planetfall.
+If no features remain on campaign panel, repurpose it to be a timeline graph of campaign steps and encounters with links to the encounter entity record.
+Have the repositioning handles in the guide tab disabled by default and an icon of an up-down arrow indicating movement as the way to activate the repositioning functionality. Then make the defaul reposition action to move the entry above the entry hovered over. Use the current functionality that makes the entry a nested item under the hovered entry If hover for 2 seconds.
+
+Create a wizard to create a new campaign when selected from the login or dropdown menu on campaign selection that just asks for the essential fields without going to the settings tab. No source data options or module configuration
+
+Have a button on Composer to add the selections as an Encounter. Also a button with a wand with stars icon on the composer panel that prompts  to run a wizard that steps through populating the sections of the composer.  Also, if there is no encounter entity record, ask to run the wizard as first step when opening the composer panel.
+
+When loading an entity record into the menu bar, put the name of the entity as the tab name. Also allow multiple entity tabs open (only one per entity record though). Also allow two rows of menus on the bar.
+
+Add a button to Composer that will compile all the content into a well formed prompt and copy it so it can be sent to AI client with stub to automate the formation of encounter description in future design.
+
+Create a ruleset for shadowdark with statblock and entity import of equipment and monsters and a mechanic for torch duration and random tables for carousing
+
+Change '+ shared gear' button to just '+' on party panel
+</pasted_content id="3111">
 
 #### Response
 
@@ -208,7 +252,7 @@ I've built all ten one-off changes on `main`. All 847 tests pass, and a headless
 
 Tell me if you want this committed and merged into `server`, and the stash restored there.
 
-### 8. Prompt (20:49)
+### 11. Prompt (19:49)
 
 <ide_opened_file>The user opened the file c:\Dev\GMAtlas\design\feature-triage.yml in the IDE. This may or may not be related to the current task.</ide_opened_file>
 
@@ -232,7 +276,7 @@ I've committed the one-off changes on `main`, merged them into `server`, and res
 
 Should I commit those restored docs on `server`, and then push and deploy to dev?
 
-### 9. Prompt (21:04)
+### 12. Prompt (20:04)
 
 yes
 
@@ -250,7 +294,7 @@ Everything is committed, pushed and live on dev. Production wasn't touched.
 
 When you've moved the `pending` entries in [design/feature-triage.yml](design/feature-triage.yml) into its sections, tell me and I'll clean up the code and docs to match.
 
-### 10. Prompt (21:31)
+### 13. Prompt (20:31)
 
 now make the wiki in design\onetimecmd.md
 
@@ -288,7 +332,7 @@ The biggest gaps:
 
 If those four hold, I'll start W1 (the data additions, link parsing, backlinks and rename, with tests), then stop again for review.
 
-### 11. Prompt (21:46)
+### 14. Prompt (20:46)
 
 yes continue
 
@@ -325,7 +369,7 @@ The new code is in [src/domain/wiki.js](src/domain/wiki.js). I also updated the 
 
 This is W1's review stop. Should I commit it and go on to W2, the wiki page view?
 
-### 12. Prompt (22:14)
+### 15. Prompt (21:14)
 
 yes
 
@@ -365,7 +409,7 @@ The views are in [src/ui/drawers/wiki.js](src/ui/drawers/wiki.js). I updated the
 
 This is W2's review stop. Should I commit this and go on to W3, linking hexes, dungeon rooms and buildings to their pages?
 
-### 13. Prompt (22:46)
+### 16. Prompt (21:46)
 
 Please make the wiki an option enabled by default for all profiles in the Visible Plugins for Modules tab in Settings. It is currently not visible in the right navbar. Also, the wiki should open a dev.gmatlas.online/wiki page as the portal of wiki content filtered to the active user's enabled campaign
 

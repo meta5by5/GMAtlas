@@ -26,6 +26,20 @@ export function currentScene(campaign) {
   return scenes.length ? scenes[scenes.length - 1] : null;
 }
 
+/** The record of the scene in play: the current Encounter (the one the
+ *  Composer edits), else the latest Encounter saved for the latest scene.
+ *  An id, or '' when there is none. */
+export function activeSceneEncounterId(campaign) {
+  const isEncounter = (e) => e && e.type === 'conflict';
+  const curId = campaign && campaign.context && campaign.context.encounter && campaign.context.encounter.id;
+  if (curId && isEncounter(getEntity(campaign, curId))) return curId;
+  const scene = currentScene(campaign);
+  if (!scene) return '';
+  const items = (campaign.entities && campaign.entities.items) || [];
+  for (let i = items.length - 1; i >= 0; i--) if (isEncounter(items[i]) && items[i].sceneId === scene.id) return items[i].id;
+  return '';
+}
+
 /** Everything the Composer currently holds, resolved to names: the input to
  *  both "Add as Encounter" and the AI prompt. */
 export function composerSnapshot(campaign) {
@@ -127,6 +141,9 @@ export function composerFactionIds(campaign) {
     for (const { faction } of factionsInRegion(campaign, loc.id, { maxDepth: 6 })) add(faction.id);
   }
   for (const id of [...(scene.protagonistIds || []), ...(scene.antagonistIds || []), ...(scene.bystanderIds || [])]) {
+    // A faction cast as a Protagonist or Antagonist is in play itself.
+    const self = getEntity(campaign, id);
+    if (self && self.type === 'faction') { add(id); continue; }
     const f = getEntityFaction(campaign, id);
     if (f && f.id && getEntity(campaign, f.id)) add(f.id);
   }
@@ -404,10 +421,11 @@ export function parseEncounterReply(reply) {
 export function campaignTimeline(campaign) {
   const scenes = (campaign && campaign.scenes) || [];
   const encounters = listEncounters(campaign);
+  const sceneIds = new Set(scenes.map((s) => s.id));
   const bySceneId = new Map();
   const loose = [];
   for (const e of encounters) {
-    if (e.sceneId && scenes.some((s) => s.id === e.sceneId)) {
+    if (e.sceneId && sceneIds.has(e.sceneId)) {
       if (!bySceneId.has(e.sceneId)) bySceneId.set(e.sceneId, []);
       bySceneId.get(e.sceneId).push(e);
     } else loose.push(e);
@@ -557,7 +575,8 @@ function liveKey(campaign) {
 /** What syncCurrentEncounter compares against: taken before an edit. */
 export function encounterSyncKeys(campaign) {
   const enc = composerEncounterFields(campaign);
-  return { id: enc.id, name: enc.name, sceneCount: ((campaign && campaign.scenes) || []).length, live: liveKey(campaign), rec: recordKey(enc.id ? getEntity(campaign, enc.id) : null) };
+  const sc = currentScene(campaign);
+  return { id: enc.id, name: enc.name, sceneCount: ((campaign && campaign.scenes) || []).length, sceneId: sc ? sc.id : '', live: liveKey(campaign), rec: recordKey(enc.id ? getEntity(campaign, enc.id) : null) };
 }
 
 /** Keeps the current Encounter and its record equal after an edit (see above). */
@@ -565,7 +584,10 @@ export function syncCurrentEncounter(before, campaign) {
   if (!before || !campaign) return campaign;
   const enc = composerEncounterFields(campaign);
   if (!enc.id || enc.id !== before.id) return campaign;
-  if (((campaign.scenes || []).length) > before.sceneCount) return newComposerEncounter(campaign);
+  // A new scene being played starts a fresh Composer; one added behind it
+  // (a Tale's new scene in an earlier stage, tales.js) does not.
+  const sc = currentScene(campaign);
+  if (((campaign.scenes || []).length) > before.sceneCount && (before.sceneId === undefined || (sc ? sc.id : '') !== before.sceneId)) return newComposerEncounter(campaign);
   const rec = getEntity(campaign, enc.id);
   if (!rec || rec.type !== 'conflict') return campaign;
   if (liveKey(campaign) !== before.live || enc.name !== before.name) {
@@ -605,4 +627,134 @@ export function encounterFormView(campaign, id) {
  *  unsaved Encounter Composer can (a saved one is kept in its record). */
 export function composerHoldsUnsaved(campaign) {
   return !composerEncounterFields(campaign).id && composerHoldsAnything(campaign);
+}
+
+// --- One active Encounter (direct request, 2026-12-20) ----------------------
+// Of the Encounters on the Timeline (not the Campaign Turn and act records,
+// which are Encounter-type too) only one is Active; the others are Complete
+// or Inactive. The GM sets it on the Encounter's record.
+
+export const ENCOUNTER_STATES = [
+  { id: 'active', label: 'Active', icon: 'play', tip: 'Active: being played now. Only one Encounter is.' },
+  { id: 'inactive', label: 'Inactive', icon: 'pause', tip: 'Inactive: set aside, not concluded.' },
+  { id: 'complete', label: 'Complete', icon: 'circle-check', tip: 'Complete: concluded.' },
+];
+
+/** An Encounter played in the story, not the record of a Campaign Turn or an Act. */
+export const isPlayEncounter = (e) => !!e && e.type === 'conflict' && !e.campaignTurnId && !e.storyActId;
+
+/** Sets Encounter `id`'s status ('active', 'inactive' or 'complete').
+ *  Making it Active makes every other Active Encounter Inactive. The
+ *  Composer's copy follows when it holds one of them. */
+export function setEncounterStatus(campaign, id, status) {
+  const target = getEntity(campaign, id);
+  if (!isPlayEncounter(target) || !ENCOUNTER_STATES.some((s) => s.id === status)) return campaign;
+  const changed = new Map();
+  const items = campaign.entities.items.map((e) => {
+    if (e.id === id) { changed.set(e.id, status); return e.status === status ? e : { ...e, status }; }
+    if (status === 'active' && isPlayEncounter(e) && e.status === 'active') { changed.set(e.id, 'inactive'); return { ...e, status: 'inactive' }; }
+    return e;
+  });
+  let next = { ...campaign, entities: { ...campaign.entities, items } };
+  const held = next.context && next.context.encounter;
+  if (held && held.id && changed.has(held.id)) next = { ...next, context: { ...next.context, encounter: { ...held, status: changed.get(held.id) } } };
+  return next;
+}
+
+/** The Encounters played in scene `sceneId`, oldest first. */
+export function sceneEncounters(campaign, sceneId) {
+  return (((campaign && campaign.entities) || {}).items || [])
+    .filter((e) => e && e.type === 'conflict' && e.sceneId === sceneId)
+    .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+}
+
+/** The Locations an Encounter takes place at: its own list, else its
+ *  "takes place at" links, else its one locationId. */
+export function encounterLocationIds(campaign, enc) {
+  const ok = (id) => { const x = getEntity(campaign, id); return !!x && x.type === 'location'; };
+  const own = (Array.isArray(enc.locationIds) ? enc.locationIds : []).filter(ok);
+  if (own.length) return own;
+  const linked = (enc.relationships || []).filter((r) => r && (r.label === 'takes place at' || r.type === 'located_at')).map((r) => r.to).filter(ok);
+  if (linked.length) return [...new Set(linked)];
+  return enc.locationId && ok(enc.locationId) ? [enc.locationId] : [];
+}
+
+/** An Encounter's place in words: its site description and surroundings. */
+export function encounterPlaceText(enc) {
+  return [text(enc && enc.siteDescription), text(enc && enc.surroundings)].filter(Boolean).join(' — ');
+}
+
+// --- A scene's location is its Encounter's (direct request, 2026-12-20) -----
+// A scene has no location of its own. Its first Encounter says where it is.
+// What the scene was given before that Encounter existed (WHERE's Locations
+// and description, kept as scene.locationIds and scene.place) fills in the
+// Encounter's empty location fields once; after that the scene copies the
+// Encounter's, so editing the Encounter's location updates the scene. The
+// scene the Composer works in is left alone while the Composer holds another
+// Encounter (or an unsaved one): that scene's lists are the Composer's.
+
+/** Seeds each scene's first Encounter from the scene once, then copies the
+ *  Encounter's Locations and place text back onto the scene. Unchanged
+ *  when nothing differs. */
+export function sceneLocationsFromEncounters(campaign) {
+  const scenes = (campaign && campaign.scenes) || [];
+  if (!scenes.length) return campaign;
+  const live = currentScene(campaign);
+  const heldId = campaign.context && campaign.context.encounter && campaign.context.encounter.id;
+  // Each scene's first Encounter (sceneEncounters(...)[0]), in one pass:
+  // this runs after every update. Patching a lead never changes which
+  // Encounter leads.
+  const leads = new Map();
+  for (const e of (campaign.entities && campaign.entities.items) || []) {
+    if (!e || e.type !== 'conflict' || !e.sceneId) continue;
+    const was = leads.get(e.sceneId);
+    if (!was || String(e.createdAt || '').localeCompare(String(was.createdAt || '')) < 0) leads.set(e.sceneId, e);
+  }
+  let next = campaign;
+  let newScenes = null;
+  scenes.forEach((sc, i) => {
+    if (!sc) return;
+    const first = leads.get(sc.id);
+    const lead = first && getEntity(next, first.id);
+    if (!lead) return;
+    const isLive = live && sc.id === live.id;
+    if (isLive && heldId !== lead.id) return;
+    if (lead.placeFromScene !== sc.id) {
+      const patch = { placeFromScene: sc.id };
+      const sceneLocs = (sc.locationIds || []).filter((id) => { const x = getEntity(next, id); return x && x.type === 'location'; });
+      const fill = !encounterLocationIds(next, lead).length && sceneLocs.length;
+      if (fill) { patch.locationIds = sceneLocs; patch.locationId = sceneLocs[0]; }
+      const words = text(sc.place);
+      const fillWords = !encounterPlaceText(lead) && words;
+      if (fillWords) patch.siteDescription = words;
+      next = updateEntity(next, lead.id, patch);
+      if (fill) for (const id of sceneLocs) next = addRelationship(next, lead.id, id, 'takes place at', 'located_at');
+      // The Composer holds this Encounter: its WHERE shows the same words.
+      if (fillWords && heldId === lead.id && isLive) {
+        const ctx = next.context || {};
+        next = { ...next, context: { ...ctx, where: { ...(ctx.where || {}), siteDescription: words } } };
+      }
+    }
+    const rec = getEntity(next, lead.id);
+    const locs = encounterLocationIds(next, rec);
+    const words = encounterPlaceText(rec);
+    const same = JSON.stringify(sc.locationIds || []) === JSON.stringify(locs) && text(sc.place) === words;
+    if (same) return;
+    newScenes = newScenes || (next.scenes || []).slice();
+    newScenes[i] = { ...newScenes[i], locationIds: locs, place: words };
+  });
+  return newScenes ? { ...next, scenes: newScenes } : next;
+}
+
+/** Keeps at most one Encounter Active: the one the Composer holds if it is
+ *  Active, else the newest; the rest become Inactive. Unchanged when it
+ *  already holds. */
+export function oneActiveEncounter(campaign) {
+  const items = (campaign && campaign.entities && campaign.entities.items) || [];
+  const active = items.filter((e) => isPlayEncounter(e) && e.status === 'active');
+  if (active.length < 2) return campaign;
+  const heldId = campaign.context && campaign.context.encounter && campaign.context.encounter.id;
+  const keep = active.find((e) => e.id === heldId)
+    || active.slice().sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0];
+  return setEncounterStatus(campaign, keep.id, 'active');
 }

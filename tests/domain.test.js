@@ -3037,7 +3037,7 @@ test('ensurePartyStarforgedTrackers auto-adds Momentum (gauge) and Supply (meter
 // Five Leagues actually has one) — unchecking it now tears the three
 // trackers down (tagged moduleId:'fiveleagues'), rather than leaving them
 // forever once created.
-test('ensurePartyFiveLeaguesTrackers auto-adds Gold Marks (currency), Enemy Threat (counter), and Enemy Plans (counter), tagged moduleId:\'fiveleagues\', only while the fiveleagues Game System is activated — removes all three again the moment it\'s deactivated', () => {
+test('ensurePartyFiveLeaguesTrackers auto-adds Gold Marks (currency), Story Points, Adventure Points and Rations, tagged moduleId:\'fiveleagues\', only while the fiveleagues Game System is activated — removes all three again the moment it\'s deactivated', () => {
   let camp = defaultCampaign();
   camp.settings.statRuleset = 'fiveleagues'; // the module alone isn't enough without owning the book
   camp = ensurePartyFiveLeaguesTrackers(camp);
@@ -3046,16 +3046,22 @@ test('ensurePartyFiveLeaguesTrackers auto-adds Gold Marks (currency), Enemy Thre
   camp.settings.licenses = { fiveleagues: true };
   camp = ensurePartyFiveLeaguesTrackers(camp);
   const names = listPartyTrackers(camp).map((t) => t.name).sort();
-  assert.deepEqual(names, ['Enemy Plans', 'Enemy Threat', 'Gold Marks']);
+  assert.deepEqual(names, ['Adventure Points', 'Gold Marks', 'Rations', 'Story Points']);
   assert.equal(listPartyTrackers(camp).find((t) => t.name === 'Gold Marks').kind, 'currency');
-  assert.equal(listPartyTrackers(camp).find((t) => t.name === 'Enemy Threat').kind, 'counter');
-  assert.equal(listPartyTrackers(camp).find((t) => t.name === 'Enemy Plans').kind, 'counter');
+  assert.ok(!listPartyTrackers(camp).some((t) => /^Enemy (Threat|Plans)$/.test(t.name)), 'Enemy Threat and Enemy Plans are not Party trackers');
   assert.ok(listPartyTrackers(camp).every((t) => t.value === 0));
   assert.ok(listPartyTrackers(camp).every((t) => t.moduleId === 'fiveleagues'));
 
   // Idempotent: re-running doesn't duplicate.
   camp = ensurePartyFiveLeaguesTrackers(camp);
-  assert.equal(listPartyTrackers(camp).length, 3);
+  assert.equal(listPartyTrackers(camp).length, 4);
+
+  // An Enemy Threat GMAtlas added before goes; a GM's own of that name stays.
+  camp.party.trackers.push({ id: 'old1', name: 'Enemy Threat', kind: 'counter', value: 2, moduleId: 'fiveleagues' });
+  camp.party.trackers.push({ id: 'own1', name: 'Enemy Plans', kind: 'counter', value: 1 });
+  camp = ensurePartyFiveLeaguesTrackers(camp);
+  assert.deepEqual(listPartyTrackers(camp).filter((t) => /^Enemy/.test(t.name)).map((t) => t.id), ['own1']);
+  camp.party.trackers = camp.party.trackers.filter((t) => t.id !== 'own1');
 
   // A GM's own hand-added tracker (no moduleId) is never touched.
   camp = addPartyTracker(camp, { name: 'Homebrew Thing', kind: 'counter' });
@@ -3083,10 +3089,10 @@ test('listPartyTrackersForRuleset isolates just one ruleset\'s own trackers out 
   camp.settings.licenses = { fiveleagues: true };
   camp = ensurePartyFiveLeaguesTrackers(camp);
   camp = addPartyTracker(camp, { name: 'Homebrew Thing', kind: 'counter' });
-  assert.equal(listPartyTrackers(camp).length, 6, 'Momentum/Supply + Gold Marks/Enemy Threat/Enemy Plans + 1 custom');
+  assert.equal(listPartyTrackers(camp).length, 7, 'Momentum/Supply + Gold Marks/Story Points/Adventure Points/Rations + 1 custom');
 
   assert.deepEqual(listPartyTrackersForRuleset(camp, 'starforged').map((t) => t.name).sort(), ['Momentum', 'Supply']);
-  assert.deepEqual(listPartyTrackersForRuleset(camp, 'fiveleagues').map((t) => t.name).sort(), ['Enemy Plans', 'Enemy Threat', 'Gold Marks']);
+  assert.deepEqual(listPartyTrackersForRuleset(camp, 'fiveleagues').map((t) => t.name).sort(), ['Adventure Points', 'Gold Marks', 'Rations', 'Story Points']);
   assert.deepEqual(listPartyTrackersForRuleset(camp, 'fivepfh'), [], 'no dedicated Party Tracker auto-seed of its own yet');
   assert.deepEqual(listPartyTrackersForRuleset(camp, 'not-a-real-ruleset'), []);
 });
@@ -6596,8 +6602,8 @@ import {
   getHex, listTouchedHexes, setHexGeography, setHexLocation, clearHexLocation, setHexThreat, clearHexThreat,
   setHexNotes, axialToPixel, hexVertexPoints, pixelToAxial, HEX_SIZE, nextOpenThreatVertex, ENCOUNTER_VERTEX_ORDER,
   addHexRiverSegment, clearHexRivers, removeHexRiverSegment, setHexLake, hexEdgeMidpoints, edgeNeighbor, EDGE_NEIGHBOR_OFFSETS,
-  addHexRoadSegment, clearHexRoads, removeHexRoadSegment,
-  setHexVertexConflict, clearHexVertexConflict,
+  addHexRoadSegment, clearHexRoads, removeHexRoadSegment, addHexRoad, roadPathSegments, hexLine, sharedEdge,
+  setHexVertexConflict, clearHexVertexConflict, setHexVertexPlace, moveHexCorner,
 } from '../src/domain/hexcrawls.js';
 
 test('a fresh campaign has no hex maps; createHexMap adds one, names it, and makes it active', () => {
@@ -6881,6 +6887,106 @@ test('removeHexRoadSegment removes just the one segment by index, bounds-checked
   assert.deepEqual(getHexMap(camp, mapId).hexes, before, 'negative index is untouched');
 });
 
+test('hexLine walks neighbour to neighbour; sharedEdge names the border between two neighbours', () => {
+  const line = hexLine({ q: 0, r: 0 }, { q: 3, r: -1 });
+  assert.equal(line.length, 4);
+  assert.deepEqual(line[0], { q: 0, r: 0 });
+  assert.deepEqual(line[3], { q: 3, r: -1 });
+  for (let i = 1; i < line.length; i++) assert.notEqual(sharedEdge(line[i - 1], line[i]), null, 'each step is to a neighbour');
+  assert.equal(sharedEdge({ q: 0, r: 0 }, { q: 1, r: 0 }), 1);
+  assert.equal(sharedEdge({ q: 0, r: 0 }, { q: 2, r: 0 }), null);
+});
+
+test('addHexRoad: a road between two points is laid through every hex between them, joined border to border', () => {
+  let camp = defaultCampaign();
+  let mapId; ({ campaign: camp, id: mapId } = createHexMap(camp, 'Map'));
+  // Hex centre to hex centre, three hexes apart.
+  camp = addHexRoad(camp, mapId, { q: 0, r: 0 }, { q: 3, r: 0 });
+  const ends = (q, r) => getHex(camp, mapId, q, r).roads.map((x) => [x.from, x.to]);
+  assert.deepEqual(ends(0, 0), [['location', 1]]);
+  assert.deepEqual(ends(1, 0), [[4, 1]]);
+  assert.deepEqual(ends(2, 0), [[4, 1]]);
+  assert.deepEqual(ends(3, 0), [[4, 'location']]);
+  // Drawing it again doesn't stack it.
+  camp = addHexRoad(camp, mapId, { q: 3, r: 0 }, { q: 0, r: 0 });
+  assert.equal(getHex(camp, mapId, 1, 0).roads.length, 1);
+});
+
+test('roadPathSegments: a border end uses the hex on the road side, never doubling back; two borders of one hex make one segment', () => {
+  // The border between (0,0) edge 1 and (1,0) edge 4, to the centre of (3,0):
+  // the road starts in (1,0), not back in (0,0).
+  const border = { candidates: [{ q: 0, r: 0, edge: 1 }, { q: 1, r: 0, edge: 4 }] };
+  const segs = roadPathSegments(border, { q: 3, r: 0 });
+  assert.deepEqual(segs.map((s) => [s.q, s.r, s.from, s.to]), [[1, 0, 4, 1], [2, 0, 4, 1], [3, 0, 4, 'location']]);
+  // The same border, the other way: to (-2,0) the road starts in (0,0).
+  const back = roadPathSegments(border, { q: -2, r: 0 });
+  assert.deepEqual(back[0], { q: 0, r: 0, from: 1, to: 4 });
+  // Two borders of the same hex: one segment in that hex.
+  const other = { candidates: [{ q: 0, r: 0, edge: 3 }, { q: -1, r: 1, edge: 0 }] };
+  assert.deepEqual(roadPathSegments(border, other), [{ q: 0, r: 0, from: 1, to: 3 }]);
+  // The same point twice is no road.
+  assert.deepEqual(roadPathSegments({ q: 2, r: 2 }, { q: 2, r: 2 }), []);
+});
+
+test('deleting a record takes its icon off the hex map: a centre Location, a corner Location and a corner Encounter', () => {
+  let camp = defaultCampaign();
+  let mapId; ({ campaign: camp, id: mapId } = createHexMap(camp, 'Map'));
+  const mk = (type, name) => { const c = createEntity(camp, { type, name }); camp = c.campaign; return c.id; };
+  const town = mk('location', 'Town'); const hub = mk('location', 'Hub'); const raid = mk('conflict', 'Raid');
+  camp = setHexLocation(camp, mapId, 0, 0, hub);
+  camp = setHexThreat(camp, mapId, 0, 0, 0, 'town');
+  camp = setHexVertexPlace(camp, mapId, 0, 0, 0, town);
+  camp = setHexThreat(camp, mapId, 0, 0, 1, 'raiders');
+  camp = setHexVertexConflict(camp, mapId, 0, 0, 1, raid);
+  camp = removeEntity(camp, town);
+  let h = getHex(camp, mapId, 0, 0);
+  assert.equal(h.threats[0], null); assert.equal(h.vertexPlaces[0], null);
+  assert.equal(h.threats[1], 'raiders', 'other corners stay');
+  camp = removeEntity(camp, raid);
+  h = getHex(camp, mapId, 0, 0);
+  assert.equal(h.threats[1], null); assert.equal(h.vertexConflicts[1], null);
+  camp = removeEntity(camp, hub);
+  assert.equal(getHex(camp, mapId, 0, 0).locationEntityId, null);
+});
+
+test('moveHexCorner moves an icon and its record to an empty corner of the same hex, never over a taken one', () => {
+  let camp = defaultCampaign();
+  let mapId; ({ campaign: camp, id: mapId } = createHexMap(camp, 'Map'));
+  camp = setHexThreat(camp, mapId, 0, 0, 0, 'town');
+  camp = setHexVertexPlace(camp, mapId, 0, 0, 0, 'locA');
+  camp = setHexThreat(camp, mapId, 0, 0, 2, 'raiders');
+  camp = setHexVertexConflict(camp, mapId, 0, 0, 2, 'conB');
+  camp = moveHexCorner(camp, mapId, 0, 0, 0, 4);
+  let h = getHex(camp, mapId, 0, 0);
+  assert.deepEqual([h.threats[0], h.vertexPlaces[0]], [null, null]);
+  assert.deepEqual([h.threats[4], h.vertexPlaces[4]], ['town', 'locA']);
+  const before = JSON.stringify(getHexMap(camp, mapId).hexes);
+  camp = moveHexCorner(camp, mapId, 0, 0, 4, 2);
+  assert.equal(JSON.stringify(getHexMap(camp, mapId).hexes), before, 'a taken corner is refused');
+  camp = moveHexCorner(camp, mapId, 0, 0, 1, 3);
+  assert.equal(JSON.stringify(getHexMap(camp, mapId).hexes), before, 'an empty source is a no-op');
+  camp = moveHexCorner(camp, mapId, 0, 0, 2, 5);
+  h = getHex(camp, mapId, 0, 0);
+  assert.deepEqual([h.threats[5], h.vertexConflicts[5], h.vertexConflicts[2]], ['raiders', 'conB', null]);
+});
+
+test('setHexLocation keeps the Locations-menu type a hex was given; a new Location, clearing or deleting drops it', () => {
+  let camp = defaultCampaign();
+  let mapId; ({ campaign: camp, id: mapId } = createHexMap(camp, 'Map'));
+  const mk = (name) => { const c = createEntity(camp, { type: 'location', name }); camp = c.campaign; return c.id; };
+  const town = mk('Town'); const other = mk('Other');
+  camp = setHexLocation(camp, mapId, 0, 0, town, 'town');
+  assert.equal(getHex(camp, mapId, 0, 0).locationKind, 'town');
+  camp = setHexLocation(camp, mapId, 0, 0, other);
+  assert.equal(getHex(camp, mapId, 0, 0).locationKind, undefined, 'a different Location drops the old type');
+  camp = setHexLocation(camp, mapId, 0, 0, town, 'ruins');
+  camp = clearHexLocation(camp, mapId, 0, 0);
+  assert.equal(getHex(camp, mapId, 0, 0).locationKind, undefined);
+  camp = setHexLocation(camp, mapId, 0, 0, town, 'town');
+  camp = removeEntity(camp, town);
+  assert.deepEqual([getHex(camp, mapId, 0, 0).locationEntityId, getHex(camp, mapId, 0, 0).locationKind], [null, undefined]);
+});
+
 test('roads read as present-but-empty on a hex touched before the feature existed (schema backfill, getHex AND the mutators\' own touchHex)', () => {
   let camp = defaultCampaign();
   let mapId; ({ campaign: camp, id: mapId } = createHexMap(camp, 'Map'));
@@ -7083,12 +7189,24 @@ test('every Archetype in the catalog has a complete N/E/S/W edges object', () =>
   assert.equal(findDungeonCrawlArchetype('not-a-real-key'), null);
 });
 
-test('findDungeonCrawlPack falls back to the first pack (dungeon) for an unknown key; dungeon pack is image-kind, cave/forest are procedural', () => {
+test('findDungeonCrawlPack falls back to the first pack (dungeon) for an unknown key; dungeon and cavern are drawn, cave/forest are procedural', () => {
   assert.equal(findDungeonCrawlPack('not-a-real-pack').key, 'dungeon');
   assert.equal(findDungeonCrawlPack('dungeon').kind, 'image');
+  assert.equal(findDungeonCrawlPack('cavern').kind, 'image');
   assert.equal(findDungeonCrawlPack('cave').kind, 'procedural');
   assert.equal(findDungeonCrawlPack('forest').kind, 'procedural');
-  assert.equal(DUNGEON_CRAWL_PACKS.length, 3);
+  assert.equal(DUNGEON_CRAWL_PACKS.length, 4);
+});
+
+test('every tile, room tiles too, is drawn in both drawn sets, plain and GM copy', () => {
+  for (const key of ['dungeon', 'cavern']) {
+    const pack = findDungeonCrawlPack(key);
+    for (const a of ALL_DUNGEON_CRAWL_ARCHETYPES) {
+      for (const dir of [pack.imageDir, pack.imageFullDir]) assert.ok(fs.existsSync(path.join(__dirname, '..', dir, `${a.key}.svg`)), `${dir}/${a.key}`);
+      const plain = fs.readFileSync(path.join(__dirname, '..', pack.imageDir, `${a.key}.svg`), 'utf8');
+      assert.equal(/<text/.test(plain), false, `${key} ${a.key}: no secret marks on the players' copy`);
+    }
+  }
 });
 
 test('every dungeon tile is drawn, plain and with the GM markers, and opens exactly where its Archetype says', () => {
@@ -9411,6 +9529,20 @@ test('moveSceneActor drags a thumbnail from one Actor group to another in one pa
 
   const unchanged = moveSceneActor(camp, 'not-a-real-scene', 'bystander', 'antagonist', aliceId);
   assert.deepEqual(unchanged.scenes[0].bystanderIds, [aliceId], 'no-op on an unknown scene id');
+});
+
+test('sceneActorCandidates also offers a Bestiary entry (lifeform) until it is in the scene', () => {
+  let camp = defaultCampaign();
+  let wolfId; ({ campaign: camp, id: wolfId } = createEntity(camp, { type: 'lifeform', name: 'Dire Wolf' }));
+  const tables = tablesWithOverrides(camp.oracles?.overrides, camp.settings?.genrePack);
+  const scene = generateScene(camp, tables, makeRng(5));
+  scene.protagonistIds = []; scene.antagonistIds = []; scene.bystanderIds = [];
+  camp.scenes = [scene];
+  const offered = () => sceneActorCandidates(camp.entities.items, camp.scenes[0]).some((n) => n.id === wolfId);
+  assert.ok(offered());
+  camp = placeSceneActor(camp, scene.id, 'antagonist', wolfId);
+  assert.deepEqual(camp.scenes[0].antagonistIds, [wolfId]);
+  assert.ok(!offered(), 'once in, it is left out');
 });
 
 test('sceneActorCandidates offers every NPC not yet in the scene whatever its tags; placeSceneActor never adds an NPC under a second role', () => {
@@ -11848,7 +11980,7 @@ test('syncModuleTrackers removes a game system\'s Party Trackers once the profil
   let camp = defaultCampaign();
   const fl = { ...camp.settings, statRuleset: 'fiveleagues', licenses: { fiveleagues: true } };
   camp = syncModuleTrackers(camp, fl);
-  assert.deepEqual(listPartyTrackers(camp).map((t) => t.name).sort(), ['Enemy Plans', 'Enemy Threat', 'Gold Marks']);
+  assert.deepEqual(listPartyTrackers(camp).map((t) => t.name).sort(), ['Adventure Points', 'Gold Marks', 'Rations', 'Story Points']);
   camp = addPartyTracker(camp, { name: 'Homebrew', kind: 'counter' });
   const sf = { ...camp.settings, statRuleset: 'starforged', licenses: { fiveleagues: true } };
   camp = syncModuleTrackers(camp, sf);
@@ -13238,7 +13370,7 @@ test('wiki W2: playerSafe hides private infobox facts and unshared places', () =
   let { c, keep, hall, cellar } = wkCampaign();
   c = addRelationship(c, hall, keep, 'floor of', 'located_at');
   c = addRelationship(c, cellar, hall, 'below', 'located_at');
-  c = updateEntity(c, hall, { biome: 'Stone', developmentLevel: 'Ruined' });
+  c = updateEntity(c, hall, { tags: ['World'], biome: 'Stone', developmentLevel: 'Ruined' });
   for (const id of [hall, cellar]) c = wkSetVisibility(c, id, 'players');
   c = wkSetPlaceKind(c, hall, 'floor');
   const safe = wkPlayerSafe(c, cellar);
@@ -13287,39 +13419,52 @@ test('wiki plugin: gateable, on for a new profile and for one saved before it ex
 
 // --- Wiki: the full record on a page ------------------------------------------
 import { recordSections as wkRecord, humanizeKey as wkHumanize } from '../src/domain/wiki.js';
-import { WIKI_RECORD_SECTIONS as WK_RECORD_CATALOG } from '../src/data/wikiRecordFields.js';
 
 const wkField = (sections, key) => sections.flatMap((s) => s.fields).find((f) => f.key === key);
 
-test('wiki record: every catalogued field shows, unset ones flagged empty', () => {
+function wkWikiRecordKeys(rec) { return rec.flatMap((s) => s.fields.map((f) => f.key)); }
+
+test('wiki record: only set fields show, and no empty sections', () => {
   let { c, keep } = wkCampaign();
-  c = updateEntity(c, keep, { biome: 'Tundra', tags: ['ruin'] });
+  c = updateEntity(c, keep, { sights: 'Smoke', tags: ['ruin'] });
   const rec = wkRecord(c, keep);
   assert.equal(rec[0].id, 'basics');
   assert.deepEqual(wkField(rec, 'tags'), { key: 'tags', label: 'Tags', kind: 'list', empty: false, value: ['ruin'] });
-  assert.equal(wkField(rec, 'aliases').empty, true);
-  assert.equal(wkField(rec, 'visibility').value, 'GM only');
-  assert.equal(wkField(rec, 'biome').value, 'Tundra');
-  assert.equal(wkField(rec, 'sights').empty, true, 'an unset field is still listed');
-  for (const s of WK_RECORD_CATALOG.location.filter((x) => !x.genres)) {
-    for (const [k] of s.fields) assert.ok(wkField(rec, k), `${k} is on the page`);
-  }
-  assert.ok(!rec.some((s) => s.id === 'location-settlement'), 'fantasy-only section stays out of a sci-fi campaign');
-  assert.equal(wkField(rec, 'gasGiant').value, 'No', 'false is a value, not unset');
+  assert.equal(wkField(rec, 'sights').value, 'Smoke');
+  assert.ok(!wkField(rec, 'smells'), 'an unset field is left out');
+  assert.ok(!wkField(rec, 'aliases') && !wkField(rec, 'visibility'), 'aliases and visibility are not record fields');
+  assert.ok(rec.every((s) => s.fields.length && s.fields.every((f) => !f.empty)), 'nothing empty is listed');
   assert.equal(wkWikiRecordKeys(rec).includes('sensorySource'), false, 'oracle side-channels never show');
 });
 
-function wkWikiRecordKeys(rec) { return rec.flatMap((s) => s.fields.map((f) => f.key)); }
-
-test('wiki record: genre-gated sections still show when they hold data', () => {
+test('wiki record: the World sections need sci-fi and the World tag, like the record', () => {
   let { c, keep } = wkCampaign();
-  c = updateEntity(c, keep, { danger: 'Wolves' });
-  const rec = wkRecord(c, keep);
-  assert.equal(wkField(rec, 'danger').value, 'Wolves');
-  assert.equal(wkField(rec, 'authority').empty, true);
+  c = updateEntity(c, keep, { biome: 'Tundra', gasGiant: false, starport: 'A' });
+  assert.ok(!wkField(wkRecord(c, keep), 'biome'), 'no World tag: the record has no World Profile card');
+  c = updateEntity(c, keep, { tags: ['World'] });
+  let rec = wkRecord(c, keep);
+  assert.equal(wkField(rec, 'biome').value, 'Tundra');
+  assert.equal(wkField(rec, 'gasGiant').value, 'No', 'false is a value, not unset');
+  assert.equal(wkField(rec, 'starport').value, 'A');
+  c = updateEntity(c, keep, { tags: ['World', 'system'], hex: '0704' });
+  rec = wkRecord(c, keep);
+  assert.equal(wkField(rec, 'hex').value, '0704', 'a system shows its hex');
+  assert.ok(!wkField(rec, 'biome') && !wkField(rec, 'starport'), 'a system has no surface or demographics');
+  c = { ...c, settings: { ...c.settings, genrePack: 'fantasy' } };
+  assert.ok(!wkField(wkRecord(c, keep), 'hex'), 'not shown outside sci-fi');
 });
 
-test('wiki record: refs resolve to names, records to lines, unknown keys to Other fields', () => {
+test('wiki record: fields from another genre stay hidden even when set', () => {
+  let { c, keep } = wkCampaign();
+  c = updateEntity(c, keep, { danger: 'Wolves', objectType: 'Moon' });
+  assert.ok(!wkField(wkRecord(c, keep), 'danger'), 'a fantasy field in a sci-fi campaign');
+  assert.equal(wkField(wkRecord(c, keep), 'objectType').value, 'Moon');
+  c = { ...c, settings: { ...c.settings, genrePack: 'fantasy' } };
+  assert.equal(wkField(wkRecord(c, keep), 'danger').value, 'Wolves');
+  assert.ok(!wkField(wkRecord(c, keep), 'objectType'), 'the sci-fi Location type list');
+});
+
+test('wiki record: refs resolve to names, records to lines, unknown keys stay off the page', () => {
   let { c, kade, keep } = wkCampaign();
   let f;
   ({ campaign: c, id: f } = createEntity(c, { type: 'conflict', name: 'Border dispute' }));
@@ -13332,9 +13477,8 @@ test('wiki record: refs resolve to names, records to lines, unknown keys to Othe
   const rec = wkRecord(c, f);
   assert.deepEqual(wkField(rec, 'locationId').value, { id: keep, name: 'Black Keep' });
   assert.deepEqual(wkField(rec, 'sessionHooks').value, ['A courier vanishes · Used: no']);
-  assert.deepEqual(wkField(rec, 'informationAsymmetry').value, ['Holder faction: Kade', 'What they know: The map is fake', 'Revealed: no']);
-  const other = rec.find((s) => s.id === 'other');
-  assert.deepEqual(other.fields.map((x) => x.key), ['customNote']);
+  assert.ok(!wkField(rec, 'informationAsymmetry') && !wkField(rec, 'customNote'), 'fields the record does not show');
+  assert.ok(!rec.some((s) => s.id === 'other'));
   assert.equal(wkHumanize('thirdPartyCasualty'), 'Third party casualty');
   assert.equal(wkHumanize('homeworldId'), 'Homeworld');
 });
@@ -13344,13 +13488,14 @@ test('wiki record: statblocks are their own sections; unknown id is null', () =>
   const e = wkGet(c, kade);
   const rec = wkRecord(c, kade);
   const blocks = rec.filter((s) => s.id.startsWith('statblock-'));
-  assert.equal(blocks.length, (e.statblocks || []).length);
+  assert.ok(blocks.length <= (e.statblocks || []).filter((g) => !g.archived).length, 'only live statblocks');
+  assert.ok(blocks.every((s) => s.fields.length && s.fields.every((f) => !f.empty)), 'only set fields');
   assert.equal(wkRecord(c, 'ent_nope'), null);
 });
 
 test('wiki record: the player copy keeps only whitelisted fields', () => {
   let { c, keep } = wkCampaign();
-  c = updateEntity(c, keep, { biome: 'Tundra', sights: 'Smoke', locationStory: 'GM plans' });
+  c = updateEntity(c, keep, { tags: ['World'], biome: 'Tundra', population: '5', sights: 'Smoke', locationStory: 'GM plans' });
   c = wkSetVisibility(c, keep, 'players');
   const safe = wkPlayerSafe(c, keep);
   const keys = safe.record.flatMap((s) => s.fields.map((x) => x.key));
@@ -13785,7 +13930,8 @@ function fcCampaign() {
 
 test('Conflict entity: its own type and label, separate from the Encounter', () => {
   assert.ok(FC.ENTITY_TYPES.includes('faction-conflict'));
-  assert.equal(FC.entityTypeLabel('faction-conflict', 'fantasy'), 'Conflict');
+  assert.equal(FC.entityTypeLabel('faction-conflict', 'sci-fi-generic'), 'Conflict');
+  assert.equal(FC.entityTypeLabel('faction-conflict', 'fantasy'), 'Quest', 'a fantasy Conflict is a Quest (2026-12-24)');
   assert.equal(FC.entityTypeLabel('conflict', 'sci-fi-generic'), 'Encounter', 'the Encounter keeps its type and label');
   assert.equal(FC_STAGES.length, 7);
   const { c, fc } = fcCampaign();
@@ -15993,7 +16139,8 @@ function timelineEditFixture() {
   ];
   c.scenes = [
     { id: 'sA', number: 1, createdAt: '2026-02-01T02:00:00Z', summary: 'Dockside', storyRef: at('T1', 1, 'r1', 0) },
-    { id: 'sB', number: 2, createdAt: '2026-02-01T03:00:00Z', summary: 'Alley', storyRef: at('T1', 1, 'r1', 0) },
+    // A second scene at the step: sA plays r1, so sB plays no step.
+    { id: 'sB', number: 2, createdAt: '2026-02-01T03:00:00Z', summary: 'Alley', storyRef: at('T1', 1, 'r1', 0), spansSteps: [] },
   ];
   let e1; ({ campaign: c, id: e1 } = createEntity(c, { type: 'conflict', name: 'Brawl' }));
   c = updateEntity(c, e1, { createdAt: '2026-02-01T02:30:00Z', sceneId: 'sB', sceneNumber: 2, storyRef: at('T1', 1, 'r1', 0) });
@@ -16037,18 +16184,57 @@ test('timeline edit: moving a scene re-files it and its Encounters; an Encounter
   assert.ok(tlTurns(off)[1].lead.some((i) => i.id === e1), 'before Turn 2\'s first step');
   assert.equal(TE.moveStoryItem(c, 'scene', 'sA', 'step::NOPE::r1'), c, 'an unknown target changes nothing');
   assert.equal(TE.moveStoryItem(c, 'scene', 'sA', 'scene::sA'), c, 'not onto itself');
+  // sA plays Turn 1's step r1: it can't leave Turn 1.
+  assert.equal(TE.moveStoryItem(c, 'scene', 'sA', 'step::T2::r2'), c, 'a scene playing a turn step stays in its turn');
+  assert.equal(TE.canMoveStoryItem(c, 'scene', 'sA', 'turn::T2'), false);
+  assert.equal(TE.canMoveStoryItem(c, 'scene', 'sA', 'turn::T1'), true, 'it can move within its turn');
 });
 
-test('timeline edit: a turn step moves into another turn with what was played at it', () => {
-  const { c, e1 } = timelineEditFixture();
-  const out = TE.moveStoryItem(c, 'turn-step', 'j1', 'turn::T2');
-  assert.equal(out.journal[0].storyRef.turnId, 'T2');
-  assert.equal(out.journal[0].storyRef.stepId, 'r1', 'it stays the same step');
-  assert.equal(out.scenes[0].storyRef.turnId, 'T2', 'its scenes move with it');
-  assert.equal(getEntity(out, e1).storyRef.turnId, 'T2');
-  const tl = tlTurns(out);
-  assert.ok(stepOf(tl[1], 'j1'), 'now in Turn 2');
-  assert.equal(tl[0].steps.length, 0, 'Turn 1 is empty');
+test('timeline edit: a turn step never leaves its Campaign Turn', () => {
+  const { c } = timelineEditFixture();
+  assert.equal(TE.moveStoryItem(c, 'turn-step', 'j1', 'turn::T2'), c, 'not into another turn');
+  assert.equal(TE.moveStoryItem(c, 'turn-step', 'j1', 'step::T2::r2'), c, 'not onto another turn\'s step');
+  assert.equal(TE.canMoveStoryItem(c, 'turn-step', 'j1', 'opening'), false, 'not out into an act');
+  assert.equal(TE.canMoveStoryItem(c, 'turn-step', 'j1', 'turn::T1'), true, 'within its turn it can move');
+  const out = TE.moveStoryItem(c, 'turn-step', 'j1', 'turn::T1');
+  assert.equal(out.journal[0].storyRef.turnId, 'T1');
+  assert.equal(out.journal[0].storyRef.stepId, 'r1', 'still the same step');
+});
+
+test('one scene per turn step: a later scene gives up a step an earlier one plays, and a logged step names its scene', () => {
+  const { c } = timelineEditFixture();
+  const at1 = c.scenes[0].storyRef;
+  const both = { ...c, scenes: [c.scenes[0], { ...c.scenes[1], spansSteps: ['r1', 'r9'] }], journal: c.journal.map((j) => (j.id === 'j1' ? { ...j, sceneId: 'sB' } : j)) };
+  const out = SS.oneScenePerStep(both);
+  assert.deepEqual(SS.sceneSteps(out.scenes[0]), ['r1'], 'the first scene keeps it');
+  assert.deepEqual(out.scenes[1].spansSteps, ['r9'], 'the later one gives it up');
+  assert.equal(out.journal[0].sceneId, 'sA', 'the logged step names the scene that plays it');
+  assert.equal(SS.oneScenePerStep(out), out, 'nothing to do once it holds');
+  assert.equal(SS.stepOwner(out, at1, 'r1').id, 'sA');
+  // A scene set aside doesn't hold its steps.
+  const aside = { ...both, scenes: [{ ...both.scenes[0], inactive: true }, both.scenes[1]] };
+  assert.deepEqual(SS.oneScenePerStep(aside).scenes[1].spansSteps, ['r1', 'r9']);
+  // The same step in another Campaign Turn is another step.
+  const t2 = { ...both, scenes: [both.scenes[0], { ...both.scenes[1], storyRef: { ...at1, turnId: 'T2', turn: 2 } }] };
+  assert.deepEqual(SS.oneScenePerStep(t2).scenes[1].spansSteps, ['r1', 'r9']);
+});
+
+test('one scene per turn step: deleting the scene or the logged step frees the step for another scene', () => {
+  const { c } = timelineEditFixture();
+  const logged = { ...c, journal: c.journal.map((j) => (j.id === 'j1' ? { ...j, sceneId: 'sA' } : j)) };
+  // While sA plays it, j1 can't go to sB.
+  assert.equal(TE.canMoveStoryItem(logged, 'turn-step', 'j1', 'scene::sB'), false);
+  // Delete the scene: j1 is free, and can go into sB.
+  const noScene = TE.deleteStoryItem(logged, 'scene', 'sA');
+  assert.equal(noScene.journal[0].sceneId, undefined, 'the step no longer names a scene');
+  assert.equal(TE.canMoveStoryItem(noScene, 'turn-step', 'j1', 'scene::sB'), true);
+  const into = TE.moveStoryItem(noScene, 'turn-step', 'j1', 'scene::sB');
+  assert.equal(into.journal[0].sceneId, 'sB');
+  assert.deepEqual(into.scenes[0].spansSteps, ['r1'], 'sB now plays it');
+  // Delete the logged step: its scene stops playing it.
+  const noStep = TE.deleteStoryItem(logged, 'turn-step', 'j1');
+  assert.deepEqual(noStep.scenes[0].spansSteps, [], 'sA no longer plays r1');
+  assert.equal(SS.stepOwner(noStep, c.scenes[0].storyRef, 'r1'), null);
 });
 
 test('timeline edit: renaming, renumbering and deleting turns and acts', () => {
@@ -16187,15 +16373,35 @@ test('story: linkStoryRecords gives the Opening and each Act their own records t
 test('scenes: each new scene is titled from what was rolled for it, not the same line every time', async () => {
   const SC = await import('../src/domain/scenes.js');
   const { tablesWithOverrides, makeRng } = await import('../src/domain/oracles.js');
-  assert.equal(SC.sceneSummary({ action: 'bargain', theme: 'Ruin', focus: 'keep hall' }), 'Bargain amid ruin at the keep hall');
-  assert.equal(SC.sceneSummary({ action: 'Track', theme: 'Debt', focus: 'ruin', where: 'Blackwater ford' }), 'Track amid debt at Blackwater ford');
-  assert.equal(SC.sceneSummary({ intent: 'Discovery' }), 'Discovery at the current location');
+  assert.equal(SC.sceneSummary({ action: 'bargain', theme: 'Ruin' }), 'Bargain amid ruin', 'the situation alone, no place');
+  assert.equal(SC.sceneSummary({ intent: 'Discovery' }), 'Discovery');
   for (const pack of ['scifi', 'fantasy']) {
     const t = tablesWithOverrides({}, pack);
     const rng = makeRng(7);
     const titles = new Set(Array.from({ length: 6 }, () => SC.generateScene(defaultCampaign(), t, rng).summary));
     assert.ok(titles.size >= 5, `${pack}: ${[...titles].join(' / ')}`);
   }
+});
+
+test('scenes: the place is kept apart from the situation, and left out when it has not changed', async () => {
+  const SC = await import('../src/domain/scenes.js');
+  const { tablesWithOverrides, makeRng } = await import('../src/domain/oracles.js');
+  const t = tablesWithOverrides({}, 'scifi');
+  const rng = makeRng(3);
+  const c = defaultCampaign();
+  c.context.where.siteDescription = 'Dust Station, ring three';
+  const first = SC.generateScene(c, t, rng);
+  assert.equal(first.place, 'Dust Station, ring three');
+  assert.doesNotMatch(first.summary, /Dust Station/, 'not run on inside the situation');
+  assert.match(first.text, /\nLocation: Dust Station, ring three\n/);
+  c.scenes = [first];
+  const second = SC.generateScene(c, t, rng);
+  assert.equal(second.place, '', 'same place as the last scene');
+  assert.doesNotMatch(second.text, /Location:/);
+  c.scenes = [first, second];
+  c.context.where.siteDescription = 'The ice moon';
+  assert.equal(SC.generateScene(c, t, rng).place, 'The ice moon', 'moved: said again');
+  assert.equal(SC.scenePlace(null, '  '), '');
 });
 
 test('scenes: sceneRepeatsPrevious finds a scene whose summary reads the same as the one before it', async () => {
@@ -16577,4 +16783,1907 @@ test('Dungeon content: every genre pack has the Dungeon Content oracle tables', 
       for (const path of paths) assert.ok(getTable(group, ...path).length >= 12, `${p.id} ${path.join('>')}`);
     }
   }
+});
+
+// --- Dungeon themes, floor plans, room tiles, secrets on/off (2026-12-07) ----
+import { DUNGEON_THEMES } from '../src/data/dungeonThemes.js';
+import { DUNGEON_ROOM_ARCHETYPES } from '../src/data/dungeonCrawlTiles.js';
+import { DUNGEON_CONTENT_SPOTS_OPEN } from '../src/data/dungeonContentSpots.js';
+import { groupLocationList } from '../src/domain/entities.js';
+import { wikiIndex as wikiIndexT, wikiTopicGroups } from '../src/domain/wiki.js';
+
+test('Dungeon themes: every floor names real room tiles, has rules, a major denizen and at least three supporting ones', () => {
+  const roomKeys = new Set(DUNGEON_ROOM_ARCHETYPES.map((a) => a.key));
+  for (const t of DUNGEON_THEMES) {
+    assert.ok(DCC_ARCHES.length && t.floors.length, t.key);
+    for (const s of t.shapes) assert.ok(roomKeys.has(s), `${t.key} shape ${s}`);
+    for (const f of t.floors) {
+      for (const [k] of f.rooms) assert.ok(roomKeys.has(k), `${t.key}/${f.key} room ${k}`);
+      assert.ok(f.rules.length >= 2 && f.major.length >= 1 && f.supporting.length >= 3, `${t.key}/${f.key}`);
+    }
+  }
+});
+
+test('Dungeon themes: a themed map rolls a floor plan; the floor below keeps the theme and gets a different purpose', () => {
+  let c = defaultCampaign();
+  const made = DCC.createDungeonMap(c, 'Old Mine', 'cavern', { theme: 'mine', rng: () => 0 }); c = made.campaign;
+  const map = DCC.getDungeonMap(c, made.id);
+  assert.equal(map.theme, 'mine');
+  assert.equal(map.floorPlan.floorKey, 'ore-works');
+  assert.equal(map.floorPlan.supporting.length, 3);
+  assert.ok(map.floorPlan.major.name);
+  c = DCC.placeDungeonTile(c, made.id, 2, 2, 'stairs-down', 0);
+  const below = DCC.createDungeonFloorBelowStairs(c, made.id, 2, 2, { rng: () => 0 });
+  const lower = DCC.getDungeonMap(below.campaign, below.id);
+  assert.equal(lower.theme, 'mine');
+  assert.equal(lower.floorPlan.floorKey, 'smelting', 'the other purpose, since ore-works is used above');
+  const cleared = DCC.setDungeonMapTheme(c, made.id, '');
+  assert.equal(DCC.getDungeonMap(cleared, made.id).floorPlan, null);
+});
+
+test('Dungeon themes: a themed floor deals its own rooms, never rooms it has no use for', () => {
+  let c = defaultCampaign();
+  const made = DCC.createDungeonMap(c, 'Crypt', 'dungeon', { theme: 'crypt', rng: () => 0 }); c = made.campaign;
+  const map = DCC.getDungeonMap(c, made.id);
+  const weights = new Map(DCC.dungeonTileWeights(map).map((w) => [w.key, w.weight]));
+  assert.ok(weights.get('tomb-vault') > weights.get('four-way'), 'a needed room comes up more than a plain layout');
+  assert.equal(weights.has('forge'), false, 'a crypt has no forge');
+  const plainMade = DCC.createDungeonMap(defaultCampaign(), 'Plain', 'dungeon');
+  const plain = DCC.dungeonTileWeights(DCC.getDungeonMap(plainMade.campaign, plainMade.id));
+  assert.ok(plain.some((w) => w.key === 'forge'), 'with no theme any room can come up');
+  for (const v of [0, 0.5, 0.999]) assert.ok(weights.get(DCC.pickDungeonArchetypeForMap(map, () => v)) > 0, `pick at ${v} is a tile this floor uses`);
+  assert.deepEqual(DCC.dungeonTileRoomRole(map, 'tomb-vault').name, "Founder's Tomb");
+});
+
+test('Dungeon themes: encounters on a themed floor are its denizens, and traps add a floor rule', () => {
+  let c = defaultCampaign();
+  const made = DCC.createDungeonMap(c, 'Mine', 'cavern', { theme: 'mine', rng: () => 0 }); c = made.campaign;
+  c = DCC.placeDungeonTile(c, made.id, 2, 2, 'four-way-chamber', 0);
+  const t = DCC.getDungeonTile(DCC.rollDungeonTileContent(c, made.id, 2, 2, { rng: () => 0.99 }), made.id, 2, 2);
+  const enc = t.content.results.find((r) => r.category === 'encounters');
+  const plan = DCC.getDungeonMap(c, made.id).floorPlan;
+  const names = [plan.major.name, ...plan.supporting.map((s) => s.name)];
+  assert.ok(names.some((nm) => enc.details[0].text.startsWith(nm)), enc.details[0].text);
+  const trap = t.content.results.find((r) => r.category === 'traps');
+  assert.ok(trap.details.some((d) => d.label === 'Floor rule' && plan.rules.includes(d.text)));
+});
+
+test('Dungeon secrets: a tile can have its secret doors and rooms on or off; off means no secrets and open-floor squares', () => {
+  for (const a of DCC_ARCHES) for (const k of DCC_KINDS) assert.equal(DUNGEON_CONTENT_SPOTS_OPEN[a.key][k.key].length, 6, `${a.key} ${k.key}`);
+  let c = defaultCampaign();
+  const made = DCC.createDungeonMap(c, 'Deep', 'dungeon'); c = made.campaign;
+  c = DCC.placeDungeonTile(c, made.id, 2, 2, 'four-way-chamber', 0);
+  assert.equal(DCC.dungeonTileHasSecrets(DCC.getDungeonTile(c, made.id, 2, 2)), true, 'on unless asked otherwise');
+  assert.equal(DCC.dungeonTileHasSecrets({ archetypeKey: 'four-way' }), true, 'an older tile keeps its secrets');
+  const off = DCC.setDungeonTileSecrets(DCC.rollDungeonTileContent(c, made.id, 2, 2, { rng: () => 0.99 }), made.id, 2, 2, false);
+  const tile = DCC.getDungeonTile(off, made.id, 2, 2);
+  assert.equal(tile.secrets, false);
+  assert.equal(tile.content, null, 'turning secrets off clears the old roll');
+  const rolled = DCC.getDungeonTile(DCC.rollDungeonTileContent(off, made.id, 2, 2, { rng: () => 0.99 }), made.id, 2, 2);
+  assert.equal(DCC.isDungeonContentPresent(rolled.content.results.find((r) => r.category === 'secrets')), false);
+  const reward = rolled.content.results.find((r) => r.category === 'rewards');
+  assert.deepEqual([reward.gx, reward.gy], DUNGEON_CONTENT_SPOTS_OPEN['four-way-chamber'].rewards[5]);
+  const placedOff = DCC.placeDungeonTile(c, made.id, 3, 2, 'four-way', 0, { secrets: false });
+  assert.equal(DCC.getDungeonTile(placedOff, made.id, 3, 2).secrets, false);
+});
+
+test('Locations list: grouped by Zone, System, Planet, then those linked to a planet, then the rest', () => {
+  let c = defaultCampaign();
+  const mk = (name, tags) => { const r = createEntity(c, { type: 'location', name }); c = updateEntity(r.campaign, r.id, { tags }); return r.id; };
+  const zone = mk('Rim', ['zone']); const sys = mk('Tau', ['system']); const planet = mk('Tau IV', ['planet']);
+  const port = mk('Spaceport', []); const ruin = mk('Lost Ruin', []);
+  c = addRelationship(c, port, planet, 'located on', 'located_at');
+  const locs = listEntities(c).filter((e) => e.type === 'location');
+  const groups = groupLocationList(c, locs);
+  assert.deepEqual(groups.map((g) => g.id), ['zone', 'system', 'planet', 'linked', 'other']);
+  assert.deepEqual(groups.find((g) => g.id === 'linked').items.map((e) => e.id), [port]);
+  assert.deepEqual(groups.find((g) => g.id === 'other').items.map((e) => e.id), [ruin]);
+  assert.ok(zone && sys);
+});
+
+test('Wiki front page: one section per type, grouped by tag (No tag last); locations by Zone/System/Planet', () => {
+  let c = defaultCampaign();
+  const mk = (type, name, tags) => { const r = createEntity(c, { type, name }); c = updateEntity(r.campaign, r.id, { tags }); };
+  mk('npc', 'Ana', ['crew', 'pilot']); mk('npc', 'Bo', ['crew']); mk('npc', 'Cy', []); mk('location', 'Tau IV', ['planet']);
+  const secs = wikiTopicGroups(c, wikiIndexT(c));
+  const npc = secs.find((s) => s.type === 'npc');
+  assert.deepEqual(npc.topics.map((t) => t.label), ['#crew', '#pilot', 'No tag']);
+  assert.deepEqual(npc.topics[0].items.map((r) => r.name), ['Ana', 'Bo']);
+  assert.equal(npc.count, 3);
+  const loc = secs.find((s) => s.type === 'location');
+  assert.deepEqual(loc.topics.map((t) => t.id), ['place:planet']);
+});
+
+// --- Wiki W3: map binding (design/WIKI-ROADMAP.md) -----------------------------
+import * as MP from '../src/domain/mapPlaces.js';
+import { createHexMap as createHexMapW3 } from '../src/domain/hexcrawls.js';
+import { createBattlemap as createBattlemapW3, listBattlemapFloors as listBmFloorsW3, getBattlemap as getBmW3 } from '../src/domain/battlemaps.js';
+import { getEntity as getEntityW3, getContainingLocation as containerW3 } from '../src/domain/entities.js';
+
+test('W3 hex: Make a page creates a hex place and binds it; it is listed on the map', () => {
+  let c = defaultCampaign();
+  const hm = createHexMapW3(c, 'Vale'); c = hm.campaign;
+  const made = MP.makeHexPage(c, hm.id, 2, -1); c = made.campaign;
+  const page = getEntityW3(c, made.id);
+  assert.equal(page.placeKind, 'hex');
+  assert.equal(page.name, 'Vale 2,-1');
+  assert.equal(MP.makeHexPage(c, hm.id, 2, -1).id, made.id, 'a bound hex keeps its page');
+  const spots = MP.mapPlacesFor(c, made.id);
+  assert.deepEqual(spots.map((s) => [s.kind, s.mapId, s.focus]), [['hex', hm.id, '2,-1']]);
+});
+
+test('W3 dungeon: floor pages sit inside the dungeon, stairs join them, rooms sit inside their floor', () => {
+  let c = defaultCampaign();
+  const d = DCC.createDungeonMap(c, 'Keep', 'dungeon'); c = d.campaign;
+  c = DCC.placeDungeonTile(c, d.id, 2, 2, 'stairs-down', 0);
+  c = DCC.placeDungeonTile(c, d.id, 3, 2, 'tomb-vault', 0);
+  const below = DCC.createDungeonFloorBelowStairs(c, d.id, 2, 2); c = below.campaign;
+  const dungeonPage = createEntity(c, { type: 'location', name: 'The Keep' }); c = dungeonPage.campaign;
+  c = MP.linkDungeonPage(c, d.id, dungeonPage.id);
+  assert.equal(getEntityW3(c, dungeonPage.id).placeKind, 'dungeon');
+  assert.equal(DCC.getDungeonMap(c, below.id).locationEntityId, dungeonPage.id, 'every floor shares the dungeon page');
+  const top = MP.makeDungeonFloorPage(c, d.id); c = top.campaign;
+  const low = MP.makeDungeonFloorPage(c, below.id); c = low.campaign;
+  assert.equal(getEntityW3(c, top.id).placeKind, 'level');
+  assert.equal(containerW3(c, low.id).id, dungeonPage.id);
+  assert.ok(getEntityW3(c, top.id).relationships.some((r) => r.to === low.id && r.type === 'connects_to'), 'stairs join the floors');
+  const room = MP.makeDungeonRoomPage(c, d.id, 3, 2); c = room.campaign;
+  assert.equal(getEntityW3(c, room.id).placeKind, 'room');
+  assert.equal(containerW3(c, room.id).id, top.id);
+  assert.equal(DCC.dungeonRoomLocationId(DCC.getDungeonMap(c, d.id), 3, 2), room.id);
+  assert.deepEqual(MP.mapPlacesFor(c, room.id).map((s) => [s.kind, s.focus]), [['room', '3,2']]);
+  assert.deepEqual(MP.mapPlacesFor(c, dungeonPage.id).map((s) => s.kind), ['dungeon'], 'one entry for a dungeon, however many floors');
+});
+
+test('W3 building: a Battlemap links a building; each new floor gets a floor page inside it', () => {
+  let c = defaultCampaign();
+  const bm = createBattlemapW3(c, 'Inn'); c = bm.campaign;
+  const inn = createEntity(c, { type: 'location', name: 'The Inn' }); c = inn.campaign;
+  c = MP.linkBattlemapBuilding(c, bm.id, inn.id);
+  assert.equal(getEntityW3(c, inn.id).placeKind, 'building');
+  const up = MP.addBuildingFloor(c, bm.id); c = up.campaign;
+  const floors = listBmFloorsW3(c, bm.id);
+  assert.deepEqual(floors.map((f) => f.id), [bm.id, up.id]);
+  const floorPage = getBmW3(c, up.id).floorEntityId;
+  assert.equal(getEntityW3(c, floorPage).placeKind, 'floor');
+  assert.equal(containerW3(c, floorPage).id, inn.id);
+  const ground = MP.makeBattlemapFloorPage(c, bm.id); c = ground.campaign;
+  assert.equal(containerW3(c, ground.id).id, inn.id);
+});
+
+// --- Place details and site themes (direct request, 2026-12-08) -------------
+import * as PD from '../src/domain/placeDetails.js';
+import { makeRng as makeRngPD } from '../src/domain/oracles.js';
+import { SITE_THEME_DETAILS } from '../src/data/placeDetails.js';
+
+test('place details: a room page makes its floor and dungeon pages when they are missing', () => {
+  let c = defaultCampaign();
+  const d = DCC.createDungeonMap(c, 'Keep', 'dungeon'); c = d.campaign;
+  c = DCC.placeDungeonTile(c, d.id, 3, 2, 'tomb-vault', 0);
+  const room = MP.makeDungeonRoomPage(c, d.id, 3, 2, { rng: makeRngPD(1) }); c = room.campaign;
+  const floor = containerW3(c, room.id);
+  assert.equal(floor.placeKind, 'level', 'the room sits in a new floor page');
+  assert.equal(DCC.getDungeonMap(c, d.id).levelEntityId, floor.id);
+  const dungeon = containerW3(c, floor.id);
+  assert.equal(dungeon.placeKind, 'dungeon', 'the floor sits in a new dungeon page');
+  assert.equal(DCC.getDungeonMap(c, d.id).locationEntityId, dungeon.id);
+  // Linking an existing Location as a room does the same.
+  const vault = createEntity(c, { type: 'location', name: 'Vault' }); c = vault.campaign;
+  c = DCC.placeDungeonTile(c, d.id, 4, 2, 'storeroom', 0);
+  c = MP.linkDungeonRoom(c, d.id, 4, 2, vault.id);
+  assert.equal(containerW3(c, vault.id).id, floor.id);
+});
+
+test('place details: a Battlemap floor page makes its building page when missing', () => {
+  let c = defaultCampaign();
+  const bm = createBattlemapW3(c, 'Inn'); c = bm.campaign;
+  const floor = MP.makeBattlemapFloorPage(c, bm.id); c = floor.campaign;
+  const building = containerW3(c, floor.id);
+  assert.equal(building.placeKind, 'building');
+  assert.equal(getBmW3(c, bm.id).locationEntityId, building.id);
+});
+
+test('place details: the place kind picks the details, and genre too', () => {
+  let c = defaultCampaign();
+  c = { ...c, settings: { ...c.settings, genrePack: 'fantasy' } };
+  const p = createEntity(c, { type: 'location', name: 'Hall' }); c = p.campaign;
+  const keys = () => PD.placeDetailFields(c, p.id).map((f) => f.key);
+  assert.ok(keys().includes('settlementType') && !keys().includes('roomTreasure'), 'no kind: settlement details');
+  c = updateEntity(c, p.id, { placeKind: 'room' });
+  assert.ok(keys().includes('roomTreasure') && keys().includes('sights'), 'a room: room details and senses');
+  assert.ok(!keys().includes('settlementType') && !keys().includes('siteTheme'), 'a room: no settlement details, no theme');
+  c = updateEntity(c, p.id, { placeKind: 'site' });
+  assert.ok(keys().includes('siteTheme') && keys().includes('storyHook'));
+  c = { ...c, settings: { ...c.settings, genrePack: 'sci-fi-generic' } };
+  assert.ok(!keys().includes('settlementType'), 'fantasy details stay out of sci-fi');
+});
+
+test('place details: a room inherits its theme and rolls from it', () => {
+  let c = defaultCampaign();
+  const d = DCC.createDungeonMap(c, 'Tomb', 'dungeon', { theme: 'crypt', rng: makeRngPD(2) }); c = d.campaign;
+  c = DCC.placeDungeonTile(c, d.id, 1, 1, 'small-room', 0);
+  const room = MP.makeDungeonRoomPage(c, d.id, 1, 1, { rng: makeRngPD(3) }); c = room.campaign;
+  assert.deepEqual(PD.placeTheme(c, room.id).key, 'crypt');
+  const e = getEntityW3(c, room.id);
+  assert.ok(SITE_THEME_DETAILS.crypt.sights.includes(e.sights), `a crypt sight: ${e.sights}`);
+  assert.ok(SITE_THEME_DETAILS.crypt.roomTreasure.includes(e.roomTreasure), 'crypt treasure');
+  assert.ok(e.roomPurpose, 'the room says what it is for');
+  const floor = getEntityW3(c, containerW3(c, room.id).id);
+  assert.match(floor.floorPurpose, /: /, 'the floor page took its purpose from the floor plan');
+  assert.equal(floor.floorPurpose, `${DCC.getDungeonMap(c, d.id).floorPlan.label}: ${DCC.getDungeonMap(c, d.id).floorPlan.purpose}`);
+});
+
+test('place details: a site theme passes to its dungeon map; filling leaves set details alone', () => {
+  let c = defaultCampaign();
+  const site = createEntity(c, { type: 'location', name: 'Old Mine' }); c = site.campaign;
+  c = updateEntity(c, site.id, { placeKind: 'site', sights: 'Kept as typed' });
+  c = PD.setSiteTheme(c, site.id, 'mine', { rng: makeRngPD(4) });
+  assert.equal(PD.placeTheme(c, site.id).key, 'mine');
+  const d = DCC.createDungeonMap(c, 'Mine', 'cavern'); c = d.campaign;
+  c = MP.linkDungeonPage(c, d.id, site.id, { rng: makeRngPD(5) });
+  assert.equal(DCC.getDungeonMap(c, d.id).theme, 'mine', 'the map takes the site theme');
+  assert.ok(DCC.getDungeonMap(c, d.id).floorPlan, 'and rolls a floor plan for it');
+  c = PD.fillPlaceDetails(c, site.id, { rng: makeRngPD(6) });
+  const e = getEntityW3(c, site.id);
+  assert.equal(e.sights, 'Kept as typed');
+  assert.ok(e.smells && e.storyHook, 'empty details were rolled');
+  c = PD.setSiteTheme(c, site.id, '');
+  assert.equal(DCC.getDungeonMap(c, d.id).theme, null, 'clearing the theme clears it on the map');
+});
+
+test('place details: a story hook ties to an open thread', () => {
+  let c = defaultCampaign();
+  c = { ...c, threads: [{ id: 't1', name: 'The missing heir', filled: 0, segments: 4 }] };
+  const site = createEntity(c, { type: 'location', name: 'Crypt' }); c = site.campaign;
+  c = updateEntity(c, site.id, { placeKind: 'site', siteTheme: 'crypt' });
+  c = PD.rollPlaceDetail(c, site.id, 'storyHook', { rng: makeRngPD(7) });
+  assert.match(getEntityW3(c, site.id).storyHook, /Ties to: The missing heir\.$/);
+});
+
+test('W3: entitiesHere lists who and what is located in a place, not other places', () => {
+  let c = defaultCampaign();
+  const room = createEntity(c, { type: 'location', name: 'Vault' }); c = room.campaign;
+  const npc = createEntity(c, { type: 'npc', name: 'Warden' }); c = npc.campaign;
+  const cell = createEntity(c, { type: 'location', name: 'Cell' }); c = cell.campaign;
+  c = addRelationship(c, npc.id, room.id, 'located at', 'located_at');
+  c = addRelationship(c, cell.id, room.id, 'located at', 'located_at');
+  assert.deepEqual(MP.entitiesHere(c, room.id).map((e) => e.name), ['Warden']);
+});
+
+test('Dungeon in a hex: the hex center when free, else the next open corner, linked both ways', async () => {
+  const HC = await import('../src/domain/hexcrawls.js');
+  let c = defaultCampaign();
+  const hm = createHexMapW3(c, 'Vale'); c = hm.campaign;
+  const a = DCC.createDungeonMap(c, 'Barrow', 'dungeon'); c = a.campaign;
+  const b = DCC.createDungeonMap(c, 'Mine', 'cavern'); c = b.campaign;
+  // An empty hex: the dungeon becomes its main Location, with a page made for it.
+  let res = MP.placeDungeonInHex(c, a.id, hm.id, 1, 1); c = res.campaign;
+  assert.equal(res.where, 'center');
+  const barrowPage = DCC.getDungeonMap(c, a.id).locationEntityId;
+  assert.equal(getEntityW3(c, barrowPage).placeKind, 'dungeon');
+  assert.equal(HC.getHex(c, hm.id, 1, 1).locationEntityId, barrowPage);
+  assert.equal(MP.placeDungeonInHex(c, a.id, hm.id, 1, 1).where, 'already');
+  // The center is taken: the next one takes the first open corner (top right).
+  res = MP.placeDungeonInHex(c, b.id, hm.id, 1, 1); c = res.campaign;
+  assert.equal(res.where, 'corner');
+  assert.equal(res.corner, HC.ENCOUNTER_VERTEX_ORDER[0]);
+  const hex = HC.getHex(c, hm.id, 1, 1);
+  const minePage = DCC.getDungeonMap(c, b.id).locationEntityId;
+  assert.equal(hex.threats[res.corner], 'dungeon');
+  assert.equal(hex.vertexPlaces[res.corner], minePage);
+  assert.equal(containerW3(c, minePage).id, barrowPage, "its page sits inside the hex's Location");
+  assert.deepEqual(MP.hexDungeons(c, hm.id, 1, 1).map((d) => [d.name, d.where]), [['Barrow', 'center'], ['Mine', 'corner']]);
+  assert.deepEqual(MP.dungeonHexes(c, b.id).map((h) => [h.q, h.r, h.where]), [[1, 1, 'corner']]);
+  assert.ok(MP.mapPlacesFor(c, minePage).some((s) => s.kind === 'hex-corner' && s.focus === '1,1'));
+  // Clearing the corner lets the dungeon go.
+  c = HC.clearHexThreat(c, hm.id, 1, 1, res.corner);
+  assert.equal(HC.getHex(c, hm.id, 1, 1).vertexPlaces[res.corner], null);
+  assert.equal(MP.dungeonHexes(c, b.id).filter((h) => h.where === 'corner').length, 0);
+});
+
+test('Dungeon in a hex: a full hex refuses, unchanged', async () => {
+  const HC = await import('../src/domain/hexcrawls.js');
+  let c = defaultCampaign();
+  const hm = createHexMapW3(c, 'Vale'); c = hm.campaign;
+  c = MP.makeHexPage(c, hm.id, 0, 0).campaign;
+  for (let i = 0; i < 6; i++) c = HC.setHexThreat(c, hm.id, 0, 0, i, 'ruins');
+  const d = DCC.createDungeonMap(c, 'Pit', 'dungeon'); c = d.campaign;
+  const res = MP.placeDungeonInHex(c, d.id, hm.id, 0, 0);
+  assert.equal(res.where, null);
+  assert.equal(res.campaign, c);
+});
+
+// --- Wiki W4: the Journal (design/WIKI-ROADMAP.md) ------------------------------
+import * as JR from '../src/domain/journal.js';
+
+test('W4 in-world dates: readable dates sort; other text does not', () => {
+  assert.ok(JR.inWorldDateKey('Day 3') < JR.inWorldDateKey('Day 12'));
+  assert.ok(JR.inWorldDateKey('Year 1, Day 300') < JR.inWorldDateKey('Year 2, Day 1'));
+  assert.ok(JR.inWorldDateKey('3021-04-05') < JR.inWorldDateKey('3021-11-01'));
+  assert.ok(JR.inWorldDateKey('360-1105') < JR.inWorldDateKey('001-1106'), 'Traveller day-year');
+  assert.equal(JR.inWorldDateKey('the night of the storm'), null);
+  assert.equal(JR.inWorldDateKey(''), null);
+});
+
+test('W4 sessions: a marker numbers the entries after it; an entry can set its own', () => {
+  let c = defaultCampaign();
+  c = addNote(c, 'Before anything', 'Note');
+  const s1 = JR.startSession(c, { inWorldDate: 'Day 1' }); c = s1.campaign;
+  assert.equal(s1.number, 1);
+  c = addNote(c, 'In session one', 'Note');
+  const s2 = JR.startSession(c); c = s2.campaign;
+  assert.equal(s2.number, 2);
+  c = addNote(c, 'In session two', 'Note');
+  const late = c.journal[c.journal.length - 1].id;
+  const nums = JR.journalSessionNumbers(c);
+  assert.deepEqual(c.journal.map((j) => nums.get(j.id)), [0, 1, 1, 2, 2]);
+  c = JR.setJournalEntryMeta(c, late, { sessionNumber: 1 });
+  assert.equal(JR.journalSessionNumbers(c).get(late), 1, 'an entry filed under an earlier session');
+  c = JR.setJournalEntryMeta(c, late, { sessionNumber: 0 });
+  assert.equal(JR.journalSessionNumbers(c).get(late), 2, 'clearing it goes back to the session before it');
+  assert.deepEqual(JR.journalSessions(c).map((s) => [s.number, s.entries.length, !!s.marker]), [[0, 1, false], [1, 2, true], [2, 2, true]]);
+  assert.equal(JR.currentSessionNumber(c), 2);
+  // A marker always keeps its number.
+  c = JR.setJournalEntryMeta(c, s2.id, { sessionNumber: 0 });
+  assert.equal(c.journal.find((j) => j.id === s2.id).sessionNumber, 2);
+});
+
+test('W4 quick event: one line, source Event, mentions link, optional date', () => {
+  let c = defaultCampaign();
+  c = JR.addEvent(c, '  The   bridge   to @Varn  falls ', { inWorldDate: 'Day 4' });
+  const e = c.journal[c.journal.length - 1];
+  assert.equal(e.source, 'Event');
+  assert.equal(e.text, 'The bridge to @Varn falls');
+  assert.equal(e.inWorldDate, 'Day 4');
+  assert.ok(listEntities(c).some((x) => x.name === 'Varn'), 'the mention made an entity');
+  assert.equal(JR.addEvent(c, '   '), c, 'blank text changes nothing');
+});
+
+test('W4 entity sessions: mentions and attendance, by session', () => {
+  let c = defaultCampaign();
+  const hero = createEntity(c, { type: 'npc', name: 'Ada' }); c = hero.campaign;
+  c = updateEntity(c, hero.id, { tags: ['character'] });
+  const villain = createEntity(c, { type: 'npc', name: 'Morr' }); c = villain.campaign;
+  const s1 = JR.startSession(c, { inWorldDate: 'Day 1', attendees: [hero.id] }); c = s1.campaign;
+  c = addNote(c, 'We met @Morr at the gate.', 'Note');
+  c = JR.startSession(c, { inWorldDate: 'Day 9' }).campaign;
+  c = addNote(c, '@Morr fled.', 'Note');
+  c = JR.toggleSessionAttendee(c, c.journal.find((j) => j.sessionNumber === 2).id, hero.id);
+  assert.deepEqual(JR.sessionAttendeeChoices(c).map((e) => e.name), ['Ada']);
+  assert.deepEqual(JR.entitySessions(c, villain.id).map((s) => [s.number, s.inWorldDate, s.entries.length]), [[1, 'Day 1', 1], [2, 'Day 9', 1]]);
+  assert.deepEqual(JR.entitySessions(c, hero.id).map((s) => [s.number, s.attended]), [[1, true], [2, true]]);
+});
+
+test('W4 in-world timeline: by date, then unreadable dates, undated left out', () => {
+  let c = defaultCampaign();
+  c = JR.addEvent(c, 'Late', { inWorldDate: 'Day 20' });
+  c = JR.addEvent(c, 'Undated');
+  c = JR.addEvent(c, 'Odd', { inWorldDate: 'the long night' });
+  c = JR.addEvent(c, 'Early', { inWorldDate: 'Day 2' });
+  assert.deepEqual(JR.inWorldTimeline(c).map((r) => r.entry.text), ['Early', 'Late', 'Odd']);
+});
+
+// --- What happens next… (domain/nextBeat.js) and where the Wiki opens ------
+import * as NB from '../src/domain/nextBeat.js';
+import { STORY_LOOP as STORY_LOOP_NB } from '../src/data/storyLoop.js';
+import { wikiOpenTarget, setWikiOpenTarget, applyProfileDraft as applyDraftNB } from '../src/domain/rulesProfiles.js';
+import { defaultRulesProfile as defaultProfileNB } from '../src/core/schema.js';
+
+function warbandCampaignNB(stepIndex = 0, groupId = null) {
+  const c = { ...defaultCampaign(), ...campaignWithTurnStepList(TURN_STEPS_FIVE_LEAGUES, { slot: 'warband', progress: { groupId, stepIndex, returnStack: [] } }) };
+  c.turnStepSlotAssignments = { ...c.turnStepSlotAssignments, warband: c.turnStepSlotAssignments.warband };
+  return c;
+}
+
+test('next beat: each game says which steps are played, summed up or run together as one long scene', () => {
+  assert.equal(NB.stepStyle('warband', 'fl16'), 'battle');
+  assert.equal(NB.stepStyle('warband', 'fl2'), 'summary');
+  assert.equal(NB.stepStyle('starship', 'ms7'), 'battle');
+  assert.equal(NB.stepStyle('colony', 'anything'), 'scene', 'a game with no data plays every step as a scene');
+  assert.deepEqual(NB.stretchAt('warband', 'fl5').steps, ['fl5', 'fl6', 'fl7'], 'the rest of the stretch from this step');
+  assert.equal(NB.stretchAt('warband', 'fl7'), null, 'one step left is not a long scene');
+  // Every step a stretch or style names is a real step of that game's list.
+  const ids = (list) => new Set(list.flatMap((g) => g.steps.map((s) => s.id)));
+  const real = { starship: ids(TURN_STEPS_5PFH), warband: ids(TURN_STEPS_FIVE_LEAGUES) };
+  for (const [slot, loop] of Object.entries(STORY_LOOP_NB)) {
+    for (const id of Object.keys(loop.styles)) assert.ok(real[slot].has(id), `${slot} style ${id}`);
+    for (const s of loop.stretches) for (const id of s.steps) assert.ok(real[slot].has(id), `${slot} stretch ${id}`);
+  }
+});
+
+test('next beat: playing a scene makes a scene and its Encounter, keeping the last scene\'s place and people', () => {
+  let c = warbandCampaignNB();
+  let loc; ({ campaign: c, id: loc } = createEntity(c, { type: 'location', name: 'Mill' }));
+  let npc; ({ campaign: c, id: npc } = createEntity(c, { type: 'npc', name: 'Old Bren' }));
+  c.scenes = [{ id: 's1', number: 1, createdAt: '2026-01-01', summary: 'Before', protagonistIds: [npc], antagonistIds: [], bystanderIds: [], assetIds: [], locationIds: [loc] }];
+  const r = NB.startNextBeat(c, 'play', { slot: 'warband' });
+  assert.ok(r.encounterId && r.sceneId);
+  const enc = getEntity(r.campaign, r.encounterId);
+  assert.equal(enc.sceneId, r.sceneId, 'the Encounter belongs to the new scene');
+  assert.match(enc.name, /^Local Events/, 'named for the step');
+  assert.deepEqual(NB.encounterReadiness(r.campaign, r.encounterId).map((x) => x.ok), [true, true, true], 'scene details, a place and NPCs');
+  assert.equal(r.campaign.context.encounter.id, r.encounterId, 'the Encounter panel edits it');
+  assert.equal(getCurrentTurnStep(r.campaign, 'warband').step.id, 'fl1', 'a step can take more scenes, so play stays on it');
+});
+
+test('next beat: an Encounter with nothing yet needs scene details, a place and NPCs', () => {
+  let c = defaultCampaign(); let e;
+  ({ campaign: c, id: e } = createEntity(c, { type: 'conflict', name: 'Empty' }));
+  assert.deepEqual(NB.encounterReadiness(c, e).filter((x) => !x.ok).map((x) => x.key), ['scene', 'location', 'npcs']);
+  assert.deepEqual(NB.encounterReadiness(c, 'nope'), []);
+});
+
+test('next beat: summing up adds a one-line scene with no Encounter and moves on a step; empty text does nothing', () => {
+  const c = warbandCampaignNB();
+  const r = NB.startNextBeat(c, 'summary', { slot: 'warband', summary: 'Quiet week in town.' });
+  const sc = r.campaign.scenes.at(-1);
+  assert.equal(sc.summary, 'Quiet week in town.');
+  assert.equal(sc.summarized, true);
+  assert.equal(r.encounterId, null);
+  assert.equal(getCurrentTurnStep(r.campaign, 'warband').step.id, 'fl2');
+  assert.equal(NB.startNextBeat(c, 'summary', { slot: 'warband', summary: '  ' }).campaign, c);
+});
+
+test('next beat: one long scene covers the rest of its stretch and play moves past it', () => {
+  const c = warbandCampaignNB(2, 'preparation-stage'); // fl3, Campaign Activities
+  const r = NB.startNextBeat(c, 'stretch', { slot: 'warband' });
+  const sc = r.campaign.scenes.find((s) => s.id === r.sceneId);
+  assert.deepEqual(sc.spansSteps, ['fl3', 'fl4', 'fl5', 'fl6', 'fl7']);
+  assert.equal(getEntity(r.campaign, r.encounterId).name, 'Getting ready to set out');
+  assert.equal(getCurrentTurnStep(r.campaign, 'warband').step.id, 'fl8', 'on to the step after the stretch');
+});
+
+test('next beat: a step\'s description reads plainly, and every step has a natural line', () => {
+  const c = warbandCampaignNB();
+  const f = NB.findTurnStep(c, 'warband', 'fl4');
+  assert.equal(f.step.id, 'fl4');
+  assert.equal(NB.findTurnStep(c, 'warband', 'nope'), null);
+  assert.equal(NB.plainStepText('Trade (@[Core p.85|Five Leagues#85]).'), 'Trade (Core p.85).');
+  // Every step of both games has a written line, so none falls back to "turns to".
+  for (const [slot, list] of [['starship', TURN_STEPS_5PFH], ['warband', TURN_STEPS_FIVE_LEAGUES]]) {
+    for (const st of list.flatMap((g) => g.steps)) assert.doesNotMatch(NB.narrateSteps(slot, [st]), /turns to/, `${slot} ${st.id}`);
+  }
+  assert.equal(NB.narrateSteps('colony', [{ id: 'x', text: 'Repair the Hab — fix what broke' }]), 'The colony turns to repair the Hab.');
+  assert.equal(NB.narrateSteps('warband', []), '');
+});
+
+test('next beat: a scene played at a step is drafted from the step; a long scene tells each step it covers', () => {
+  const one = NB.startNextBeat(warbandCampaignNB(), 'play', { slot: 'warband' });
+  const sc = one.campaign.scenes.find((s) => s.id === one.sceneId);
+  assert.match(sc.summary, /^Something is happening in the settlement/);
+  assert.equal(one.campaign.context.what.situation, sc.summary, 'the Encounter\'s scene details');
+  const long = NB.startNextBeat(warbandCampaignNB(2, 'preparation-stage'), 'stretch', { slot: 'warband' });
+  const ls = long.campaign.scenes.find((s) => s.id === long.sceneId);
+  assert.match(ls.summary, /splits up[\s\S]*market[\s\S]*rumours[\s\S]*decides[\s\S]*Packs are loaded/);
+});
+
+test('next beat: a turn step logged with no scene in its Campaign Turn brings a scene, and the turn\'s Timeline entry comes back', async () => {
+  const SS = await import('../src/domain/storyStructure.js');
+  const TE = await import('../src/domain/timelineEdit.js');
+  let c = warbandCampaignNB();
+  const ref = { kind: 'turn', slot: 'warband', turn: 1, groupId: 'preparation-stage', groupLabel: 'Preparation Stage', stepId: 'fl1', stepIndex: 0, total: 7 };
+  const step = getCurrentTurnStep(c, 'warband').step;
+  const log = (d) => { const x = addNote(d, step.text, 'Turn Step — Preparation Stage 1/7', { timeline: 'turn-step' }); return NB.sceneForLoggedStep(x, 'warband', step, x.journal.at(-1).id); };
+  const update = (fn) => { const before = SS.storyItemIds(c); c = SS.linkStoryRecords(SS.stampNewStoryItems(before, fn(c), ref)); };
+  update(log);
+  assert.equal(c.scenes.length, 1, 'the step came with a scene');
+  assert.match(c.scenes[0].summary, /^Something is happening in the settlement/);
+  assert.deepEqual(c.scenes[0].spansSteps, ['fl1']);
+  assert.equal(c.scenes[0].storyRef.turnId, c.story.turns[0].id, 'filed in the turn');
+  assert.equal(c.journal.at(-1).sceneId, c.scenes[0].id, 'the step records its scene');
+  // Another step joins the scene being played; no second scene.
+  const fl2 = TURN_STEPS_FIVE_LEAGUES[0].steps[1];
+  update((d) => NB.sceneForLoggedStep(addNote(d, fl2.text, 'Turn Step — Preparation Stage 2/7', { timeline: 'turn-step' }), 'warband', fl2, 'x'));
+  assert.equal(c.scenes.length, 1, 'a scene is already there: no second one');
+  assert.deepEqual(c.scenes[0].spansSteps, ['fl1', 'fl2'], 'the scene covers both steps');
+  assert.equal(NB.activeSceneFor(c, 'warband').id, c.scenes[0].id);
+  // Clear the Timeline, then log a step: the turn and a scene come back.
+  for (const t of [...c.story.turns]) c = TE.deleteStoryItem(c, 'turn', t.id);
+  for (const s of [...c.scenes]) c = TE.deleteStoryItem(c, 'scene', s.id);
+  assert.equal(SS.storyTimeline(c, { mode: 'turns', slots: ['warband'] }).filter((g) => g.record).length, 0);
+  update(log);
+  const tl = SS.storyTimeline(c, { mode: 'turns', slots: ['warband'] });
+  assert.equal(tl.filter((g) => g.record).length, 1, 'Campaign Turn 1 is back');
+  assert.equal(c.scenes.length, 1);
+});
+
+test('next beat: a logged step joins the scene in play, whatever it was filed under, but not one from an earlier turn', () => {
+  const c = warbandCampaignNB();
+  const step = getCurrentTurnStep(c, 'warband').step;
+  const opening = { ...c, scenes: [{ id: 'scnA', number: 1, summary: 'Arrival', storyRef: { kind: 'act', actId: 'a1' } }] };
+  const joined = NB.sceneForLoggedStep(opening, 'warband', step, null);
+  assert.equal(joined.scenes.length, 1, 'joined the Opening scene');
+  assert.deepEqual(joined.scenes[0].spansSteps, [step.id]);
+  const old = { ...c, scenes: [{ id: 'scnB', number: 1, summary: 'Last turn', storyRef: { kind: 'turn', slot: 'warband', turn: 99 } }] };
+  const fresh = NB.sceneForLoggedStep(old, 'warband', step, null);
+  assert.equal(fresh.scenes.length, 2, 'a scene from another turn is over: a new one is made');
+  // The step is already played in a scene of this turn: it stays there,
+  // even when a later scene is the one being played.
+  const turn = { kind: 'turn', slot: 'warband', turn: 1 };
+  const held = { ...c, scenes: [{ id: 'scnH', number: 1, summary: 'Held', storyRef: { ...turn, stepId: step.id } }, { id: 'scnL', number: 2, summary: 'Later', storyRef: { ...turn, stepId: 'other' }, spansSteps: ['other'] }],
+    journal: [{ id: 'jx', text: 'x', timeline: 'turn-step' }] };
+  const kept = NB.sceneForLoggedStep(held, 'warband', step, 'jx');
+  assert.equal(kept.journal[0].sceneId, 'scnH', 'the step stays in its scene');
+  assert.deepEqual(kept.scenes[1].spansSteps, ['other'], 'the scene being played doesn\'t take it');
+  assert.equal(kept.scenes.length, 2, 'no new scene');
+});
+
+test('next beat: a scene\'s location line names its Locations, and is left out when nothing moved', () => {
+  let c = defaultCampaign(); let mill; let keep;
+  ({ campaign: c, id: mill } = createEntity(c, { type: 'location', name: 'Mill' }));
+  ({ campaign: c, id: keep } = createEntity(c, { type: 'location', name: 'Keep' }));
+  c.scenes = [
+    { id: 'a', number: 1, locationIds: [mill], place: 'By the river' },
+    { id: 'b', number: 2, locationIds: [mill], place: '' },
+    { id: 'c', number: 3, locationIds: [keep], place: '' },
+    { id: 'd', number: 4, locationIds: [], place: '' },
+  ];
+  assert.deepEqual(NB.sceneLocation(c, 'a'), { places: [{ id: mill, name: 'Mill' }], text: 'By the river' });
+  assert.equal(NB.sceneLocation(c, 'b'), null, 'same place as before');
+  assert.deepEqual(NB.sceneLocation(c, 'c').places.map((p) => p.name), ['Keep'], 'moved');
+  assert.equal(NB.sceneLocation(c, 'd'), null, 'nowhere to say');
+  // Making a scene never logs a turn step.
+  const r = NB.startNextBeat(warbandCampaignNB(), 'play', { slot: 'warband' });
+  assert.ok(!(r.campaign.journal || []).some((j) => j.timeline === 'turn-step'));
+});
+
+test('next beat: moving on, the next turn and the next act', () => {
+  const c = warbandCampaignNB();
+  assert.equal(getCurrentTurnStep(NB.startNextBeat(c, 'next-step', { slot: 'warband' }).campaign, 'warband').step.id, 'fl2');
+  const t = NB.startNextBeat(c, 'next-turn', { slot: 'warband' }).campaign;
+  assert.equal(t.party.warbandCampaignTurn, 2);
+  assert.ok(t.journal.some((j) => j.timeline === 'campaign-turn'));
+  const a = NB.startNextBeat(defaultCampaign(), 'next-act').campaign;
+  assert.equal(a.story.acts.length, 1);
+});
+
+test('next beat: with no turn workflow the choices are Acts and Scenes', () => {
+  const v = NB.nextBeatOptions(defaultCampaign());
+  assert.equal(v.mode, 'acts');
+  assert.equal(v.where, 'Opening');
+  assert.deepEqual(v.options.map((o) => o.id), ['play', 'summary', 'next-act']);
+});
+
+test('wiki: a profile opens the Wiki in a new tab unless set otherwise, and Save keeps the choice', () => {
+  const p = defaultProfileNB('P');
+  assert.equal(wikiOpenTarget(p), 'tab', 'a new profile opens a new tab');
+  assert.equal(wikiOpenTarget({}), 'tab', 'an older profile without the setting too');
+  const w = setWikiOpenTarget(p, 'window');
+  assert.equal(wikiOpenTarget(w), 'window');
+  assert.equal(setWikiOpenTarget(p, 'elsewhere'), p, 'an unknown choice is ignored');
+  assert.equal(applyDraftNB(p, setWikiOpenTarget(p, 'same')).wikiOpenIn, 'same');
+});
+
+test('next beat: step names drop their rulebook page references', () => {
+  assert.equal(NB.plainStepTitle('Assign/resolve crew tasks (@[Core p.77|Five Parsecs From Home v3#79]).'), 'Assign/resolve crew tasks');
+  assert.equal(NB.plainStepTitle('Story Event/Track if turn without one (@[Core p.66|X#68], @[Core p.153|X#155]).'), 'Story Event/Track if turn without one');
+  assert.equal(NB.plainStepTitle('Determine the objective (may use Expanded Missions, @[CBH p.74|X#76])'), 'Determine the objective (may use Expanded Missions)');
+});
+
+// --- W5: quick switcher, recently viewed, Connections ----------------------
+import { searchPages, pageTags, pushRecent, universalSearch as universalSearchW5 } from '../src/domain/search.js';
+import { neighbourhood } from '../src/domain/graph.js';
+
+function w5Campaign() {
+  let c = defaultCampaign(); const id = {};
+  const add = (key, fields) => { const r = createEntity(c, fields); c = r.campaign; id[key] = r.id; };
+  add('mara', { type: 'npc', name: 'Mara Voss', tags: ['Crew'] });
+  add('marsh', { type: 'location', name: 'The Marsh', tags: ['#Wilds'] });
+  add('vel', { type: 'npc', name: 'Velka', tags: ['crew'] });
+  add('guild', { type: 'faction', name: 'Salt Guild' });
+  c = updateEntity(c, id.mara, { tags: ['Crew'] });
+  c = updateEntity(c, id.marsh, { tags: ['#Wilds'] });
+  c = updateEntity(c, id.vel, { tags: ['crew'], aliases: ['The Grey Lady'], overview: 'Runs the dockside mara-root trade.', revealed: 'Secretly a guild spy.' });
+  c = updateEntity(c, id.marsh, { visibility: 'players' });
+  c = addRelationship(c, id.mara, id.vel, 'knows', 'linked');
+  c = addRelationship(c, id.vel, id.guild, 'member', 'linked');
+  return { c, id };
+}
+
+test('W5 search: name first, then other names, tags and text, each saying why', () => {
+  const { c, id } = w5Campaign();
+  const rows = searchPages(c, 'mar');
+  assert.deepEqual(rows.map((r) => r.id).slice(0, 2), [id.mara, id.marsh], 'names starting with it, by name');
+  assert.equal(rows.find((r) => r.id === id.vel).why.includes('mara-root'), true, 'found in the text');
+  assert.equal(searchPages(c, 'grey lady')[0].why, 'also known as The Grey Lady');
+  assert.equal(searchPages(c, 'guild spy')[0].id, id.vel, 'GM notes are searched for the GM');
+  assert.deepEqual(searchPages(c, 'guild spy', { playerSafe: true }), [], 'but not in the players\' view');
+  assert.deepEqual(searchPages(c, 'grey', { playerSafe: true }), [], 'nor other names');
+  assert.equal(searchPages(c, 'mara voss')[0].rank, 0, 'an exact name is first');
+});
+
+test('W5 search: filters by kind, tag (any case, with or without #) and who can see it', () => {
+  const { c, id } = w5Campaign();
+  assert.deepEqual(searchPages(c, '', { tag: '#CREW' }).map((r) => r.id).sort(), [id.mara, id.vel].sort());
+  assert.deepEqual(searchPages(c, '', { type: 'location' }).map((r) => r.id), [id.marsh]);
+  assert.deepEqual(searchPages(c, '', { visibility: 'players' }).map((r) => r.id), [id.marsh]);
+  assert.deepEqual(pageTags(c), ['Crew', 'Wilds'], 'each tag once, without #');
+  const filtered = universalSearchW5(c, '', { filters: { type: 'faction' } });
+  assert.deepEqual(filtered.map((r) => r.id), [id.guild], 'a filter alone lists the pages that pass it');
+  assert.deepEqual(universalSearchW5(c, ''), [], 'no text and no filter: nothing');
+});
+
+test('W5 recently viewed: newest first, no repeats, at most eight', () => {
+  let list = [];
+  for (const x of ['a', 'b', 'c', 'a']) list = pushRecent(list, x);
+  assert.deepEqual(list, ['a', 'c', 'b']);
+  for (let i = 0; i < 12; i++) list = pushRecent(list, `p${i}`);
+  assert.equal(list.length, 8);
+  assert.deepEqual(pushRecent(['a'], ''), ['a']);
+});
+
+test('W5 Connections: one or two steps out, hiding what players can\'t see', () => {
+  const { c, id } = w5Campaign();
+  const one = neighbourhood(c, id.mara, { depth: 1 });
+  assert.deepEqual(one.nodes.map((n) => [n.id, n.depth]), [[id.mara, 0], [id.vel, 1]]);
+  assert.equal(one.edges.length, 1);
+  const two = neighbourhood(c, id.mara, { depth: 2 });
+  assert.deepEqual(two.nodes.map((n) => n.id), [id.mara, id.vel, id.guild]);
+  assert.equal(two.nodes[2].depth, 2);
+  const players = neighbourhood(c, id.mara, { depth: 2, keep: (e) => e.visibility === 'players' });
+  assert.deepEqual(players.nodes.map((n) => n.id), [id.mara], 'a hidden page is not shown or crossed');
+  assert.equal(neighbourhood(c, 'nope'), null);
+  assert.equal(neighbourhood(c, id.mara, { depth: 2, max: 2 }).nodes.length, 2, 'the closest pages are kept');
+});
+
+// --- W6: the wiki as Markdown (domain/wikiExport.js) -------------------------
+import * as WX from '../src/domain/wikiExport.js';
+import { readZip as readZipW6, buildZip as buildZipW6 } from '../src/ui/zip.js';
+
+function w6Campaign() {
+  let c = defaultCampaign(); const id = {};
+  ({ campaign: c, id: id.mill } = createEntity(c, { type: 'location', name: "Bren's Mill" }));
+  ({ campaign: c, id: id.bren } = createEntity(c, { type: 'npc', name: 'Old Bren' }));
+  ({ campaign: c, id: id.spy } = createEntity(c, { type: 'npc', name: 'The Spy' }));
+  c = updateEntity(c, id.bren, {
+    overview: '<p>Runs [[Bren\'s Mill]] with <b>care</b>. Secretly meets @[The Spy].</p>\n:::gm\nHe is the traitor.\n:::',
+    revealed: 'GM SECRET: owes the Spy money.', aliases: ['Bren'], tags: ['miller'],
+  });
+  c = updateEntity(c, id.spy, { overview: 'Watches @[Old Bren].', revealed: 'Works for the Duke.' });
+  c = wkSetVisibility(c, id.bren, 'players');
+  c = wkSetVisibility(c, id.mill, 'players');
+  return { c, id };
+}
+
+test('W6 export: one file per page in a folder per type, with front matter and relative links', () => {
+  const { c, id } = w6Campaign();
+  const paths = WX.wikiPagePaths(c);
+  assert.equal(paths.get(id.bren), 'npc/old-bren.md');
+  assert.equal(paths.get(id.mill), 'location/brens-mill.md');
+  const md = WX.pageMarkdown(c, id.bren, { paths, exportedAt: '2026-12-10' });
+  assert.match(md, /^---\ntitle: "Old Bren"\n/);
+  assert.match(md, /aliases: \["Bren"\]/);
+  assert.match(md, /exported: "2026-12-10"/);
+  assert.match(md, /\[Bren's Mill\]\(\.\.\/location\/brens-mill\.md\)/, 'a wiki link becomes a relative link');
+  assert.match(md, /\[The Spy\]\(the-spy\.md\)/, 'a mention in the same folder');
+  assert.match(md, /\*\*care\*\*/, 'bold kept');
+  assert.match(md, /> \*\*GM only:\*\* He is the traitor\./, 'GM blocks marked in the GM copy');
+  assert.match(md, /## Secret \/ hidden \(GM\)\n\nGM SECRET/);
+  assert.equal(WX.relativePath('index.md', 'npc/a.md'), 'npc/a.md');
+  assert.equal(WX.relativePath('npc/a.md', 'location/b.md'), '../location/b.md');
+  assert.equal(WX.slugify('  Ünïcode — Name! '), 'unicode-name');
+});
+
+test('W6 export: the players\' copy has shared pages only, and no GM text anywhere', () => {
+  const { c, id } = w6Campaign();
+  const files = WX.wikiMarkdownFiles(c, { player: true, campaignName: 'Test' });
+  assert.deepEqual(files.map((f) => f.name).sort(), ['index.md', 'location/brens-mill.md', 'npc/old-bren.md']);
+  const all = files.map((f) => f.text).join('\n');
+  for (const secret of ['traitor', 'GM SECRET', 'Duke', 'aliases', 'miller', 'gmatlas_id: "' + id.spy]) assert.ok(!all.includes(secret), `no "${secret}"`);
+  const bren = files.find((f) => f.name === 'npc/old-bren.md').text;
+  assert.match(bren, /Secretly meets The Spy\./, 'a link to a hidden page is plain text');
+  assert.match(bren, /\[Bren's Mill\]\(\.\.\/location\/brens-mill\.md\)/);
+  assert.equal(WX.pageMarkdown(c, id.spy, { player: true }), '', 'a GM-only page has no players\' copy');
+  assert.match(files[0].text, /# Test wiki \(players\)/);
+});
+
+test('W6 export: the GM copy lists every page in index.md and zips cleanly', () => {
+  const { c } = w6Campaign();
+  const files = WX.wikiMarkdownFiles(c, { campaignName: 'Test' });
+  assert.equal(files.length, 4);
+  assert.match(files[0].text, /3 pages\./);
+  assert.match(files[0].text, /- \[Old Bren\]\(npc\/old-bren\.md\)/);
+  const enc = new TextEncoder();
+  const back = readZipW6(buildZipW6(files.map((f) => ({ name: f.name, data: enc.encode(f.text) }))));
+  assert.equal(back.length, 4);
+  assert.equal(WX.htmlToMarkdown('<ul><li>One</li><li>Two</li></ul>'), '- One\n- Two');
+  assert.equal(WX.htmlToMarkdown('A &amp; B'), 'A & B');
+});
+
+// ---- Field drafts: text a page refresh would lose (design/adr/field-drafts.md)
+import * as FD from '../src/domain/fieldDrafts.js';
+
+test('field drafts: a field is named by its data-* attributes, the open record only when it edits one', () => {
+  const journal = [['class', 'journal-input'], ['data-journal-input', ''], ['data-a11y-open', '1']];
+  assert.deepEqual(FD.fieldDraftAttrs(journal), [['data-journal-input', '']]);
+  assert.equal(FD.fieldDraftAttrs([['class', 'x']]), null);
+  assert.equal(FD.fieldDraftKey('c1', [['class', 'x']], ''), null);
+  assert.equal(FD.fieldDraftKey(null, journal, ''), null);
+  // Attribute order doesn't matter.
+  assert.equal(FD.fieldDraftKey('c1', [['data-b', '2'], ['data-a', '1']], ''), FD.fieldDraftKey('c1', [['data-a', '1'], ['data-b', '2']], ''));
+  const draft = { campaignId: 'c1', entityId: '', attrs: FD.fieldDraftAttrs(journal), value: 'hi', at: 1 };
+  assert.ok(FD.draftMatchesField(draft, 'c1', journal, 'e9'));
+  assert.ok(!FD.draftMatchesField(draft, 'c2', journal, 'e9'), 'another campaign');
+  // A record field belongs to the record that was open.
+  const notes = [['data-entity-field', 'notes']];
+  assert.ok(FD.editsOpenRecord(notes));
+  const nd = { campaignId: 'c1', entityId: 'e1', attrs: notes, value: 'x', at: 1 };
+  assert.ok(FD.draftMatchesField(nd, 'c1', notes, 'e1'));
+  assert.ok(!FD.draftMatchesField(nd, 'c1', notes, 'e2'), 'another record is open');
+});
+
+test('field drafts: old or broken drafts are dropped', () => {
+  const now = 10 * FD.FIELD_DRAFT_TTL_MS;
+  const ok = { campaignId: 'c1', attrs: [['data-x', '']], value: 'a', at: now - 1000 };
+  const kept = FD.pruneFieldDrafts({
+    ok,
+    html: { ...ok, value: undefined, html: '<b>a</b>' },
+    old: { ...ok, at: now - FD.FIELD_DRAFT_TTL_MS - 1 },
+    noValue: { campaignId: 'c1', attrs: [], at: now },
+    noCampaign: { ...ok, campaignId: '' },
+    junk: 'x',
+  }, now);
+  assert.deepEqual(Object.keys(kept).sort(), ['html', 'ok']);
+});
+
+// ---- One scene per step: the next free step, a scene with no step, steps added to a scene (2026-12-13)
+test('next beat: a step played in a scene of this turn offers the next free step, or a scene with no step', () => {
+  const turn = { kind: 'turn', slot: 'warband', turn: 1 };
+  const c = { ...warbandCampaignNB(), scenes: [
+    { id: 's1', number: 1, summary: 'Town', storyRef: { ...turn, stepId: 'fl1' } },
+    { id: 's2', number: 2, summary: 'Market', storyRef: { ...turn, stepId: 'fl2' }, spansSteps: ['fl2'] },
+  ] };
+  assert.equal(NB.currentStepHeldBy(c, 'warband').id, 's1', 'fl1 is played in Scene 1');
+  assert.equal(NB.currentStepHeldBy(warbandCampaignNB(), 'warband'), null, 'nothing plays it yet');
+  assert.equal(NB.nextFreeStep(c, 'warband').id, 'fl3', 'fl2 has its scene too, so fl3');
+  const moved = NB.advanceToFreeStep(c, 'warband');
+  assert.equal(getCurrentTurnStep(moved, 'warband').step.id, 'fl3');
+  assert.deepEqual(NB.freeTurnSteps(c, 'warband').slice(0, 2).map((s) => s.id), ['fl3', 'fl4']);
+  // A scene with no step: filed at the step, plays none, not drafted from it.
+  const r = NB.startNextBeat(c, 'play', { slot: 'warband', noStep: true });
+  const sc = r.campaign.scenes.find((s) => s.id === r.sceneId);
+  assert.deepEqual(sc.spansSteps, []);
+  assert.doesNotMatch(sc.summary, /^Something is happening in the settlement/);
+  assert.equal(getCurrentTurnStep(r.campaign, 'warband').step.id, 'fl1', 'play stays put');
+});
+
+test('next beat: a free step added to a scene moves play past it; a played step or another turn\'s scene is refused', () => {
+  const turn = { kind: 'turn', slot: 'warband', turn: 1 };
+  const base = { ...warbandCampaignNB(), scenes: [
+    { id: 's1', number: 1, summary: 'Town', storyRef: { ...turn, stepId: 'fl1' } },
+    { id: 's2', number: 2, summary: 'Market', storyRef: { ...turn, stepId: 'fl2' }, spansSteps: ['fl2'] },
+    { id: 'old', number: 3, summary: 'Long ago', storyRef: { kind: 'turn', slot: 'warband', turn: 7, stepId: 'fl1' } },
+  ] };
+  const a = NB.addStepToScene(base, 's1', 'fl3');
+  assert.deepEqual(a.scenes[0].spansSteps, ['fl1', 'fl3'], 'Scene 1 plays both');
+  assert.equal(getCurrentTurnStep(a, 'warband').step.id, 'fl4', 'play moved past the step added');
+  assert.equal(NB.addStepToScene(a, 's2', 'fl3'), a, 'fl3 has its scene now');
+  assert.equal(NB.addStepToScene(a, 's1', 'nope'), a, 'not a step of the list');
+  // A step before where play is: added, but play doesn't move back.
+  const ahead = { ...a, scenes: a.scenes.map((s) => (s.id === 's2' ? { ...s, spansSteps: [] } : s)) };
+  const back = NB.addStepToScene(ahead, 's2', 'fl2');
+  assert.deepEqual(back.scenes[1].spansSteps, ['fl2']);
+  assert.equal(getCurrentTurnStep(back, 'warband').step.id, 'fl4');
+  // Another turn's scene takes that turn's free steps, without moving play.
+  const o = NB.addStepToScene(a, 'old', 'fl5');
+  assert.deepEqual(o.scenes[2].spansSteps, ['fl1', 'fl5']);
+  assert.equal(getCurrentTurnStep(o, 'warband').step.id, 'fl4');
+  // The last step of the turn: play stays on it.
+  const seq = NB.turnStepSequence(base, 'warband');
+  const last = seq.at(-1).step.id;
+  const end = NB.addStepToScene({ ...base, turnStepProgress: { ...base.turnStepProgress, warband: seq.at(-1).progress } }, 's1', last);
+  assert.equal(getCurrentTurnStep(end, 'warband').step.id, last);
+});
+
+test('gallery: only the active campaign\'s images show (a photo whose record is gone is left out)', async () => {
+  const G = await import('../src/domain/gallery.js');
+  let c = defaultCampaign(); let npc;
+  ({ campaign: c, id: npc } = createEntity(c, { type: 'npc', name: 'Vex' }));
+  c = G.addGalleryImages(c, { entityId: npc, lockedTag: 'npc', title: 'Vex', thumbDataUrl: 'data:image/png;base64,AA' }).campaign;
+  c = G.addGalleryImages(c, { title: 'Map', thumbDataUrl: 'data:image/png;base64,AA' }).campaign;
+  c = G.addGalleryImages(c, { entityId: 'ent_elsewhere', lockedTag: 'creature', title: 'Stray', thumbDataUrl: 'data:image/png;base64,AA' }).campaign;
+  assert.deepEqual(G.listGalleryImages(c).map((i) => i.title).sort(), ['Map', 'Vex']);
+  assert.ok(!G.listGalleryTagVocabulary(c).includes('creature'), 'its tags are left out too');
+});
+
+import { rollChoices, repickRoll, replaceLastText, formatRoll as formatOracleRoll } from '../src/domain/oracles.js';
+import { reviseOracleJournalEntry, rollOracle as rollOracleForPick } from '../src/domain/session.js';
+import { defaultCampaign as defaultCampaignForPick } from '../src/core/schema.js';
+
+test('Oracle table list: a roll shows its list with the rolled row, and another row can be chosen', () => {
+  const tables = { Core: { Action: ['Attack', 'Flee', 'Hide'], Theme: ['Fire', 'Ice'] } };
+  const one = rollTable(tables, ['Core', 'Action'], makeRng(1), { index: 1 });
+  assert.deepEqual(rollChoices(tables, ['Core', 'Action'], one), [{ label: '', values: ['Attack', 'Flee', 'Hide'], index: 1 }]);
+  const again = repickRoll(tables, ['Core', 'Action'], one, 2);
+  assert.equal(again.result, 'Hide');
+  assert.equal(again.index, 2);
+  assert.equal(repickRoll(tables, ['Core', 'Action'], one, 9), one, 'a row outside the list changes nothing');
+
+  const group = rollGroup(tables, ['Core'], makeRng(2), { indexes: { Action: 0, Theme: 0 } });
+  const lists = rollChoices(tables, ['Core'], group);
+  assert.deepEqual(lists.map((l) => [l.label, l.index]), [['Action', 0], ['Theme', 0]]);
+  const g2 = repickRoll(tables, ['Core'], group, 1, 'Theme');
+  assert.deepEqual(g2.lines.map((l) => l.result), ['Attack', 'Ice']);
+});
+
+test('Oracle table list: the revised pick replaces the roll where it was written', () => {
+  assert.equal(replaceLastText('a\nX\nb\nX', 'X', 'Y'), 'a\nX\nb\nY');
+  assert.equal(replaceLastText('nothing here', 'X', 'Y'), 'nothing here');
+  let c = defaultCampaignForPick();
+  const r = rollOracleForPick(c, ['Core Oracles', 'Action'], { index: 0 });
+  assert.ok(r.journalId, 'a roll to the Journal says which entry it wrote');
+  c = r.campaign;
+  const newText = formatOracleRoll({ ...r.roll, result: 'Something else' });
+  const revised = reviseOracleJournalEntry(c, r.journalId, r.text, newText);
+  assert.equal(revised.journal.find((e) => e.id === r.journalId).text, newText);
+  assert.equal(c.journal.find((e) => e.id === r.journalId).text, r.text, 'the input is not changed');
+  assert.equal(reviseOracleJournalEntry(revised, r.journalId, 'gone', 'x'), revised, 'an edited entry is left as is');
+  assert.equal(rollOracleForPick(c, ['Core Oracles', 'Action'], { toJournal: false }).journalId, null);
+});
+
+import { relationshipGraph, graphViewCentredOn, computeLayout as computeGraphLayout } from '../src/domain/graph.js';
+import { activeSceneEncounterId } from '../src/domain/encounters.js';
+
+test('Graph starts on the active scene: its Encounter is kept, found and centred', () => {
+  const c = {
+    entities: { items: [
+      { id: 'a', name: 'A', type: 'npc', relationships: [{ to: 'b' }] },
+      { id: 'b', name: 'B', type: 'npc', relationships: [] },
+      { id: 'lone', name: 'Lone', type: 'npc', relationships: [] },
+      { id: 'enc1', name: 'Old fight', type: 'conflict', sceneId: 's1', relationships: [] },
+      { id: 'enc2', name: 'Ambush', type: 'conflict', sceneId: 's2', relationships: [] },
+    ] },
+    scenes: [{ id: 's1', number: 1 }, { id: 's2', number: 2 }],
+    context: { encounter: { id: null } },
+  };
+  assert.equal(activeSceneEncounterId(c), 'enc2', 'the latest scene\'s Encounter');
+  assert.equal(activeSceneEncounterId({ ...c, context: { encounter: { id: 'enc1' } } }), 'enc1', 'the current Encounter wins');
+  assert.equal(activeSceneEncounterId({ ...c, scenes: [] }), '');
+  const g = relationshipGraph(c, 'enc2');
+  assert.deepEqual(g.nodes.map((n) => n.id).sort(), ['a', 'b', 'enc2'], 'unlinked records stay out, except the scene');
+  const view = graphViewCentredOn(g, 'enc2', { width: 600, height: 520 });
+  const p = computeGraphLayout(g, { width: 600, height: 520 }).get('enc2');
+  assert.ok(Math.abs(view.x + 300 - p.x) < 1e-9); assert.ok(Math.abs(view.y + 260 - p.y) < 1e-9); assert.equal(view.scale, 1);
+  assert.equal(graphViewCentredOn(g, 'lone'), null);
+});
+
+import { graphOfTypes } from '../src/domain/graph.js';
+import { updateEntity as updateEntityForParty, ensurePartyFaction as ensurePartyForName, PARTY_FACTION_NAME } from '../src/domain/entities.js';
+
+test('Graph legend filter: only that type, with dotted links through the hidden ones', () => {
+  const g = {
+    nodes: [{ id: 'f1', type: 'faction' }, { id: 'n1', type: 'npc' }, { id: 'n2', type: 'npc' }, { id: 'f2', type: 'faction' }, { id: 'f3', type: 'faction' }, { id: 'l1', type: 'location' }],
+    edges: [{ a: 'f1', b: 'n1' }, { a: 'n1', b: 'n2' }, { a: 'n2', b: 'f2' }, { a: 'f1', b: 'f3' }, { a: 'f3', b: 'l1' }],
+  };
+  const all = graphOfTypes(g, []);
+  assert.equal(all.nodes.length, 6); assert.deepEqual(all.implied, []);
+  const f = graphOfTypes(g, ['faction']);
+  assert.deepEqual(f.nodes.map((n) => n.id), ['f1', 'f2', 'f3']);
+  assert.deepEqual(f.edges, [{ a: 'f1', b: 'f3' }], 'direct links between shown ones stay');
+  assert.deepEqual(f.implied, [{ a: 'f1', b: 'f2' }], 'f1 and f2 are joined through two hidden NPCs');
+  assert.deepEqual(graphOfTypes(g, ['location']).implied, [], 'a lone shown entity has nothing to join');
+});
+
+test('The Party faction can be renamed; a blank name goes back to The Party', () => {
+  let c = ensurePartyForName({ entities: { items: [] }, settings: {} });
+  assert.equal(c.entities.items.find((e) => e.id === 'party').name, PARTY_FACTION_NAME);
+  c = updateEntityForParty(c, 'party', { name: 'The Wayward Crew' });
+  assert.equal(c.entities.items.find((e) => e.id === 'party').name, 'The Wayward Crew');
+  c = updateEntityForParty(c, 'party', { name: '  ' });
+  assert.equal(c.entities.items.find((e) => e.id === 'party').name, 'The Party');
+});
+
+import { groupEntitiesByLinks } from '../src/domain/entities.js';
+import { setEntityThumbnail as setThumbForTag } from '../src/domain/gallery.js';
+
+test('Entities Group by: each faction heads its linked records, by type; the rest follow', () => {
+  const items = [
+    { id: 'f1', type: 'faction', name: 'Guild', relationships: [{ to: 'n1' }] },
+    { id: 'n1', type: 'npc', name: 'Vex', relationships: [] },
+    { id: 'l1', type: 'location', name: 'Port', relationships: [{ to: 'f1' }] },
+    { id: 'n2', type: 'npc', name: 'Loner', relationships: [] },
+  ];
+  const c = { entities: { items } };
+  const { groups, other } = groupEntitiesByLinks(c, items, 'faction');
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].head.id, 'f1');
+  assert.deepEqual(groups[0].sections.map((s) => [s.type, s.items.map((e) => e.id)]), [['npc', ['n1']], ['location', ['l1']]], 'links from either end, in type order');
+  assert.deepEqual(other.map((e) => e.id), ['n2']);
+  const npcsOnly = groupEntitiesByLinks(c, items.filter((e) => e.type === 'npc'), 'faction');
+  assert.equal(npcsOnly.groups[0].head.id, 'f1', 'a head shows when something linked to it is listed');
+  assert.deepEqual(npcsOnly.groups[0].sections.map((s) => s.type), ['npc']);
+});
+
+test('Choosing a Gallery picture as a thumbnail tags it with the entity type', () => {
+  const c = { entities: { items: [{ id: 'n1', type: 'npc' }] }, gallery: { images: [
+    { id: 't1', kind: 'thumbnail', pairId: 'o1', tags: ['portrait'] }, { id: 'o1', kind: 'original', pairId: 't1', tags: [] }] } };
+  const next = setThumbForTag(c, 'n1', 't1');
+  assert.equal(next.entities.items[0].thumbnailId, 't1');
+  assert.deepEqual(next.gallery.images.map((i) => i.tags), [['portrait', 'npc'], ['npc']]);
+  assert.deepEqual(setThumbForTag(next, 'n1', 't1').gallery.images[0].tags, ['portrait', 'npc'], 'not added twice');
+});
+
+import { storyItemRecords, settleStoryRecord } from '../src/domain/timelineEdit.js';
+import { breadcrumbTrail } from '../src/domain/storyStructure.js';
+
+test('Deleting a Timeline entry: its Encounters, Conflicts and Locations are found, then settled each way', () => {
+  const c = {
+    scenes: [{ id: 's1', number: 1, locationIds: ['loc1'] }, { id: 's2', number: 2, locationIds: [], storyRef: { kind: 'act', actId: null } }],
+    entities: { items: [
+      { id: 'enc1', type: 'conflict', name: 'Ambush', sceneId: 's1', sceneNumber: 1, locationIds: ['loc2'], relationships: [{ to: 'fc1' }] },
+      { id: 'enc2', type: 'conflict', name: 'Later', sceneId: 's2', sceneNumber: 2, relationships: [] },
+      { id: 'loc1', type: 'location', name: 'Dock', relationships: [] },
+      { id: 'loc2', type: 'location', name: 'Alley', relationships: [] },
+      { id: 'fc1', type: 'faction-conflict', name: 'Turf war', relationships: [{ to: 'enc1' }] },
+      { id: 'n1', type: 'npc', name: 'Vex', relationships: [] },
+    ] },
+  };
+  assert.deepEqual(storyItemRecords(c, 'scene', 's1').map((r) => r.id).sort(), ['enc1', 'fc1', 'loc1', 'loc2']);
+  assert.deepEqual(storyItemRecords(c, 'encounter', 'enc1').map((r) => r.id).sort(), ['fc1', 'loc2'], 'not the Encounter itself');
+  const del = settleStoryRecord(c, 'loc2', 'delete');
+  assert.ok(!del.entities.items.some((e) => e.id === 'loc2'));
+  const moved = settleStoryRecord(c, 'enc1', 'scene:s2');
+  const e = moved.entities.items.find((x) => x.id === 'enc1');
+  assert.equal(e.sceneId, 's2'); assert.equal(e.sceneNumber, 2); assert.deepEqual(e.storyRef, { kind: 'act', actId: null });
+  assert.deepEqual(settleStoryRecord(c, 'loc1', 'scene:s2').scenes[1].locationIds, ['loc1']);
+  assert.ok(settleStoryRecord(c, 'fc1', 'scene:s2').entities.items.find((x) => x.id === 'enc2').relationships.some((r) => r.to === 'fc1'), 'a Conflict links to that scene\'s Encounter');
+  const left = settleStoryRecord(c, 'enc1', 'leave').entities.items.find((x) => x.id === 'enc1');
+  assert.equal(left.sceneId, null);
+  assert.equal(settleStoryRecord(c, 'enc1', 'scene:nope'), c);
+});
+
+test('the breadcrumb lists the Timeline’s Encounters, not scenes, each opening its record', () => {
+  const c = {
+    meta: { title: 'Run' },
+    scenes: [{ id: 's1', number: 1, createdAt: '2026-01-01' }, { id: 's2', number: 2, createdAt: '2026-01-03', storyRef: { kind: 'act', actId: 'a1' } }],
+    story: { acts: [{ id: 'a1', number: 1, entityId: 'actrec' }] },
+    timeline: [{ kind: 'scene', label: 'Scene 1' }, { kind: 'shift', label: 'Complicate' }, { kind: 'scene', label: 'Scene 2' }],
+    entities: { items: [
+      { id: 'enc1', type: 'conflict', name: 'Ambush', sceneId: 's1', createdAt: '2026-01-01T01' },
+      { id: 'enc0', type: 'conflict', name: 'Bandits', createdAt: '2026-01-02' },
+      { id: 'enc2', type: 'conflict', name: 'The bridge', sceneId: 's2', createdAt: '2026-01-03T01' },
+      { id: 'actrec', type: 'conflict', storyActId: 'a1' },
+    ] },
+    settings: {},
+  };
+  assert.deepEqual(breadcrumbTrail(c), [
+    { label: 'Ambush', entityId: 'enc1' },
+    { label: 'Bandits', entityId: 'enc0' },
+    { label: 'The bridge', entityId: 'enc2' },
+  ]);
+  const none = { ...c, entities: { items: [c.entities.items[3]] } };
+  assert.deepEqual(breadcrumbTrail(none), [{ label: 'Run', entityId: 'actrec' }]);
+});
+import { factionMemberships, joinFaction, leaveFaction, PARTY_FACTION_ID as PARTY_ID_FOR_MEMBERS } from '../src/domain/entities.js';
+import { ensurePartyMemberships } from '../src/domain/party.js';
+
+test('faction memberships: join links Member Of, shows from both ends, and leave removes it', () => {
+  let c = ensurePartyForName(defaultCampaign());
+  let npc; ({ campaign: c, id: npc } = createEntity(c, { type: 'npc', name: 'Vex' }));
+  let f; ({ campaign: c, id: f } = createEntity(c, { type: 'faction', name: 'Syndicate' }));
+  let loc; ({ campaign: c, id: loc } = createEntity(c, { type: 'location', name: 'Dock' }));
+  assert.deepEqual(factionMemberships(c, npc), []);
+  const j = joinFaction(c, npc, f);
+  assert.deepEqual(factionMemberships(j, npc).map((m) => m.faction.id), [f]);
+  assert.ok(getEntity(j, f).relationships.some((r) => r.to === npc), 'the faction lists the member too');
+  assert.equal(joinFaction(j, npc, f), j, 'joining twice changes nothing');
+  assert.equal(joinFaction(c, npc, loc), c, 'only a faction can be joined');
+  // An existing plain link becomes Member Of.
+  const linked = addRelationship(c, npc, f, 'linked');
+  assert.equal(factionMemberships(joinFaction(linked, npc, f), npc).length, 1);
+  const left = leaveFaction(j, npc, f);
+  assert.deepEqual(factionMemberships(left, npc), []);
+  assert.ok(!getEntity(left, f).relationships.some((r) => r.to === npc), 'gone from both ends');
+});
+
+test('players join the Party faction automatically, renamed or not', () => {
+  let c = ensurePartyForName(defaultCampaign());
+  c = updateEntityForParty(c, PARTY_ID_FOR_MEMBERS, { name: 'Crew of the Wren' });
+  let pc; ({ campaign: c, id: pc } = createEntity(c, { type: 'npc', name: 'Ash' }));
+  c = addEntityTag(c, pc, 'character');
+  let npc; ({ campaign: c, id: npc } = createEntity(c, { type: 'npc', name: 'Bystander' }));
+  const out = ensurePartyMemberships(c);
+  assert.deepEqual(factionMemberships(out, pc).map((m) => m.faction.id), [PARTY_ID_FOR_MEMBERS]);
+  assert.deepEqual(factionMemberships(out, npc), [], 'only players');
+  assert.equal(ensurePartyMemberships(out), out, 'nothing to do once it holds');
+});
+
+test('one scene per turn step: a turn stamped by id and one by number are the same turn', () => {
+  const { c } = timelineEditFixture();
+  const byId = c.scenes[0].storyRef;
+  const { turnId, ...byNumber } = byId;
+  const dup = { ...c, scenes: [c.scenes[0], { ...c.scenes[1], storyRef: byNumber, spansSteps: ['r1', 'r1', 'r3'] }] };
+  const out = SS.oneScenePerStep(dup);
+  assert.deepEqual(out.scenes[1].spansSteps, ['r3'], 'the duplicate step goes, and a step listed twice is kept once at most');
+  const alone = { ...c, scenes: [{ ...c.scenes[1], storyRef: byNumber, spansSteps: ['r3', 'r3'] }] };
+  assert.deepEqual(SS.oneScenePerStep(alone).scenes[0].spansSteps, ['r3']);
+});
+
+test('every Encounter in a scene: orphans are found, and one can be assigned or given a new scene in time order', () => {
+  const { c, e1, e2 } = timelineEditFixture();
+  // e2 (Ambush) has no scene; e1 is in sB.
+  assert.deepEqual(TE.orphanEncounters(c).map((o) => o.id), [e2]);
+  const gone = { ...c, scenes: c.scenes.filter((s) => s.id !== 'sB') };
+  assert.deepEqual(TE.orphanEncounters(gone).map((o) => o.id), [e1, e2], 'a missing scene orphans it too, oldest first');
+  const assigned = TE.settleStoryRecord(c, e2, 'scene:sA');
+  assert.deepEqual(TE.orphanEncounters(assigned), []);
+  const made = TE.settleStoryRecord(c, e2, 'new-scene');
+  assert.deepEqual(TE.orphanEncounters(made), []);
+  const sc = made.scenes.find((s) => s.id === getEntity(made, e2).sceneId);
+  assert.equal(sc.summary, 'Ambush');
+  assert.equal(sc.storyRef.turnId, 'T2', 'filed where the Encounter was played');
+  assert.deepEqual(made.scenes.map((s) => s.number), [1, 2, 3]);
+  assert.equal(made.scenes[2].id, sc.id, 'placed by when it happened');
+  assert.equal(getEntity(made, e2).sceneNumber, 3);
+  // An Encounter earlier than the scenes goes first, and the rest renumber.
+  const early = updateEntity(c, e2, { createdAt: '2026-01-01T00:00:00Z' });
+  const first = TE.settleStoryRecord(early, e2, 'new-scene');
+  assert.equal(first.scenes[0].summary, 'Ambush');
+  assert.equal(getEntity(first, e1).sceneNumber, 3);
+});
+
+test('Add to Scene: an Encounter joins the scene being played at the step, or a new scene', () => {
+  const { c, e2 } = timelineEditFixture();
+  const ref = { kind: 'turn', slot: 'starship', turnId: 'T1', turn: 1, stepId: 'r1', groupId: 'g', groupLabel: 'Pre', stepIndex: 0, total: 3 };
+  const out = TE.addEncounterToScene(c, e2, ref);
+  const e = getEntity(out, e2);
+  assert.equal(e.sceneId, 'sB', 'the latest scene');
+  assert.equal(e.sceneNumber, 2);
+  assert.equal(e.storyRef.stepId, 'r1');
+  assert.equal(e.storyRef.turnId, 'T1');
+  assert.ok(SS.encountersAtStep(out, { slot: 'starship', turn: 1, stepId: 'r1', turnId: 'T1' }).some((x) => x.id === e2));
+  const aside = { ...c, scenes: c.scenes.map((s, i) => (i === c.scenes.length - 1 ? { ...s, inactive: true } : s)) };
+  const fresh = TE.addEncounterToScene(aside, e2, ref);
+  assert.equal(fresh.scenes.length, c.scenes.length + 1, 'a new scene when the latest was set aside');
+  assert.equal(TE.addEncounterToScene(c, 'nope', ref), c);
+});
+
+test('stepOwner: a scene stamped by turn id and one by number share their turn (2026-12-15)', () => {
+  const c = {
+    story: { turns: [{ id: 'T1', slot: 'w', number: 2 }] },
+    scenes: [
+      { id: 'sA', number: 1, storyRef: { kind: 'turn', slot: 'w', turnId: 'T1', stepId: 'x' }, spansSteps: ['x', 'y'] },
+      { id: 'sB', number: 2, storyRef: { kind: 'turn', slot: 'w', turn: 2, stepId: 'z' }, spansSteps: ['z'] },
+    ],
+    journal: [],
+  };
+  assert.equal(SS.stepOwner(c, c.scenes[1].storyRef, 'y').id, 'sA');
+  assert.equal(SS.stepOwner(c, { slot: 'w', turn: 2 }, 'x').id, 'sA');
+  assert.equal(SS.stepOwner(c, { slot: 'w', turn: 3 }, 'x'), null);
+  assert.equal(SS.oneScenePerStep(c), c);
+});
+
+test('sceneLocation: a scene is where its first Encounter takes place (2026-12-20)', async () => {
+  const NB = await import('../src/domain/nextBeat.js');
+  const c = {
+    scenes: [{ id: 's1', number: 1, locationIds: ['L2'] }],
+    entities: { items: [
+      { id: 'L1', type: 'location', name: 'Dock' }, { id: 'L2', type: 'location', name: 'Bar' }, { id: 'L3', type: 'location', name: 'Mine' },
+      { id: 'e2', type: 'conflict', sceneId: 's1', createdAt: '2026-01-02', locationIds: ['L3'] },
+      { id: 'e1', type: 'conflict', sceneId: 's1', createdAt: '2026-01-01', relationships: [{ to: 'L1', label: 'takes place at', type: 'located_at' }] },
+    ] },
+  };
+  assert.deepEqual(NB.sceneLocation(c, 's1').places.map((p) => p.name), ['Dock']);
+});
+
+test('sceneLocationsFromEncounters: the scene place fills its Encounter once, then follows it (2026-12-20)', async () => {
+  const EN = await import('../src/domain/encounters.js');
+  const NB = await import('../src/domain/nextBeat.js');
+  const base = defaultCampaign();
+  let c = { ...base,
+    context: { ...base.context, encounter: { id: 'eLive' } },
+    scenes: [
+      { id: 's1', number: 1, place: 'A smoky dockside bar', locationIds: ['L1'] },
+      { id: 's2', number: 2, place: 'Held by the Composer', locationIds: ['L2'] },
+    ],
+    entities: { ...base.entities, items: [
+      { id: 'L1', type: 'location', name: 'Dock', relationships: [] }, { id: 'L2', type: 'location', name: 'Mine', relationships: [] }, { id: 'L3', type: 'location', name: 'Spire', relationships: [] },
+      { id: 'e1', type: 'conflict', name: 'Brawl', sceneId: 's1', createdAt: '2026-01-01', relationships: [] },
+      { id: 'e2', type: 'conflict', name: 'Other', sceneId: 's2', createdAt: '2026-01-02', relationships: [] },
+    ] },
+  };
+  c = EN.sceneLocationsFromEncounters(c);
+  const e1 = c.entities.items.find((e) => e.id === 'e1');
+  assert.deepEqual(e1.locationIds, ['L1']);
+  assert.equal(e1.siteDescription, 'A smoky dockside bar');
+  assert.ok((e1.relationships || []).some((r) => r.to === 'L1' && r.label === 'takes place at'));
+  // The Composer's scene, holding another Encounter, is left alone.
+  assert.equal(c.entities.items.find((e) => e.id === 'e2').siteDescription, undefined);
+  assert.equal(c.scenes[1].place, 'Held by the Composer');
+  // Editing the Encounter's location updates the scene and its pin.
+  c = { ...c, entities: { ...c.entities, items: c.entities.items.map((e) => (e.id === 'e1' ? { ...e, locationIds: ['L3'], locationId: 'L3', relationships: [], siteDescription: 'The spire top', surroundings: 'Wind' } : e)) } };
+  c = EN.sceneLocationsFromEncounters(c);
+  assert.deepEqual(c.scenes[0].locationIds, ['L3']);
+  assert.equal(c.scenes[0].place, 'The spire top — Wind');
+  assert.deepEqual(NB.sceneLocation(c, 's1'), { places: [{ id: 'L3', name: 'Spire' }], text: 'The spire top — Wind' });
+  // Cleared on the Encounter stays cleared: the scene's old place is not used again.
+  c = { ...c, entities: { ...c.entities, items: c.entities.items.map((e) => (e.id === 'e1' ? { ...e, locationIds: [], locationId: '', siteDescription: '', surroundings: '' } : e)) } };
+  c = EN.sceneLocationsFromEncounters(c);
+  assert.equal(c.scenes[0].place, '');
+  assert.equal(NB.sceneLocation(c, 's1'), null);
+  assert.equal(EN.sceneLocationsFromEncounters(c), c);
+});
+
+test('sceneSummaryTakenBy: a scene description is used once (2026-12-20)', async () => {
+  const TE = await import('../src/domain/timelineEdit.js');
+  const c = { scenes: [{ id: 'a', number: 1, summary: 'The crew rests' }, { id: 'b', number: 2, summary: 'Repairs' }] };
+  assert.equal(TE.sceneSummaryTakenBy(c, 'b', '  the CREW rests ').id, 'a');
+  assert.equal(TE.sceneSummaryTakenBy(c, 'a', 'The crew rests'), null);
+  assert.equal(TE.sceneSummaryTakenBy(c, 'b', 'Something new'), null);
+});
+
+test('turn steps under Encounters: create, move, a new one for a step (2026-12-20)', async () => {
+  const NB = await import('../src/domain/nextBeat.js');
+  const base = defaultCampaign();
+  let c = { ...base,
+    turnStepLists: [{ id: 'L', groups: [{ id: 'g', label: 'Pre-Battle', steps: [{ id: 'a', text: 'Recovery' }, { id: 'b', text: 'Repairs' }, { id: 'c', text: 'Scouting' }] }] }],
+    turnStepSlotAssignments: { w: 'L' },
+    scenes: [{ id: 's1', number: 1, summary: 'Camp', storyRef: { kind: 'turn', slot: 'w', turn: 1, stepId: 'a' }, spansSteps: ['a', 'b'], protagonistIds: [], antagonistIds: [], bystanderIds: [], assetIds: [], locationIds: [] }],
+  };
+  assert.deepEqual(NB.looseSceneSteps(c, 's1'), ['a', 'b']);
+  const r = NB.encounterForSceneSteps(c, 's1');
+  c = r.campaign;
+  const enc = c.entities.items.find((e) => e.id === r.id);
+  assert.equal(enc.name, 'Recovery & Repairs');
+  assert.equal(enc.sceneId, 's1');
+  assert.equal(enc.storyRef.stepId, 'a');
+  assert.deepEqual(NB.looseSceneSteps(c, 's1'), []);
+  // a separate Encounter for one step takes it from the first
+  const r2 = NB.encounterForSceneSteps(c, 's1', ['b']);
+  c = r2.campaign;
+  assert.equal(NB.sceneStepEncounters(c, 's1').get('b'), r2.id);
+  assert.deepEqual(c.entities.items.find((e) => e.id === r.id).turnStepIds, ['a']);
+  // and moves back
+  c = NB.assignStepToEncounter(c, 's1', 'b', r.id);
+  assert.equal(NB.sceneStepEncounters(c, 's1').get('b'), r.id);
+  assert.deepEqual(c.entities.items.find((e) => e.id === r2.id).turnStepIds, []);
+  // a step the scene doesn't play can't be given
+  assert.equal(NB.assignStepToEncounter(c, 's1', 'c', r.id), c);
+});
+
+test('encounter status: one Active at a time, set from the record (2026-12-20)', async () => {
+  const EN = await import('../src/domain/encounters.js');
+  const base = defaultCampaign();
+  const enc = (id, status, createdAt, extra = {}) => ({ id, type: 'conflict', name: id, status, createdAt, tags: [], relationships: [], statblocks: [], ...extra });
+  let c = { ...base, context: { ...base.context, encounter: { id: 'a', status: 'active' } },
+    entities: { ...base.entities, items: [enc('a', 'active', '1'), enc('b', 'complete', '2'), enc('t', 'active', '3', { campaignTurnId: 'T' })] } };
+  c = EN.setEncounterStatus(c, 'b', 'active');
+  const st = (x) => c.entities.items.find((e) => e.id === x).status;
+  assert.equal(st('b'), 'active');
+  assert.equal(st('a'), 'inactive');
+  assert.equal(st('t'), 'active'); // a Campaign Turn record is not an Encounter on the Timeline
+  assert.equal(c.context.encounter.status, 'inactive');
+  c = EN.setEncounterStatus(c, 'b', 'complete');
+  assert.equal(st('b'), 'complete');
+  assert.equal(EN.setEncounterStatus(c, 'b', 'bogus'), c);
+  // two Active: the newest stays, unless the Composer holds the other
+  let d = { ...c, entities: { ...c.entities, items: c.entities.items.map((e) => (e.id === 'a' || e.id === 'b' ? { ...e, status: 'active' } : e)) } };
+  const one = EN.oneActiveEncounter({ ...d, context: { ...d.context, encounter: {} } });
+  assert.equal(one.entities.items.find((e) => e.id === 'b').status, 'active');
+  assert.equal(one.entities.items.find((e) => e.id === 'a').status, 'inactive');
+  const held = EN.oneActiveEncounter(d);
+  assert.equal(held.entities.items.find((e) => e.id === 'a').status, 'active');
+  assert.equal(EN.oneActiveEncounter(one), one);
+});
+
+// --- 2026-12-24 batch: places, map links, journal undo, skills, quiet turns,
+// rulebook descriptions ---------------------------------------------------------
+
+test('placeTree: realm > region > site > dungeon > level > room, parents by kind, no cycles (2026-12-24)', async () => {
+  const PT = await import('../src/domain/placeTree.js');
+  const E = await import('../src/domain/entities.js');
+  let c = defaultCampaign();
+  const mk = (name, extra = {}) => { const r = E.createEntity(c, { type: 'location', name }); c = E.updateEntity(r.campaign, r.id, extra); return r.id; };
+  const realm = mk('Aerth', { tags: ['world'] });
+  const region = mk('Fenmoor', { placeKind: 'region' });
+  const site = mk('Old Keep', { placeKind: 'site' });
+  const dungeon = mk('Under-Keep', { placeKind: 'dungeon' });
+  const level = mk('Level 1', { placeKind: 'level' });
+  const room = mk('Crypt', { placeKind: 'room' });
+  assert.equal(PT.placeKindOf(E.getEntity(c, realm)), 'realm');
+  assert.deepEqual(PT.parentChoices(c, site).map((x) => x.id), [region], 'a site lists regions');
+  assert.deepEqual(PT.parentChoices(c, region).map((x) => x.id), [realm], 'a region lists realms');
+  c = PT.setPlaceParent(c, region, realm);
+  c = PT.setPlaceParent(c, site, region);
+  c = PT.setPlaceParent(c, dungeon, site);
+  c = PT.setPlaceParent(c, level, dungeon);
+  c = PT.setPlaceParent(c, room, level);
+  assert.equal(PT.placeParent(c, room).id, level);
+  assert.equal(PT.setPlaceParent(c, realm, room), c, 'never inside its own room');
+  const flat = PT.flatPlaceTree(c, E.listEntities(c, ['location']));
+  assert.deepEqual(flat.map((x) => [x.entity.name, x.depth]), [['Aerth', 0], ['Fenmoor', 1], ['Old Keep', 2], ['Under-Keep', 3], ['Level 1', 4], ['Crypt', 5]]);
+  assert.equal(PT.realmForLocation(c, room).id, realm);
+  c = E.updateEntity(c, realm, { tags: [] });
+  assert.equal(PT.realmForLocation(c, room), null, 'the World tag gone, the realm is unlinked');
+  assert.equal(PT.anyRealm(c), false);
+  // Moving keeps one parent.
+  const other = mk('Greywater', { placeKind: 'region' });
+  c = PT.setPlaceParent(c, site, other);
+  assert.equal(PT.placeParent(c, site).id, other);
+  assert.equal((E.getEntity(c, site).relationships || []).filter((r) => r.type === 'located_at').length, 1);
+});
+
+test('unlinkMapPlace: removing a map link unlinks the place on that map (2026-12-24)', async () => {
+  const MP = await import('../src/domain/mapPlaces.js');
+  const E = await import('../src/domain/entities.js');
+  let c = defaultCampaign();
+  const r = E.createEntity(c, { type: 'location', name: 'Keep' }); c = r.campaign;
+  c = { ...c, hexcrawls: { activeId: 'h1', maps: [{ id: 'h1', name: 'Borderlands', hexes: { '2,3': { locationEntityId: r.id, threats: [null, null, null, null, null, null], vertexPlaces: [null, null, null, null, null, null] } } }] },
+    dungeonCrawls: { activeId: 'd1', maps: [{ id: 'd1', name: 'Map', floorGroupId: 'd1', floorIndex: 0, locationEntityId: r.id, tiles: {} }] } };
+  const places = MP.mapPlacesFor(c, r.id);
+  assert.deepEqual(places.map((p) => p.kind).sort(), ['dungeon', 'hex']);
+  assert.equal(places.find((p) => p.kind === 'dungeon').mapName, 'Keep', 'a linked dungeon is named by its Location');
+  c = MP.unlinkMapPlace(c, r.id, places.find((p) => p.kind === 'hex'));
+  c = MP.unlinkMapPlace(c, r.id, places.find((p) => p.kind === 'dungeon'));
+  assert.deepEqual(MP.mapPlacesFor(c, r.id), []);
+});
+
+test('dungeon content goes to the Location record; the name is the Location\'s (2026-12-24)', async () => {
+  const DC = await import('../src/domain/dungeonCrawls.js');
+  const E = await import('../src/domain/entities.js');
+  let c = defaultCampaign();
+  const r = E.createEntity(c, { type: 'location', name: 'Sunken Vault' }); c = r.campaign;
+  c = { ...c, dungeonCrawls: { activeId: 'd1', maps: [{ id: 'd1', name: 'Old name', floorGroupId: 'd1', floorIndex: 0, locationEntityId: r.id, tiles: { '0,0': { archetypeKey: 'x', rotation: 0, content: { results: [{ category: 'traps', presence: 6, place: 2, gx: 3, gy: 4, details: [{ label: 'Trap', text: 'A pit' }] }] } } } }] } };
+  assert.equal(DC.dungeonMapName(c, DC.getDungeonMap(c, 'd1')), 'Sunken Vault');
+  c = DC.renameDungeonMapOrPlace(c, 'd1', 'Drowned Vault');
+  assert.equal(E.getEntity(c, r.id).name, 'Drowned Vault', 'renaming the dungeon renames its Location');
+  assert.equal(DC.dungeonContentPlaceId(c, 'd1', 0, 0), r.id);
+  c = DC.addDungeonContentToPlace(c, 'd1', 0, 0, 'traps');
+  assert.match(E.getEntity(c, r.id).dungeonContent.traps, /Trap: A pit/);
+  assert.equal(DC.addDungeonContentToPlace(c, 'd1', 0, 0, 'traps'), c, 'the same text is not added twice');
+  c = DC.setPlaceDungeonContent(c, r.id, 'traps', '');
+  assert.equal(E.getEntity(c, r.id).dungeonContent.traps, undefined);
+});
+
+test('journal undo keeps the last five deletions and puts entries back in place (2026-12-24)', async () => {
+  const JT = await import('../src/domain/journalTrash.js');
+  let c = { ...defaultCampaign(), journal: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => ({ id, text: id })) };
+  for (const id of ['b', 'c', 'd', 'e', 'f', 'g']) c = JT.deleteJournalEntry(c, id);
+  assert.equal(c.journalTrash.length, 5, 'only the last five');
+  assert.deepEqual(c.journal.map((j) => j.id), ['a']);
+  c = JT.undoJournalDelete(c); c = JT.undoJournalDelete(c);
+  assert.deepEqual(c.journal.map((j) => j.id), ['a', 'f', 'g']);
+  assert.equal(JT.deleteJournalEntry(c, 'nope'), c);
+});
+
+test('placeJournalText and characterSkillNames (2026-12-24)', async () => {
+  const PD = await import('../src/domain/placeDetails.js');
+  const FL = await import('../src/domain/fiveLeagues.js');
+  const E = await import('../src/domain/entities.js');
+  let c = defaultCampaign();
+  const r = E.createEntity(c, { type: 'location', name: 'Mill' }); c = E.updateEntity(r.campaign, r.id, { overview: '<p>An old <b>mill</b>.</p>' });
+  assert.equal(PD.placeJournalText(c, r.id).split('\n').slice(0, 2).join('|'), '@[Mill]|An old mill.');
+  assert.deepEqual(FL.characterSkillNames({ fiveLeaguesSkills: ['battlewise', 'crafting'], statblocks: [{ fields: [{ key: 'Arcana', section: 'skills', value: 2 }, { key: 'Stealth', section: 'skills', value: 0 }] }] }), ['Battlewise', 'Crafting', 'Arcana 2']);
+});
+
+test('a quiet Faction Turn: 1 to half the factions develop themselves (2026-12-24)', async () => {
+  const FT = await import('../src/domain/factionTurn.js');
+  const E = await import('../src/domain/entities.js');
+  let c = defaultCampaign();
+  const ids = [];
+  for (let i = 0; i < 6; i++) { const r = E.createEntity(c, { type: 'faction', name: `F${i}` }); c = r.campaign; ids.push(r.id); }
+  const fs = ids.map((id) => E.getEntity(c, id));
+  const acts = FT.quietDevelopmentActions(c, fs, { seed: 3 });
+  assert.ok(acts.length >= 1 && acts.length <= 3, `1 to 3 of 6, got ${acts.length}`);
+  assert.ok(acts.every((a) => FT.QUIET_DEVELOP_FAMILIES.includes(a.family) && a.development), 'only growth moves');
+  assert.ok(acts.every((a) => a.target.kind !== 'faction'), 'never aimed at another faction');
+});
+
+test('matchTermDescriptions finds the passage that matches, logs the rest (2026-12-24)', async () => {
+  const RT = await import('../src/domain/rulebookTerms.js');
+  const pages = [
+    { page: 3, text: 'Heroes and the Hero rule are mentioned here in passing.\n' },
+    { page: 9, text: 'Driven\nAs a rule, Humans are fiercely motivated. Humans are the only characters that can ever attain more than one point of Will. Next Trait\nSomething else entirely.' },
+  ];
+  const terms = [
+    { kind: 'trait', key: 'human:Driven', label: 'Driven', hint: 'The only origin that can ever attain more than one point of Will.' },
+    { kind: 'type', key: 'ghost', label: 'Ghost', hint: 'Spooky.' },
+  ];
+  const r = RT.matchTermDescriptions(pages, terms);
+  assert.equal(r.mapped['trait:human:Driven'].page, 9);
+  assert.match(r.mapped['trait:human:Driven'].text, /more than one point of Will\.$/);
+  assert.deepEqual(r.errors.map((e) => [e.label, e.reason]), [['Ghost', 'name not found in the rulebook']]);
+  const lib = RT.rememberRulebookTerms({}, RT.rulebookTermsEntry('fiveleagues', { docTitle: 'Book', ...r }));
+  assert.match(RT.rulebookTermText(lib, 'fiveleagues', 'trait', 'human:Driven', 'x'), /PDF page 9\)$/);
+  assert.equal(RT.rulebookTermText(lib, 'fiveleagues', 'type', 'ghost', 'shipped'), 'shipped');
+  assert.equal(RT.rulebookScanNeeded(lib, 'fiveleagues', {}), false);
+});
+
+// --- Rulebook tables, modifiers, battle conditions (2026-12-25) -----------
+import { tablesOnPage, extractRulebookTables, rollRulebookTable, sectionsFromOutline, rulebookTablesRecord } from '../src/domain/rulebookTables.js';
+import { parseModifiers, formatModifier, sumModifiers, buildGlossary, glossaryLookup, rowTerm, tableCategory } from '../src/domain/modifiers.js';
+import { addBattleRow, updateBattleRow, removeBattleRow, battleRows, battleModifiers, gatherBattleConditions, figureCombatModifiers, entityTraits, setEntityTraits, setBackgroundDetail, backgroundDetails, entityModifiers, awardBattleFriend } from '../src/domain/battle.js';
+import { addPartyFriend, listPartyFriends, removePartyFriend, updatePartyFriend } from '../src/domain/party.js';
+import { campaignRulebookTables, campaignGlossary, activeRulebooks, unlicensedRulebooks, unreadRulebooks, rulebookTableStatus } from '../src/domain/rulebookLibrary.js';
+import { sealRulebook, openRulebook, fileLockSecret, tableLockSecret, lockTables, tableLockMaterial } from '../src/domain/rulebookLock.js';
+
+test('tablesOnPage reads a dice-headed table, a column-headed one with no die, wrapped rows, and "00" as 100', () => {
+  const page = [
+    'Townsfolk Background Tables', 'D20 Capabilities', '1-3 Agility increase', '4-7 Combat Skill increase',
+    '8-11 Speed increase', '12-14 Toughness increase', '15-17 Speed and Combat Skill', 'increase', '18-20 Agility and Speed increase',
+    'D20 Mentality', '1 +2 Will', '2-3 +1 Will', '4-20 +1 XP',
+    'Injury Table', 'ROLL RESULT EFFECTS', '1-5 Gruesome fate Dead.', '6-50 Serious injury Require 1D6', 'credits of surgery', '51-00 Knocked out No effect',
+    '122',
+  ].join('\n');
+  const t = tablesOnPage(page, 23);
+  assert.equal(t.length, 3);
+  assert.equal(t[0].title, 'Townsfolk Background: Capabilities');
+  assert.equal(t[0].die, 20);
+  assert.equal(t[0].rows[4].text, 'Speed and Combat Skill increase');
+  assert.ok(t[0].covers);
+  assert.equal(t[1].title, 'Townsfolk Background: Mentality', 'a subtable keeps its set name');
+  assert.equal(t[2].title, 'Injury Table');
+  assert.equal(t[2].die, 100, 'the die comes from the last row');
+  assert.equal(t[2].rows[1].text, 'Serious injury Require 1D6 credits of surgery', 'a "1D6" inside a row is not a new table');
+  assert.deepEqual([t[2].rows[2].min, t[2].rows[2].max], [51, 100]);
+  assert.equal(extractRulebookTables([{ page: 1, text: page }]).length, 3);
+});
+
+test('rollRulebookTable picks the row whose range holds the roll; sections come from the PDF outline', () => {
+  const table = { die: 20, dice: 'd20', rows: [{ min: 1, max: 10, text: 'Low' }, { min: 11, max: 20, text: 'High' }] };
+  assert.equal(rollRulebookTable(table, { rng: () => 0 }).text, 'Low');
+  assert.equal(rollRulebookTable(table, { rng: () => 0.99 }).text, 'High');
+  const sections = sectionsFromOutline([{ title: 'PART 1', depth: 0, page: 7 }, { title: 'CHARACTERS', depth: 1, page: 15 }, { title: 'ENCOUNTERS', depth: 1, page: 115 }], 236);
+  assert.deepEqual(sections.map((s) => [s.label, s.from, s.to]), [['Part 1', 7, 14], ['Characters', 15, 114], ['Encounters', 115, 236]]);
+  const rec = rulebookTablesRecord({ bookId: '5lfb', tables: [{ id: 'a', title: 'Foes Table', page: 120, rows: [] }], outline: [{ title: 'ENCOUNTERS', depth: 1, page: 115 }] }, { categoryOf: tableCategory });
+  assert.equal(rec.tables[0].sectionLabel, 'Encounters');
+  assert.equal(rec.tables[0].category, 'encounter');
+});
+
+test('parseModifiers reads the ways the books write a modifier, and sumModifiers adds them by stat', () => {
+  const f = (s) => parseModifiers(s).map(formatModifier);
+  assert.deepEqual(f('+1 to Hit'), ['+1 To Hit']);
+  assert.deepEqual(f('Combat Skill +1'), ['+1 Combat Skill']);
+  assert.deepEqual(f('-1 to all Brawling rolls'), ['-1 Melee']);
+  assert.deepEqual(f('Roll +1D6 credits'), ['+1D6 Credits']);
+  assert.deepEqual(f('Agility and Speed increase'), ['+1 Agility', '+1 Speed']);
+  assert.deepEqual(f('Alert: -1 to Seize the Initiative.'), ['-1 Initiative']);
+  assert.deepEqual(f('must make a modification of -5 when rolling for post-game injuries'), ['-5 Injury roll']);
+  assert.deepEqual(f('Armor 5+'), [], 'a target number is not a modifier');
+  const s = sumModifiers([...parseModifiers('+1 to Hit'), ...parseModifiers('+2 to Hit, -1 Armor'), ...parseModifiers('+1D6 credits')]);
+  assert.equal(s.hit, 3); assert.equal(s.armor, -1); assert.deepEqual(s.dice.credits, ['+1d6']);
+});
+
+test('buildGlossary keeps each table row with a modifier, named by its term, and glossaryLookup finds it', () => {
+  assert.equal(rowTerm('Gruesome fate Dead, and all carried equipment is damaged.'), 'Gruesome fate');
+  assert.equal(rowTerm('Agility and Combat Skill increase'), 'Agility and Combat Skill increase');
+  assert.equal(rowTerm('Military Brat +1 Combat Skill'), 'Military Brat');
+  const g = buildGlossary([{ id: 't', title: 'World Traits Table', page: 75, rows: [{ min: 1, max: 1, text: 'Haze During battle, visibility is reduced: -1 to Hit' }, { min: 2, max: 2, text: 'Quiet Nothing happens' }] }], { book: '5PFH' });
+  assert.equal(g.length, 2, 'a traits table keeps rows without a modifier too');
+  assert.equal(g[0].term, 'Haze');
+  assert.equal(g[0].mods[0].stat, 'hit');
+  assert.equal(glossaryLookup(g, 'haze').text.startsWith('Haze'), true);
+  assert.equal(glossaryLookup(g, 'Fog'), null);
+});
+
+test('the campaign glossary lists only the books its game systems use, with their shipped trait lists', () => {
+  const camp = defaultCampaign();
+  assert.deepEqual(activeRulebooks(camp).map((b) => b.id), []);
+  camp.settings.statRuleset = 'fiveleagues';
+  camp.settings.licenses = { fiveleagues: true };
+  assert.ok(activeRulebooks(camp).some((b) => b.id === '5lfb'));
+  const store = { '5lfb': { tables: [{ id: 'x', title: 'Foes Table', page: 120, category: 'encounter', rows: [{ min: 1, max: 6, text: 'Bandits +1 to Hit' }] }] } };
+  assert.equal(campaignRulebookTables(camp, store)[0].book, '5LFB');
+  const g = campaignGlossary(camp, store);
+  assert.ok(g.some((x) => x.term === 'Bandits'));
+  const gruesome = g.find((x) => x.term === 'Gruesome');
+  assert.ok(gruesome, 'the enemy traits catalog joins the glossary');
+  assert.equal(gruesome.mods[0].stat, 'injury');
+});
+
+test('Battle Conditions and Results rows: add, dedupe by source, edit, remove; modifiers add up per side', () => {
+  let camp = defaultCampaign();
+  camp.entities.items.push({ id: 'enc1', type: 'conflict', name: 'Ambush', tags: [], relationships: [] });
+  camp = addBattleRow(camp, 'enc1', 'conditions', { text: 'Fog: -1 to Hit', side: 'both' });
+  camp = addBattleRow(camp, 'enc1', 'conditions', { text: 'Ogre: Brute, +1 Combat Skill', side: 'enemy', sourceRef: 'trait:o:brute' });
+  camp = addBattleRow(camp, 'enc1', 'conditions', { text: 'again', side: 'enemy', sourceRef: 'trait:o:brute' });
+  assert.equal(battleRows(camp, 'enc1').length, 2, 'same source not added twice');
+  let mods = battleModifiers(camp, 'enc1');
+  assert.equal(sumModifiers(mods.party).hit, -1);
+  assert.equal(sumModifiers(mods.enemy).hit, -1);
+  assert.equal(sumModifiers(mods.enemy).combat, 1);
+  const fog = battleRows(camp, 'enc1')[0];
+  camp = updateBattleRow(camp, 'enc1', 'conditions', fog.id, { side: 'party', text: 'Fog: -2 to Hit' });
+  assert.equal(sumModifiers(battleModifiers(camp, 'enc1').party).hit, -2);
+  assert.equal(sumModifiers(battleModifiers(camp, 'enc1').enemy).hit || 0, 0);
+  camp = removeBattleRow(camp, 'enc1', 'conditions', fog.id);
+  assert.equal(battleRows(camp, 'enc1').length, 1);
+  camp = addBattleRow(camp, 'enc1', 'results', { text: 'Friend: the miller', kind: 'friend' });
+  const row = battleRows(camp, 'enc1', 'results')[0];
+  assert.equal(row.kind, 'friend');
+  camp = awardBattleFriend(camp, 'enc1', row.id);
+  assert.equal(listPartyFriends(camp)[0].name, 'the miller');
+  assert.equal(listPartyFriends(camp)[0].encounterId, 'enc1');
+});
+
+test('an NPC\'s traits and background details carry its modifiers, are gathered into Battle Conditions, and reach its rolls', () => {
+  let camp = defaultCampaign();
+  camp.entities.items.push(
+    { id: 'enc1', type: 'conflict', name: 'Ambush', tags: [], relationships: [] },
+    { id: 'ogre', type: 'npc', name: 'Ogre', tags: [], relationships: [], statblocks: [{ fields: [{ key: 'Traits', value: 'Brave, Poor Shot' }] }] },
+    { id: 'hero', type: 'npc', name: 'Brin', tags: ['character'], relationships: [], statblocks: [] },
+    { id: 'loc', type: 'location', name: 'Bog', tags: [], relationships: [], hazards: 'Deep mud: -1 Speed' },
+  );
+  camp = setEntityTraits(camp, 'ogre', ['Thick hide +1 Armor']);
+  assert.deepEqual(entityTraits(camp.entities.items.find((e) => e.id === 'ogre')), ['Thick hide +1 Armor', 'Brave', 'Poor Shot']);
+  camp = setBackgroundDetail(camp, 'hero', { label: 'Capabilities', text: 'Combat Skill increase' });
+  camp = setBackgroundDetail(camp, 'hero', { label: 'Training', text: '+1 to Hit with bows' });
+  camp = setBackgroundDetail(camp, 'hero', { label: 'Capabilities', text: 'Agility increase' });
+  const hero = camp.entities.items.find((e) => e.id === 'hero');
+  assert.equal(backgroundDetails(hero).length, 2, 'the same label is replaced, not added');
+  assert.deepEqual(entityModifiers(hero).map(formatModifier), ['+1 Agility', '+1 To Hit']);
+  assert.equal(entityModifiers(hero)[0].permanent, true, 'a background increase is a sheet change');
+  camp = gatherBattleConditions(camp, 'enc1', { antagonistIds: ['ogre'], protagonistIds: ['hero'], locationIds: ['loc'] }, []);
+  const rows = battleRows(camp, 'enc1');
+  assert.ok(rows.some((r) => r.text === 'Ogre: Brave' && r.side === 'enemy'));
+  assert.ok(rows.some((r) => r.source === 'background' && /To Hit|Hit/i.test(r.text)));
+  assert.ok(rows.some((r) => r.source === 'place' && r.text === 'Bog: Deep mud: -1 Speed'));
+  const n = rows.length;
+  camp = gatherBattleConditions(camp, 'enc1', { antagonistIds: ['ogre'], protagonistIds: ['hero'], locationIds: ['loc'] }, []);
+  assert.equal(battleRows(camp, 'enc1').length, n, 'gathering again adds nothing new');
+  const ogre = camp.entities.items.find((e) => e.id === 'ogre');
+  const m = figureCombatModifiers(camp, 'enc1', ogre, []);
+  assert.equal(m.side, 'enemy');
+  assert.equal(m.sums.armor, 1, 'its own trait');
+  const h = figureCombatModifiers(camp, 'enc1', camp.entities.items.find((e) => e.id === 'hero'), []);
+  assert.equal(h.side, 'party');
+  assert.equal(h.sums.hit, 1, 'its own background counts once, not again as the gathered row');
+  camp = addBattleRow(camp, 'enc1', 'conditions', { text: 'High ground: +1 to Hit', side: 'party' });
+  assert.equal(figureCombatModifiers(camp, 'enc1', camp.entities.items.find((e) => e.id === 'hero'), []).sums.hit, 2, 'a side-wide row adds to it');
+  assert.equal(figureCombatModifiers(camp, 'enc1', ogre, []).sums.hit || 0, 0, 'and not to the other side');
+});
+
+test('Party Friends: add by name or record (once), edit the note, remove', () => {
+  let camp = defaultCampaign();
+  camp.entities.items.push({ id: 'npc1', type: 'npc', name: 'Old Tam', tags: [], relationships: [] });
+  camp = addPartyFriend(camp, { name: 'The miller' });
+  camp = addPartyFriend(camp, { entityId: 'npc1' });
+  camp = addPartyFriend(camp, { entityId: 'npc1' });
+  assert.deepEqual(listPartyFriends(camp).map((f) => f.name), ['The miller', 'Old Tam']);
+  const id = listPartyFriends(camp)[0].id;
+  camp = updatePartyFriend(camp, id, { note: 'Grinds grain cheap' });
+  assert.equal(listPartyFriends(camp)[0].note, 'Grinds grain cheap');
+  camp = removePartyFriend(camp, id);
+  assert.equal(listPartyFriends(camp).length, 1);
+});
+
+test('the shipped rulebook tables open only with the book: its exact file or one of its tables as read', async () => {
+  const rows = (n, word) => Array.from({ length: 6 }, (_, i) => ({ min: i + 1, max: i + 1, text: `${word} result number ${i + 1} with enough words to count ${n}` }));
+  const tables = [
+    { id: 'a', title: 'Foes', die: 6, covers: true, page: 3, rows: rows(1, 'Bandit') },
+    { id: 'b', title: 'Loot', die: 6, covers: true, page: 4, rows: rows(2, 'Treasure') },
+  ];
+  const record = { bookId: 'bk', docTitle: 'Book', tables };
+  const file = new TextEncoder().encode('%PDF-1.7 the GM copy');
+  const lock = await sealRulebook(record, [
+    { kind: 'file', secret: await fileLockSecret(file) },
+    ...await Promise.all(lockTables(tables).map(async (t) => ({ kind: 'table', secret: await tableLockSecret(t) }))),
+  ]);
+  assert.ok(!JSON.stringify(lock).includes('Bandit'), 'no table text in the shipped lock');
+  const byFile = await openRulebook(lock, { fileBytes: file });
+  assert.equal(byFile.tables.length, 2);
+  assert.equal(byFile.source, 'licensed');
+  assert.equal(byFile.unlockedBy, 'file');
+  // Another copy of the edition: different bytes, the same table text, spaced differently.
+  const reread = [{ ...tables[1], rows: tables[1].rows.map((r) => ({ ...r, text: `  ${r.text.toUpperCase()} ` })) }];
+  assert.equal(tableLockMaterial(reread[0]), tableLockMaterial(tables[1]));
+  const byTable = await openRulebook(lock, { fileBytes: new TextEncoder().encode('%PDF other'), tables: reread });
+  assert.equal(byTable.unlockedBy, 'table');
+  assert.equal(byTable.tables[0].rows[0].text, tables[0].rows[0].text);
+  assert.equal(await openRulebook(lock, { fileBytes: new TextEncoder().encode('%PDF other'), tables: [{ rows: rows(9, 'Wrong') }] }), null);
+  assert.equal(await openRulebook(null, { fileBytes: file }), null);
+});
+
+test('rulebook tables are locked behind the book’s own license, and an old read is offered the shipped tables once', () => {
+  const camp = defaultCampaign();
+  camp.settings.statRuleset = 'fiveleagues';
+  camp.settings.licenses = { fiveleagues: true };
+  assert.ok(!activeRulebooks(camp).some((b) => b.id === '5lfb-compendium'), 'the Compendium needs its own license');
+  assert.ok(unlicensedRulebooks(camp).some((b) => b.id === '5lfb-compendium'));
+  assert.equal(campaignRulebookTables(camp, { '5lfb-compendium': { tables: [{ id: 'x', rows: [] }] } }).length, 0);
+  camp.settings.licenses['fiveleagues-compendium'] = true;
+  assert.ok(activeRulebooks(camp).some((b) => b.id === '5lfb-compendium'));
+  const ids = (store) => unreadRulebooks(camp, store).map((b) => b.id).filter((id) => id === '5lfb');
+  assert.deepEqual(ids({}), ['5lfb']);
+  assert.deepEqual(ids({ '5lfb': { tables: [] } }), ['5lfb'], 'a read from before the shipped tables tries the lock once');
+  assert.deepEqual(ids({ '5lfb': { tables: [], source: 'read', lockTried: true } }), []);
+  assert.deepEqual(ids({ '5lfb': { tables: [], source: 'licensed' } }), []);
+  assert.deepEqual(ids({ '5lfb': { failure: 'x', tables: [] } }), ['5lfb']);
+  assert.equal(rulebookTableStatus(null), 'locked');
+  assert.equal(rulebookTableStatus({ source: 'licensed', tables: [] }), 'licensed');
+  assert.equal(rulebookTableStatus({ tables: [] }), 'read');
+  assert.equal(rulebookTableStatus({ failure: 'x' }), 'failed');
+});
+
+import { remoteOpsFor } from '../src/domain/syncOps.js';
+test('a document opened in one browser never opens in another on the same campaign', () => {
+  const a = defaultCampaign();
+  a.documents.openTabs = ['ref:x.pdf'];
+  a.documents.activeTab = 'ref:x.pdf';
+  a.documents.tabPages = { 'ref:x.pdf': 12 };
+  a.guide.activeId = 'g1';
+  const before = defaultCampaign();
+  const ops = diffDoc(createReplica(before), a, { hlc: '1', policy: CAMPAIGN_SYNC_POLICY });
+  assert.ok(!ops.some((o) => o.p[0] === 'documents' && ['openTabs', 'activeTab', 'tabPages'].includes(o.p[1])), 'not sent');
+  assert.ok(!ops.some((o) => o.p[0] === 'guide' && o.p[1] === 'activeId'));
+  // An older build that still sends them: dropped on arrival, other ops kept.
+  const old = [
+    { p: ['documents', 'openTabs'], k: 'set', v: ['ref:y.pdf'], t: '2' },
+    { p: ['documents', 'activeTab'], k: 'set', v: 'ref:y.pdf', t: '2' },
+    { p: ['meta', 'title'], k: 'set', v: 'Renamed', t: '2' },
+  ];
+  const kept = remoteOpsFor(old, CAMPAIGN_SYNC_POLICY);
+  assert.deepEqual(kept.map((o) => o.p.join('.')), ['meta.title']);
+  // A whole `documents` set from elsewhere keeps this browser's open tabs.
+  const mine = { ...a, documents: { ...a.documents } };
+  const merged = applyOps(createReplica(mine), [{ p: ['documents'], k: 'set', v: { library: [], openTabs: ['ref:z.pdf'], activeTab: 'ref:z.pdf' }, t: '3' }]).doc;
+  const local = withLocalPaths(merged, mine, CAMPAIGN_SYNC_POLICY);
+  assert.deepEqual(local.documents.openTabs, ['ref:x.pdf']);
+  assert.equal(local.documents.activeTab, 'ref:x.pdf');
+});
+
+import { characterBonusLines } from '../src/domain/characterBonuses.js';
+test('wiki page: an NPC statblock card leads, and Basics lists the picks\' modifiers above tags', () => {
+  let c = defaultCampaign();
+  let id; let locId;
+  ({ campaign: c, id } = createEntity(c, { type: 'npc', name: 'Brakka', tags: ['hero'] }));
+  c = updateEntity(c, id, {
+    tags: ['hero'], fiveLeaguesCharacterType: 'hero', fiveLeaguesOrigin: 'human', fiveLeaguesBackground: 'frontier',
+    fiveLeaguesSkills: ['battlewise'],
+    fiveLeaguesArmor: { bodyType: 'partial', shield: true, helmet: false, improvements: ['fine'] },
+    statblocks: [{ name: 'Sheet', fields: [{ key: 'Combat', value: 1 }], weapons: [{ name: 'Staff', damage: '-1 / +0', traits: 'Parry' }], items: [{ name: 'Bandages', notes: 'Negate 1 Wound.' }] }],
+  });
+  const lines = characterBonusLines(getEnt(c, id));
+  for (const want of ['Character Type (Hero)', 'Origin (Human) — Driven', 'Background (Frontier)', 'Skill (Battlewise): +2 on Proficiency Tests', 'Armor (Partial Armor): Armor 2', 'Shield:', 'Armor trait (Fine)', 'Weapon (Staff) — Parry', 'Item (Bandages)']) {
+    assert.ok(lines.some((l) => l.startsWith(want)), want);
+  }
+  const rec = wkRecord(c, id);
+  assert.ok(rec[0].id.startsWith('statblock-'));
+  assert.equal(rec[1].id, 'basics');
+  assert.deepEqual(rec[1].fields.map((f) => f.key), ['bonuses', 'tags']);
+  // A Location keeps Basics first and carries no bonuses field.
+  ({ campaign: c, id: locId } = createEntity(c, { type: 'location', name: 'Fort', tags: ['x'] }));
+  c = updateEntity(c, locId, { tags: ['x'] });
+  const loc = wkRecord(c, locId);
+  assert.equal(loc[0].id, 'basics');
+  assert.deepEqual(loc[0].fields.map((f) => f.key), ['tags']);
+});
+
+import { matchFiveLeaguesWeaponTraits as mtFL } from '../src/domain/fiveLeagues.js';
+test('weapon traits are found in any case and abbreviated, but not inside another word or when ambiguous', () => {
+  const m = (s) => mtFL(s).map((x) => x.key);
+  assert.deepEqual(m('PARRY, bulky'), ['parry', 'bulky']);
+  assert.deepEqual(m('Ltd Ammo'), ['limitedAmmunition']);
+  assert.deepEqual(m('LA'), ['limitedAmmunition']);
+  assert.deepEqual(m('Bal.'), ['balanced']);
+  assert.deepEqual(m('Fey St'), ['feySteel']);
+  assert.deepEqual(m('ctr atk'), ['counterAttack']);
+  assert.deepEqual(m('bl'), []);
+  assert.deepEqual(m('quickdraw'), []);
+});
+
+test('Combat Tracker reads Counter Attack and Parry from abbreviated or annotated traits, on weapons and Bestiary Traits', () => {
+  let { camp, id, gi, name } = makeFiveLeaguesTestEntity();
+  camp = addEntityStatblockWeapon(camp, id, gi);
+  camp = updateEntityStatblockWeapon(camp, id, gi, 0, { name: 'Spear', traits: 'ctr atk' });
+  assert.equal(entityHasFiveLeaguesCounterAttack(findByName(camp, name)), true);
+  camp = updateEntityStatblockWeapon(camp, id, gi, 0, { name: 'Spear', traits: 'parry (p.42)' });
+  let e = findByName(camp, name);
+  assert.equal(entityHasFiveLeaguesParry(e), true);
+  assert.equal(entityHasFiveLeaguesCounterAttack(e), false);
+  camp = updateEntityStatblockWeapon(camp, id, gi, 0, { name: 'Spear', traits: 'Unparryable' });
+  assert.equal(entityHasFiveLeaguesParry(findByName(camp, name)), false, 'a trait name inside another word does not count');
+  const enemy = { statblocks: [{ kind: 'lifeform', ruleset: 'fiveleagues', templateId: 'fiveleagues-lifeform', fields: [{ key: 'Traits', value: 'Brave\nCA: inflicts a Hit even as defender' }] }] };
+  assert.equal(entityHasFiveLeaguesCounterAttack(enemy), true);
+});
+
+// ---- Tales, Stages and Scenes (2026-12-27) ----------------------------------
+function taleCampaign(scenes = [], items = []) {
+  const base = defaultCampaign();
+  return { ...base,
+    turnStepLists: [{ id: 'L', groups: [
+      { id: 'prep', label: 'Preparation Stage', steps: [{ id: 'a', text: 'Local Events — roll', branchTo: null }, { id: 'b', text: 'Trade — buy', branchTo: 'adv' }] },
+      { id: 'adv', label: 'Adventuring Stage', steps: [{ id: 'c', text: 'Travel — go', branchTo: null }] },
+    ] }],
+    turnStepSlotAssignments: { warband: 'L' },
+    turnStepProgress: { warband: { groupId: null, stepIndex: 0, returnStack: [] } },
+    story: { acts: [], turns: [{ id: 't1', slot: 'warband', number: 1, startedAt: '2026-01-01' }, { id: 't2', slot: 'warband', number: 2, startedAt: '2026-02-01' }] },
+    scenes, entities: { ...base.entities, items: [...base.entities.items, ...items] },
+  };
+}
+const taleScene = (id, extra = {}) => ({ id, number: 0, createdAt: `2026-01-0${id.slice(-1)}`, summary: `Scene ${id}`, protagonistIds: [], antagonistIds: [], bystanderIds: [], assetIds: [], locationIds: [], npcStates: {}, dismissedFactionIds: [], ...extra });
+const taleEnc = (id, sceneId, createdAt, extra = {}) => ({ id, type: 'conflict', name: id, status: 'complete', createdAt, sceneId, tags: [], relationships: [], statblocks: [], ...extra });
+const tRef = (extra = {}) => ({ kind: 'turn', slot: 'warband', turnId: 't1', turn: 1, groupId: 'prep', ...extra });
+
+test('tales: a Campaign Turn is a Tale and its step groups are its Stages, in play order', async () => {
+  const T = await import('../src/domain/tales.js');
+  const c = taleCampaign();
+  assert.deepEqual(T.listTales(c, 'warband').map((t) => [t.id, t.label, t.current]), [['t1', 'Campaign Turn 1', false], ['t2', 'Campaign Turn 2', true]]);
+  assert.deepEqual(T.taleStages(c, 'warband').map((s) => s.label), ['Preparation Stage', 'Adventuring Stage']);
+});
+
+test('tales: every scene gets exactly one Encounter — several are split, none gets one', async () => {
+  const T = await import('../src/domain/tales.js');
+  let c = taleCampaign(
+    [taleScene('s1', { storyRef: tRef({ stepId: 'a' }), spansSteps: ['a', 'b'] }), taleScene('s2', { storyRef: tRef(), summary: 'The road out' })],
+    [taleEnc('e1', 's1', '2026-01-01T01'), taleEnc('e2', 's1', '2026-01-01T02', { turnStepIds: ['b'] }), taleEnc('e3', 's1', '2026-01-01T03')],
+  );
+  c = { ...c, journal: [{ id: 'j1', timeline: 'turn-step', sceneId: 's1', storyRef: tRef({ stepId: 'b' }) }] };
+  const out = T.oneEncounterPerScene(c);
+  assert.equal(out.scenes.length, 4, 's1 split in three, s2 kept');
+  const ids = out.scenes.map((s) => s.id);
+  assert.equal(ids[0], 's1', 'the first Encounter stays');
+  const e2 = getEnt(out, 'e2'); const e3 = getEnt(out, 'e3');
+  assert.equal(ids[1], e2.sceneId, 'each other one becomes its own scene right after it');
+  assert.equal(ids[2], e3.sceneId);
+  assert.equal(getEnt(out, 'e1').sceneId, 's1');
+  const s2of = out.scenes[1];
+  assert.deepEqual(s2of.spansSteps, ['b'], 'the split scene takes the steps its Encounter played');
+  assert.deepEqual(out.scenes[0].spansSteps, ['a']);
+  assert.equal(s2of.storyRef.groupId, 'prep', 'in the same stage');
+  assert.equal(out.journal[0].sceneId, s2of.id, 'the logged step follows');
+  // s2 had none: one is made, named and described from the scene, and as the
+  // scene being played it is Active and held by the Composer.
+  const made = out.entities.items.find((e) => e.sceneId === 's2');
+  assert.equal(made.name, 'The road out');
+  assert.equal(made.overview, 'The road out');
+  assert.equal(made.status, 'active');
+  assert.equal(out.context.encounter.id, made.id);
+  assert.deepEqual(out.scenes.map((s) => s.number), [1, 2, 3, 4], 'scenes renumber');
+  assert.equal(T.oneEncounterPerScene(out), out, 'unchanged once it holds');
+});
+
+test('tales: splitting the scene being played keeps it last, with the Composer\'s Encounter', async () => {
+  const T = await import('../src/domain/tales.js');
+  let c = taleCampaign([taleScene('s1', { storyRef: tRef() })], [taleEnc('e1', 's1', '2026-01-01T01'), taleEnc('e2', 's1', '2026-01-01T02')]);
+  c = { ...c, context: { ...c.context, encounter: { id: 'e2' } } };
+  const out = T.oneEncounterPerScene(c);
+  assert.equal(out.scenes.at(-1).id, getEnt(out, 'e2').sceneId, 'the held Encounter\'s scene is the one being played');
+  assert.equal(out.entities.activeId, c.entities.activeId);
+});
+
+test('tales: the Tale view puts scenes in their stages, in the GM\'s order', async () => {
+  const T = await import('../src/domain/tales.js');
+  const c = taleCampaign(
+    [taleScene('s1', { storyRef: tRef({ stepId: 'a' }), spansSteps: ['a'] }), taleScene('s2', { storyRef: tRef({ groupId: 'adv' }) }),
+      taleScene('s3', { storyRef: tRef({ turnId: 't2', turn: 2 }) }), taleScene('s4', { storyRef: tRef(), stageOrder: 0 })],
+    [taleEnc('e1', 's1', '2026-01-01'), taleEnc('loose', null, '2026-01-02', { storyRef: tRef({ groupId: 'adv' }) })],
+  );
+  const v = T.taleView(c, 'warband', 't1');
+  assert.equal(v.tale.id, 't1');
+  assert.deepEqual(v.stages.map((s) => s.scenes.map((x) => x.scene.id)), [['s4', 's1'], ['s2']], 'a reordered scene first; another tale\'s scene left out');
+  assert.equal(v.stages[0].scenes[1].encounter.id, 'e1');
+  assert.deepEqual(v.stages[0].scenes[1].stepIds, ['a']);
+  assert.deepEqual(v.stages[1].loose.map((e) => e.id), ['loose']);
+  assert.equal(T.taleView(c, 'warband').tale.id, 't2', 'defaults to the turn being played');
+});
+
+test('tales: a scene moves within its stage, and to another stage only with no turn steps', async () => {
+  const T = await import('../src/domain/tales.js');
+  const c = taleCampaign(
+    [taleScene('s1', { storyRef: tRef({ stepId: 'a' }), spansSteps: ['a'] }), taleScene('s2', { storyRef: tRef() }), taleScene('s3', { storyRef: tRef() })],
+    [taleEnc('e1', 's1', '2026-01-01'), taleEnc('e2', 's2', '2026-01-02', { storyRef: tRef() })],
+  );
+  const order = (x) => T.taleView(x, 'warband', 't1').stages.map((s) => s.scenes.map((y) => y.scene.id));
+  const r = T.moveSceneInTale(c, 's3', 'prep', 's1');
+  assert.deepEqual(order(r), [['s3', 's1', 's2'], []]);
+  assert.equal(T.sceneMoveBlocked(c, 's1', 'adv'), 'has-steps');
+  assert.equal(T.moveSceneInTale(c, 's1', 'adv'), c, 'refused: its steps must be reassigned first');
+  const m = T.moveSceneInTale(c, 's2', 'adv');
+  assert.deepEqual(order(m), [['s1', 's3'], ['s2']]);
+  assert.equal(m.scenes[1].storyRef.groupLabel, 'Adventuring Stage');
+  assert.equal(getEnt(m, 'e2').storyRef.groupId, 'adv', 'its Encounter goes with it');
+  // once its step is reassigned, s1 can move
+  const freed = T.moveStepToScene(c, 's1', 'a', 's2');
+  assert.deepEqual(freed.scenes[0].spansSteps, []);
+  assert.deepEqual(freed.scenes[1].spansSteps, ['a']);
+  assert.deepEqual(getEnt(freed, 'e2').turnStepIds, ['a']);
+  assert.equal(T.sceneMoveBlocked(freed, 's1', 'adv'), '');
+  assert.equal(T.moveStepToScene(c, 's1', 'zz', 's2'), c, 'not one of its steps');
+});
+
+test('tales: a new scene in a stage takes an Encounter in no scene, or a new one, behind the scene being played', async () => {
+  const T = await import('../src/domain/tales.js');
+  const c = taleCampaign([taleScene('s1', { storyRef: tRef() })], [taleEnc('e1', 's1', '2026-01-01'), taleEnc('orphan', null, '2026-01-02', { status: 'active' })]);
+  assert.deepEqual(T.encountersWithoutScene(c).map((e) => e.id), ['orphan']);
+  const a = T.newSceneInStage(c, { slot: 'warband', turnId: 't1', stageId: 'adv', encounterId: 'orphan' });
+  assert.equal(a.campaign.scenes.at(-1).id, 's1', 'the scene being played stays last');
+  assert.equal(getEnt(a.campaign, 'orphan').sceneId, a.sceneId);
+  assert.equal(getEnt(a.campaign, 'orphan').storyRef.groupId, 'adv');
+  assert.equal(a.campaign.scenes[0].summary, 'orphan', 'the scene is described as its Encounter');
+  const b = T.newSceneInStage(c, { slot: 'warband', turnId: 't1', stageId: 'prep', name: 'Market day' });
+  const e = getEnt(b.campaign, b.encounterId);
+  assert.equal(e.name, 'Market day');
+  assert.equal(e.overview, 'Market day', 'made together, the scene description is the Encounter\'s');
+  assert.equal(T.oneEncounterPerScene(b.campaign), b.campaign, 'one Encounter each already');
+  assert.equal(T.newSceneInStage(c, { slot: 'warband', turnId: 'nope', stageId: 'prep' }).sceneId, null);
+});
+
+test('tales: a scene added behind the one being played leaves the Composer alone', async () => {
+  const EN = await import('../src/domain/encounters.js');
+  const T = await import('../src/domain/tales.js');
+  let c = taleCampaign([taleScene('s1', { storyRef: tRef() })], [taleEnc('e1', 's1', '2026-01-01', { status: 'active' })]);
+  c = EN.loadEncounterIntoComposer(c, 'e1');
+  const before = EN.encounterSyncKeys(c);
+  const r = T.newSceneInStage(c, { slot: 'warband', turnId: 't1', stageId: 'adv', name: 'Later' });
+  assert.equal(EN.syncCurrentEncounter(before, r.campaign).context.encounter.id, 'e1');
+});
+
+test('tales: a scene\'s turn steps as rows for its Encounter record', async () => {
+  const T = await import('../src/domain/tales.js');
+  const c = taleCampaign([taleScene('s1', { storyRef: tRef(), spansSteps: ['b', 'a'] })]);
+  assert.deepEqual(T.sceneStepRows(c, 's1').map((r) => [r.id, r.stageLabel, r.index]), [['b', 'Preparation Stage', 1], ['a', 'Preparation Stage', 0]]);
+});
+
+test('tales: a scene\'s turn steps are its Encounter\'s goals, all done before it concludes', async () => {
+  const T = await import('../src/domain/tales.js');
+  let c = taleCampaign([taleScene('s1', { storyRef: tRef(), spansSteps: ['a', 'b'] })], [taleEnc('e1', 's1', '2026-01-01', { status: 'active' })]);
+  assert.deepEqual(T.unfinishedSceneSteps(c, 'e1'), ['a', 'b']);
+  c = T.setSceneStepDone(c, 'e1', 'a');
+  assert.deepEqual(T.unfinishedSceneSteps(c, 'e1'), ['b']);
+  assert.equal(T.setSceneStepDone(c, 'e1', 'a'), c, 'already done');
+  c = T.setSceneStepDone(c, 'e1', 'a', false);
+  assert.deepEqual(getEnt(c, 'e1').stepsDone, []);
+});
+
+test('tales: a new scene behind the one being played is numbered after the others', async () => {
+  const T = await import('../src/domain/tales.js');
+  const c = taleCampaign([taleScene('s1', { number: 1, storyRef: tRef() })], [taleEnc('e1', 's1', '2026-01-01')]);
+  const r = T.newSceneInStage(c, { slot: 'warband', turnId: 't1', stageId: 'adv', name: 'Later' });
+  assert.deepEqual(r.campaign.scenes.map((s) => [s.id === 's1' ? 's1' : 'new', s.number]), [['new', 2], ['s1', 1]]);
+  assert.equal(getEnt(r.campaign, r.encounterId).sceneNumber, 2);
+});
+
+test('tales: a step picked in the Navigator plays in the active scene, or a new scene that may become active', async () => {
+  const T = await import('../src/domain/tales.js');
+  let c = taleCampaign([taleScene('s1', { number: 1, storyRef: tRef({ turnId: 't2', turn: 2, stepId: 'a' }), spansSteps: ['a'] })], [taleEnc('e1', 's1', '2026-01-01', { status: 'active', storyRef: tRef({ turnId: 't2', turn: 2 }) })]);
+  c = { ...c, party: { ...c.party, warbandCampaignTurn: 2 } };
+  const q = T.stepSceneQuestion(c, 'warband', 'b');
+  assert.equal(q.held, null);
+  assert.equal(q.active.id, 's1');
+  assert.equal(q.title, 'Trade');
+  assert.equal(T.stepSceneQuestion(c, 'warband', 'a').held.id, 's1', 'already played: nothing to ask');
+  // into the active scene
+  const a = T.playStepInScene(c, 'warband', 'b', { into: 'active' });
+  assert.deepEqual(a.scenes[0].spansSteps, ['a', 'b']);
+  assert.deepEqual(getEnt(a, 'e1').turnStepIds, ['b']);
+  assert.equal(getCurrentTurnStep(a, 'warband').step.id, 'b', 'it is the current step');
+  // a new scene, not active: waits behind the active one
+  const n = T.playStepInScene(c, 'warband', 'c', { into: 'new', makeActive: false });
+  const ns = n.scenes.find((s) => s.id !== 's1');
+  assert.equal(n.scenes.at(-1).id, 's1');
+  assert.deepEqual(ns.spansSteps, ['c']);
+  assert.equal(ns.storyRef.groupId, 'adv', 'in the step\'s stage');
+  assert.equal(ns.storyRef.turnId, 't2');
+  const ne = n.entities.items.find((e) => e.sceneId === ns.id);
+  assert.equal(ne.name, 'Travel');
+  assert.match(ne.overview, /^Turn 2: Adventuring Stage 1\/1/);
+  assert.equal(getEnt(n, 'e1').status, 'active');
+  // a new scene made active
+  const m = T.playStepInScene(c, 'warband', 'c', { into: 'new', makeActive: true });
+  const me = m.entities.items.find((e) => e.sceneId === m.scenes.at(-1).id);
+  assert.notEqual(m.scenes.at(-1).id, 's1', 'it is the scene being played');
+  assert.equal(me.status, 'active');
+  assert.equal(getEnt(m, 'e1').status, 'inactive', 'only one is active');
+  assert.equal(m.context.encounter.id, me.id, 'the Composer edits it');
+  assert.equal(T.oneEncounterPerScene(m), m);
+});
+
+test('tales: Add to Scene gives the current step to the chosen Encounter and its scene', async () => {
+  const T = await import('../src/domain/tales.js');
+  let c = taleCampaign([
+    taleScene('s1', { number: 1, storyRef: tRef({ turnId: 't2', turn: 2, stepId: 'a' }), spansSteps: ['a', 'b'] }),
+    taleScene('s2', { number: 2, storyRef: tRef({ turnId: 't2', turn: 2 }), spansSteps: [] }),
+  ], [
+    taleEnc('e1', 's1', '2026-01-01', { status: 'inactive', turnStepIds: ['a', 'b'], storyRef: tRef({ turnId: 't2', turn: 2, stepId: 'b' }) }),
+    taleEnc('e2', 's2', '2026-01-02', { status: 'active', storyRef: tRef({ turnId: 't2', turn: 2 }) }),
+    taleEnc('e3', '', '2026-01-03', {}),
+  ]);
+  c = { ...c, party: { ...c.party, warbandCampaignTurn: 2 } };
+  assert.deepEqual(T.stepEncounterChoices(c, 'warband', 'b').map((e) => e.id), ['e2', 'e3'], 'not the one already playing it');
+  // moved from s1 to e2's scene
+  const m = T.addStepToEncounter(c, 'warband', 'b', 'e2');
+  assert.deepEqual(m.scenes.find((s) => s.id === 's1').spansSteps, ['a']);
+  assert.deepEqual(m.scenes.find((s) => s.id === 's2').spansSteps, ['b']);
+  assert.deepEqual(getEnt(m, 'e2').turnStepIds, ['b']);
+  assert.deepEqual(getEnt(m, 'e1').turnStepIds, ['a']);
+  assert.equal(getEnt(m, 'e2').storyRef.stepId, 'b', 'its Encounter is at this step');
+  assert.equal(getEnt(m, 'e1').storyRef.stepId, 'a', 'the old one is no longer at it');
+  // an Encounter in no scene gets one in the step's stage
+  const n = T.addStepToEncounter(c, 'warband', 'c', 'e3');
+  const ns = n.scenes.find((s) => s.id === getEnt(n, 'e3').sceneId);
+  assert.ok(ns);
+  assert.deepEqual(ns.spansSteps, ['c']);
+  assert.equal(ns.storyRef.groupId, 'adv');
+  assert.deepEqual(getEnt(n, 'e3').turnStepIds, ['c']);
+  assert.equal(T.oneEncounterPerScene(n), n);
+});
+
+// --- Public wiki pages: Active Campaigns (design/adr/public-wiki.md) ---------
+import { publicWiki as wkPublicWiki, plainPageText as wkPlainText, sharedWithPlayers as wkShared, entityVisibility as wkVisOf } from '../src/domain/wiki.js';
+
+test('public wiki: Public is a third visibility that players also see; only Public pages are published, as plain text with no GM text', () => {
+  let { c, kade, reyes, hall } = wkCampaign();
+  c = updateEntity(c, reyes, {
+    overview: '<p>A tired captain who knows [[Kade]] and drinks at the [[Great Hall]].</p>\n:::gm\nSECRET-A: is the spy\n:::',
+    revealed: 'SECRET-B: owes the cartel',
+    aliases: ['SECRET-D'],
+  });
+  c = addRelationship(c, reyes, hall, 'SECRET-E note', 'linked');
+  c = addRelationship(c, reyes, kade, 'rival', 'rival_of');
+  c = wkSetVisibility(c, reyes, 'public');
+  c = wkSetVisibility(c, kade, 'players');
+  c = wkSetVisibility(c, hall, 'public');
+  assert.equal(wkVisOf(getEnt(c, reyes)), 'public');
+  assert.ok(wkShared(getEnt(c, reyes)) && wkShared('players') && !wkShared('gm'), 'players see Public pages');
+  assert.ok(wkPlayerSafe(c, reyes), 'in the players\' copy too');
+  assert.equal(wkPlayerSafe(c, kade, { audience: 'public' }), null, 'a Players page is not Public');
+  const pub = wkPublicWiki(c);
+  assert.deepEqual(pub.pages.map((p) => p.name), ['Captain Reyes', 'Great Hall']);
+  const r = pub.pages.find((p) => p.name === 'Captain Reyes');
+  assert.equal(r.overview, 'A tired captain who knows Kade and drinks at the Great Hall.', 'plain text: no markup, links as their names');
+  assert.deepEqual(r.related.map((x) => x.name), ['Great Hall'], 'only other Public pages, never a Players one');
+  assert.ok(!JSON.stringify(pub).includes('SECRET'), JSON.stringify(pub));
+  assert.equal(wkPlainText('@[the captain|Captain Reyes] met @Kade<br>a &amp; b'), 'the captain met Kade\na & b');
+  // the search filter: 'players' counts Public pages
+  assert.ok(searchPages(c, '', { visibility: 'players' }).some((x) => x.id === reyes));
+  assert.deepEqual(searchPages(c, '', { visibility: 'public' }).map((x) => x.id).sort(), [reyes, hall].sort());
+});
+
+test('public wiki: the Active Campaigns routes', () => {
+  assert.deepEqual(parsePortalRoute('#/wiki/active'), { view: 'wiki-active', gmId: '', campaignId: '', pageId: '' });
+  assert.deepEqual(parsePortalRoute('#/wiki/active/usr_1/camp_2'), { view: 'wiki-active', gmId: 'usr_1', campaignId: 'camp_2', pageId: '' });
+  assert.deepEqual(parsePortalRoute('#/wiki/active/usr_1/camp_2/ent_3'), { view: 'wiki-active', gmId: 'usr_1', campaignId: 'camp_2', pageId: 'ent_3' });
+  assert.deepEqual(parsePortalRoute('#/wiki/ent_9'), { view: 'wiki-page', id: 'ent_9' });
+});
+
+// --- Import Lore (design/adr/lore-import.md) ----------------------------------
+import { parseLoreMarkdown, markdownToRich, markdownLinks, markdownImages, applyLoreImport, loreSubPages } from '../src/domain/loreImport.js';
+
+test('lore import: a Markdown file becomes the Lore record\'s Detail and numbered sub-pages, one per section, with links and pictures', () => {
+  const md = '# The Ashen Hand\n\nAn order of fire priests.\n\n## Origins\n\nFounded by __Vel__ in the _old_ city. See [the map](https://example.com/map) and [[Black Keep]].\n\n![Seal](images/seal.png)\n\n### A detail\n\n* one\n* two\n\n## Rites\n\nThey burn [the map](https://example.com/map) twice.\n\n```\n## not a heading\n```\n';
+  const p = parseLoreMarkdown(md);
+  assert.equal(p.title, 'The Ashen Hand');
+  assert.equal(p.intro, 'An order of fire priests.');
+  assert.deepEqual(p.sections.map((s) => [s.index, s.heading]), [[1, 'Origins'], [2, 'Rites']], 'the top level only; a fenced heading isn\'t one');
+  assert.deepEqual(markdownImages(md), [{ alt: 'Seal', src: 'images/seal.png' }]);
+  assert.deepEqual(markdownLinks(p.sections[0].body), [{ text: 'the map', url: 'https://example.com/map' }, { text: 'Black Keep', name: 'Black Keep' }]);
+  const rich = markdownToRich(p.sections[0].body, { 'images/seal.png': 'img_1' });
+  assert.match(rich, /Founded by \*\*Vel\*\* in the \*old\* city/);
+  assert.match(rich, /@\[Black Keep\]/);
+  assert.match(rich, /!\[Seal\]\(gallery:img_1\)/, 'a picture links to its Gallery record');
+  assert.match(rich, /\*\*A detail\*\*\n\n- one\n- two/);
+  assert.equal(markdownToRich('![x](local.png) ![y](https://e.com/y.png)'), 'x [y](https://e.com/y.png)', 'a picture not imported: its alt, or a link');
+
+  let c = defaultCampaign();
+  const made = createEntity(c, { type: 'lore', name: 'Ashen Hand' });
+  c = wkSetVisibility(made.campaign, made.id, 'players');
+  const out = applyLoreImport(c, made.id, p, { images: { 'images/seal.png': 'img_1' } });
+  const subs = loreSubPages(out.campaign, made.id);
+  assert.deepEqual(subs.map((s) => [s.name, s.loreIndex]), [['01. Origins', 1], ['02. Rites', 2]]);
+  assert.match(subs[0].summary, /gallery:img_1/);
+  assert.equal(subs[0].detail, '- [the map](https://example.com/map)\n- @[Black Keep]');
+  assert.equal(subs[1].visibility, 'players', 'sub-pages share the record\'s visibility');
+  const parent = getEnt(out.campaign, made.id);
+  assert.equal(parent.detail, 'An order of fire priests.\n\n1. @[01. Origins]\n2. @[02. Rites]');
+  assert.equal(parent.summary, 'The Ashen Hand');
+  assert.ok((parent.relationships || []).some((r) => r.targetId === subs[0].id || r.id === subs[0].id || JSON.stringify(r).includes(subs[0].id)), 'linked to its sub-pages');
+  // again: names taken get the record's name
+  const again = applyLoreImport(out.campaign, made.id, p);
+  assert.ok(again.ids.map((id) => getEnt(again.campaign, id).name).includes('01. Origins (Ashen Hand)'));
+  assert.equal(applyLoreImport(c, 'nope', p).campaign, c);
+});
+
+test('lore import: a Gallery picture round-trips the rich-text parser; Summary and Detail reach players, the Secret never', () => {
+  assert.deepEqual(parseInlineNodes('a ![Seal](gallery:img_1) b').map((n) => n.type), ['text', 'image', 'text']);
+  assert.ok(!parseInlineNodes('![x](https://e.com/x.png)').some((n) => n.type === 'image'), 'only Gallery ids, never a url');
+  let c = defaultCampaign();
+  const made = createEntity(c, { type: 'lore', name: 'Rites' });
+  c = updateEntity(made.campaign, made.id, { summary: 'They burn ![Seal](gallery:img_1) things.', detail: '- [map](https://e.com/m)', revealed: 'SECRET-X' });
+  c = wkSetVisibility(c, made.id, 'public');
+  const safe = wkPlayerSafe(c, made.id);
+  assert.match(safe.summary, /They burn/);
+  assert.ok(!JSON.stringify(safe).includes('SECRET'));
+  const pub = wkPublicWiki(c).pages[0];
+  assert.equal(pub.overview, 'They burn Seal things.\n\n- map');
 });

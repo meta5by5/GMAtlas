@@ -668,6 +668,19 @@ export function parseInlineNodes(text) {
         continue;
       }
 
+      // ![alt](gallery:<id>): a Gallery picture shown in the text (a
+      // Markdown import's pictures, design/adr/lore-import.md). Only a
+      // Gallery id, never a url, so the text can't point an <img> anywhere.
+      if (source[i] === '!' && source[i + 1] === '[') {
+        const m = /^!\[([^\]\n]*)\]\(gallery:([\w-]{1,80})\)/.exec(source.slice(i, end));
+        if (m) {
+          flush(i);
+          nodes.push({ type: 'image', alt: m[1], id: m[2] });
+          i += m[0].length; textStart = i;
+          continue;
+        }
+      }
+
       // [label](url) external link, or [label](color:#hex) — checked before
       // the symmetric-marker delimiters below since it's a two-part,
       // asymmetric shape they can't express. A stray '[' that isn't part of
@@ -741,7 +754,7 @@ export function resolveDocumentTab(campaign, tabKey) {
     // relative path, or a GitHub Release asset URL when the real file
     // isn't present on this machine; ref.file stays the stable identity
     // (refOverrides above is keyed by it) regardless of which one is used.
-    return { title, src: withPageAnchor(ref.src || ref.file, page), kind: 'ref', page };
+    return { title, src: withPageAnchor(ref.src || ref.file, page), kind: 'ref', page, isPdf: ref.ext === 'pdf' || /\.pdf$/i.test(ref.file) };
   }
   const entry = getDocument(campaign, id);
   if (!entry) return null;
@@ -749,7 +762,8 @@ export function resolveDocumentTab(campaign, tabKey) {
   // store.getDocBlob — this pure function can't touch IndexedDB itself
   // (rule 3) — `src` here only ever carries the legacy inline `dataUrl`
   // fallback for an old entry that predates the blob store.
-  return { title: entry.title || entry.fileName, src: withPageAnchor(entry.dataUrl || '', page), kind: 'lib', page, blobKey: entry.blobKey || null };
+  const isPdf = /pdf/i.test(entry.mimeType || '') || /\.pdf$/i.test(entry.fileName || '') || /^data:application\/pdf/i.test(entry.dataUrl || '');
+  return { title: entry.title || entry.fileName, src: withPageAnchor(entry.dataUrl || '', page), kind: 'lib', page, blobKey: entry.blobKey || null, isPdf };
 }
 
 // --- Content-keyed uploads (design/ACCOUNTS-SYNC-ROADMAP.md 6.1, S3) --------

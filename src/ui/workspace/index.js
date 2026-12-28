@@ -8,12 +8,14 @@
 
 import { uiIcon } from '../uiIcon.js';
 import { ideaMark } from '../ideaMark.js';
-import { typeArt } from '../mapArt.js';
+import { typeArt, entityArt } from '../mapArt.js';
 import { helpTip } from '../helpTip.js';
 import { contextSummary } from '../../domain/context.js';
 import { listThreads, THREAD_STATUSES, THREAD_STATUS_LABELS, THREAD_PRIORITIES } from '../../domain/threads.js';
 import { ACTIVITIES } from '../../domain/activities.js';
 import { imageSrc } from '../imageSrc.js';
+import { realmForLocation, anyRealm } from '../../domain/placeTree.js';
+import { isSciFiPlaces } from '../../data/locationGroups.js';
 import { isSameDistrict, getEntity, listEntities, LOCATION_OBJECT_TYPES, getSystemForLocation, getStarForLocation, getHexZoneForLocation, getEntityFaction, listMovingFactions } from '../../domain/entities.js';
 import { getCurrentWhereLocations, factionsInRegion, factionPresenceReasons } from '../../domain/factionTurnEngine.js';
 import { standing, stanceLabel } from '../../domain/factionProfile.js';
@@ -41,7 +43,7 @@ import { attentionBadge } from '../attentionBadge.js';
 import { oracleLinkTagsFor } from '../../data/entityFieldOracleLinks.js';
 import { buildMentionEditorHTML, richToolbarHTML, richToolbarToggleHTML, toolbarCollapsed } from '../mentionEditor.js';
 import { renderFactionEvents } from '../drawers/factionEvents.js';
-import { CONFLICT_STATUS_OPTIONS, helpToggle, numStepper, contractsSection, generatorsSection } from '../drawers/index.js';
+import { CONFLICT_STATUS_OPTIONS, helpToggle, numStepper, generatorsSection, modBadges } from '../drawers/index.js';
 import { getColonyFields } from '../../domain/colony.js';
 import { getGalleryImage } from '../../domain/gallery.js';
 import { openForeshadowing } from '../../domain/foreshadowing.js';
@@ -51,16 +53,21 @@ import { getNpcSceneState } from '../../domain/scenes.js';
 import { getCurrentTurnStep } from '../../domain/turnSteps.js';
 import {
   storyMode, activeTurnWorkflows, currentAct, listActs, actGuidance, nextActTemplate, storyTimeline,
-  encountersAtStep, upcomingTurnSteps, campaignTurnFor, firstLine, currentTurnRecord,
+  encountersAtStep, upcomingTurnSteps, campaignTurnFor, firstLine, currentTurnRecord, stepOwner,
 } from '../../domain/storyStructure.js';
-import { STORY_STRUCTURE_CHOICES } from '../../data/storyStructures.js';
+import { sceneEncounter, stepEncounterChoices } from '../../domain/tales.js';
 import { isGameSystemActivated, isTurnStepSystemActive, providerLabel } from '../../data/rulesConstitution.js';
 import { listPartyTrackersForRuleset } from '../../domain/party.js';
 import { TURN_STEP_ORACLE_LINKS, TURN_STEP_LOCATION_STEPS } from '../../data/turnStepWorkflowMeta.js';
 import { tablesWithOverrides, oraclePathsWithAnyTag, excludeFactionOracleTables } from '../../domain/oracles.js';
 import { locationHierarchyTerms } from '../../data/genrePacks.js';
 import { ENCOUNTER_WIZARD_GUIDE } from '../../data/encounterWizardGuide.js';
-import { wizardOracleSuggestions, composerEncounterFields, composerFactionIds, ENCOUNTER_DETAIL_FIELDS } from '../../domain/encounters.js';
+import { isPlayEncounter, wizardOracleSuggestions, composerEncounterFields, composerFactionIds, ENCOUNTER_DETAIL_FIELDS } from '../../domain/encounters.js';
+import { battleRows, battleModifiers, BATTLE_SIDES, BATTLE_RESULT_KINDS } from '../../domain/battle.js';
+import { parseModifiers, formatModifier, sumModifiers, ROLL_STATS } from '../../domain/modifiers.js';
+import { campaignRulebookTables } from '../../domain/rulebookLibrary.js';
+import { glossaryTip, currentRulebookTables } from '../rulebookText.js';
+import { encounterReadiness } from '../../domain/nextBeat.js';
 
 const esc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -270,7 +277,7 @@ function actorThumb(doc, npc, kind, { expandable = false, expanded = false } = {
   const img = npc.thumbnailId ? getGalleryImage(doc, npc.thumbnailId) : null;
   const photo = img
     ? `<img class="actor-thumb-photo" src="${esc(imageSrc(img))}" alt="">`
-    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${typeArt(doc, npc.type)}</span>`;
+    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${entityArt(doc, npc)}</span>`;
   const removeAttr = kind === 'protagonist' ? 'data-scene-protagonist-remove'
     : kind === 'antagonist' ? 'data-scene-antagonist-remove' : 'data-scene-bystander-remove';
   return `<div class="actor-thumb-wrap" draggable="true" data-drag-actor="${esc(kind)}::${esc(npc.id)}">
@@ -297,7 +304,7 @@ function entityThumb(doc, entity, { removeAttrHtml = '', expandAttrHtml = '', ex
   const img = entity.thumbnailId ? getGalleryImage(doc, entity.thumbnailId) : null;
   const photo = img
     ? `<img class="actor-thumb-photo" src="${esc(imageSrc(img))}" alt="">`
-    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${typeArt(doc, entity.type)}</span>`;
+    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${entityArt(doc, entity)}</span>`;
   return `<div class="actor-thumb-wrap">
     ${topLabel ? `<span class="actor-thumb-toplabel">${esc(topLabel)}</span>` : ''}
     <div class="actor-thumb-circle">
@@ -627,12 +634,22 @@ function locationDetailBody(doc, ui, loc) {
 // nothing else gets one. Each thumbnail also expands (locationDetailBody)
 // to reveal Location type + Sights/Smells/Sounds; every entry's "✕"
 // (data-scene-location-remove) drops it from the curated list.
+// Whether places are grouped the fantasy way (realms, not star systems).
+function isFantasyPlaces(doc) {
+  return !isSciFiPlaces(doc && doc.settings);
+}
+
 function whereLocationHierarchyBlock(doc, ui) {
   const whereLocations = getCurrentWhereLocations(doc);
   if (!(doc.scenes || []).length) return '<div class="ws-placeholder">Continue Story (Advisor) to start a scene — Location tracking is per scene.</div>';
   const primary = whereLocations[0] || null;
-  const system = primary ? getSystemForLocation(doc, primary.id) : null;
+  // A fantasy campaign's Realm is the place tagged as a world (or realm,
+  // plane), found up from the Location (direct request, 2026-12-24): taking
+  // the tag off unlinks it, and with no realm at all the row is not shown.
+  const realms = isFantasyPlaces(doc);
+  const system = primary ? (realms ? realmForLocation(doc, primary.id) : getSystemForLocation(doc, primary.id)) : null;
   const star = primary ? getStarForLocation(doc, primary.id) : null;
+  const hideSystemRow = realms && !anyRealm(doc);
   // Direct follow-up request: "all scifi terms should be genre specific...
   // reference to 'Star' is only for scifi genre" — System/Star are sci-fi
   // astronomy vocabulary; a fantasy/D&D 5e campaign reads the same #system/
@@ -646,7 +663,9 @@ function whereLocationHierarchyBlock(doc, ui) {
   // to be reachable from the very first, fully-empty state too, not only
   // once a Location Details anchor already exists.
   let systemRow;
-  if (system) {
+  if (hideSystemRow) {
+    systemRow = '';
+  } else if (system) {
     const hz = getHexZoneForLocation(doc, system.id);
     const zoneHex = [hz.zone ? `(${esc(hz.zone)})` : '', hz.hex ? esc(hz.hex) : ''].filter(Boolean).join(' ');
     // The System's own name moved off the thumbnail (direct follow-up
@@ -843,7 +862,62 @@ function howSectionBody(doc, ui) {
     <div class="shift-actions">
       <button class="chip" data-shift="Advance Time">${uiIcon('timer')} Advance Time</button>
     </div>
-    ${encounterFieldsBlock(doc, ['sessionHooks', 'lastDeescalationAttempt', 'gmNotes'])}`;
+    ${encounterFieldsBlock(doc, ['sessionHooks', 'lastDeescalationAttempt', 'gmNotes'])}
+    ${battleSectionsHtml(doc, ui)}`;
+}
+
+// Battle Conditions and Battle Results (direct request, 2026-12-25;
+// domain/battle.js): every combat modifier in play, gathered from the
+// enemies' traits, the party's backgrounds and the place, or picked from the
+// rulebook's glossary and tables; and how the fight ended. Each row is plain
+// text to work by hand; its modifiers show as badges and add up per side,
+// and the Combat Tracker rolls with them.
+function battleSectionsHtml(doc, ui) {
+  const encId = composerEncounterFields(doc).id;
+  if (!encId) return `<h4 class="field-label-static">Battle Conditions</h4><p class="dim small">Save the Encounter to track its Battle Conditions and Battle Results.</p>`;
+  const tables = campaignRulebookTables(doc, currentRulebookTables());
+  const tableSelect = (list, cats, re) => {
+    const pick = tables.filter((t) => cats.includes(t.category) && (!re || re.test(t.title)));
+    if (!pick.length) return '';
+    return '<select data-battle-roll-table="' + esc(encId) + '::' + list + '" aria-label="Roll a rulebook table into this list"><option value="">Roll a table…</option>'
+      + pick.map((t) => '<option value="' + esc(t.bookId + '::' + t.id) + '">' + esc(t.book + ' · ' + t.title) + '</option>').join('') + '</select>';
+  };
+  const term = (text) => String(text || '').replace(/^[^:]{1,40}:\s*/, '').replace(/\s*\(.*$/, '');
+  const rowHtml = (list, r) => {
+    const mods = parseModifiers(r.text);
+    const key = esc(encId) + '::' + list + '::' + esc(r.id);
+    const pickSel = list === 'conditions'
+      ? '<select data-battle-side="' + key + '" aria-label="Who it affects">' + BATTLE_SIDES.map((s) => '<option value="' + s.key + '"' + (r.side === s.key ? ' selected' : '') + '>' + esc(s.label) + '</option>').join('') + '</select>'
+      : '<select data-battle-kind="' + key + '" aria-label="Kind of result">' + BATTLE_RESULT_KINDS.map((k) => '<option value="' + k.key + '"' + (r.kind === k.key ? ' selected' : '') + '>' + esc(k.label) + '</option>').join('') + '</select>';
+    const friendBtn = list === 'results' && r.kind === 'friend'
+      ? '<button type="button" class="btn ghost sm" data-battle-friend="' + esc(encId) + '::' + esc(r.id) + '" title="Add to the Party\'s Friends">' + uiIcon('user-plus') + ' To Friends</button>' : '';
+    return '<div class="battle-row">'
+      + '<div class="battle-row-head">' + pickSel + ' ' + glossaryTip(term(r.text)) + ' ' + modBadges(mods) + friendBtn
+      + '<button type="button" class="icon-btn battle-row-remove" data-battle-remove="' + key + '" title="Remove" aria-label="Remove">' + uiIcon('x') + '</button></div>'
+      + '<textarea class="thread-name-input oracle-field-textarea" rows="1" data-battle-text="' + key + '">' + esc(r.text) + '</textarea></div>';
+  };
+  const conds = battleRows(doc, encId, 'conditions');
+  const results = battleRows(doc, encId, 'results');
+  const mods = battleModifiers(doc, encId);
+  const totals = (list) => {
+    const s = sumModifiers(list);
+    const parts = ROLL_STATS.concat(['initiative', 'morale', 'injury']).filter((k) => s[k]).map((k) => formatModifier({ stat: k, value: s[k] }));
+    return parts.length ? parts.join(', ') : 'none';
+  };
+  return `
+    <div class="battle-section">
+      <div class="statblock-head"><h4>Battle Conditions ${helpTip("Everything that changes how this fight goes: the enemies' traits, the party's backgrounds, the place, the weather, any situational rule. Each line is plain text; the modifiers in it show as badges and the Combat Tracker adds them to its rolls for that side.")}</h4>
+        <button type="button" class="btn ghost sm" data-battle-gather="${esc(encId)}" title="Add the enemies' traits, the party's backgrounds and the place's conditions">${uiIcon('download')} Gather</button>
+        <button type="button" class="icon-btn" data-battle-open-glossary title="Look up a rule in the Glossary" aria-label="Look up a rule in the Glossary">${uiIcon('book-open')}</button></div>
+      <p class="small battle-totals"><span class="dim">Party:</span> ${esc(totals(mods.party))} · <span class="dim">Enemy:</span> ${esc(totals(mods.enemy))}</p>
+      <div class="battle-rows">${conds.map((r) => rowHtml('conditions', r)).join('') || '<p class="dim small">No conditions yet.</p>'}</div>
+      <div class="entity-add-row"><input class="doc-tag-input" data-battle-add="${esc(encId)}::conditions" placeholder="Add a condition, e.g. Fog: -1 to Hit…">${tableSelect('conditions', ['encounter', 'campaign'], /condition|weather|terrain|trait|feature|hazard|environment|deployment|notable|ploy|event/i)}</div>
+    </div>
+    <div class="battle-section">
+      <div class="statblock-head"><h4>Battle Results ${helpTip('How the fight ended: rewards, injuries, loot, and any Friend won. A Friend row can be added to the Party\'s Friends.')}</h4></div>
+      <div class="battle-rows">${results.map((r) => rowHtml('results', r)).join('') || '<p class="dim small">No results yet.</p>'}</div>
+      <div class="entity-add-row"><input class="doc-tag-input" data-battle-add="${esc(encId)}::results" placeholder="Add a result, e.g. Friend: the miller…">${tableSelect('results', ['injury', 'reward'], null)}</div>
+    </div>`;
 }
 
 // The Storyboard's two persistent panels (design/UX-ROADMAP.md Step 2;
@@ -905,6 +979,20 @@ export const COPY_ICON = '<svg class="copy-icon" viewBox="0 0 16 16" width="15" 
 // Encounter panel it also carries the name, 📂 and ＋ New; in Cast (where the
 // title row holds the name) a record that isn't the current Encounter gets
 // 📌 Make current instead.
+// Every Encounter needs scene details, a place and NPCs (domain/nextBeat.js
+// encounterReadiness). Each item is ticked or, when missing, a link to the
+// Composer tab where it is filled in.
+const CHECK_TAB = { scene: 'what', location: 'where', npcs: 'who' };
+function encounterChecklistHtml(doc, id) {
+  const items = encounterReadiness(doc, id);
+  if (!items.length) return '';
+  return `<div class="encounter-checklist" aria-label="What this Encounter needs">${items.map((r) => {
+    if (r.ok) return `<span class="chip sm done">${uiIcon('check')} ${esc(r.label)}</span>`;
+    const tab = COMPOSER_STEPS.findIndex((s) => s.key === CHECK_TAB[r.key]);
+    return `<button type="button" class="chip sm missing" data-composer-tab="${tab}" title="Add this on the ${esc(CHECK_TAB[r.key].toUpperCase())} tab">${uiIcon('plus')} ${esc(r.label)}</button>`;
+  }).join('')}</div>`;
+}
+
 function composerToolbarHtml(ui, doc) {
   const wizard = Number.isInteger(ui.composerWizardStep);
   const form = ui.encounterForm || null;
@@ -916,8 +1004,8 @@ function composerToolbarHtml(ui, doc) {
     <label class="field-label sm composer-encounter-name">${editing ? 'Encounter' : 'Encounter Composer'}
       <input data-composer-encounter-field="name" value="${esc(enc.name)}" placeholder="${editing ? 'Unnamed' : 'Named from the situation if left blank'}">
     </label>
-    ${editing ? `<button type="button" class="icon-btn" data-open-entity="${esc(enc.id)}" title="Open the Encounter record in Entities" aria-label="Open the Encounter record">${uiIcon('folder-open')}</button>` : ''}
-  </div>`;
+    ${editing ? `<button type="button" class="icon-btn" data-open-entity="${esc(enc.id)}" title="Open the saved Encounter record in Entities (it's already saved; this only opens it)" aria-label="Open the Encounter record">${uiIcon('folder-open')}</button>` : ''}
+  </div>${editing ? encounterChecklistHtml(doc, enc.id) : ''}`;
   const castNote = !inCast ? ''
     : form.current
       ? `<span class="chip sm encounter-current-chip" title="This is the current Encounter: the Encounter panel shows it too">${uiIcon('pin')} Current</span>`
@@ -1056,8 +1144,7 @@ export function navigatorBodyHtml(doc, ui) {
     ${group('needs', 'What needs you', navigatorNeedsBlock(doc))}
     ${group('next', "What's next", `${navigatorWorkflowBlock(doc, ui)}
     ${navigatorFactionsCard(doc, ui)}
-    ${generatorsSection(ui, doc)}
-    ${contractsSection(doc, ui, { collapsible: true })}`)}
+    ${generatorsSection(ui, doc)}`)}
     ${trackers.trim() ? group('trackers', 'Trackers', trackers) : ''}
   `;
 }
@@ -1068,10 +1155,16 @@ function navigatorNeedsBlock(doc) {
   const hasFactions = !!listMovingFactions(doc).length;
   const att = hasFactions ? factionAttention(doc) : { items: [], count: 0 };
   const due = hasFactions ? factionTurnDue(doc) : {};
-  if (!att.items.length && !due.due) return '<p class="nav-calm dim small">Nothing is waiting for you.</p>';
+  // The last Faction Turn had nobody move, so some factions grew on their
+  // own (factionTurn.js quietDevelopmentActions; direct request, 2026-12-24).
+  const runs = ((doc.factions && doc.factions.runs) || []).filter((r) => r.status !== 'superseded' && r.status !== 'discarded');
+  const last = runs[runs.length - 1];
+  const grew = hasFactions && last && last.quietDevelopment;
+  if (!att.items.length && !due.due && !grew) return '<p class="nav-calm dim small">Nothing is waiting for you.</p>';
   return `<div class="nav-needs">
     ${att.items.length ? `<div class="fx-nav-watch"><div class="dim small">Needs you ${attentionBadge(att)}</div>${att.items.map((i) => `<div class="fx-row small">${impactChip(i.impact)} ${esc(i.title)}</div>`).join('')}<button type="button" class="btn ghost sm" data-fx-open-review>Review (${att.count})</button></div>` : ''}
     ${due.due ? `<div class="fx-due small due">◆ Faction Turn due · ${esc(due.reason)}</div>` : ''}
+    ${grew ? `<div class="fx-nav-watch"><div class="small">◆ Factions are evolving on their own: no faction moved, so ${esc(last.actions.map((a) => (getEntity(doc, a.factionId) || {}).name || 'a faction').join(', '))} grew.</div><div class="dim small">Give them associations as they change: allies and rivals, the places they hold, the people who serve them.</div><button type="button" class="btn ghost sm" data-fx-open-web>${uiIcon('link')} Open the factions</button></div>` : ''}
   </div>`;
 }
 
@@ -1184,9 +1277,7 @@ function helpfulOraclesHtml(doc, stepId) {
 // below carries the detail.
 function navigatorStoryCard(doc, ui) {
   const mode = storyMode(doc);
-  const choice = (doc.settings && doc.settings.storyStructure) || 'auto';
   const helpKey = 'nav:story';
-  const select = `<select data-story-mode aria-label="Story structure" title="How this campaign's story is told">${STORY_STRUCTURE_CHOICES.map((c) => `<option value="${c.id}" ${c.id === choice ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select>`;
   const guideLink = `<a class="link-btn small" href="#/help/campaign-design" title="Campaign structure, three acts and other table techniques">${uiIcon('book-open')} Campaign design guide</a>`;
   let body;
   if (mode === 'turns') {
@@ -1235,12 +1326,27 @@ function navigatorStoryCard(doc, ui) {
     </div>
     ${helpTip(`A scene belongs to the ${mode === 'turns' ? 'turn step' : 'act'} it was started in. An Encounter you save joins the scene being played${mode === 'turns' ? ' and the current step' : ''}.`)}`;
   return `<div class="threads story-card">
-    <div class="threads-head"><h3>Story</h3>${select}${helpToggle(helpKey)}</div>
+    <div class="threads-head"><h3>Story</h3>${helpToggle(helpKey)}</div>
     ${wsHelpBody(helpKey, "How this campaign's story is told. Games with a turn workflow (5PFH, Five Leagues, Planetfall) use their Campaign Turns and Turn Steps; every other game uses Acts and Scenes, starting with an Opening played in media res. New scenes and Encounters are tied to the act or step being played, and the Timeline is grouped the same way, so it reads as the story so far.", ui)}
     ${body}
     ${sceneRow}
     <div class="story-guide-link">${guideLink}</div>
   </div>`;
+}
+
+// Add to Scene (direct request, 2026-12-14): any other Encounter can be
+// brought into the scene being played at this step (a new scene when there
+// is none to play in).
+function addToSceneHtml(doc, def, here, stepId) {
+  const at = new Set(here.map((e) => e.id));
+  const scenes = doc.scenes || [];
+  const others = stepEncounterChoices(doc, def.slot, stepId).filter((e) => !at.has(e.id));
+  if (!others.length) return '';
+  const sceneOf = (e) => { const s = e.sceneId && scenes.find((x) => x.id === e.sceneId); return s ? ` (Scene ${s.number})` : ' (no scene)'; };
+  return `<select class="workflow-add-to-scene" data-story-add-encounter="${esc(def.slot)}::${esc(stepId)}" aria-label="Play this step in an Encounter's scene" title="Adds this step to the chosen Encounter's goals and its scene (a new scene in this stage when it has none)">
+      <option value="">＋ Add to Scene…</option>
+      ${others.map((e) => `<option value="${esc(e.id)}">${esc(e.name || 'Unnamed')}${esc(sceneOf(e))}</option>`).join('')}
+    </select>`;
 }
 
 // The step card's link between play and the step: Encounters played at
@@ -1250,16 +1356,21 @@ function workflowStoryHtml(doc, def, current, turnValue) {
   // Planetfall's Colony equally, when both are on).
   const main = storyMode(doc) === 'turns' && activeTurnWorkflows(doc).some((w) => w.slot === def.slot);
   const rec = currentTurnRecord(doc, def.slot);
-  const here = main ? encountersAtStep(doc, { slot: def.slot, turn: Number(turnValue) || 1, stepId: current.step.id, turnId: rec && rec.number === Math.max(1, Number(turnValue) || 1) ? rec.id : '' }) : [];
+  const stamped = main ? encountersAtStep(doc, { slot: def.slot, turn: Number(turnValue) || 1, stepId: current.step.id, turnId: rec && rec.number === Math.max(1, Number(turnValue) || 1) ? rec.id : '' }) : [];
+  // The Encounter of the scene playing this step, and any stamped with it.
+  const owner = main ? stepOwner(doc, { slot: def.slot, turn: Math.max(1, Number(turnValue) || 1) }, current.step.id) : null;
+  const lead = owner ? sceneEncounter(doc, owner.id) : null;
+  const here = lead ? [lead, ...stamped.filter((e) => e.id !== lead.id)] : stamped;
   const up = upcomingTurnSteps(doc, def.slot, 3);
   return `
     ${main ? `<div class="workflow-encounters">
       <div class="field-label-static small">Encounters at this step</div>
       ${here.length ? `<div class="entity-chips">${here.map((e) => `<button type="button" class="entity-chip" data-open-entity="${esc(e.id)}">${uiIcon('diamond')} ${esc(e.name || 'Unnamed')}</button>`).join('')}</div>` : '<span class="dim small">None yet.</span>'}
       <button type="button" class="btn ghost sm" data-story-new-encounter="${esc(def.slot)}" title="Starts a new Encounter in the Composer; saved, it is tied to this ${esc(def.label)} step">${uiIcon('plus')} New Encounter for this step</button>
+      ${addToSceneHtml(doc, def, here, current.step.id)}
     </div>` : ''}
     ${up.length ? `<div class="workflow-upcoming"><div class="field-label-static small">Up next</div>
-      <ol class="small">${up.map((s) => `<li><b>${esc(s.groupLabel)} ${s.index + 1}/${s.total}</b> ${esc(s.text)}</li>`).join('')}</ol></div>` : '<div class="dim small">Last step of this Campaign Turn: ▸ starts the next turn.</div>'}`;
+      <ol class="small">${up.map((s) => `<li><button type="button" class="icon-btn" data-nav-step-pick="${esc(def.slot)}::${esc(s.id)}" title="Play this step now: in the active scene or a new one" aria-label="Play this step now">${uiIcon('play')}</button> <b>${esc(s.groupLabel)} ${s.index + 1}/${s.total}</b> <span class="workflow-upcoming-text">${buildMentionEditorHTML(doc, s.fullText || s.text)}</span></li>`).join('')}</ol></div>` : '<div class="dim small">Last step of this Campaign Turn: ▸ starts the next turn.</div>'}`;
 }
 
 function navigatorWorkflowStepCard(doc, ui, def) {

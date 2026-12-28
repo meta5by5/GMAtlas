@@ -68,6 +68,10 @@ function defaultHex() {
     // that slot, so re-picking a different encounter icon there doesn't
     // disturb an existing Conflict link.
     vertexConflicts: [null, null, null, null, null, null],
+    // A place in a corner: one Location id per corner (or null). A dungeon
+    // put in a hex whose center is taken sits in a 'dungeon' corner, linked
+    // to the dungeon's page (domain/mapPlaces.js placeDungeonInHex).
+    vertexPlaces: [null, null, null, null, null, null],
   };
 }
 
@@ -279,7 +283,7 @@ export function getHex(campaign, mapId, q, r) {
   // have been created — backfilled defensively here (same additive-lazy
   // posture as the rest of this file) so an old hex record reads with
   // both fields present rather than undefined.
-  return rec ? { rivers: [], lake: null, vertexConflicts: [null, null, null, null, null, null], roads: [], ...rec, q, r } : { ...defaultHex(), q, r };
+  return rec ? { rivers: [], lake: null, vertexConflicts: [null, null, null, null, null, null], vertexPlaces: [null, null, null, null, null, null], roads: [], ...rec, q, r } : { ...defaultHex(), q, r };
 }
 
 /** Every hex actually touched (present in the sparse map) so far, each
@@ -303,6 +307,7 @@ function touchHex(map, q, r) {
     if (map.hexes[k].lake === undefined) map.hexes[k].lake = null;
     if (!Array.isArray(map.hexes[k].vertexConflicts)) map.hexes[k].vertexConflicts = [null, null, null, null, null, null];
     if (!Array.isArray(map.hexes[k].roads)) map.hexes[k].roads = [];
+    if (!Array.isArray(map.hexes[k].vertexPlaces)) map.hexes[k].vertexPlaces = [null, null, null, null, null, null];
   }
   return map.hexes[k];
 }
@@ -340,7 +345,10 @@ export function setHexTurf(campaign, mapId, q, r, factionId) {
   return next;
 }
 
-export function setHexLocation(campaign, mapId, q, r, entityId) {
+/** `kind` (optional) is the Locations-menu type it was placed as (a
+ *  HEXCRAWL_THREAT_ICONS key, 'town'), shown at the centre when the Location
+ *  has no picture of its own. */
+export function setHexLocation(campaign, mapId, q, r, entityId, kind) {
   const next = clone(campaign);
   const m = ensure(next).maps.find((x) => x.id === mapId);
   if (!m || !entityId) return next;
@@ -348,7 +356,10 @@ export function setHexLocation(campaign, mapId, q, r, entityId) {
   // world (locationFitsHexMap); anything else is refused, unchanged.
   const ent = getEntity(next, entityId);
   if (ent && !locationFitsHexMap(m, ent)) return campaign;
-  touchHex(m, q, r).locationEntityId = entityId;
+  const hex = touchHex(m, q, r);
+  if (hex.locationEntityId !== entityId) delete hex.locationKind;
+  hex.locationEntityId = entityId;
+  if (kind) hex.locationKind = String(kind);
   return next;
 }
 
@@ -356,7 +367,9 @@ export function clearHexLocation(campaign, mapId, q, r) {
   const next = clone(campaign);
   const m = ensure(next).maps.find((x) => x.id === mapId);
   if (!m) return next;
-  touchHex(m, q, r).locationEntityId = null;
+  const hex = touchHex(m, q, r);
+  hex.locationEntityId = null;
+  delete hex.locationKind;
   return next;
 }
 
@@ -368,7 +381,39 @@ export function setHexThreat(campaign, mapId, q, r, vertexIndex, threatKey) {
   const next = clone(campaign);
   const m = ensure(next).maps.find((x) => x.id === mapId);
   if (!m || vertexIndex < 0 || vertexIndex > 5) return next;
-  touchHex(m, q, r).threats[vertexIndex] = threatKey || null;
+  const hex = touchHex(m, q, r);
+  hex.threats[vertexIndex] = threatKey || null;
+  // A cleared corner lets go of the place in it (a dungeon), so the dungeon
+  // isn't still in the hex with nothing on the map to show it.
+  if (!threatKey) hex.vertexPlaces[vertexIndex] = null;
+  return next;
+}
+
+/** Links (or, given a falsy entityId, unlinks) a Location to one of a hex's
+ *  corners, such as a dungeon's page in a 'dungeon' corner. */
+export function setHexVertexPlace(campaign, mapId, q, r, vertexIndex, entityId) {
+  const next = clone(campaign);
+  const m = ensure(next).maps.find((x) => x.id === mapId);
+  if (!m || vertexIndex < 0 || vertexIndex > 5) return next;
+  touchHex(m, q, r).vertexPlaces[vertexIndex] = entityId || null;
+  return next;
+}
+
+/** Moves a hex's corner icon, with the Location or Encounter linked to it,
+ *  to another corner of the same hex that is empty (direct request,
+ *  2026-12-25: drag a row of Hex Detail's Locations list onto an empty
+ *  one). No-op when the source is empty, the target is taken, or either is
+ *  out of range. */
+export function moveHexCorner(campaign, mapId, q, r, from, to) {
+  const next = clone(campaign);
+  const m = ensure(next).maps.find((x) => x.id === mapId);
+  if (!m || from === to || ![from, to].every((i) => Number.isInteger(i) && i >= 0 && i <= 5)) return next;
+  const hex = touchHex(m, q, r);
+  if (!hex.threats[from] || hex.threats[to]) return next;
+  for (const k of ['threats', 'vertexConflicts', 'vertexPlaces']) {
+    hex[k][to] = hex[k][from] || null;
+    hex[k][from] = null;
+  }
   return next;
 }
 
@@ -520,6 +565,88 @@ export function removeHexRoadSegment(campaign, mapId, q, r, index) {
   if (!m) return next;
   const hex = touchHex(m, q, r);
   if (index >= 0 && index < hex.roads.length) hex.roads.splice(index, 1);
+  return next;
+}
+
+/** Steps between two hexes (axial). */
+export function hexDistance(q1, r1, q2, r2) {
+  return (Math.abs(q1 - q2) + Math.abs(r1 - r2) + Math.abs(q1 + r1 - q2 - r2)) / 2;
+}
+
+/** The hexes on a straight line from one hex to another, both ends
+ *  included, each next to the one before it (cube-coordinate lerp and
+ *  round, nudged so a line along a border always falls the same way). */
+export function hexLine(a, b) {
+  const n = hexDistance(a.q, a.r, b.q, b.r);
+  if (!n) return [{ q: a.q, r: a.r }];
+  const ax = a.q + 1e-6; const az = a.r + 1e-6;
+  const bx = b.q + 1e-6; const bz = b.r + 1e-6;
+  const out = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    out.push(cubeRoundToAxial(ax + (bx - ax) * t, az + (bz - az) * t));
+  }
+  return out;
+}
+
+/** The edge of hex a that it shares with the hex b next to it, or null. */
+export function sharedEdge(a, b) {
+  for (let i = 0; i < 6; i++) {
+    const nb = edgeNeighbor(a.q, a.r, i);
+    if (nb.q === b.q && nb.r === b.r) return i;
+  }
+  return null;
+}
+
+// A road end: a border, which belongs to the two hexes either side of it
+// ({ candidates: [{q, r, edge}, {q, r, edge}] }), or a hex's centre
+// ({ q, r }, stored as the 'location' end).
+function roadEndOptions(end) {
+  if (end && Array.isArray(end.candidates)) return end.candidates.map((c) => ({ q: c.q, r: c.r, end: c.edge }));
+  return end ? [{ q: end.q, r: end.r, end: 'location' }] : [];
+}
+
+/** The road segments that join two points: one per hex along the straight
+ *  line between them, each from where the road comes in to where it goes
+ *  out. A border end uses whichever of its two hexes gives the shorter
+ *  road that never doubles back across it. [] when the two are the same
+ *  point. */
+export function roadPathSegments(from, to) {
+  let best = null;
+  for (const a of roadEndOptions(from)) {
+    for (const b of roadEndOptions(to)) {
+      const line = hexLine(a, b);
+      const segs = [];
+      let ok = true;
+      for (let i = 0; i < line.length; i++) {
+        const inEnd = i === 0 ? a.end : edgeNeighbor(line[i - 1].q, line[i - 1].r, sharedEdge(line[i - 1], line[i])).edge;
+        const outEnd = i === line.length - 1 ? b.end : sharedEdge(line[i], line[i + 1]);
+        if (inEnd === outEnd) {
+          // A border end crossed straight back over, or one centre to itself.
+          if (line.length > 1) { ok = false; break; }
+          continue;
+        }
+        segs.push({ q: line[i].q, r: line[i].r, from: inEnd, to: outEnd });
+      }
+      if (!ok) continue;
+      if (!best || segs.length < best.length) best = segs;
+    }
+  }
+  return best || [];
+}
+
+/** Lays a road between two points (see roadPathSegments): adds each hex's
+ *  segment, skipping one that hex already has either way round, so drawing
+ *  the same road twice never stacks it. */
+export function addHexRoad(campaign, mapId, from, to) {
+  const next = clone(campaign);
+  const m = ensure(next).maps.find((x) => x.id === mapId);
+  if (!m) return next;
+  for (const s of roadPathSegments(from, to)) {
+    const hex = touchHex(m, s.q, s.r);
+    const has = hex.roads.some((x) => (x.from === s.from && x.to === s.to) || (x.from === s.to && x.to === s.from));
+    if (!has) hex.roads.push({ from: s.from, to: s.to, seed: Math.random() });
+  }
   return next;
 }
 

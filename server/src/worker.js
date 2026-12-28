@@ -34,6 +34,7 @@ import {
 } from './admin.js';
 
 import { passkeyRegisterOptions, passkeyRegister, passkeyLoginOptions, passkeyLogin, listPasskeys, deletePasskey } from './passkeys.js';
+import { publishCampaign, unpublishCampaign, listPublicCampaigns, getPublicCampaign } from './publicWiki.js';
 import { listProviders, oauthStart, oauthLink, oauthCallback, oauthFormPost, listIdentities, unlinkIdentity, APPLE_ISSUER } from './oauth.js';
 import { getIceServers } from './p2p.js';
 
@@ -95,6 +96,11 @@ const ROUTES = [
   ['POST', /^\/api\/sync\/ticket$/, issueTicket, true],
   // Device-to-device document transfer (Phase S3, src/p2p.js)
   ['GET', /^\/api\/p2p\/ice$/, getIceServers, true],
+  // Public wiki pages: Active Campaigns (src/publicWiki.js)
+  ['GET', /^\/api\/public\/campaigns$/, listPublicCampaigns, true],
+  ['PUT', /^\/api\/public\/campaigns\/([\w-]+)$/, publishCampaign, true],
+  ['DELETE', /^\/api\/public\/campaigns\/([\w-]+)$/, unpublishCampaign, true],
+  ['GET', /^\/api\/public\/campaigns\/([\w-]+)\/([\w-]+)$/, getPublicCampaign, true],
   // Admin v1 (src/admin.js; every handler checks the caller's role)
   ['GET', /^\/api\/admin\/me$/, adminMe, true],
   ['GET', /^\/api\/admin\/users$/, searchUsers, true],

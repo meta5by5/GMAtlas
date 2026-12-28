@@ -3,20 +3,40 @@
 // interactions are handled by the shell's delegated event handlers.
 
 import { uiIcon, iconText } from '../uiIcon.js';
-import { mapArt, hasMapArt, typeArt, artFamily } from '../mapArt.js';
+import { mapArt, hasMapArt, typeArt, artFamily, entityArt } from '../mapArt.js';
 import { recordLabel, recordStatus, recordThumb } from '../recordLabel.js';
 import { helpTip } from '../helpTip.js';
 import {
   SCENE_TABLES, buildGroupedOracleTree, filterOracleTree, tablesWithOverrides, excludeFactionOracleTables,
   hasOracleOverride, getOracleTags, isOracleTagLocked, listOracleTagVocabulary,
-  filterOracleTreeByTags,
+  filterOracleTreeByTags, rollChoices,
 } from '../../domain/oracles.js';
 import { ORACLE_TABLE_SOURCES, ORACLE_GROUPS_FANTASY } from '../../data/oracleGroups.js';
 import { referenceDocSource } from '../../domain/permissions.js';
 import { oracleLinkTagsFor } from '../../data/entityFieldOracleLinks.js';
 import { campaignHistory, timelineEntityIds, TIMELINE_KINDS } from '../../domain/factionChanges.js';
-import { storyMode, storyTimeline, activeTurnWorkflows, actGuidance, listActs } from '../../domain/storyStructure.js';
+import { storyMode, storyTimeline, activeTurnWorkflows, actGuidance, listActs, stepTitleAndDetails, firstLine, sceneSteps, oneScenePerStep } from '../../domain/storyStructure.js';
+import { STORY_STRUCTURE_CHOICES } from '../../data/storyStructures.js';
 import { STORY_OPENING } from '../../data/storyStructures.js';
+import { STORY_LOOP_LEVELS } from '../../data/storyLoop.js';
+import { nextBeatOptions, encounterReadiness, findTurnStep, plainStepText, plainStepTitle, freeTurnSteps, sceneStepEncounters } from '../../domain/nextBeat.js';
+import { canMoveStoryItem } from '../../domain/timelineEdit.js';
+import { listTales, taleView, sceneStepRows } from '../../domain/tales.js';
+import { mapPlacesFor } from '../../domain/mapPlaces.js';
+import { termText, currentGlossary, glossaryTip } from '../rulebookText.js';
+import { RULEBOOK_TERM_SETS } from '../../data/rulebookTerms.js';
+import { flatPlaceTree, placeKindOf, placeParent, parentChoices, PARENT_KINDS } from '../../domain/placeTree.js';
+import { isPlayEncounter, ENCOUNTER_STATES, sceneEncounters, encounterLocationIds, encounterPlaceText, activeSceneEncounterId } from '../../domain/encounters.js';
+import { activeRulebooks, campaignRulebookTables, unlicensedRulebooks, rulebookTableStatus } from '../../domain/rulebookLibrary.js';
+import { quickApplyHtml } from '../copilotPanel.js';
+import { GLOSSARY_CATEGORIES, searchGlossary, formatModifier, parseModifiers } from '../../domain/modifiers.js';
+import { rowRange } from '../../domain/rulebookTables.js';
+
+/** Each modifier as a badge chip. */
+export function modBadges(mods, sep = ' ') {
+  return (mods || []).map((m) => '<span class="chip sm mod-badge">' + esc(formatModifier(m)) + '</span>').join(sep);
+}
+import { backgroundLabel, backgroundTablesFor, entityTraits, backgroundDetails, entityModifiers } from '../../domain/battle.js';
 import { imagesAwaitingSource, imagesMissingNoSource } from '../../domain/imageTransfer.js';
 import { factionSettings } from '../../domain/factionTurn.js';
 import { factionLensGraph, factionHealthCheck } from '../../domain/factionLens.js';
@@ -24,22 +44,25 @@ import { stanceLabel } from '../../domain/factionProfile.js';
 import { FACTION_MODES, FACTION_PRESSURES, RESOLUTION_STYLES, FACTION_TURN_TRIGGERS, APPROVAL_POLICIES } from '../../data/factionActions.js';
 import { IMPACT_LEVELS } from '../../data/factionEventKinds.js';
 import { CONFLICT_STAGES, CONFLICT_STATUSES, CONFLICT_STAKES, CONFLICT_RESOLUTION_PATHS, CONFLICT_SIDE_ROLES, CONFLICT_PRESSURES, CONFLICT_PRESSURE_MAX } from '../../data/conflictLadder.js';
-import { plainSnippet, wikiPanel, wikiPage, wikiReadButton } from './wiki.js';
+import { plainSnippet, wikiPanel, wikiPage, wikiReadButton, visibilitySwitch } from './wiki.js';
+import { PLACE_KINDS, PLACE_KIND_LABEL } from '../../domain/wiki.js';
+import { loreSubPages } from '../../domain/loreImport.js';
+import { placeDetailFields, placeTheme, themeLabel, siteThemeChoices } from '../../domain/placeDetails.js';
 import { lightState, lightRemaining, isLit, formatLight } from '../../domain/torchTimer.js';
 import {
   listEntities, filterEntities, getEntity, ENTITY_TYPES, TYPE_LABEL, entityTypeLabel, listTagVocabulary, listEntityTagVocabulary,
   RELATIONSHIP_TYPES, RELATIONSHIP_TYPE_LABEL, isRelationshipFlagged, computeFactionMaxHp,
-  getSystemForLocation, getStarForLocation, getHexZoneForLocation, LOCATION_FANTASY_FIELD_ORACLE_PATH, weaponItems, groupLocationLinks,
-  listMovingFactions,
+  getSystemForLocation, getStarForLocation, getHexZoneForLocation, weaponItems, groupLocationLinks,
+  listMovingFactions, LOCATION_OBJECT_TYPES, ENTITY_GROUP_KINDS, groupEntitiesByLinks, factionMemberships,
 } from '../../domain/entities.js';
 import { factionTurfColors, hexTurf } from '../../domain/territory.js';
 import { sortStatblockGroups, getStatblockTemplates, isNumberTextfield } from '../../domain/statblocks.js';
 import { listTemplates } from '../../domain/statblockTemplates.js';
-import { buildGraph, computeLayout, labelsAbove } from '../../domain/graph.js';
+import { buildGraph, computeLayout, labelsAbove, relationshipGraph, graphOfTypes } from '../../domain/graph.js';
 import { imageSrc, hasLocalBlob } from '../imageSrc.js';
 import { BUILD } from '../../core/buildInfo.js';
 import { getDocument, listDocuments, listDocumentMentions, allDocumentTags, filterDocuments, listCampaignReferenceDocuments, missingDocuments } from '../../domain/documents.js';
-import { listPartyMembers, listPartyTrackers, gaugeWindow, listPartyHeadlineTracks } from '../../domain/party.js';
+import { listPartyMembers, listPartyTrackers, gaugeWindow, listPartyHeadlineTracks, listPartyFriends } from '../../domain/party.js';
 import { COLONY_FIELDS, getColonyFields, listCrewRows, listLifeformEncounters, CREW_ROLES, listColonyEncounters } from '../../domain/colony.js';
 import { lifeformEncounterRangeLabel } from '../../domain/lifeforms.js';
 import { getMarket, priceAt, listCargoManifest, listContracts } from '../../domain/trade.js';
@@ -68,16 +91,20 @@ import { CSS_TEMPLATES } from '../../data/cssTemplates.js';
 import { SOURCEBOOK_INVENTORY } from '../../data/sourcebookInventory.js';
 import { listGalleryImages, listGalleryTagVocabulary, getGalleryImage, isGalleryVideo } from '../../domain/gallery.js';
 import { listTocSources, findReferenceToc, isTocDeclined } from '../../domain/toc.js';
-import { listBattlemaps, getActiveBattlemap } from '../../domain/battlemaps.js';
+import { listBattlemaps, getActiveBattlemap, listBattlemapFloors } from '../../domain/battlemaps.js';
 import { BATTLEMAP_ICONS, findBattlemapIcon } from '../../data/battlemapIcons.js';
 import { listHexMaps, getActiveHexMap, getHex, axialToPixel, hexVertexPoints, HEX_SIZE, ENCOUNTER_VERTEX_ORDER, hexEdgeMidpoints, edgeNeighbor, hexMapMode, hexMapHasLocation, hexBodyArt } from '../../domain/hexcrawls.js';
 import { STARCHART_BODIES } from '../../data/starchartArt.js';
 import { isSciFiPlaces } from '../../data/locationGroups.js';
 import { HEXCRAWL_GEOGRAPHY_ICONS, findHexcrawlGeography, HEXCRAWL_THREAT_ICONS, findHexcrawlThreat, HEXCRAWL_STARCHART_GEOGRAPHY_ICONS, HEXCRAWL_STARCHART_THREAT_ICONS, SURFACE_VARIANTS } from '../../data/hexcrawlIcons.js';
 import {
-  listDungeonMaps, getActiveDungeonMap, getDungeonTile, computeDungeonAppendCells, computeMergeRectangle, dungeonNeedsEntrance,
+  listDungeonMaps, getActiveDungeonMap, dungeonMapName, getDungeonTile, computeDungeonAppendCells, computeMergeRectangle, dungeonNeedsEntrance,
   listDungeonFloors, floorLabel, DUNGEON_GRID_SIZE, canRollDungeonContent, dungeonContentDots, dungeonContentPresentOn, isDungeonContentPresent,
+  dungeonTileHasSecrets, dungeonTileRoomRole, dungeonRoomLocationId, dungeonContentPlaceId,
 } from '../../domain/dungeonCrawls.js';
+import { entitiesHere, hexDungeons, dungeonHexes } from '../../domain/mapPlaces.js';
+import { currentSessionNumber, journalSessions, journalSessionNumbers, sessionAttendeeChoices, inWorldTimeline } from '../../domain/journal.js';
+import { DUNGEON_THEMES } from '../../data/dungeonThemes.js';
 import { DUNGEON_CRAWL_ARCHETYPES, ALL_DUNGEON_CRAWL_ARCHETYPES, findDungeonCrawlArchetype, findDungeonCrawlPack, DUNGEON_ROOM_FALLBACK_PALETTE, DUNGEON_CONTENT_CATEGORIES } from '../../data/dungeonCrawlTiles.js';
 import { DUNGEON_DRESSING_ICONS, findDungeonDressingIcon, DUNGEON_TILE_GRID_SIZE } from '../../data/dungeonCrawlDressing.js';
 import { FIVE_LEAGUES_ORIGINS, FIVE_LEAGUES_COMPENDIUM_ORIGINS, findFiveLeaguesOrigin } from '../../data/fiveLeaguesOrigins.js';
@@ -90,7 +117,7 @@ import {
   FIVE_LEAGUES_GEAR_LOCATIONS, FIVE_LEAGUES_ITEM_CATALOG,
 } from '../../data/fiveLeaguesCharacter.js';
 import { FIVE_LEAGUES_SPELLS } from '../../data/fiveLeaguesSpells.js';
-import { listFiveLeaguesSelfWeapons, parseFiveLeaguesWeaponDamage } from '../../domain/fiveLeagues.js';
+import { listFiveLeaguesSelfWeapons, parseFiveLeaguesWeaponDamage, characterSkillNames } from '../../domain/fiveLeagues.js';
 import { findFiveLeaguesEnemyTrait } from '../../data/fiveLeaguesEnemyTraits.js';
 import { findLocationTypeIcon } from '../../data/locationTypeIcons.js';
 import { getSector, listTouchedSectors, adjacentSectors, deriveSectorIcon, generateMissionHooks, gridSizeOf, countInvestigationSites, MAX_INVESTIGATION_SITES, worldTrackerAttentionItems } from '../../domain/worldTracker.js';
@@ -106,7 +133,7 @@ import { DOCS_MANIFEST } from '../../data/docsManifest.js';
 import { REFERENCE_LIBRARY_MANIFEST } from '../../data/referenceLibraryManifest.js';
 import { GATEABLE_MODULES } from '../../core/schema.js';
 import { drawerMeta, POSITION_ASSIGNABLE_IDS } from '../drawerMeta.js';
-import { resolvePositionContentId } from '../../domain/rulesProfiles.js';
+import { resolvePositionContentId, WIKI_OPEN_TARGETS, wikiOpenTarget } from '../../domain/rulesProfiles.js';
 import { getCurrentTurnStep } from '../../domain/turnSteps.js';
 import { crewTaskRows } from '../../domain/crewTasks.js';
 import { canAccessGameSystem } from '../../domain/entitlements.js';
@@ -224,18 +251,10 @@ export function entities(doc, ui) {
   // highlights it. Until then a touch scrolls the list and a click opens.
   const armedId = ui.entityLinkArmedId || '';
   const armed = armedId ? getEntity(doc, armedId) : null;
-  return `
-    <input class="drawer-search" data-entity-search value="${esc(ui.entitySearch || '')}" placeholder="Search Entities by name or tag…">
-    <div class="entity-type-filter-row">${typeChips}</div>
-    ${entityTagFilterRow(doc, ui, typeFilter, search)}
-    ${catalogPickerBlock(ui)}
-    ${armed ? `<div class="entity-link-banner" role="status">${uiIcon('link')} Linking <b>${esc(armed.name || 'Unnamed')}</b>: drag it onto another entity to link them, or onto the Journal or a field to mention it. <button type="button" class="btn ghost sm" data-entity-link-cancel>Cancel</button></div>`
-      : helpTip('Double-click or long-press an entity to link it, then drag.')}
-    <div class="entity-list">
-      ${items.length ? items.map((e) => {
-        const isArmed = armed && armed.id === e.id;
-        const line = plainSnippet(plainText(e.overview), 90);
-        return `
+  const rowHtml = (e) => {
+    const isArmed = armed && armed.id === e.id;
+    const line = plainSnippet(plainText(e.overview), 90);
+    return `
         <button class="entity-list-row ${active && active.id === e.id ? 'sel' : ''}${isArmed ? ' link-armed' : ''}" data-entity-list-row="${esc(e.id)}"${isArmed ? ` draggable="true" data-drag-entity="${esc(e.id)}"` : ''} data-drop-entity="${esc(e.id)}" data-open-entity="${esc(e.id)}" title="${isArmed ? 'Drag onto another entity to link, or onto the Journal or a field to mention · double-click to cancel' : 'Click to open · double-click or long-press to link'}">
           ${isArmed ? '<span class="entity-drag-handle" aria-hidden="true">⠿</span>' : ''}
           ${recordThumb(doc, e)}
@@ -246,7 +265,48 @@ export function entities(doc, ui) {
           </span>
           ${e.relationships && e.relationships.length ? `<span class="entity-list-links" title="${e.relationships.length} link${e.relationships.length === 1 ? '' : 's'}">${uiIcon('link')}${e.relationships.length}</span>` : ''}
         </button>`;
-      }).join('')
+  };
+  // Group by a Faction, Location or Encounter (ui.entityGroupBy): each one
+  // heads a group, its linked entities under it by type; the rest follow.
+  const groupBy = ENTITY_GROUP_KINDS.some((k) => k.id === ui.entityGroupBy) ? ui.entityGroupBy : '';
+  const groupedBody = () => {
+    const { groups, other } = groupEntitiesByLinks(doc, items, groupBy);
+    const kindLabel = entityTypeLabel(groupBy, doc.settings.genrePack);
+    const groupHtml = groups.map((g) => `<div class="entity-group">
+        ${rowHtml(g.head)}
+        ${g.sections.length ? g.sections.map((sec) => `<div class="entity-group-sub">
+          <h5 class="entity-group-sub-head">${esc(entityTypeLabel(sec.type, doc.settings.genrePack))} <span class="dim small">${sec.items.length}</span></h5>
+          ${sec.items.map(rowHtml).join('')}
+        </div>`).join('') : '<p class="dim small entity-group-none">Nothing linked yet.</p>'}
+      </div>`).join('');
+    const otherHtml = other.length ? `<h4 class="entity-list-group-head">Not linked to a ${esc(kindLabel)} <span class="dim small">${other.length}</span></h4>${other.map(rowHtml).join('')}` : '';
+    return (groupHtml || `<p class="dim small">No ${esc(kindLabel)} records yet.</p>`) + otherHtml;
+  };
+  // Locations as a tree (direct request, 2026-12-24): realm, region, site,
+  // then a building's floors and rooms or a dungeon's levels and rooms, each
+  // under the place it is in (domain/placeTree.js).
+  const treeRow = ({ entity, depth }) => `<div class="entity-tree-row" style="--tree-depth:${depth}">${depth ? '<span class="entity-tree-branch" aria-hidden="true"></span>' : ''}${rowHtml(entity)}</div>`;
+  const listBody = groupBy ? groupedBody() : typeFilter === 'location'
+    ? `<div class="entity-tree">${flatPlaceTree(doc, items).map(treeRow).join('')}</div>`
+    : items.map(rowHtml).join('');
+  // Search, type chips and tags are hidden behind the head's magnifying
+  // glass (ui.entityFiltersOpen) until the GM asks for them.
+  return `
+    ${ui.entityFiltersOpen ? `<div class="entity-filter-group">
+      <input class="drawer-search" data-entity-search value="${esc(ui.entitySearch || '')}" placeholder="Search Entities by name or tag…">
+      <div class="entity-type-filter-row">${typeChips}</div>
+      ${entityTagFilterRow(doc, ui, typeFilter, search)}
+      <label class="entity-group-by"><span class="dim small">Group by</span>
+        <select data-entity-group-by aria-label="Group the list by">
+          <option value="">None</option>
+          ${ENTITY_GROUP_KINDS.map((k) => `<option value="${k.id}" ${groupBy === k.id ? 'selected' : ''}>${esc(entityTypeLabel(k.id, doc.settings.genrePack) || k.label)}</option>`).join('')}
+        </select></label>
+    </div>` : ''}
+    ${catalogPickerBlock(ui)}
+    ${armed ? `<div class="entity-link-banner" role="status">${uiIcon('link')} Linking <b>${esc(armed.name || 'Unnamed')}</b>: drag it onto another entity to link them, or onto the Journal or a field to mention it. <button type="button" class="btn ghost sm" data-entity-link-cancel>Cancel</button></div>`
+      : helpTip('Double-click or long-press an entity to link it, then drag.')}
+    <div class="entity-list">
+      ${items.length ? listBody
         : (allItems.length ? '<p class="empty-state">No entities match that search or filter.</p>' : '<p class="empty-state">No entities yet. Add one above, or type @Name in a note or situation to create one automatically.</p>')}
     </div>`;
 }
@@ -464,7 +524,7 @@ function inspector(doc, e, ui) {
     const flag = flagged ? `<span class="rel-flag" title="Flagged: ${RELATIONSHIP_TYPE_LABEL[r.type]} doesn't usually apply between ${withArticle(entityTypeLabel(e.type, doc.settings.genrePack))} entity and ${withArticle(entityTypeLabel(other.type, doc.settings.genrePack))} entity — nothing changed, just worth a review">${uiIcon('triangle-alert')}</span>` : '';
     return `<div class="rel-item ${flagged ? 'rel-flagged' : ''} ${relOpen ? 'open' : ''}">
       <div class="rel-item-head">
-        <button type="button" class="rel-thumb" data-entity-peek="${esc(other.id)}"${peekFrom} title="Peek at ${otherName} (Open is inside)" aria-label="Peek at ${otherName}">${thumbSrc ? `<img src="${esc(thumbSrc)}" alt="">` : `<span class="rel-thumb-initial">${typeArt(doc, other.type)}</span>`}</button>
+        <button type="button" class="rel-thumb" data-entity-peek="${esc(other.id)}"${peekFrom} title="Peek at ${otherName} (Open is inside)" aria-label="Peek at ${otherName}">${thumbSrc ? `<img src="${esc(thumbSrc)}" alt="">` : `<span class="rel-thumb-initial">${entityArt(doc, other)}</span>`}</button>
         <button type="button" class="rel-chip-name" data-entity-peek="${esc(other.id)}"${peekFrom} title="Peek at ${otherName} (Open is inside)">${otherName}</button>
         ${flag}
         <button type="button" class="icon-btn rel-expand" data-rel-expand="${esc(relOpenKey)}" aria-expanded="${relOpen}" title="${relOpen ? 'Hide' : 'Show'} the relationship type and comment">${relOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')}</button>
@@ -487,6 +547,17 @@ function inspector(doc, e, ui) {
     const grouped = placeGroups.map((g) => `<div class="rel-group"><div class="rel-group-head dim small">${esc(g.label)}</div>${g.items.map(({ rel }) => relRowHtml(rel)).join('')}</div>`).join('');
     const restHtml = rest.map(({ rel }) => relRowHtml(rel)).join('');
     rels = grouped + (grouped && restHtml ? `<div class="rel-group"><div class="rel-group-head dim small">Everything else</div>${restHtml}</div>` : restHtml);
+    // Where it is on the maps (direct request, 2026-12-24): each map link is a
+    // relationship row; removing it unlinks the place on that map.
+    const onMaps = mapPlacesOnce(doc, e.id);
+    if (onMaps.length) {
+      const row = (p) => `<div class="rel-row rel-map-row">
+          <button type="button" class="entity-chip" data-map-open="map:${esc(p.mapType)}:${esc(p.mapId)}${p.focus ? `:${esc(p.focus)}` : ''}" title="Show it on ${esc(p.mapName || 'the map')}">${uiIcon(p.mapType === 'hexcrawl' ? 'hexagon' : 'map')} ${esc(p.mapName || 'Map')}</button>
+          <span class="dim small">${esc(p.label)}</span>
+          <button type="button" class="btn ghost sm rel-unlink" data-map-place-unlink="${esc(e.id)}|${esc(p.kind)}|${esc(p.mapId)}|${esc(p.focus || '')}|${p.corner === undefined ? '' : p.corner}" title="Unlink it from this map">${uiIcon('x')} Remove</button>
+        </div>`;
+      rels = `<div class="rel-group"><div class="rel-group-head dim small">On the maps</div>${onMaps.map(row).join('')}</div>` + rels;
+    }
   } else {
     rels = (e.relationships || []).map(relRowHtml).join('');
   }
@@ -540,7 +611,12 @@ function inspector(doc, e, ui) {
       ${inTitle || e.id === 'party' ? '' : `<button class="icon-btn" data-entity-del="${esc(e.id)}" title="Delete entity">${uiIcon('trash-2')}</button>`}
     </div>`;
     })()}
-    ${isFiveLeaguesAberrationEntity(e) ? '<p class="fiveleagues-enemy-subtitle">Aberration</p>' : ''}
+    <div class="entity-wiki-row">
+      ${visibilitySwitch(e)}
+      ${e.type === 'lore' ? `<label class="btn ghost sm file-btn" title="Import from Markdown file and parse to Detail and generate linked Lore sub-pages for each Section">${uiIcon('import')} Import Lore<input type="file" accept=".md,.markdown,text/markdown,text/plain,image/*" multiple data-lore-import="${esc(e.id)}" hidden></label>` : ''}
+      <button type="button" class="btn ghost sm" data-wiki-portal="${esc(e.id)}" title="Open this entity's wiki page">${uiIcon('book-open')} Wiki page</button>
+    </div>
+    ${isFiveLeaguesAberrationEntity(e) ?'<p class="fiveleagues-enemy-subtitle">Aberration</p>' : ''}
     ${(() => {
       const overviewHtml = `<div class="field-label">
           <span class="field-label-row">
@@ -549,32 +625,59 @@ function inspector(doc, e, ui) {
           </span>
           ${overviewOpen ? `<div class="rich-field">${richToolbarHTML(ovKey, ovToolbarCollapsed, { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-entity-field="overview" data-placeholder="What the party knows.">${buildMentionEditorHTML(doc, e.overview)}</div></div>` : ''}
         </div>`;
+      const bio = entityBioHtml(e, doc, ui);
+      if (bio) return `<div class="inspector-photo-row">${entityPhotoHtml(doc, e, ui)}${bio}</div><div class="inspector-overview-below">${overviewHtml}</div>`;
       return ovBelow
         ? `<div class="inspector-photo-row">${entityPhotoHtml(doc, e, ui)}</div><div class="inspector-overview-below">${overviewHtml}</div>`
         : `<div class="inspector-photo-row">${entityPhotoHtml(doc, e, ui)}<div class="inspector-photo-fields">${overviewHtml}</div></div>`;
     })()}
+    ${isPlayEncounter(e) ? encounterStepGoalsHtml(doc, e) : ''}
+    ${isPlayEncounter(e) ? encounterStatusSwitch(e) : ''}
     ${e.type === 'conflict' && ui.encounterFormHtml ? ui.encounterFormHtml(doc, e.id, ui) : ''}
     ${characterSheetSectionHtml(e, doc, ui)}
     ${inactiveStatblocksHtml(e, doc)}
+    ${e.type === 'lore' ? loreFieldsHtml(doc, e, ui) : ''}
     ${isPartyCharacter ? '' : `<div class="revealed-block">
       <span class="field-label-row">
-        <button class="section-toggle" data-reveal-toggle="${esc(e.id)}">${e.revealedOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')} Revealed / hidden (GM)</button>
+        <button class="section-toggle" data-reveal-toggle="${esc(e.id)}">${e.revealedOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')} Secret / hidden (GM)</button>
         ${oracleLinkIcon(e.type, 'revealed')}
         ${e.revealedOpen ? richToolbarToggleHTML(`entity:${e.id}:revealed`, toolbarCollapsed(doc, ui, `entity:${e.id}:revealed`)) : ''}
       </span>
-      ${e.revealedOpen ? `<div class="rich-field">${richToolbarHTML(`entity:${e.id}:revealed`, toolbarCollapsed(doc, ui, `entity:${e.id}:revealed`), { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-entity-field="revealed" data-placeholder="Secrets, twists, true motives.">${buildMentionEditorHTML(doc, e.revealed)}</div></div>` : ''}
+      ${e.revealedOpen ? `<div class="rich-field">${richToolbarHTML(`entity:${e.id}:revealed`, toolbarCollapsed(doc, ui, `entity:${e.id}:revealed`), { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-entity-field="revealed" data-placeholder="Secrets, twists, true motives. Only the GM ever sees this.">${buildMentionEditorHTML(doc, e.revealed)}</div></div>` : ''}
     </div>`}
     <hr class="field-divider">
     ${npcSection(e)}
+    ${npcBackgroundTraitsSection(doc, e, ui)}
+    ${factionMembershipsSection(doc, e, ui)}
     ${factionSection(doc, e, ui)}
     ${conflictSection(doc, e, ui)}
     ${factionConflictSection(doc, e)}
-    ${fantasyLocationFieldsSection(doc, e, ui)}
+    ${placeDetailsSection(doc, e, ui)}
     ${worldProfileSection(doc, e, ui)}
     ${worldDemographicsSection(doc, e, ui)}
     ${dungeonCrawlLinksSection(doc, e)}
+    ${placeDungeonContentSection(doc, e)}
     ${relBlockHtml}
     ${entityConfigurationSectionHtml(doc, e, ui)}`;
+}
+
+// A Lore record's Summary and Detail (direct request, 2026-12-27), above
+// its Secret: rich fields like Overview. Import Lore fills them
+// (domain/loreImport.js); its sub-pages are listed under Detail in order.
+function loreFieldsHtml(doc, e, ui) {
+  const field = (key, label, placeholder) => {
+    const tk = `entity:${e.id}:${key}`;
+    const collapsed = toolbarCollapsed(doc, ui, tk);
+    return `<div class="field-label lore-field">
+        <span class="field-label-row"><span class="field-label-static">${label}</span><span class="field-label-actions">${richToolbarToggleHTML(tk, collapsed)}</span></span>
+        <div class="rich-field">${richToolbarHTML(tk, collapsed, { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-entity-field="${key}" data-placeholder="${placeholder}">${buildMentionEditorHTML(doc, e[key] || '')}</div></div>
+      </div>`;
+  };
+  const subs = loreSubPages(doc, e.id);
+  const subList = subs.length ? `<div class="lore-subpages"><span class="field-label-static small">Sections</span><ol>${subs.map((s) => `<li><button type="button" class="entity-chip" data-open-entity="${esc(s.id)}">${esc(s.name || 'Unnamed')}</button></li>`).join('')}</ol></div>` : '';
+  const parent = e.loreParentId && getEntity(doc, e.loreParentId);
+  const up = parent ? `<div class="lore-parent dim small">Section ${esc(String(e.loreIndex || ''))} of <button type="button" class="entity-chip" data-open-entity="${esc(parent.id)}">${esc(parent.name || 'Unnamed')}</button></div>` : '';
+  return `${up}${field('summary', 'Summary', 'The lore in brief, as the party can learn it.')}${field('detail', 'Detail', 'The full account, and links to more.')}${subList}`;
 }
 
 // The Type <select> + tag editor + tag chip list.
@@ -637,6 +740,12 @@ function npcSection(e) {
 // mechanism" pattern the Trade drawer's Contracts already use) — opt-in
 // per faction, not auto-created, so a faction nobody's tracking doesn't
 // clutter the WHY question's thread list.
+// A faction's home is its Home base in a fantasy campaign, its Homeworld
+// otherwise (direct request, 2026-12-24).
+function homeBaseLabel(doc) {
+  return isSciFiPlaces((doc && doc.settings) || {}) ? 'Homeworld' : 'Home base';
+}
+
 function factionSection(doc, e, ui) {
   if (e.type !== 'faction') return '';
   const track = getPressureTrack(doc, e.id);
@@ -779,10 +888,12 @@ function factionConflictSection(doc, e) {
       <label class="field-label">What is at stake <input data-entity-field="stakes" value="${esc(e.stakes || '')}" placeholder="Who controls the refinery by winter?"></label>
       <label class="field-label">Origin <input data-entity-field="origin" value="${esc(e.origin || '')}" placeholder="How it started"></label>
       <div class="statblock-head">
-        <span class="field-label-static">Sides</span>
-        <button type="button" class="icon-btn" data-entity-picker-open="faction-conflict-side:${esc(e.id)}" title="Add a faction as a side" aria-label="Add a faction as a side">${uiIcon('plus')}</button>
+        <span class="field-label-static">Participants ${helpTip('The factions taking part. Not always two sides at war: a quest has the faction that grants it, even a village asking for help, and whoever stands in the way.')}</span>
+        <button type="button" class="icon-btn" data-entity-picker-open="faction-conflict-side:${esc(e.id)}" title="Add a participating faction" aria-label="Add a participating faction">${uiIcon('plus')}</button>
       </div>
-      ${sides || '<p class="dim small">No sides yet. Add the factions in this struggle with ＋.</p>'}
+      ${sides || '<p class="dim small">No participants yet. Add the factions taking part with ＋.</p>'}
+      <label class="field-label">Conflict Background ${helpTip('The story behind it: how it came about, who asked for help and why. It is part of its wiki page.')}
+        <textarea class="oracle-field-textarea" rows="3" data-entity-field="conflictBackground" placeholder="How it came to this, and who is asking for help">${esc(e.conflictBackground || '')}</textarea></label>
       <span class="field-label-static">Pressure <span class="dim small">(0 none – 3 severe)</span></span>
       <div class="conflict-row">${pressure}</div>
       ${others.length ? `<label class="field-label">Branched from <select data-entity-field="parentConflictId"><option value="">— none —</option>${others.map((c) => `<option value="${esc(c.id)}" ${c.id === e.parentConflictId ? 'selected' : ''}>${esc(c.name || 'Unnamed')}</option>`).join('')}</select></label>` : ''}
@@ -885,7 +996,7 @@ function basesOfInfluenceHtml(doc, e, ui, locations) {
   const open = toggled.has(e.id) ? !dataDefaultOpen : dataDefaultOpen;
   const chips = bases.map((b) => {
     const l = locations.find((x) => x.id === b.locationId);
-    const homeworldBtn = b.locationId !== e.homeworldId ? ` <button type="button" class="icon-btn" data-faction-base-homeworld="${esc(e.id)}::${esc(b.locationId)}" title="Make Homeworld">${uiIcon('house')}</button>` : '';
+    const homeworldBtn = b.locationId !== e.homeworldId ? ` <button type="button" class="icon-btn" data-faction-base-homeworld="${esc(e.id)}::${esc(b.locationId)}" title="Make ${esc(homeBaseLabel(doc))}">${uiIcon('house')}</button>` : '';
     return `<span class="chip sm">${esc(l ? l.name : 'unknown')} (${b.hp}/${b.maxHp} HP)${homeworldBtn} <button type="button" class="icon-btn" data-faction-base-remove="${esc(e.id)}::${esc(b.locationId)}" title="Remove Base of Influence">${uiIcon('x')}</button></span>`;
   }).join('');
   return `
@@ -953,7 +1064,7 @@ export function factionTurnSectionHtml(doc, e, ui = {}) {
         <span class="thread-name">Seizing ${esc(seizeLoc ? seizeLoc.name : 'a world')} <span class="dim small">— ${e.seizeProgress.remainingHp} HP resistance remains</span></span>
         <span class="thread-actions"><button class="btn ghost sm" data-faction-fa-siege="${esc(e.id)}">${uiIcon('play')} Press the Siege</button></span>
       </div>` : ''}
-      <label class="field-label">${fieldLabelRow('Homeworld', 'faction', 'homeworldId')}
+      <label class="field-label">${fieldLabelRow(homeBaseLabel(doc), 'faction', 'homeworldId')}
         <select data-faction-field="${esc(e.id)}::homeworldId">
           <option value="">— unset —</option>
           ${locations.map((l) => `<option value="${esc(l.id)}" ${e.homeworldId === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}
@@ -994,7 +1105,7 @@ export function factionTurnSectionHtml(doc, e, ui = {}) {
         <option value="">— buy an asset —</option>
         ${assetOptions.map((a) => `<option value="${esc(a.statType)}::${esc(a.id)}">${esc(a.name)} (${a.statType} ${a.rating}, ${a.cost} RP)</option>`).join('')}
       </select>
-      ${!e.homeworldId ? '<p class="dim small">Set a Homeworld above before buying assets.</p>' : ''}
+      ${!e.homeworldId ? `<p class="dim small">Set a ${esc(homeBaseLabel(doc))} above before buying assets.</p>` : ''}
     </div>
     ${factionTurnHistoryHtml(doc, e, focusEventId)}`;
 }
@@ -1048,56 +1159,127 @@ function factionImpactSummary(provider, impact) {
   return `<p class="dim small">Impact of this turn: ${stat || 'no change'}${lines.length ? ` — ${lines.join('; ')}` : ''}</p>`;
 }
 
-// Direct follow-up request: "For all fantasy Location entity types,
-// create a robust list of location-defining fields that map to oracles
-// so they can be autopopulated. Include fields considered popular,
-// helpful and story-building across most internet TTRPG sources." Nine
-// fields (domain/entities.js's LOCATION_FANTASY_FIELD_ORACLE_PATH), each
-// rolled from — or typed over, with the edit written back to — its own
-// real oracle table (session.js's rollLocationFantasyField/
-// editLocationFantasyField; the mechanism is a direct sibling of the
-// existing Sights/Smells/Sounds sensory fields, same "roll icon + text +
-// clear" row, data/tables-fantasy-full.js's real tables underneath).
-// Gated on the fantasy genre pack alone (every fantasy Location gets
-// these, unlike World Profile's #World-tag opt-in above — a settlement/
-// site descriptor set is relevant to essentially any fantasy Location,
-// not just a special subset of them).
-const FANTASY_LOCATION_FIELD_LABELS = {
-  settlementType: 'Settlement Type',
-  notableFeature: 'Notable Feature',
-  authority: 'Ruling Authority',
-  currentTrouble: 'Current Trouble',
-  currentProject: 'Current Project',
-  localColor: 'Local Color',
-  tradeResource: 'Trade & Resources',
-  realmType: 'Realm Type',
-  danger: 'Danger',
-};
-// Same markup/classes as workspace/index.js's own oracleFieldRow (Sights/
-// Smells/Sounds) — not imported from there (private to that module) —
-// so a fantasy Location's new descriptor rows read as visually identical
-// to the sensory rows every Location already has, just scoped to the
-// Entity Editor instead of the WHERE workspace tab.
-function fantasyOracleFieldRow(label, value, locId, field) {
-  return `<div class="oracle-field-row">
-    <span class="field-label-static">${esc(label)}</span>
-    <button type="button" class="icon-btn" data-location-fantasy-roll="${esc(locId)}::${field}" title="Roll ${esc(label)}">${uiIcon('dices')}</button>
-    <textarea class="thread-name-input oracle-field-textarea" rows="1" data-location-fantasy-field="${esc(locId)}::${field}" placeholder="—">${esc(value)}</textarea>
-    ${value ? `<button type="button" class="icon-btn" data-location-fantasy-clear="${esc(locId)}::${field}" title="Clear ${esc(label)}">${uiIcon('x')}</button>` : ''}
+// An NPC's background details and traits (direct request, 2026-12-25;
+// domain/battle.js). Background details are one line per background table
+// the NPC rolled on (Capabilities, Mentality, Possessions, Training in Five
+// Leagues; Background, Motivation, Class in Five Parsecs), rolled from the
+// rulebook's tables once they are read. Traits are the NPC's special rules,
+// each looked up in the rulebook glossary. The modifiers in both apply to
+// this NPC in every fight (the Combat Tracker) and are gathered into an
+// Encounter's Battle Conditions.
+function npcBackgroundTraitsSection(doc, e, ui = {}) {
+  if (e.type !== 'npc') return '';
+  const key = `entityBackgroundTraits:${e.id}`;
+  const open = !isPartySectionCollapsed(ui, key, true);
+  const traits = entityTraits(e);
+  const details = backgroundDetails(e);
+  const mods = entityModifiers(e, currentGlossary());
+  const title = `Background & traits${traits.length + details.length ? ` (${traits.length + details.length})` : ''}`;
+  if (!open) return `<div class="faction-card">${partySectionHeaderHtml(key, title, true)}</div>`;
+  const id = esc(e.id);
+  const own = (e.traits || []).map((t) => t.toLowerCase());
+  const traitChips = traits.map((t) => {
+    const removable = own.includes(t.toLowerCase());
+    return '<span class="chip sm">' + esc(t) + ' ' + glossaryTip(t) + (removable ? ' <button type="button" class="icon-btn" data-entity-trait-remove="' + id + '::' + esc(t) + '" title="Remove ' + esc(t) + '" aria-label="Remove ' + esc(t) + '">' + uiIcon('x') + '</button>' : '') + '</span>';
+  }).join(' ');
+  const bgLabel = backgroundLabel(e);
+  const charTables = campaignRulebookTables(doc, ui.rulebookTables || {}).filter((t) => t.category === 'character');
+  const own_ = backgroundTablesFor(e, charTables);
+  const detailRow = (d) => {
+    const dm = parseModifiers(d.text);
+    return '<div class="oracle-field-row">'
+      + '<span class="field-label-static">' + esc(d.label || 'Detail') + '</span>'
+      + (d.tableId ? '<button type="button" class="icon-btn" data-bg-detail-roll="' + id + '::' + esc(d.id) + '" title="Roll ' + esc(d.label) + ' again" aria-label="Roll ' + esc(d.label) + ' again">' + uiIcon('dices') + '</button>' : '')
+      + '<textarea class="thread-name-input oracle-field-textarea" rows="1" data-bg-detail-text="' + id + '::' + esc(d.id) + '">' + esc(d.text) + '</textarea>'
+      + modBadges(dm, '') + glossaryTip(d.text)
+      + '<button type="button" class="icon-btn" data-bg-detail-remove="' + id + '::' + esc(d.id) + '" title="Remove" aria-label="Remove">' + uiIcon('x') + '</button></div>';
+  };
+  const tableOptions = (own_.length ? own_ : charTables).map((t) => '<option value="' + esc(t.bookId + '::' + t.id) + '">' + esc(t.book + ' · ' + t.title) + '</option>').join('');
+  return `<div class="faction-card">${partySectionHeaderHtml(key, title, false)}
+    <h5 class="entity-group-sub-head">Background${bgLabel ? ': ' + esc(bgLabel) : ''} ${helpTip('One line per background table this character rolled on. Roll them from the rulebook once its tables are read (Settings › Licenses), or type them. Their modifiers count in every fight.')}</h5>
+    ${details.map(detailRow).join('') || '<p class="dim small">No background details yet.</p>'}
+    <div class="entity-add-row">
+      <input class="doc-tag-input" data-bg-detail-add="${id}" placeholder="Add a detail, e.g. Capabilities: Agility increase…">
+      ${tableOptions ? '<select data-bg-detail-roll-table="' + id + '" aria-label="Roll a background table"><option value="">Roll a table…</option>' + tableOptions + '</select>' : ''}
+      ${own_.length ? '<button type="button" class="btn ghost sm" data-bg-roll-all="' + id + '" title="Roll every ' + esc(bgLabel) + ' Background table">' + uiIcon('dices') + ' Roll all</button>' : ''}
+    </div>
+    <h5 class="entity-group-sub-head">Traits ${helpTip('The special rules this NPC fights with, as the rulebook names them (Brave, Counter Attack, Poison…). Each is looked up in the rulebook glossary; a Bestiary statblock\'s Traits field is listed here too.')}</h5>
+    <div class="entity-chips">${traitChips || '<span class="dim small">None yet.</span>'}</div>
+    <div class="entity-add-row"><input class="doc-tag-input" data-entity-trait-input="${id}" list="trait-terms-${id}" placeholder="Add a trait…">
+      <datalist id="trait-terms-${id}">${currentGlossary().filter((g) => g.category === 'encounter').slice(0, 300).map((g) => '<option value="' + esc(g.term) + '">').join('')}</datalist></div>
+    ${mods.some((m) => !m.permanent) ? '<p class="small"><span class="dim">In every fight:</span> ' + mods.filter((m) => !m.permanent).map((m) => esc(formatModifier(m))).join(', ') + '</p>' : ''}
+    ${mods.some((m) => m.permanent) ? '<p class="small"><span class="dim">On the character sheet:</span> ' + mods.filter((m) => m.permanent).map((m) => esc(formatModifier(m))).join(', ') + ' ' + helpTip('Permanent changes from the background: raise these on the character sheet. They are not added to the dice again.') + '</p>' : ''}
   </div>`;
 }
-function fantasyLocationFieldsSection(doc, e, ui = {}) {
+
+// A Location's place details (direct request, 2026-12-08;
+// design/adr/place-details-and-site-themes.md). The place kind picks which
+// details show: a room gets room details, a floor gets floor details, a site
+// gets a theme. Each detail rolls from the site's theme when it has one
+// (domain/placeDetails.js), so a room in a crypt gets crypt sights and
+// crypt treasure. The wiki page lists the same details (data/placeDetails.js).
+function placeDetailsSection(doc, e, ui = {}) {
   if (e.type !== 'location') return '';
-  if ((doc.settings && doc.settings.genrePack) !== 'fantasy') return '';
-  const key = `entityFantasyLocation:${e.id}`;
+  const key = `entityPlaceDetails:${e.id}`;
   const open = !isPartySectionCollapsed(ui, key, true);
+  if (!open) return `<div class="faction-card">${partySectionHeaderHtml(key, 'Place details', true)}</div>`;
+  const id = esc(e.id);
+  const fields = placeDetailFields(doc, e.id);
+  const theme = placeTheme(doc, e.id);
+  const from = theme.from && theme.from !== 'own' && theme.from !== 'map' ? getEntity(doc, theme.from) : null;
+  const kindSelect = `<label class="field-label">Kind of place
+      <select data-wiki-place-kind="${id}">
+        <option value="" ${!e.placeKind ? 'selected' : ''}>—</option>
+        ${PLACE_KINDS.map((k) => `<option value="${k}" ${e.placeKind === k ? 'selected' : ''}>${esc(PLACE_KIND_LABEL[k])}</option>`).join('')}
+      </select></label>`;
+  // The place it is inside (direct request, 2026-12-24): a site lists
+  // regions, a region lists realms, a room lists floors and levels (placeTree.js).
+  const kindNow = placeKindOf(e);
+  const parent = placeParent(doc, e.id);
+  const choices = kindNow === 'realm' ? [] : parentChoices(doc, e.id);
+  const wantKinds = PARENT_KINDS[kindNow];
+  const parentLabel = wantKinds && wantKinds.length ? wantKinds.map((k) => PLACE_KIND_LABEL[k]).join(' or ') : 'Inside';
+  const parentSelect = kindNow === 'realm' ? '' : `<label class="field-label">${esc(parentLabel)} ${helpTip('The place this one is inside. It is kept as its Located at link, and the Entities list shows Locations as a tree by it.')}
+      <select data-place-parent="${id}">
+        <option value="">— none —</option>
+        ${(parent && !choices.some((c) => c.id === parent.id) ? [parent, ...choices] : choices).map((c) => `<option value="${esc(c.id)}" ${parent && parent.id === c.id ? 'selected' : ''}>${esc(c.name || 'Unnamed')}${placeKindOf(c) ? ` (${esc(PLACE_KIND_LABEL[placeKindOf(c)] || placeKindOf(c))})` : ''}</option>`).join('')}
+      </select></label>`;
+  const themeRow = fields.some((f) => f.key === 'siteTheme')
+    ? `<label class="field-label">Theme ${helpTip('The theme decides what this place is like: its floors, rooms, senses, encounters, treasure and story hooks. A dungeon map linked to this place uses the same theme.')}
+        <select data-place-theme="${id}">
+          <option value="">— none —</option>
+          ${siteThemeChoices().map((t) => `<option value="${esc(t.key)}" ${theme.key === t.key ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}
+        </select></label>`
+    : theme.key ? `<p class="dim small">Theme: <b>${esc(themeLabel(theme.key))}</b>${from ? `, from <button type="button" class="entity-chip" data-open-entity="${esc(from.id)}">${esc(from.name || 'Unnamed')}</button>` : theme.from === 'map' ? ', from its map' : ''}</p>` : '';
+  const row = (f) => {
+    const value = e[f.key] || '';
+    return `<div class="oracle-field-row">
+      <span class="field-label-static">${esc(f.label)}</span>
+      <button type="button" class="icon-btn" data-place-roll="${id}::${f.key}" title="Roll ${esc(f.label)}" aria-label="Roll ${esc(f.label)}">${uiIcon('dices')}</button>
+      <textarea class="thread-name-input oracle-field-textarea" rows="1" data-place-field="${id}::${f.key}" placeholder="—">${esc(value)}</textarea>
+      ${value ? `<button type="button" class="icon-btn" data-place-clear="${id}::${f.key}" title="Clear ${esc(f.label)}" aria-label="Clear ${esc(f.label)}">${uiIcon('x')}</button>` : ''}
+    </div>`;
+  };
+  const storyKey = `location:${e.id}:story`;
+  const story = fields.some((f) => f.key === 'locationStory')
+    ? `<div class="field-label">${fieldLabelRow('Regional faction activity', 'location', 'locationStory', null, richToolbarToggleHTML(storyKey, toolbarCollapsed(doc, ui, storyKey)))}
+        <div class="rich-field">${richToolbarHTML(storyKey, toolbarCollapsed(doc, ui, storyKey), { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-location-story="${id}" data-placeholder="How are factions operating here? What's brewing?">${buildMentionEditorHTML(doc, e.locationStory)}</div></div>
+      </div>`
+    : '';
+  const objectType = isScifiGenrePack(doc) && ['', 'region', 'hex', 'site', 'building', 'other'].includes(e.placeKind || '')
+    ? `<label class="field-label">Location type
+        <select data-location-field="${id}::objectType">
+          <option value="">— unset —</option>
+          ${LOCATION_OBJECT_TYPES.map((t) => `<option value="${esc(t)}" ${t === e.objectType ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+        </select></label>`
+    : '';
   return `
     <div class="faction-card">
-      ${partySectionHeaderHtml(key, 'Location Details', !open)}
-      ${open ? `
-      ${helpTip(`Popular fantasy location-generator fields — roll 🎲 any one from its own real oracle table, or type your own.`)}
-      ${Object.keys(LOCATION_FANTASY_FIELD_ORACLE_PATH).map((field) => fantasyOracleFieldRow(FANTASY_LOCATION_FIELD_LABELS[field], e[field] || '', e.id, field)).join('')}
-      ` : ''}
+      ${partySectionHeaderHtml(key, 'Place details', false, `<button type="button" class="btn ghost sm" data-place-fill="${id}" title="Roll every empty detail that fits this place">${uiIcon('dices')} Fill in empty details</button><button type="button" class="btn ghost sm" data-place-journal="${id}" title="Add this place's description (its Overview and details) to the Journal">${uiIcon('book-open')} Add to Journal</button>`)}
+      <div class="place-details-head">${kindSelect}${parentSelect}${themeRow}</div>
+      ${objectType}
+      ${fields.filter((f) => f.roll && f.key !== 'siteTheme').map(row).join('')}
+      ${story}
     </div>`;
 }
 
@@ -1313,6 +1495,34 @@ function worldDemographicsSection(doc, e, ui = {}) {
 // several floors all share the same locationEntityId by design
 // (createDungeonFloorBelowStairs), and each is its own real map worth
 // jumping straight to.
+// A Location's dungeon content (direct request, 2026-12-24): Secrets,
+// Obstacles, Traps and the rest, one field each, filled from its tiles' rolls
+// (dungeonCrawls.js addDungeonContentToPlace) or typed here. Shown for a place
+// on a dungeon map, or one that already holds some.
+// mapPlacesFor walks every hex and tile of every map; a record asks for the
+// same place more than once a render, and a campaign document never changes
+// in place, so the answer is kept per document.
+const mapPlacesCache = new WeakMap();
+function mapPlacesOnce(doc, id) {
+  let byId = mapPlacesCache.get(doc);
+  if (!byId) { byId = new Map(); mapPlacesCache.set(doc, byId); }
+  if (!byId.has(id)) byId.set(id, mapPlacesFor(doc, id));
+  return byId.get(id);
+}
+
+function placeDungeonContentSection(doc, e) {
+  if (e.type !== 'location') return '';
+  const held = e.dungeonContent || {};
+  const onDungeon = mapPlacesOnce(doc, e.id).some((p) => p.mapType === 'dungeoncrawl');
+  if (!onDungeon && !Object.keys(held).length) return '';
+  const id = esc(e.id);
+  return `<div class="faction-card">
+      <span class="field-label-static">Dungeon content ${helpTip('What its tiles rolled, one field for each kind. Add from a tile in Dungeon Crawl, or type here.')}</span>
+      ${DUNGEON_CONTENT_CATEGORIES.map((c) => `<label class="field-label">${esc(c.label)}
+        <textarea class="oracle-field-textarea" rows="${held[c.key] ? 3 : 1}" data-place-dungeon-content="${id}::${c.key}" placeholder="${esc(c.description)}">${esc(held[c.key] || '')}</textarea></label>`).join('')}
+    </div>`;
+}
+
 function dungeonCrawlLinksSection(doc, e) {
   if (e.type !== 'location') return '';
   const maps = ((doc.dungeonCrawls && doc.dungeonCrawls.maps) || []).filter((m) => m.locationEntityId === e.id);
@@ -1321,7 +1531,7 @@ function dungeonCrawlLinksSection(doc, e) {
     <div class="faction-card">
       <span class="field-label-static">Dungeon Maps</span>
       <span class="entity-chip-row">
-        ${maps.map((m) => `<button type="button" class="entity-chip" data-open-dungeoncrawl-map="${esc(m.id)}" title="Open ${esc(m.name)} in Dungeon Crawl">${uiIcon('map')} ${esc(m.name)}</button>`).join('')}
+        ${maps.map((m) => `<button type="button" class="entity-chip" data-open-dungeoncrawl-map="${esc(m.id)}" title="Open ${esc(dungeonMapName(doc, m))} in Dungeon Crawl">${uiIcon('map')} ${esc(dungeonMapName(doc, m))}</button>`).join('')}
       </span>
     </div>`;
 }
@@ -1466,6 +1676,36 @@ function enhancementsSection(e, ui) {
 // same "reference by id" shape Colony's crew roster already uses); no
 // thumbnail yet shows a small upload button instead (a hidden file input,
 // same shape Documents' own "Upload file(s)" control already uses).
+// The thumbnail's two sources, as icon badges on it (direct request,
+// 2026-12-13): the pencil picks a file, the chain link takes a web link,
+// which is downloaded to the Gallery when the site allows.
+function entityPhotoBadges(e) {
+  return `<label class="icon-btn photo-edit-btn file-btn" title="Upload a photo" aria-label="Upload a photo">${uiIcon('pencil')}<input type="file" accept="image/*" data-entity-photo-upload="${esc(e.id)}" hidden></label>
+        <button type="button" class="icon-btn photo-edit-btn photo-link-badge" data-entity-photo-link="${esc(e.id)}" title="Photo from a link (https, or a Google Drive share link): downloaded to the Gallery" aria-label="Photo from a link">${uiIcon('link')}</button>`;
+}
+
+// An Encounter's status, set here (direct request, 2026-12-20): Active,
+// Inactive or Complete. Only one Encounter is Active; making this one Active
+// sets the other aside. The Timeline shows it as the same icon.
+// A scene's turn steps on its Encounter's record (tales.js), one row each
+// under the Overview: the goals the scene has to meet before it concludes.
+function encounterStepGoalsHtml(doc, e) {
+  const rows = e.sceneId ? sceneStepRows(doc, e.sceneId) : [];
+  if (!rows.length) return '';
+  const done = new Set(Array.isArray(e.stepsDone) ? e.stepsDone : []);
+  return `<div class="encounter-step-goals">
+    <span class="field-label-static">Turn steps${helpTip('The turn steps played in this scene. Other play can happen in it too, but every step must be done before the Encounter is Complete.')}</span>
+    ${rows.map((r) => `<label class="encounter-step-goal small"><input type="checkbox" data-scene-step-done="${esc(e.id)}::${esc(r.id)}" ${done.has(r.id) ? 'checked' : ''} aria-label="Done"><span><b>${esc(plainStepTitle(stepTitleAndDetails(r.text).title || r.text))}</b> - ${esc(`${r.stageLabel || 'Step'} ${r.index + 1}/${r.total}`)}${helpTip(plainStepText(r.text))}</span></label>`).join('')}
+  </div>`;
+}
+
+function encounterStatusSwitch(e) {
+  return `<div class="encounter-status-switch" role="group" aria-label="Encounter status">
+    <span class="field-label-static">Status</span>
+    ${ENCOUNTER_STATES.map((st) => `<button type="button" class="chip sm${e.status === st.id ? ' active' : ''}" data-encounter-status="${esc(e.id)}::${st.id}" aria-pressed="${e.status === st.id}" title="${esc(st.tip)}">${uiIcon(st.icon)} ${esc(st.label)}</button>`).join('')}
+  </div>`;
+}
+
 function entityPhotoHtml(doc, e, ui = {}) {
   const img = e.thumbnailId ? getGalleryImage(doc, e.thumbnailId) : null;
   if (img) {
@@ -1485,7 +1725,7 @@ function entityPhotoHtml(doc, e, ui = {}) {
         <button type="button" class="gallery-thumb-circle-btn" title="View full size">
           <img class="gallery-thumb-circle" data-open-image-lightbox src="${esc(imageSrc(img))}" alt="${esc(e.name || 'Entity')} thumbnail">
         </button>
-        <label class="icon-btn photo-edit-btn file-btn" title="Replace photo">${uiIcon('pencil')}<input type="file" accept="image/*" data-entity-photo-upload="${esc(e.id)}" hidden></label>
+        ${entityPhotoBadges(e)}
       </div>
     </div>`;
   }
@@ -1494,9 +1734,11 @@ function entityPhotoHtml(doc, e, ui = {}) {
   // previously this was just a small floating button with no reserved
   // space, which made the layout jump once a photo was added.
   return `<div class="inspector-photo">
-    <label class="inspector-photo-empty file-btn">${uiIcon('plus')} Photo<input type="file" accept="image/*" data-entity-photo-upload="${esc(e.id)}" hidden></label>
-    <button type="button" class="btn ghost sm photo-link-btn" data-entity-photo-link="${esc(e.id)}" title="Add a photo from a link (https, or a Google Drive share link); your other devices fetch the same link">${uiIcon('link')} Link</button>
-    ${ui.drive && ui.drive.ready && ui.drive.originOk ? `<button type="button" class="btn ghost sm photo-link-btn" data-drive-pick="${esc(e.id)}" title="Choose a photo from your Google Drive; your other devices signed in to the same Google account fetch the same file">${uiIcon('cloud')} Drive</button>` : ''}
+    <div class="inspector-photo-edit-overlay inspector-photo-empty-wrap">
+      <label class="inspector-photo-empty file-btn" title="Upload a photo">${uiIcon('image')}<input type="file" accept="image/*" data-entity-photo-upload="${esc(e.id)}" hidden></label>
+      ${entityPhotoBadges(e)}
+    </div>
+    ${ui.drive && ui.drive.ready && ui.drive.originOk ? `<button type="button" class="btn ghost sm photo-link-btn" data-drive-pick="${esc(e.id)}" title="Choose a photo from your Google Drive; your other devices signed in to the same Google account fetch the same file" aria-label="Photo from Google Drive">${uiIcon('cloud')}</button>` : ''}
   </div>`;
 }
 
@@ -2226,7 +2468,7 @@ function characterSheetWeaponsAndGearHtml(group, gi, doc, ui = {}) {
           <span class="statblock-weapon-name-head">Weapon</span><span>Rng</span><span>Shots</span><span>Dmg</span>
         </div>
         <div class="statblock-weapon-list">${weaponCards}</div>
-        <datalist id="${traitsListId}">${FIVE_LEAGUES_WEAPON_TRAITS.map((t) => `<option value="${esc(t.label)}">`).join('')}</datalist>
+        <datalist id="${traitsListId}">${FIVE_LEAGUES_WEAPON_TRAITS.map((t) => `<option value="${esc(t.label)}" label="${esc(t.label)}: ${esc(termText('weapon-trait', t.key, t.text))}">`).join('')}</datalist>
       </div>
       ${gearFieldHtml}`;
   }
@@ -2269,8 +2511,7 @@ function characterSheetWeaponsAndGearHtml(group, gi, doc, ui = {}) {
 // per-row Notes toggle (fiveLeaguesItemsSectionHtml).
 function fiveLeaguesCharacterSheetExtrasHtml(e, group, gi, doc, ui) {
   return `
-    ${fiveLeaguesTypeAndOriginRowHtml(e, doc, ui)}
-    ${fiveLeaguesBackgroundSectionHtml(e)}
+    ${hasEntityBio(e) ? '' : `${fiveLeaguesTypeAndOriginRowHtml(e, doc, ui)}${fiveLeaguesBackgroundSectionHtml(e)}`}
     ${fiveLeaguesSkillsSectionHtml(e)}
     ${fiveLeaguesArmorSectionHtml(e)}
     ${fiveLeaguesItemsSectionHtml(group, gi, e, ui)}
@@ -2316,7 +2557,7 @@ function fiveLeaguesTypeAndOriginRowHtml(e, doc, ui) {
   const originOptions = availableOrigins.map((o) => `<option value="${esc(o.key)}" ${o.key === currentOrigin ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
   const originInfoKey = `${e.id}::origin`;
 
-  const typePanel = type ? `<p class="dim small">${esc(type.text)}</p>` : '';
+  const typePanel = type ? `<p class="dim small">${esc(termText('type', type.key, type.text))}</p>` : '';
   // Most origins get a single bracketed skill ("+1 [Speech]"); Deep Kin's
   // own Compendium text grants +1 to three skills at once, and Elriki's
   // own text is explicit that it gets no skill bonus at all (skillExpertise
@@ -2326,7 +2567,7 @@ function fiveLeaguesTypeAndOriginRowHtml(e, doc, ui) {
   const originPanel = origin ? `
     <p class="dim small">Background: ${esc(origin.background)}${skillExpertiseText}</p>
     <ul class="five-leagues-origin-traits">
-      ${origin.traits.map((t) => `<li><b>${esc(t.name)}</b> — ${esc(t.text)}</li>`).join('')}
+      ${origin.traits.map((t) => `<li><b>${esc(t.name)}</b> — ${esc(termText('trait', origin.key + ':' + t.name, t.text))}</li>`).join('')}
     </ul>` : '';
 
   return `<div class="five-leagues-type-origin-row">
@@ -2353,6 +2594,39 @@ function fiveLeaguesTypeAndOriginRowHtml(e, doc, ui) {
   ${openKey === originInfoKey && originPanel ? `<div class="five-leagues-info-panel">${originPanel}</div>` : ''}`;
 }
 
+// An NPC's biography beside its thumbnail (direct request, 2026-12-20):
+// Character Type, Origin and Background in one box, read as labels until
+// its pencil is pressed, which shows the same pickers the sheet had.
+// Five Leagues is the one ruleset that has them.
+function hasEntityBio(e) {
+  return e.type === 'npc' && (e.statblocks || []).some((g) => g && g.ruleset === 'fiveleagues' && !g.archived);
+}
+
+function entityBioHtml(e, doc, ui) {
+  if (!hasEntityBio(e)) return '';
+  const editing = ui.entityBioEditing instanceof Set && ui.entityBioEditing.has(e.id);
+  const head = `<div class="entity-bio-head"><span class="field-label-static">Biography</span><button type="button" class="icon-btn${editing ? ' active' : ''}" data-entity-bio-edit="${esc(e.id)}" aria-pressed="${editing}" title="${editing ? 'Done' : 'Edit the biography'}" aria-label="${editing ? 'Done' : 'Edit the biography'}">${uiIcon(editing ? 'check' : 'pencil')}</button></div>`;
+  if (editing) return `<div class="entity-bio is-editing">${head}${fiveLeaguesTypeAndOriginRowHtml(e, doc, ui)}${fiveLeaguesBackgroundSectionHtml(e)}</div>`;
+  const openKey = (ui && ui.fiveLeaguesInfoOpen) || null;
+  const type = e.fiveLeaguesCharacterType ? findFiveLeaguesCharacterType(e.fiveLeaguesCharacterType) : null;
+  const origin = e.fiveLeaguesOrigin ? findFiveLeaguesOrigin(e.fiveLeaguesOrigin) : null;
+  const bg = e.fiveLeaguesBackground ? findFiveLeaguesBackground(e.fiveLeaguesBackground) : null;
+  const row = (label, value, key, about) => `<div class="entity-bio-row"><span class="entity-bio-label">${esc(label)}</span><span class="entity-bio-value${value ? '' : ' dim'}">${esc(value ? value.label : 'None')}</span>${value ? `<button type="button" class="icon-btn five-leagues-info-toggle ${openKey === key ? 'open' : ''}" data-fiveleagues-info-toggle="${esc(key)}" title="${esc(about)}" aria-label="${esc(about)}">?</button>` : ''}</div>`;
+  const typeKey = `${e.id}::characterType`;
+  const originKey = `${e.id}::origin`;
+  const bgKey = `${e.id}::background`;
+  const skill = origin && origin.skillExpertise ? ` · Skill expertise: +1 [${esc(origin.skillExpertise)}] Proficiency Tests` : '';
+  const panel = openKey === typeKey && type ? `<p class="dim small">${esc(termText('type', type.key, type.text))}</p>`
+    : openKey === originKey && origin ? `<p class="dim small">Background: ${esc(origin.background)}${skill}</p><ul class="five-leagues-origin-traits">${origin.traits.map((t) => `<li><b>${esc(t.name)}</b> — ${esc(termText('trait', origin.key + ':' + t.name, t.text))}</li>`).join('')}</ul>`
+    : openKey === bgKey && bg ? `<p class="dim small">${esc(termText('background', bg.key, bg.text))}</p>` : '';
+  return `<div class="entity-bio">${head}
+    ${row('Character Type', type, typeKey, 'About this Character Type')}
+    ${row('Origin', origin, originKey, 'About this Origin')}
+    ${row('Background', bg, bgKey, 'About this Background')}
+    ${panel ? `<div class="five-leagues-info-panel">${panel}</div>` : ''}
+  </div>`;
+}
+
 // Backgrounds (pp.19-23) — which ones are selectable depends on both the
 // entity's Origin (above) and Character Type (above-above): a Mystic
 // character type forces/locks this to 'mystic' outright (p.21), otherwise
@@ -2377,7 +2651,7 @@ function fiveLeaguesBackgroundSectionHtml(e) {
       </select>
     </label>
     ${forced ? `<p class="dim small">Mystics must select the Mystic background, regardless of origin (p.21).</p>` : ''}
-    ${bg && !forced ? `<p class="dim small">${esc(bg.text)}</p>` : ''}
+    ${bg && !forced ? `<p class="dim small">${esc(termText('background', bg.key, bg.text))}</p>` : ''}
   </div>`;
 }
 
@@ -2422,7 +2696,7 @@ function fiveLeaguesArmorSectionHtml(e) {
   const bodyInfo = currentBody ? findFiveLeaguesArmorType(currentBody) : null;
   const improvements = Array.isArray(armor.improvements) ? armor.improvements : [];
   const improvementChips = FIVE_LEAGUES_ARMOR_TRAITS.map((t) => `
-    <label class="five-leagues-chip" title="${esc(t.text)}">
+    <label class="five-leagues-chip" title="${esc(termText('armor-trait', t.key, t.text))}">
       <input type="checkbox" data-entity-five-leagues-armor-improvement="${esc(e.id)}::${esc(t.key)}" ${improvements.includes(t.key) ? 'checked' : ''}>
       ${esc(t.label)}
     </label>`).join('');
@@ -2756,8 +3030,36 @@ function recapPanel(doc) {
 
 function plainText(s) { return String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); }
 
+// The session bar (design/WIKI-ROADMAP.md W4): the current session, and a
+// button to start the next one. Then the quick event line: one line, Enter
+// or the button adds it as an Event entry, with an optional in-world date.
+function journalSessionBar(doc, ui = {}) {
+  const n = currentSessionNumber(doc);
+  const marker = n ? (doc.journal || []).find((j) => j.sessionMarker && Number(j.sessionNumber) === n) : null;
+  return `<div class="journal-session-bar">
+      <span class="journal-session-now">${n ? `Session ${n}${marker && marker.inWorldDate ? ` <span class="dim small">· ${esc(marker.inWorldDate)}</span>` : ''}` : '<span class="dim small">No session started</span>'}</span>
+      <button type="button" class="btn ghost sm" data-journal-start-session title="Start session ${n + 1}: entries added after this belong to it">${uiIcon('play')} Start session ${n + 1}</button>
+    </div>
+    <div class="journal-event-row">
+      <input type="text" class="journal-event-input" data-journal-event placeholder="Quick event: what happened?" aria-label="Quick event" autocomplete="off">
+      <input type="text" class="journal-event-date" data-journal-event-date value="${esc(ui.journalEventDate || '')}" placeholder="In-world date" aria-label="In-world date (optional)" autocomplete="off">
+      <button type="button" class="btn sm" data-journal-event-add title="Add this line to the Journal as an event">${uiIcon('plus')} Event</button>
+    </div>`;
+}
+
+// One session's heading in the list: its number, in-world date and who came.
+function journalSessionHead(doc, s) {
+  if (!s.number) return '<h4 class="journal-session-head dim">Before the first session</h4>';
+  const date = s.marker && s.marker.inWorldDate ? ` <span class="dim small">· ${esc(s.marker.inWorldDate)}</span>` : '';
+  const who = (s.marker && s.marker.attendees || []).map((id) => getEntity(doc, id)).filter(Boolean);
+  return `<h4 class="journal-session-head">Session ${s.number}${date}${who.length ? ` <span class="journal-attendees">${who.map((e) => `<button type="button" class="chip sm" data-open-entity="${esc(e.id)}">${esc(e.name || 'Unnamed')}</button>`).join('')}</span>` : ''}</h4>`;
+}
+
 function journal(doc, ui = {}) {
-  const entries = (doc.journal || []).slice().reverse();
+  // Newest session first, newest entry first within it.
+  const sessions = journalSessions(doc).slice().reverse();
+  const numbers = journalSessionNumbers(doc);
+  const entries = (doc.journal || []);
   const recapOpen = !!ui.recapOpen;
   // The compose box's unsent text is campaign.journalDraft (saved on blur,
   // shell.js's onFocusOut), so it's still here after a closed window. The
@@ -2767,6 +3069,8 @@ function journal(doc, ui = {}) {
   return `
     <button class="btn ghost recap-toggle" data-recap-toggle>${recapOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')} Previously on…</button>
     ${recapOpen ? recapPanel(doc) : ''}
+    ${journalSessionBar(doc, ui)}
+    ${(doc.journalTrash || []).length ? `<div class="journal-undo-row"><button type="button" class="btn ghost sm" data-journal-undo-delete title="Put back the last deleted entry (the last ${(doc.journalTrash || []).length} can be undone)">${uiIcon('undo-2')} Undo delete <span class="dim small">${(doc.journalTrash || []).length}</span></button></div>` : ''}
     <div class="drawer-note">
       <span class="field-label-row">${richToolbarToggleHTML('journal:new', toolbarCollapsed(doc, ui, 'journal:new'))}</span>
       <div class="rich-field">${richToolbarHTML('journal:new', toolbarCollapsed(doc, ui, 'journal:new'), { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-journal-input data-placeholder="Add a note, ruling, or clue… (drag an entity here, or type @, to mention it)">${buildMentionEditorHTML(doc, doc.journalDraft || '')}</div></div>
@@ -2776,7 +3080,7 @@ function journal(doc, ui = {}) {
       </div>
     </div>
     <div class="journal-list">
-      ${entries.length ? entries.map((e) => journalEntryRow(doc, e, ui)).join('')
+      ${entries.length ? sessions.map((s) => `${sessions.length > 1 || s.number ? journalSessionHead(doc, s) : ''}${s.entries.slice().reverse().map((e) => journalEntryRow(doc, e, ui, numbers)).join('')}`).join('')
         : '<p class="empty-state">No entries yet. Write one above; scenes and oracle rolls also land here.</p>'}
     </div>`;
 }
@@ -2802,7 +3106,8 @@ export function generatorsSection(ui, doc) {
       <button class="btn ghost" data-generate-creature title="Roll a creature concept: origin, movement, trait, and threat">${uiIcon('dices')} Creature Concept</button>
       <button class="btn ghost" data-generate-site title="Roll a site concept: a feature, a danger, and a wonder">${uiIcon('dices')} Site Concept</button>
       <button class="btn ghost" data-generate-seed title="Roll an adventure seed: a hook, a twist, and a complication">${uiIcon('dices')} Adventure Seed</button>
-    </div>`;
+    </div>
+    ${doc ? quickApplyHtml(doc, ui) : ''}`;
 }
 
 // A journal entry is read-only display by default; the ✎ icon (next to the
@@ -2810,15 +3115,34 @@ export function generatorsSection(ui, doc) {
 // @mention capability every other field in this app has — it auto-saves on
 // blur (onFocusOut's data-journal-edit branch), so "✓ Done" just closes edit
 // mode rather than being a separate save step.
-function journalEntryRow(doc, e, ui) {
+// While editing, an entry also shows its session number and in-world date
+// (saved on change), and a session's marker shows who came, as toggle chips.
+function journalEntryMetaEdit(doc, e, numbers) {
+  const n = (numbers && numbers.get(e.id)) || 0;
+  const members = e.sessionMarker ? sessionAttendeeChoices(doc) : [];
+  const came = new Set(e.attendees || []);
+  return `<div class="journal-entry-fields">
+      <label class="field-label sm">Session
+        <input type="number" min="0" step="1" class="journal-session-input" data-journal-session="${esc(e.id)}" value="${n || ''}" ${e.sessionMarker ? 'disabled title="A session’s first entry keeps its number"' : 'title="Leave blank to follow the session before it"'}>
+      </label>
+      <label class="field-label sm">In-world date
+        <input type="text" data-journal-date="${esc(e.id)}" value="${esc(e.inWorldDate || '')}" placeholder="Day 12, 105-1105…" autocomplete="off">
+      </label>
+      ${e.sessionMarker ? `<div class="field-label sm">Who came
+        <div class="entity-chip-row">${members.length ? members.map((m) => `<button type="button" class="chip sm${came.has(m.id) ? ' active' : ''}" data-journal-attendee="${esc(e.id)}::${esc(m.id)}" aria-pressed="${came.has(m.id)}">${esc(m.name || 'Unnamed')}</button>`).join('') : '<span class="dim small">No Party members yet (NPCs tagged #character).</span>'}</div>
+      </div>` : ''}
+    </div>`;
+}
+
+function journalEntryRow(doc, e, ui, numbers) {
   const editing = (ui.journalEditOpen || new Set()).has(e.id);
   const body = editing
     ? `<div class="rich-field">${richToolbarHTML(`journal:${e.id}`, toolbarCollapsed(doc, ui, `journal:${e.id}`), { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-journal-edit="${esc(e.id)}">${buildMentionEditorHTML(doc, e.text)}</div></div>`
     : `<div class="journal-text mention-text${plainText(e.text).length > 140 ? ' is-long' : ''}">${e.isHtml ? e.text : buildMentionEditorHTML(doc, e.text)}</div>`;
   return `
-        <div class="journal-entry">
+        <div class="journal-entry${e.sessionMarker ? ' journal-entry-session' : ''}">
           <div class="journal-meta">
-                <span>${new Date(e.createdAt).toLocaleString()} · ${esc(e.source || 'Journal')}</span>
+                <span>${new Date(e.createdAt).toLocaleString()} · ${esc(e.source || 'Journal')}${e.inWorldDate ? ` · <span class="journal-date" title="In-world date">${uiIcon('hourglass')} ${esc(e.inWorldDate)}</span>` : ''}</span>
                 <span class="journal-meta-actions">
                   ${editing ? richToolbarToggleHTML(`journal:${e.id}`, toolbarCollapsed(doc, ui, `journal:${e.id}`)) : ''}
                   <button class="icon-btn" data-journal-edit-toggle="${esc(e.id)}" title="${editing ? 'Done editing' : 'Edit'}" aria-label="Edit">${editing ? uiIcon('check') : uiIcon('pencil')}</button>
@@ -2826,6 +3150,7 @@ function journalEntryRow(doc, e, ui) {
                 </span>
               </div>
               ${body}
+              ${editing ? journalEntryMetaEdit(doc, e, numbers) : ''}
         </div>`;
 }
 
@@ -2881,16 +3206,122 @@ function oracle(doc, ui) {
   const routeBanner = ui.oracleRouteToNavigator
     ? `<div class="oracle-tag-filter-badge oracle-route-banner">${uiIcon('compass')} Rolls here append to the Navigator\'s Scene Summary instead of the Journal, until you select a tab or panel other than Oracle or the Navigator.</div>`
     : '';
-  return `
+  // The Table switch: the rolled table's whole list in a panel beside this
+  // one (shell.js widens the drawer over the next section for it).
+  const tableView = !!(doc.settings && doc.settings.oracleTableView);
+  const main = `
     <div class="oracle-toolbar">
       <input class="drawer-search" data-oracle-filter value="${esc(filter)}" placeholder="Search oracle tables…">
+      <label class="chip sm oracle-table-switch" title="Show the rolled table's list beside this panel, to choose another row"><input type="checkbox" role="switch" data-oracle-table-view ${tableView ? 'checked' : ''}> Table</label>
       <button class="btn ghost sm" data-oracle-collapse-all>Collapse all</button>
     </div>
     ${tagBadge}
     ${routeBanner}
     <div class="oracle-tree">
       ${rows || '<p class="empty-state">No tables match that search.</p>'}
-    </div>`;
+    </div>
+    ${rulebookOracleSection(doc, ui, filter)}`;
+  if (!tableView) return main;
+  const rollTables = tablesWithOverrides(doc.oracles && doc.oracles.overrides, doc.settings && doc.settings.genrePack);
+  return `<div class="oracle-split"><div class="oracle-split-main">${main}</div>${oracleTableViewHtml(rollTables, ui.oracleResult, ui.oracleListTab)}</div>`;
+}
+
+// The Rulebook section of the Oracle panel (direct request, 2026-12-25):
+// the roll tables read from the books in play (domain/rulebookLibrary.js),
+// filed by part of play and chapter, each rolled with its own ranges or
+// opened as a list to choose a row; and the Glossary, every rule that
+// gives a modifier, searchable. Nothing shows until a book has been read.
+function rulebookOracleSection(doc, ui, filter = '') {
+  const books = activeRulebooks(doc);
+  if (!books.length) return '';
+  const store = ui.rulebookTables || {};
+  const tab = ui.rbOracleTab === 'glossary' ? 'glossary' : 'tables';
+  const unread = books.filter((b) => !store[b.id] || store[b.id].failure);
+  const unreadNote = unread.length ? `<p class="dim small">${unread.map((b) => `<b>${esc(b.short)}</b>${store[b.id] && store[b.id].failure ? `: ${esc(store[b.id].failure)}` : ' not read yet'}`).join('; ')}. ${unread.map((b) => `<button type="button" class="btn ghost sm" data-rb-scan="${esc(b.id)}" ${(ui.rbScanning || new Set()).has(b.id) ? 'disabled' : ''}>${uiIcon('lock')} Unlock ${esc(b.short)}</button>`).join(' ')}</p>` : '';
+  const head = `<div class="statblock-head oracle-rb-head"><h4>${uiIcon('book-open')} Rulebook ${helpTip('Read from your own copy of each rulebook on this device, never sent anywhere. Roll a table with its own ranges, or open it to choose a row. The Glossary lists every rule that gives a modifier.')}</h4>
+    <div class="settings-tab-bar"><button type="button" class="btn ghost sm ${tab === 'tables' ? 'active' : ''}" data-rb-tab="tables">Tables</button><button type="button" class="btn ghost sm ${tab === 'glossary' ? 'active' : ''}" data-rb-tab="glossary">Glossary</button></div></div>`;
+  if (tab === 'glossary') return `<div class="oracle-rb">${head}${unreadNote}${rulebookGlossaryHtml(doc, ui)}</div>`;
+  const q = String(filter || '').trim().toLowerCase();
+  const tables = campaignRulebookTables(doc, store).filter((t) => !q || t.title.toLowerCase().includes(q) || t.rows.some((r) => r.text.toLowerCase().includes(q)));
+  const open = ui.rbOracleOpen || new Set();
+  const res = ui.rbOracleResult;
+  const tableHtml = (t) => {
+    const key = `${t.bookId}::${t.id}`;
+    const isOpen = open.has(key) || (q && tables.length <= 6);
+    const rowsHtml = isOpen ? `<ol class="oracle-rb-rows">${t.rows.map((r, i) => {
+      const range = rowRange(r);
+      const on = res && res.key === key && res.rowIndex === i;
+      return '<li><button type="button" class="oracle-rb-row' + (on ? ' active' : '') + '" data-rb-table-pick="' + esc(key) + '::' + i + '" title="Choose this row"><span class="oracle-rb-range">' + esc(range) + '</span> ' + esc(r.text) + '</button></li>';
+    }).join('')}</ol>` : '';
+    return `<div class="oracle-rb-table">
+      <div class="oracle-rb-table-head">
+        <button type="button" class="party-section-toggle" data-rb-table-toggle="${esc(key)}">${isOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')} ${esc(t.title)}</button>
+        <span class="dim small">${esc(t.dice.toUpperCase())} · ${esc(t.book)} p.${t.page}${t.covers ? '' : ' · part of the table'}</span>
+        <button type="button" class="icon-btn" data-rb-table-roll="${esc(key)}" title="Roll ${esc(t.title)}" aria-label="Roll ${esc(t.title)}">${uiIcon('dices')}</button>
+      </div>${rowsHtml}</div>`;
+  };
+  const groups = GLOSSARY_CATEGORIES.map((c) => {
+    const list = tables.filter((t) => (t.category || 'other') === c.key);
+    if (!list.length) return '';
+    const bySection = new Map();
+    for (const t of list) { const s = t.book + ' · ' + (t.sectionLabel || 'Other'); if (!bySection.has(s)) bySection.set(s, []); bySection.get(s).push(t); }
+    return `<details class="oracle-rb-group" ${q ? 'open' : ''}><summary><b>${esc(c.label)}</b> <span class="dim small">${list.length}</span></summary>
+      ${[...bySection.entries()].map(([s, ts]) => '<h5 class="entity-group-sub-head">' + esc(s) + '</h5>' + ts.map(tableHtml).join('')).join('')}</details>`;
+  }).join('');
+  return `<div class="oracle-rb">${head}${unreadNote}${groups || (Object.keys(store).length ? '<p class="dim small">No rulebook tables match that search.</p>' : '')}</div>`;
+}
+
+// The Glossary: each rule that gives a modifier, searchable and by part of
+// play, with its modifiers as badges and where it is in the book.
+function rulebookGlossaryHtml(doc, ui) {
+  const all = currentGlossary();
+  const list = searchGlossary(all, ui.rbGlossaryQuery, { category: ui.rbGlossaryCategory || '' });
+  const shown = list.slice(0, 200);
+  const encId = activeSceneEncounterId(doc);
+  const rows = shown.map((g) => `<div class="oracle-rb-glossary-row">
+      <div><b>${esc(g.term)}</b> ${modBadges(g.mods)}
+        ${encId ? '<button type="button" class="icon-btn" data-battle-condition-add-glossary="' + esc(g.id) + '" title="Add to the current Encounter\'s Battle Conditions" aria-label="Add to Battle Conditions">' + uiIcon('plus') + '</button>' : ''}</div>
+      <div class="small">${esc(g.text)}</div>
+      <div class="dim small">${esc([g.book, g.table, g.page ? 'p.' + g.page : ''].filter(Boolean).join(' · '))}</div>
+    </div>`).join('');
+  return `<div class="oracle-rb-glossary-tools">
+      <input class="drawer-search" data-rb-glossary-query value="${esc(ui.rbGlossaryQuery || '')}" placeholder="Search the glossary…">
+      <select data-rb-glossary-category aria-label="Part of play"><option value="">All</option>${GLOSSARY_CATEGORIES.map((c) => '<option value="' + c.key + '"' + (ui.rbGlossaryCategory === c.key ? ' selected' : '') + '>' + esc(c.label) + '</option>').join('')}</select>
+    </div>
+    <div class="oracle-rb-glossary">${rows || '<p class="dim small">Nothing in the glossary matches.</p>'}${list.length > shown.length ? '<p class="dim small">' + (list.length - shown.length) + ' more: narrow the search.</p>' : ''}</div>`;
+}
+
+// The panel beside the Oracle panel: every row of the table the last roll
+// came from, the rolled row marked. Choosing another row makes it the
+// result (shell.js's pickOracleRow). A group roll puts each of its tables on
+// its own tab (`activeLabel`, shell.js's oracleListTab; the first by default).
+function oracleTableViewHtml(tables, res, activeLabel) {
+  const choices = res && res.roll ? rollChoices(tables, res.key.split('>'), res.roll) : [];
+  // Title row: the rolled path, and at its right copy / add to Journal for
+  // the latest results (shell.js's data-oracle-list-copy/-journal).
+  const head = res && res.roll ? `<div class="oracle-table-view-head">
+      <h3 class="oracle-table-view-title">${esc(res.key.split('>').join(' › '))}</h3>
+      <span class="oracle-table-view-actions">
+        <button type="button" class="icon-btn" data-oracle-list-copy title="Copy the latest results" aria-label="Copy the latest results">${uiIcon('copy')}</button>
+        <button type="button" class="icon-btn" data-oracle-list-journal title="Copy the latest results and add them to the Journal as a new entry" aria-label="Add the latest results to the Journal">${uiIcon('book-open')}</button>
+      </span>
+    </div>` : '';
+  const n = Math.max(0, choices.findIndex((c) => c.label === activeLabel));
+  const c = choices[n];
+  const tabs = choices.length > 1
+    ? `<div class="oracle-list-tabs" role="tablist" aria-label="Tables in this roll">${choices.map((t, i) => `
+        <button type="button" class="oracle-list-tab${i === n ? ' active' : ''}" role="tab" aria-selected="${i === n}" data-oracle-list-tab="${esc(t.label)}" title="${esc(t.label)}: ${esc(String(t.values[t.index] ?? ''))}">${esc(t.label)}</button>`).join('')}
+      </div>`
+    : '';
+  const list = c ? `
+    <ol class="oracle-pick-list" data-oracle-list data-keep-scroll="oracle-list-${n}"${choices.length > 1 ? ' role="tabpanel"' : ''}>
+      ${c.values.map((v, i) => {
+        const picked = i === c.index;
+        return `<li><button type="button" class="oracle-pick${picked ? ' is-picked' : ''}" data-oracle-pick="${c.label ? `${esc(c.label)}::` : ''}${i}"${picked ? ' aria-current="true"' : ''} title="${picked ? 'The rolled result' : 'Use this row instead'}"><span class="oracle-pick-num">${i + 1}</span><span class="oracle-pick-text">${esc(String(v))}</span></button></li>`;
+      }).join('')}
+    </ol>` : '';
+  const body = list || `<p class="empty-state">${res && res.roll ? 'That table is no longer here.' : 'Roll a table to see its list here, with the rolled row marked. Choose another row to use it instead.'}</p>`;
+  return `<aside class="oracle-table-view" aria-label="Rolled table">${head}${tabs}${body}</aside>`;
 }
 
 // Each table row's own entries editor (Phase 8, "oracle table editor") is
@@ -3212,6 +3643,14 @@ function campaignsSection(doc, ui) {
       </select>
     </label>` : '';
 
+  // How the story is told (design/adr/story-structure.md): moved here from
+  // the Navigator's Story card (direct request, 2026-12-10).
+  const storyChoice = (configDoc.settings && configDoc.settings.storyStructure) || 'auto';
+  const storyPicker = configured ? `
+    <label class="field-label sm">Story structure ${helpTip("How this campaign's story is told: Acts and Scenes, or Campaign Turns and Turn Steps. Automatic picks Turns for a game with a turn workflow (5PFH, Five Leagues, Planetfall) and Acts for any other.")}
+      <select data-story-mode>${STORY_STRUCTURE_CHOICES.map((c) => `<option value="${c.id}" ${c.id === storyChoice ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select>
+    </label>` : '';
+
   // Renaming is the dropdown row's own ✎ (no separate Title field). The old
   // free-text "Setting" field is gone — it drove nothing (settings.genre is
   // still kept in the schema, unused).
@@ -3226,6 +3665,7 @@ function campaignsSection(doc, ui) {
       ${helpBody('settings-campaigns', "Pick the campaign to configure — everything below applies to it, and changes to the active campaign take effect right away. Picking one here doesn't switch campaigns; use the campaign name in the header for that. Each campaign is fully independent (its own entities, Journal, scenes, ...) and is assigned one Rules Profile — change which one with the Profile dropdown at any time; reassigning never touches that campaign's own data, it only changes which module/visible-plugins/Storyboard-positions it reads. Rename with the pencil; start a new one from the campaign name's menu in the header (+ Start New Campaign). Edit a profile's own contents in Modules.", ui)}
       ${campaigns.length ? switcherRow : '<p class="dim small">No campaigns yet.</p>'}
       ${profilePicker}
+      ${storyPicker}
       ${cssTemplatePicker}
     </div>
     ${campaignModuleChecksSection(ui)}
@@ -3408,6 +3848,11 @@ function rulesetProfileEditorSection(doc, ui) {
       ${sectionHeadRow('h3', 'Visible plugins', 'settings-modules')}
       ${helpBody('settings-modules', 'Plugins a campaign on this profile can see. Party and every other plugin not listed here always stays visible.', ui)}
       <div class="module-enable-checks">${moduleChecks}</div>
+      <label class="field-label sm">Open the Wiki in
+        <select data-wiki-open-in-select>
+          ${WIKI_OPEN_TARGETS.map((o) => `<option value="${o.id}" ${wikiOpenTarget(draft) === o.id ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
+        </select>
+      </label>
     </div>`;
 
   return `${saveBar}${genreGroup}${gameSystemRulesetGroup}${positionsGroup}
@@ -4090,7 +4535,61 @@ function licensesSection(doc, ui) {
       ${sectionHeadRow('h3', 'Licenses', 'settings-licenses')}
       ${helpBody('settings-licenses', "Each license is granted by owning its sourcebook, and stands on its own — a Compendium never needs its core book. Tick the ones you own (applies to every campaign on this install); open licenses need no tick. Owning a license turns nothing on: a campaign gets a license's rules, Turn Steps, and sourcebooks in its Docs library only once its profile designates that game system — as its Module for Profile, or in the Rules Constitution (Modules tab). Load stores a sourcebook in this install for offline use; a content pack's Import adds its lifeforms/locations to the current campaign.", ui)}
     </div>
-    ${gameSystemActivationSection(doc, ui)}`;
+    ${gameSystemActivationSection(doc, ui)}
+    ${rulebookTermsSection(ui)}
+    ${rulebookTablesLicenseSection(doc, ui)}`;
+}
+
+// The rulebooks' tables (direct request, 2026-12-25): per book in play,
+// whether it has been read, how many tables, and why not.
+function rulebookTablesLicenseSection(doc, ui) {
+  const books = activeRulebooks(doc);
+  const unowned = unlicensedRulebooks(doc);
+  if (!books.length && !unowned.length) return '';
+  const store = ui.rulebookTables || {};
+  const scanning = ui.rbScanning || new Set();
+  const rows = books.map((b) => {
+    const rec = store[b.id];
+    const state = rulebookTableStatus(rec);
+    const when = rec && rec.scannedAt ? esc(new Date(rec.scannedAt).toLocaleDateString()) : '';
+    const status = state === 'locked' ? '<span class="dim small">Locked: unlocks with your copy of the book, imported above.</span>'
+      : state === 'failed' ? `<span class="small rulebook-terms-failed">${esc(rec.failure)}</span>`
+      : state === 'licensed' ? `<span class="small">${uiIcon('check')} ${rec.tables.length} tables unlocked from your copy ${when}</span>`
+      : `<span class="small">${rec.tables.length} tables read from your copy ${when} ${helpTip('Your copy is a file GMAtlas does not know, so its tables were read from it directly, which can be less tidy than the tables GMAtlas ships.')}</span>`;
+    return `<div class="rulebook-terms-row"><b>${esc(b.label)}</b> ${status}
+      <button type="button" class="btn ghost sm" data-rb-scan="${esc(b.id)}" ${scanning.has(b.id) ? 'disabled' : ''}>${uiIcon('book-open')} ${scanning.has(b.id) ? 'Unlocking…' : state === 'licensed' || state === 'read' ? 'Unlock again' : 'Unlock the tables'}</button></div>`;
+  }).join('');
+  const locked = unowned.map((b) => `<div class="rulebook-terms-row"><b>${esc(b.label)}</b> <span class="dim small">${uiIcon('lock')} Own its license above to unlock its tables.</span></div>`).join('');
+  return `<div class="settings-group"><h4>Rulebook tables ${helpTip('GMAtlas ships the roll tables of these rulebooks locked. Own the book’s license and import your copy of its PDF, and they unlock on this device into the Oracle panel, with the modifiers in them in its Glossary. They never leave the device.')}</h4>${rows}${locked}</div>`;
+}
+
+// Rulebook descriptions (direct request, 2026-12-24): for each ruleset with
+// character terms (data/rulebookTerms.js), whether its rulebook has been
+// read for their descriptions, how many were found, and the log of the
+// ones that weren't (ui/rulebookScan.js). ui.rulebookTerms is
+// appConfig.rulebookTerms.
+function rulebookTermsSection(ui) {
+  const library = (ui && ui.rulebookTerms) || {};
+  const rows = Object.entries(RULEBOOK_TERM_SETS).map(([id, set]) => {
+    const entry = library[id];
+    const total = set.terms().length;
+    const status = !entry ? '<span class="dim small">Not read yet: it is read when a campaign on this rules profile opens (served over http).</span>'
+      : entry.failure ? `<span class="small rulebook-terms-failed">${esc(entry.failure)}</span>`
+      : `<span class="small">${Object.keys(entry.mapped || {}).length} of ${total} described from ${esc(entry.docTitle || 'the rulebook')}</span>`;
+    const errorItems = ((entry && entry.errors) || []).map((x) => '<li><b>' + esc(x.label || x.key) + '</b> (' + esc(x.kind) + '): ' + esc(x.reason) + (x.page ? ' · nearest PDF page ' + x.page : '') + '</li>').join('');
+    const errors = entry && (entry.errors || []).length
+      ? `<details class="rulebook-terms-log"><summary class="small">${entry.errors.length} not found</summary><ul class="small">${errorItems}</ul></details>`
+      : '';
+    return `<div class="rulebook-terms-row">
+        <div><b>${esc(set.label)}</b> ${status}${entry && entry.scannedAt ? ` <span class="dim small">· ${esc(String(entry.scannedAt).slice(0, 10))}</span>` : ''}</div>
+        ${errors}
+        <button type="button" class="btn ghost sm" data-rulebook-scan="${esc(id)}" title="Read the rulebook again for its descriptions of character types, origins, traits and backgrounds">${uiIcon('book-open')} ${entry ? 'Read again' : 'Read the rulebook'}</button>
+      </div>`;
+  }).join('');
+  return `<div class="settings-group">
+      <h3>Rulebook descriptions ${helpTip('Tooltips for character types, origins, traits and backgrounds quote the rulebook. Each rules profile’s rulebook is read once, the first time a campaign on it opens; what could not be matched is listed here and keeps the short summary.')}</h3>
+      ${rows || '<p class="dim small">No rules profile has character terms to look up yet.</p>'}
+    </div>`;
 }
 
 // Trade Economy Model (docs/adr/0013-trade-economy-types.md): a Location's
@@ -4582,6 +5081,41 @@ function partyTrackerNumberField(t) {
     </div>`;
 }
 
+// The Quests count (Five Leagues): how many Quests the Quests tab lists.
+// Not a stored tracker: it counts them, and clicking it opens that tab.
+function partyQuestsCounter(doc) {
+  const n = listContracts(doc).length;
+  return `<div class="statblock-row number-row number-row-compact party-tracker-number party-tracker-link">
+      <span class="statblock-key">Quests</span>
+      <button type="button" class="btn ghost sm party-quests-count" data-party-quests-open title="Open the Quests tab" aria-label="${n} Quests: open the Quests tab">${n}</button>
+    </div>`;
+}
+
+// Friends (direct request, 2026-12-25): the Party's Friends, each awarded
+// as a result of an Encounter (the Encounter's Battle Results award them).
+function partyFriendsSection(doc, ui) {
+  const collapsed = isPartySectionCollapsed(ui, 'friends', true);
+  const friends = listPartyFriends(doc);
+  const head = partySectionHeaderHtml('friends', `Friends${friends.length ? ` (${friends.length})` : ''}`, collapsed);
+  if (collapsed) return head;
+  const rows = friends.map((f) => {
+    const linked = f.entityId ? getEntity(doc, f.entityId) : null;
+    const enc = f.encounterId ? getEntity(doc, f.encounterId) : null;
+    const name = linked
+      ? `<button type="button" class="entity-chip" data-open-entity="${esc(linked.id)}">${esc(linked.name || f.name || 'Unnamed')}</button>`
+      : `<b>${esc(f.name || 'Unnamed')}</b>`;
+    const from = enc ? ` <span class="dim small">from</span> <button type="button" class="entity-chip" data-open-entity="${esc(enc.id)}">${esc(enc.name || 'Encounter')}</button>` : '';
+    return `<div class="party-friend-row">
+      <div class="party-friend-head">${name}${from}
+        <button type="button" class="icon-btn" data-party-friend-remove="${esc(f.id)}" title="Remove this Friend" aria-label="Remove this Friend">${uiIcon('x')}</button></div>
+      <input type="text" class="party-friend-note" data-party-friend-note="${esc(f.id)}" value="${esc(f.note || '')}" placeholder="What they can do for the party…">
+    </div>`;
+  }).join('');
+  return `${head}
+    <div class="party-friend-list">${rows || '<p class="dim small">No Friends yet. An Encounter\'s Battle Results can award one.</p>'}</div>
+    <div class="entity-add-row"><input class="doc-tag-input" data-party-friend-input placeholder="Add a Friend…"></div>`;
+}
+
 // The "+ Tracker" creation form — a small inline group (name + type, no
 // popup) that replaces the old window.prompt() flow. The type select's
 // 'change' event re-renders this to swap in whichever type-specific field
@@ -4626,7 +5160,7 @@ function partyMemberThumb(doc, e) {
   const img = e.thumbnailId ? getGalleryImage(doc, e.thumbnailId) : null;
   const inner = img
     ? `<img class="actor-thumb-photo" src="${esc(imageSrc(img))}" alt="">`
-    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${typeArt(doc, e.type)}</span>`;
+    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${entityArt(doc, e)}</span>`;
   // draggable/data-drag-entity (direct follow-up request — "just like the
   // Party Roster"): the SAME ENTITY_DRAG_TYPE Cast's own entity list rows
   // already carry, so a Party member can be dragged straight into the
@@ -4645,7 +5179,7 @@ function sharedAssetVehicleThumb(doc, entityId) {
   const img = a.thumbnailId ? getGalleryImage(doc, a.thumbnailId) : null;
   const photo = img
     ? `<img class="actor-thumb-photo" src="${esc(imageSrc(img))}" alt="">`
-    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${typeArt(doc, a.type)}</span>`;
+    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${entityArt(doc, a)}</span>`;
   return `<div class="actor-thumb-wrap">
     <div class="actor-thumb-circle">
       <button type="button" class="actor-thumb" data-open-entity="${esc(entityId)}" title="${esc(a.name || 'Unnamed')}">${photo}</button>
@@ -4749,8 +5283,16 @@ export function partyMemberCard(e, doc, ui, opts = {}) {
         ${partyMemberHeadlineCounters(doc, e)}
         <button class="icon-btn" data-party-member-remove="${esc(e.id)}" title="Remove from Party" aria-label="Remove from Party">${uiIcon('x')}</button>
       </div>
+      ${open ? partyMemberSkillsLine(e) : ''}
       ${open ? partyMemberStatblocks(e, doc, ui, opts) : ''}
     </div>`;
+}
+
+// A party member's skills, as one line separated by semicolons (direct
+// request, 2026-12-24).
+function partyMemberSkillsLine(e) {
+  const skills = characterSkillNames(e);
+  return skills.length ? `<p class="party-member-skills small"><span class="dim">Skills:</span> ${esc(skills.join('; '))}</p>` : '';
 }
 
 // Direct follow-up request: "the weapon selection is important... Display
@@ -4796,6 +5338,31 @@ function isPartySectionCollapsed(ui, key, defaultCollapsed) {
   const toggled = ((ui && ui.collapsedPartySections) || new Set()).has(key);
   return defaultCollapsed ? !toggled : toggled;
 }
+/** An NPC's Faction memberships (direct request, 2026-12-14): each faction
+ *  it is a Member Of, with its badge, a remove ✕, and a picker to join
+ *  another. Memberships are Member Of relationships, so the Relationships
+ *  list (here and on the faction) changes with them. */
+function factionMembershipsSection(doc, e, ui = {}) {
+  if (e.type !== 'npc') return '';
+  const key = `entityMemberships:${e.id}`;
+  const collapsed = isPartySectionCollapsed(ui, key, false);
+  const rows = factionMemberships(doc, e.id);
+  const inIds = new Set(rows.map((r) => r.faction.id));
+  const choices = listEntities(doc, ['faction']).filter((f) => !inIds.has(f.id));
+  // A player character always belongs to the Party faction, so it has no ✕.
+  const isPlayer = (e.tags || []).some((t) => t.toLowerCase() === 'character');
+  const body = `<div class="membership-list">${rows.length ? rows.map(({ faction: f }) => {
+      const name = esc(f.name) || 'Unnamed';
+      return `<div class="membership-row">
+        <button type="button" class="rel-thumb" data-entity-peek="${esc(f.id)}" aria-label="Peek at ${name}" title="Peek at ${name}">${recordThumb(doc, f)}</button>
+        <button type="button" class="rel-chip-name" data-open-entity="${esc(f.id)}" title="Open ${name}">${name}</button>
+        ${isPlayer && f.id === 'party' ? '' : `<button type="button" class="icon-btn" data-faction-leave="${esc(f.id)}" title="Leave ${name}" aria-label="Leave ${name}">${uiIcon('x')}</button>`}
+      </div>`;
+    }).join('') : '<span class="dim small">Not a member of any faction.</span>'}</div>
+    ${choices.length ? `<select class="membership-add" data-faction-join="${esc(e.id)}" aria-label="Join a faction"><option value="">Join a faction…</option>${choices.map((f) => `<option value="${esc(f.id)}">${esc(f.name || 'Unnamed')}</option>`).join('')}</select>` : ''}`;
+  return `<div class="membership-block">${partySectionHeaderHtml(key, 'Faction memberships', collapsed)}${collapsed ? '' : body}</div>`;
+}
+
 function partySectionHeaderHtml(key, title, collapsed, headerExtra = '') {
   return `<div class="statblock-head" style="margin-top: var(--sp-4);">
     <button type="button" class="party-section-toggle" data-party-section-toggle="${esc(key)}">${collapsed ? uiIcon('chevron-right') : uiIcon('chevron-down')} ${esc(title)}</button>
@@ -4817,7 +5384,10 @@ function party(doc, ui = {}) {
   // (rename/remove) keeps the plain row for every tracker.
   const numberTracker = (t) => t.kind !== 'meter' && t.kind !== 'gauge';
   const numberTrackers = trackersEditOpen ? [] : trackers.filter(numberTracker);
-  const trackerRows = (numberTrackers.length ? `<div class="character-sheet-resources party-tracker-numbers">${numberTrackers.map(partyTrackerNumberField).join('')}</div>` : '')
+  // Five Leagues counts its Quests (the Navigator's Quests list); the count
+  // opens that list (direct request, 2026-12-25).
+  const questsCounter = !trackersEditOpen && isGameSystemActivated(doc, 'fiveleagues') ? partyQuestsCounter(doc) : '';
+  const trackerRows = (numberTrackers.length || questsCounter ? `<div class="character-sheet-resources party-tracker-numbers">${numberTrackers.map(partyTrackerNumberField).join('')}${questsCounter}</div>` : '')
     + trackers.filter((t) => trackersEditOpen || !numberTracker(t)).map((t) => partyTrackerRow(t, trackersEditOpen)).join('');
   const party_ = doc.party || {};
   const sharedGearKey = 'party:sharedGear';
@@ -4859,6 +5429,7 @@ function party(doc, ui = {}) {
     <button type="button" class="party-tab ${t.id === activeTab ? 'active' : ''}" role="tab" data-party-panel-tab="${t.id}" aria-selected="${t.id === activeTab}">${esc(t.label)}</button>`).join('')}
     ${activeTab === 'party' ? `<button class="icon-btn party-add-member" data-entity-picker-open="party-add-character" title="Add a Character — pick an existing NPC to tag #character, or create a new one already tagged Character. Tagging an NPC #character in Entities, or dragging one in here, does the same.">${uiIcon('plus')}</button>` : ''}
   </div>`;
+  if (activeTab === 'quests') return `${tabRow}<div class="party-quests-tab">${contractsSection(doc, ui, { label: contractsLabel(doc.settings.genrePack) })}</div>`;
   if (activeTab !== 'party') return `${tabRow}${(COLONY_PANEL_TAB_RENDERERS[activeTab] || colonyTabHtml)(doc, ui)}`;
   const membersHead = tabRow + (isGameSystemActivated(doc, 'shadowdark') ? torchTimerHtml(doc) : '');
 
@@ -4873,6 +5444,7 @@ function party(doc, ui = {}) {
     <div class="party-tracker-list">
       ${trackerRows || '<p class="ws-placeholder">No trackers yet — add one for credits, supply, or any shared resource.</p>'}
     </div>`}
+    ${partyFriendsSection(doc, ui)}
     ${partySectionHeaderHtml('sharedGear', 'Shared Gear', sharedGearCollapsed, richToolbarToggleHTML(sharedGearKey, toolbarCollapsed(doc, ui, sharedGearKey)))}
     ${sharedGearCollapsed ? '' : `<div class="rich-field">${richToolbarHTML(sharedGearKey, toolbarCollapsed(doc, ui, sharedGearKey), { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-party-field="sharedGear" data-placeholder="A shared toolkit, the ship's medkit, anything not tied to one character…">${buildMentionEditorHTML(doc, party_.sharedGear)}</div></div>`}
     ${partySectionHeaderHtml('sharedAssets', 'Shared Assets', sharedAssetsCollapsed, `<button class="icon-btn" data-entity-picker-open="party-shared-asset" title="Add a shared asset" aria-label="Add a shared asset">${uiIcon('plus')}</button>`)}
@@ -5011,7 +5583,7 @@ function crewCharacterThumb(doc, rowId, characterId) {
   const img = entity.thumbnailId ? getGalleryImage(doc, entity.thumbnailId) : null;
   const photo = img
     ? `<img class="actor-thumb-photo" src="${esc(imageSrc(img))}" alt="">`
-    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${typeArt(doc, entity.type)}</span>`;
+    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${entityArt(doc, entity)}</span>`;
   return `<div class="actor-thumb-wrap">
     <div class="actor-thumb-circle">
       <button type="button" class="actor-thumb" draggable="true" data-drag-entity="${esc(entity.id)}" data-open-entity="${esc(entity.id)}" title="${esc(entity.name || 'Unnamed')}">${photo}</button>
@@ -5042,7 +5614,7 @@ function lifeformEncounterThumb(doc, rowId, entityId) {
   const img = entity.thumbnailId ? getGalleryImage(doc, entity.thumbnailId) : null;
   const photo = img
     ? `<img class="actor-thumb-photo" src="${esc(imageSrc(img))}" alt="">`
-    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${typeArt(doc, entity.type)}</span>`;
+    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${entityArt(doc, entity)}</span>`;
   return `<div class="actor-thumb-wrap">
     <div class="actor-thumb-circle">
       <button type="button" class="actor-thumb" draggable="true" data-drag-entity="${esc(entity.id)}" data-open-entity="${esc(entity.id)}" title="${esc(entity.name || 'Unnamed')}">${photo}</button>
@@ -5201,7 +5773,7 @@ function starshipThumbnailRowHtml(doc) {
         const img = entity.thumbnailId ? getGalleryImage(doc, entity.thumbnailId) : null;
         const inner = img
           ? `<img class="gallery-thumb-circle" src="${esc(imageSrc(img))}" alt="">`
-          : `<span class="gallery-thumb-circle gallery-thumb-circle-empty" aria-hidden="true">${typeArt(doc, entity.type)}</span>`;
+          : `<span class="gallery-thumb-circle gallery-thumb-circle-empty" aria-hidden="true">${entityArt(doc, entity)}</span>`;
         return `<div class="inspector-photo"><button type="button" class="gallery-thumb-circle-btn" data-open-entity="${esc(entity.id)}" title="Open ${esc(entity.name || 'Unnamed')}">${inner}</button></div>`;
       })()
     : `<div class="inspector-photo"><button type="button" class="inspector-photo-empty" data-entity-picker-open="party-starship" title="Select a starship">${uiIcon('plus')} Select Starship</button></div>`;
@@ -5255,34 +5827,6 @@ function starshipTabHtml(doc, ui = {}) {
     ${currentStep && currentStep.step.showCrewTasks ? crewTaskBoxHtml(doc, ui) : ''}`}`;
 }
 
-// The Warband tab (Five Leagues from the Borderlands) — same Campaign
-// Turn counter + Turn Step widget shape as starshipTabHtml above, but with
-// NO thumbnail/entity-picker row: a warband is the whole roster (already
-// visible via Cast/Party), not one reference-by-id entity like the
-// Starship tab's single #starship-tagged ship.
-function warbandTabHtml(doc, ui = {}) {
-  const currentStep = getCurrentTurnStep(doc, 'warband');
-  const turn = Math.max(1, Number(doc.party && doc.party.warbandCampaignTurn) || 1);
-  const stepTextHtml = currentStep ? `
-    <div class="turn-step-text-row">
-      <div class="turn-step-text-body" data-turn-step-text-body>${buildMentionEditorHTML(doc, currentStep.step.text)}</div>
-      <button type="button" class="btn ghost sm" data-warband-turn-step-start title="Log this step to the Journal">${uiIcon('play')} Start</button>
-    </div>` : '';
-  const campaignGuideCollapsed = isPartySectionCollapsed(ui, 'warbandCampaignGuide', false);
-  return `
-    ${partySectionHeaderHtml('warbandCampaignGuide', 'Campaign Guide', campaignGuideCollapsed)}
-    ${campaignGuideCollapsed ? '' : `
-    <div class="colony-turn-row">
-      <label class="field-label">Campaign Turn
-        ${numStepper(`<input type="number" min="1" data-warband-campaign-turn value="${turn}">`)}
-      </label>
-      ${colonyTurnStepWidgetHtml(currentStep, 'warband')}
-    </div>
-    <hr class="field-divider">
-    ${stepTextHtml}
-    ${currentStep && currentStep.step.showCrewTasks ? crewTaskBoxHtml(doc, ui) : ''}`}`;
-}
-
 // The Campaign panel (direct follow-up request: "Rename the Colony panel
 // to Campaign and add two right-aligned links/buttons that enable separate
 // tabs of content... Colony and Starship") — same click-based internal
@@ -5295,13 +5839,16 @@ function warbandTabHtml(doc, ui = {}) {
 const COLONY_PANEL_TABS = [
   { id: 'colony', label: 'Colony', system: 'planetfall' },
   { id: 'starship', label: 'Starship', system: 'fivepfh' },
-  { id: 'warband', label: 'Warband', system: 'fiveleagues' },
+  // The Warband tab is gone (direct request, 2026-12-25): the Navigator
+  // walks the Five Leagues campaign turn.
 ];
-const COLONY_PANEL_TAB_RENDERERS = { colony: colonyTabHtml, starship: starshipTabHtml, warband: warbandTabHtml };
+const COLONY_PANEL_TAB_RENDERERS = { colony: colonyTabHtml, starship: starshipTabHtml };
 /** The Party panel's tabs (direct request, 2026-11-08): Party always, then
  *  each Turn-Step tab whose system a Turn-Step gameplay area resolves to. */
 function partyPanelTabs(doc) {
-  return [{ id: 'party', label: 'Party' }, ...COLONY_PANEL_TABS.filter((t) => isTurnStepSystemActive(doc, t.system))];
+  // Quests (Contracts outside fantasy) have their own tab, moved from the
+  // Navigator (direct request, 2026-12-25).
+  return [{ id: 'party', label: 'Party' }, { id: 'quests', label: contractsLabel(doc.settings.genrePack) }, ...COLONY_PANEL_TABS.filter((t) => isTurnStepSystemActive(doc, t.system))];
 }
 
 // The Campaign panel, now the campaign timeline (direct request, 2026-11-08:
@@ -5311,6 +5858,19 @@ function partyPanelTabs(doc) {
 // scene is a node on one vertical line; the Encounters made from it branch
 // off it, and an Encounter not made from a scene sits on the line at the
 // time it was made. Every Encounter opens its entity record.
+// The Timeline's in-world view: every Journal entry with an in-world date,
+// earliest first. Dates the app can't read come last, in the order written.
+function inWorldDatesList(doc) {
+  const rows = inWorldTimeline(doc);
+  if (!rows.length) return '<p class="ws-placeholder">No Journal entries have an in-world date yet. Give one a date (the pencil on an entry), start a session with a date, or add a quick event with one.</p>';
+  return `<ol class="timeline-inworld">${rows.map((r) => `<li class="timeline-inworld-row${r.dateKey ? '' : ' dim'}">
+      <span class="timeline-inworld-date">${uiIcon('hourglass')} ${esc(r.entry.inWorldDate)}</span>
+      ${r.session ? `<span class="chip sm">Session ${r.session}</span>` : ''}
+      <span class="dim small">${esc(r.entry.source || '')}</span>
+      <div class="mention-text">${r.entry.isHtml ? r.entry.text : buildMentionEditorHTML(doc, r.entry.text)}</div>
+    </li>`).join('')}</ol>`;
+}
+
 function colony(doc, ui = {}) {
   // The Timeline (design/adr/timeline-scope.md): only Encounters, campaign
   // steps (scenes and Campaign Turn changes) and turn steps, filtered by
@@ -5330,12 +5890,22 @@ function colony(doc, ui = {}) {
     .sort((a, b) => String(entityTypeLabel(a.type, doc.settings.genrePack)).localeCompare(String(entityTypeLabel(b.type, doc.settings.genrePack))) || String(a.name || '').localeCompare(String(b.name || '')));
   // The Timeline's help sits as ⓘ tooltips at the end of this row (direct
   // request, 2026-11-27).
-  const filterRow = (tips = '') => `<div class="timeline-filters">
+  // In-world order (W4): the Journal entries that have an in-world date,
+  // sorted by that date, instead of the story's own order.
+  const byDateChip = `<button type="button" class="chip sm${ui.timelineByDate ? ' active' : ''}" data-tl-by-date aria-pressed="${!!ui.timelineByDate}" title="${ui.timelineByDate ? 'Back to the story’s own order' : 'Show Journal entries by their in-world date'}">${uiIcon('hourglass')} In-world dates</button>`;
+  // Search and filters sit behind the 🔍 in the panel's title row, closed by
+  // default (timelineHeadExtra; direct request, 2026-12-10). Edit and the
+  // help stay on show.
+  const filterPanel = ui.timelineFiltersOpen ? `<div class="timeline-filters">
       <button type="button" class="chip sm${kinds.length ? '' : ' active'}" data-tl-kind="" aria-pressed="${!kinds.length}">All</button>
       ${TIMELINE_KINDS.map((k) => `<button type="button" class="chip sm${kinds.includes(k.id) ? ' active' : ''}" data-tl-kind="${k.id}" aria-pressed="${kinds.includes(k.id)}">${esc(k.label)}</button>`).join('')}
       <select data-tl-entity aria-label="Only items involving"><option value="">Anyone, anywhere</option>${filterOpts.map((e) => `<option value="${esc(e.id)}" ${e.id === entityId ? 'selected' : ''}>${esc(entityTypeLabel(e.type, doc.settings.genrePack))}: ${esc(e.name || 'Unnamed')}</option>`).join('')}</select>
+      ${byDateChip}
+    </div>` : '';
+  const filterRow = (tips = '') => `${filterPanel}<div class="timeline-filters">
       <button type="button" class="chip sm${ui.timelineEditing ? ' active' : ''}" data-tl-edit aria-pressed="${!!ui.timelineEditing}" title="${ui.timelineEditing ? 'Leave edit mode' : 'Rename, move or delete anything on the Timeline'}">${ui.timelineEditing ? `${uiIcon('check')} Done` : `${uiIcon('pencil')} Edit`}</button>${tips}
     </div>`;
+  if (ui.timelineByDate) return `${ui.timelineFiltersOpen ? filterPanel : `<div class="timeline-filters">${byDateChip}</div>`}${inWorldDatesList(doc)}`;
   const filters = filterRow();
   // Turns draw their records; acts draw their acts even before anything is
   // played in them, so they can be edited.
@@ -5349,6 +5919,12 @@ function colony(doc, ui = {}) {
   const closed = ui.timelineCollapsed instanceof Set ? ui.timelineCollapsed : new Set();
   const toggle = (key) => `<button type="button" class="icon-btn" data-tl-toggle="${esc(key)}" aria-expanded="${!closed.has(key)}" title="${closed.has(key) ? 'Show' : 'Hide'} what's under this">${closed.has(key) ? uiIcon('chevron-right') : uiIcon('chevron-down')}</button>`;
   const kids = (key, html) => (html && !closed.has(key) ? html : '');
+  // Each item's icon is a button (direct request, 2026-12-14): it folds the
+  // item down to its title, hiding its details and what's under it
+  // (ui.timelineBrief holds the folded ones' keys; styles hide the rest).
+  const briefSet = ui.timelineBrief instanceof Set ? ui.timelineBrief : new Set();
+  const isBrief = (k) => (briefSet.has(k) ? ' is-brief' : '');
+  const dot = (k, inner) => `<button type="button" class="timeline-dot timeline-dot-btn" data-tl-brief="${esc(k)}" aria-expanded="${!briefSet.has(k)}" title="${briefSet.has(k) ? 'Show the details' : 'Show just the title'}" aria-label="${briefSet.has(k) ? 'Show the details' : 'Show just the title'}">${inner}</button>`;
   // Edit mode (direct request, 2026-11-27): every entry renames in place,
   // moves (⠿ drag onto a turn, step, act or scene, or Move to…) and
   // deletes, revising the records the tree is drawn from (domain/timelineEdit.js).
@@ -5356,22 +5932,93 @@ function colony(doc, ui = {}) {
   const mode = storyMode(doc);
   const flows = mode === 'turns' ? activeTurnWorkflows(doc) : [];
   const flowLabel = (slotId) => (flows.length > 1 ? `${(flows.find((w) => w.slot === slotId) || {}).label || ''} · ` : '');
-  const stepSrc = (s) => String(s.item.source || '').replace(/^Turn Step — /, '');
+  // Each Location is a link to its record, by its name; the description
+  // follows. The pin is the Encounter's (direct request, 2026-12-24): each Encounter
+  // shows where it takes place, under its name; a scene shows none of its own.
+  const placeHtml = (encId) => {
+    const rec = getEntity(doc, encId);
+    if (!rec || rec.type !== 'conflict') return '';
+    const ids = encounterLocationIds(doc, rec);
+    const words = encounterPlaceText(rec);
+    if (!ids.length && !words) return '';
+    const at = { places: ids.map((id) => ({ id, name: (getEntity(doc, id) || {}).name || 'Unnamed' })), text: words };
+    // The pin opens the map at the place (direct request, 2026-12-20); a
+    // Location on no map opens its record.
+    const links = at.places.map((p) => {
+      const m = mapPlacesFor(doc, p.id)[0];
+      return m
+        ? `<a href="#" class="timeline-place-link" data-map-open="map:${esc(m.mapType)}:${esc(m.mapId)}${m.focus ? `:${esc(m.focus)}` : ''}" title="Show ${esc(p.name)} on ${esc(m.mapName || 'the map')}">${esc(p.name)}</a>`
+        : `<a href="#" class="timeline-place-link" data-open-entity="${esc(p.id)}" title="${esc(p.name)} is on no map yet: open its record">${esc(p.name)}</a>`;
+    }).join(', ');
+    return `<div class="timeline-place small">${uiIcon('map-pin')} ${links}${links && at.text ? '<span class="dim"> · </span>' : ''}${at.text ? `<span class="dim">${esc(at.text)}</span>` : ''}</div>`;
+  };
+  // A scene played over several steps lists them, each with its tooltip.
+  // A scene in a Campaign Turn can take any step of that turn no scene plays
+  // yet; adding one moves play past it (direct request, 2026-12-13).
+  const addStepHtml = (sc) => {
+    const r = sc && sc.storyRef;
+    if (!r || r.kind !== 'turn' || !r.slot || sc.inactive) return '';
+    const free = freeTurnSteps(doc, r.slot, r);
+    if (!free.length) return '';
+    // A ＋ first; the list shows only once it's pressed (direct request,
+    // 2026-12-20).
+    if (ui.timelineAddStepFor !== sc.id) return `<div class="timeline-add-step small"><button type="button" class="icon-btn" data-scene-add-step-open="${esc(sc.id)}" title="Add campaign turn step" aria-label="Add campaign turn step">${uiIcon('plus')}</button></div>`;
+    return `<div class="timeline-add-step small"><select data-scene-add-step="${esc(sc.id)}" aria-label="Add a campaign turn step to this scene" title="Add a turn step no scene plays yet; play moves on past it">
+      <option value="">Add campaign turn step…</option>
+      ${free.map((st) => `<option value="${esc(st.id)}">${esc(plainStepTitle(stepTitleAndDetails(st.text).title || st.text) || 'Step')}</option>`).join('')}
+    </select><button type="button" class="icon-btn" data-scene-add-step-open="" title="Cancel" aria-label="Cancel">${uiIcon('x')}</button></div>`;
+  };
+  const coversHtml = (sceneId) => {
+    const sc = (doc.scenes || []).find((x) => x.id === sceneId);
+    return coversLineHtml(sc) + addStepHtml(sc);
+  };
+  // Read from the campaign as the one-scene-per-step rule leaves it, so a
+  // step given up to an earlier scene isn't listed even before the
+  // Timeline's check has saved the fix.
+  const stepScenes = new Map(((oneScenePerStep(doc).scenes) || []).map((x) => [x && x.id, x]));
+  // Every step a scene plays, one per row (direct request, 2026-12-20). A
+  // step an Encounter of the scene plays is listed under that Encounter; the
+  // rest under the scene. When the scene plays several, each step can move
+  // to another of its Encounters, or to a new one of its own.
+  const sceneStepIds = (sc) => (sc ? sceneSteps(stepScenes.get(sc.id) || sc) : []);
+  const stepRowHtml = (sc, id, here) => {
+    const own = sc.storyRef && sc.storyRef.slot;
+    const slots = [...new Set([own, ...flows.map((w) => w.slot)].filter(Boolean))];
+    const f = slots.map((sl) => findTurnStep(doc, sl, id)).find(Boolean);
+    if (!f) return '';
+    const where = `${f.group.label || 'Step'} ${f.index + 1}/${f.total}`;
+    const others = sceneEncounters(doc, sc.id).filter((e) => e.id !== here);
+    // Only in the Timeline's edit mode (direct request, 2026-12-20).
+    const move = editing && sceneStepIds(sc).length > 1
+      ? `<select class="timeline-step-move" data-tl-step-encounter="${esc(sc.id)}::${esc(id)}" aria-label="Move this turn step to another Encounter" title="Move this turn step to another Encounter, or give it one of its own">
+          <option value="">Move to…</option>
+          ${others.map((e) => `<option value="${esc(e.id)}">${esc(e.name || 'Encounter')}</option>`).join('')}
+          <option value="new">A new Encounter for this step</option>
+        </select>` : '';
+    // The step's title in bold, then where it is in its list, then its text as
+    // a tooltip (direct request, 2026-12-20).
+    return `<div class="timeline-scene-step small"><b>${esc(plainStepTitle(stepTitleAndDetails(f.step.text).title || f.step.text))}</b> - ${nums(esc(where))}${helpTip(plainStepText(f.step.text))}${move}</div>`;
+  };
+  const stepRowsHtml = (sc, ids, here) => {
+    const rows = ids.map((id) => stepRowHtml(sc, id, here)).filter(Boolean);
+    return rows.length ? `<div class="timeline-scene-steps">${rows.join('')}</div>` : '';
+  };
+  // The scene's own rows: the steps none of its Encounters plays.
+  const coversLineHtml = (sc) => {
+    if (!sc) return '';
+    const taken = sceneStepEncounters(doc, sc.id);
+    return stepRowsHtml(sc, sceneStepIds(sc).filter((id) => !taken.has(id)), '');
+  };
+  // An Encounter's rows: the steps of its scene it plays.
+  const encStepsHtml = (sceneId, encId) => {
+    const sc = (doc.scenes || []).find((x) => x.id === sceneId);
+    if (!sc) return '';
+    const taken = sceneStepEncounters(doc, sceneId);
+    return stepRowsHtml(sc, sceneStepIds(sc).filter((id) => taken.get(id) === encId), encId);
+  };
   const targets = [];
   if (editing) {
-    if (mode === 'turns') {
-      const seen = new Set();
-      for (const g of storyTimeline(doc, { mode, slots: flows.map((w) => w.slot) })) {
-        if (!g.record) continue;
-        targets.push({ value: `turn::${g.id}`, label: `${flowLabel(g.slot)}${g.title} (before its first step)`, kind: 'turn' });
-        for (const st of g.steps) {
-          const v = st.ref && st.ref.kind === 'turn' && st.ref.stepId ? `step::${g.id}::${st.ref.stepId}` : '';
-          if (!v || seen.has(v)) continue;
-          seen.add(v);
-          targets.push({ value: v, label: `${flowLabel(g.slot)}${g.title} › ${stepSrc(st)}`, kind: 'step' });
-        }
-      }
-    } else {
+    if (mode !== 'turns') {
       targets.push({ value: 'opening', label: `${STORY_OPENING.title} (in media res)`, kind: 'act' });
       for (const a of listActs(doc)) targets.push({ value: `act::${a.id}`, label: `Act ${a.number}: ${a.title}`, kind: 'act' });
     }
@@ -5381,8 +6028,9 @@ function colony(doc, ui = {}) {
   const handle = (kind, id) => (editing ? `<span class="icon-btn timeline-drag" draggable="true" data-drag-tl="${ref2(kind, id)}" title="Drag onto a turn, step, act or scene to move it">⠿</span>` : '');
   const nameInput = (kind, id, value, what) => `<input type="text" class="rel-strength-input timeline-edit-name" data-tl-rename="${ref2(kind, id)}" value="${esc(value)}" aria-label="Rename this ${what}">`;
   const moveSelect = (kind, id) => {
-    // Only an Encounter goes under a scene.
-    const opts = targets.filter((t) => kind === 'encounter' || t.kind !== 'scene');
+    // An Encounter goes under a scene, and so does a turn step no scene has;
+    // a turn step (or a scene playing one) stays in its Campaign Turn.
+    const opts = targets.filter((t) => (kind === 'encounter' || kind === 'turn-step' || t.kind !== 'scene') && canMoveStoryItem(doc, kind, id, t.value));
     return opts.length ? `<select data-tl-move="${ref2(kind, id)}" aria-label="Move this to"><option value="">Move to…</option>${opts.map((t) => `<option value="${esc(t.value)}">${esc(t.label)}</option>`).join('')}</select>` : '';
   };
   const del = (kind, id, what) => `<button type="button" class="icon-btn" data-tl-delete="${ref2(kind, id)}" title="Delete this ${what}" aria-label="Delete this ${what}">${uiIcon('x')}</button>`;
@@ -5394,10 +6042,31 @@ function colony(doc, ui = {}) {
   // An Encounter's status. Complete or Inactive is a button that reopens it
   // to retell the story from there (direct request, 2026-11-27:
   // reopenEncounter, timelineEdit.js); Active is just shown.
-  const statusChip = (e) => (e.status === 'complete' || e.status === 'inactive'
-    ? `<button type="button" class="chip sm timeline-reopen" data-tl-reopen="${esc(e.id)}" title="Reopen this Encounter and continue the story from it">${esc(e.status)} ${uiIcon('rotate-ccw')}</button>`
-    : `<span class="chip sm">${esc(e.status)}</span>`);
+  // An Encounter's status is an icon (direct request, 2026-12-20), set on its
+  // record. Complete or Inactive reopens it when pressed, to retell the
+  // story from there (reopenEncounter, timelineEdit.js).
+  const statusChip = (e) => {
+    const st = ENCOUNTER_STATES.find((x) => x.id === e.status);
+    const label = st ? st.label : String(e.status || '');
+    if (e.status === 'complete' || e.status === 'inactive') {
+      return `<button type="button" class="icon-btn timeline-status timeline-status-${esc(e.status)} timeline-reopen" data-tl-reopen="${esc(e.id)}" title="${esc(label)}. Press to reopen it and continue the story from it" aria-label="${esc(label)}: reopen">${uiIcon(st.icon)}</button>`;
+    }
+    return `<span class="timeline-status timeline-status-${esc(e.status)}" title="${esc(st ? st.tip : label)}" aria-label="${esc(label)}" role="img">${uiIcon(st ? st.icon : 'circle')}</span>`;
+  };
   const dim = (on) => (on ? ' timeline-inactive' : '');
+  // A scene description is shown once (direct request, 2026-12-20): a later
+  // scene with the same one shows just its number.
+  const repeatScene = new Set();
+  {
+    const seenSummary = new Set();
+    const norm = (t) => String(t || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    for (const x of (doc.scenes || []).slice().sort((p, q) => (Number(p.number) || 0) - (Number(q.number) || 0))) {
+      const k = norm(x && x.summary);
+      if (!k) continue;
+      if (seenSummary.has(k)) repeatScene.add(x.id); else seenSummary.add(k);
+    }
+  }
+  const sceneTitle = (id, number, label) => `<span class="timeline-label">Scene ${esc(String(number || ''))}${repeatScene.has(id) || !label ? '' : `: ${esc(label)}`}</span>`;
   // The dot shows how an Encounter stands by its shape: a check (a wax seal in
   // fantasy) once complete, a filled dot while active. The chip beside it says
   // it in words.
@@ -5405,39 +6074,41 @@ function colony(doc, ui = {}) {
   const encDot = (e, open) => (e.status === 'complete' ? uiIcon('check') : e.status === 'active' ? '' : open);
   // Turn and step numbers line up (mono in sci-fi).
   const nums = (html) => html.replace(/\d+(?:\/\d+)?/g, '<span class="timeline-num">$&</span>');
-  const encounterNode = (e, branch) => `
-    <li class="timeline-node timeline-encounter ${branch ? 'timeline-branch' : ''}${done(e)}${dim(e.status === 'inactive')}">
-      <span class="timeline-dot" aria-hidden="true">${encDot(e, '◆')}</span>
+  const encounterNode = (e, branch, steps = '') => `
+    <li class="timeline-node timeline-encounter ${branch ? 'timeline-branch' : ''}${done(e)}${dim(e.status === 'inactive')}${isBrief(`enc:${e.id}`)}">
+      ${dot(`enc:${e.id}`, encDot(e, '◆'))}
       ${editing ? `${handle('encounter', e.id)}${nameInput('encounter', e.id, e.label, 'Encounter')}<a href="#" class="icon-btn" data-open-entity="${esc(e.id)}" title="Open this encounter">${uiIcon('external-link')}</a>${moveSelect('encounter', e.id)}${del('encounter', e.id, 'Encounter')}`
     : `<a href="#" class="timeline-label" data-open-entity="${esc(e.id)}" title="Open this encounter">${esc(e.label)}</a>`}
       ${branch ? (e.status ? statusChip(e) : '')
     // An Encounter played straight in an act: its name on top, its status
     // and date under it, as a turn step's Encounter shows.
     : `<div class="timeline-step-meta">${e.status ? statusChip(e) : ''}<span class="dim small">${esc(day(e.at))}</span></div>`}
+      ${placeHtml(e.id)}
+      ${steps}
     </li>`;
   const node = (it) => {
     if (it.kind === 'scene') {
       const key = `scene:${it.id}`;
       const sc = (doc.scenes || []).find((x) => x.id === it.id) || {};
-      return `<li class="timeline-node timeline-scene${dim(sc.inactive)}"${drop(`scene::${it.id}`)}>
-      <span class="timeline-dot" aria-hidden="true">${esc(String(it.number || '•'))}</span>
-      ${it.encounters.length ? toggle(key) : ''}
+      return `<li class="timeline-node timeline-scene${dim(sc.inactive)}${isBrief(key)}"${drop(`scene::${it.id}`)}>
+      ${dot(key, esc(String(it.number || '•')))}
       ${editing ? `${handle('scene', it.id)}<span class="timeline-label">Scene ${esc(String(it.number || ''))}:</span>${nameInput('scene', it.id, sc.summary || it.label, 'scene')}${moveSelect('scene', it.id)}${del('scene', it.id, 'scene')}`
-    : `<span class="timeline-label">Scene ${esc(String(it.number || ''))}: ${esc(it.label)}</span>`}
+    : sceneTitle(it.id, it.number, it.label)}
       <span class="dim small">${esc(day(it.at))}</span>
-      ${it.encounters.length ? kids(key, `<ul class="timeline-branches">${it.encounters.map((e) => encounterNode(e, true)).join('')}</ul>`) : ''}
+      ${coversHtml(it.id)}
+      ${it.encounters.length ? (`<ul class="timeline-branches">${it.encounters.map((e) => encounterNode(e, true, encStepsHtml(it.id, e.id))).join('')}</ul>`) : ''}
     </li>`;
     }
     if (it.kind === 'campaign-turn') {
-      return `<li class="timeline-node timeline-campaign-turn">
-      <span class="timeline-dot" aria-hidden="true">${uiIcon('rotate-ccw')}</span>
+      return `<li class="timeline-node timeline-campaign-turn${isBrief(`ct:${it.id}`)}">
+      ${dot(`ct:${it.id}`, uiIcon('rotate-ccw'))}
       ${editing ? `${nameInput('campaign-turn', it.id, journalText(it.id), 'Campaign Turn change')}${del('campaign-turn', it.id, 'Campaign Turn change')}` : `<span class="timeline-label">${esc(it.label)}</span>`}
       <span class="dim small">${esc(it.source)} · ${esc(day(it.at))}</span>
     </li>`;
     }
     if (it.kind === 'turn-step') {
-      return `<li class="timeline-node timeline-turn-step">
-      <span class="timeline-dot" aria-hidden="true">${uiIcon('chevron-right')}</span>
+      return `<li class="timeline-node timeline-turn-step${isBrief(`ts:${it.id}`)}">
+      ${dot(`ts:${it.id}`, uiIcon('chevron-right'))}
       ${editing ? `${handle('turn-step', it.id)}${nameInput('turn-step', it.id, journalText(it.id), 'turn step')}${moveSelect('turn-step', it.id)}${del('turn-step', it.id, 'turn step')}` : `<span class="timeline-label small">${esc(it.label)}</span>`}
       <span class="dim small">${esc(String(it.source).replace(/^Turn Step — /, ''))} · ${esc(day(it.at))}</span>
     </li>`;
@@ -5452,79 +6123,9 @@ function colony(doc, ui = {}) {
   // Campaign Turn -> Turn Step -> what was played at that step.
   const groups = storyTimeline(doc, { mode, slots: flows.map((w) => w.slot), kinds, entityId });
   const editHelp = editing ? helpTip('Edit mode: rename anything in place; move an entry with ⠿ (drag it onto a turn, step, act or scene) or its Move to… list, and what is under it moves too; ✕ deletes. Moving or deleting changes the records themselves, not just this view.') : '';
-  // Campaign Turns are a tree (direct request, 2026-11-26): the turn is the
-  // top node, its turn steps under it, the scenes played at each step under
-  // the step, and each scene's Encounters under the scene. A loose Encounter
-  // (made with no scene) hangs off its step directly.
-  const playedHtml = (list) => (list.length
-    ? `<ol class="timeline-subtree">${list.map((e) => (e.kind === 'scene' ? node(e) : encounterNode(e, true))).join('')}</ol>` : '');
-  const stepNode = (s, g) => {
-    const src = stepSrc(s);
-    const key = `step:${g.id}:${s.item.id}`;
-    const target = g.record && s.ref && s.ref.kind === 'turn' && s.ref.stepId ? `step::${g.id}::${s.ref.stepId}` : '';
-    const logged = !s.item.unlogged;
-    // A step not logged shows what was played at it as the step itself
-    // (direct requests, 2026-11-27): each Encounter's name, or each scene's,
-    // on top, then its status (or date) and the step under it; a scene's
-    // own Encounters stay under the scene.
-    if (!logged && s.encounters.length) {
-      return s.encounters.map((e) => {
-        if (e.kind === 'scene') {
-          const sk = `scene:${e.id}`;
-          const sc = (doc.scenes || []).find((x) => x.id === e.id) || {};
-          return `<li class="timeline-node timeline-turn-step timeline-step-encounter timeline-scene${dim(sc.inactive)}"${drop(`scene::${e.id}`)}>
-      <span class="timeline-dot" aria-hidden="true">${esc(String(e.number || '•'))}</span>
-      ${e.encounters.length ? toggle(sk) : ''}
-      ${editing ? `${handle('scene', e.id)}<span class="timeline-label">Scene ${esc(String(e.number || ''))}:</span>${nameInput('scene', e.id, sc.summary || e.label, 'scene')}${moveSelect('scene', e.id)}${del('scene', e.id, 'scene')}`
-    : `<span class="timeline-label">Scene ${esc(String(e.number || ''))}: ${esc(e.label)}</span>`}
-      <div class="timeline-step-meta"><span class="dim small">${esc(day(e.at))}</span><span class="small"><b>${nums(esc(src))}</b></span></div>
-      ${e.encounters.length ? kids(sk, `<ul class="timeline-branches">${e.encounters.map((x) => encounterNode(x, true)).join('')}</ul>`) : ''}
-    </li>`;
-        }
-        return `<li class="timeline-node timeline-turn-step timeline-step-encounter${done(e)}${dim(e.status === 'inactive')}"${drop(target)}>
-      <span class="timeline-dot" aria-hidden="true">${encDot(e, uiIcon('chevron-right'))}</span>
-      ${editing ? `${handle('encounter', e.id)}${nameInput('encounter', e.id, e.label, 'Encounter')}<a href="#" class="icon-btn" data-open-entity="${esc(e.id)}" title="Open this encounter">${uiIcon('external-link')}</a>${moveSelect('encounter', e.id)}${del('encounter', e.id, 'Encounter')}`
-    : `<a href="#" class="timeline-label" data-open-entity="${esc(e.id)}" title="Open this encounter">${esc(String(e.label || '').replace(/^Turn \d+:\s*/, ''))}</a>`}
-      <div class="timeline-step-meta">
-        ${e.status ? statusChip(e) : ''}
-        <span class="small"><b>${nums(esc(src))}</b></span>
-      </div>
-    </li>`;
-      }).join('');
-    }
-    return `<li class="timeline-node timeline-turn-step${s.item.unlogged ? ' timeline-unlogged' : ''}${dim(!s.item.unlogged && ((doc.journal || []).find((j) => j.id === s.item.id) || {}).inactive)}"${drop(target)}>
-      <span class="timeline-dot" aria-hidden="true">${uiIcon('chevron-right')}</span>
-      ${s.encounters.length ? toggle(key) : ''}
-      ${editing && logged ? `${handle('turn-step', s.item.id)}<span class="timeline-label small"><b>${esc(src)}</b></span>${nameInput('turn-step', s.item.id, journalText(s.item.id), 'turn step')}${moveSelect('turn-step', s.item.id)}${del('turn-step', s.item.id, 'turn step')}`
-    : `<span class="timeline-label small"><b>${nums(esc(src))}</b>${s.item.label ? ` ${esc(s.item.label)}` : ''}</span>`}
-      <span class="dim small">${s.item.unlogged ? 'not logged' : esc(day(s.item.at))}</span>
-      ${kids(key, playedHtml(s.encounters))}
-    </li>`;
-  };
-  const turnNode = (g) => {
-    const turnKey = `turn:${g.id}`;
-    const leadKey = `step:${g.id}:lead`;
-    const turnTarget = g.record ? `turn::${g.id}` : '';
-    const lead = g.lead.length ? `<li class="timeline-node timeline-turn-step timeline-unlogged"${drop(turnTarget)}>
-      <span class="timeline-dot" aria-hidden="true">${uiIcon('chevron-right')}</span>${toggle(leadKey)}<span class="timeline-label small"><b>Before the first step</b></span>${kids(leadKey, playedHtml(g.lead))}</li>` : '';
-    const steps = lead + g.steps.map((s) => stepNode(s, g)).join('');
-    const legacyJournal = !g.record && /^legacy:(?!turn:)/.test(String(g.id)) ? String(g.id).slice('legacy:'.length) : '';
-    const title = editing && g.record
-      ? `<span class="timeline-label"><b>${esc(flowLabel(g.slot))}Campaign Turn</b></span><input type="number" min="1" class="rel-strength-input timeline-edit-num" data-tl-turn-number="${esc(g.id)}" value="${esc(String(g.turn))}" aria-label="Campaign Turn number">${g.entityId ? `<a href="#" class="icon-btn" data-open-entity="${esc(g.entityId)}" title="Open this Campaign Turn's record">${uiIcon('external-link')}</a>` : ''}${del('turn', g.id, 'Campaign Turn')}`
-      // A Campaign Turn is its own record (an Encounter-type entity); its
-      // name opens it (direct request, 2026-11-27).
-      : `${g.entityId ? `<a href="#" class="timeline-label" data-open-entity="${esc(g.entityId)}" title="Open this Campaign Turn's record"><b>${esc(flowLabel(g.slot))}${nums(esc(g.title))}</b></a>` : `<span class="timeline-label"><b>${esc(flowLabel(g.slot))}${nums(esc(g.title))}</b></span>`}${editing && legacyJournal ? del('campaign-turn', legacyJournal, 'Campaign Turn change') : ''}`;
-    return `<li class="timeline-node timeline-turn-node${g.current ? ' timeline-current' : ''}${dim(g.inactive)}"${drop(turnTarget)}>
-      <span class="timeline-dot" aria-hidden="true">${uiIcon('rotate-ccw')}</span>
-      ${steps ? toggle(turnKey) : ''}
-      ${title}
-      ${g.current ? '<span class="chip sm">now</span>' : ''}
-      ${g.startedAt ? `<span class="dim small">began ${esc(day(g.startedAt))}</span>` : ''}
-      ${steps ? kids(turnKey, `<ol class="timeline-subtree">${steps}</ol>`) : '<div class="dim small timeline-empty">No steps logged yet: ＋ Add to Journal on a step, or save an Encounter, and it appears here.</div>'}
-    </li>`;
-  };
+  // An act's (or the Opening's) icon folds it to its title, as its arrow does.
+  const actIcon = (key, inner) => `<button type="button" class="icon-btn timeline-group-icon" data-tl-toggle="${esc(key)}" aria-expanded="${!closed.has(key)}" title="${closed.has(key) ? 'Show what\'s in it' : 'Show just the title'}" aria-label="${closed.has(key) ? 'Show what\'s in it' : 'Show just the title'}">${inner}</button>`;
   const groupHtml = (g) => {
-    if (g.kind === 'turn') return turnNode(g);
     const guide = g.kind === 'opening' ? STORY_OPENING : actGuidance(g.act);
     const key = `act:${g.act ? g.act.id : 'opening'}`;
     // The Opening and each act are their own records too (direct request,
@@ -5534,23 +6135,114 @@ function colony(doc, ui = {}) {
     const open = rec ? `<a href="#" class="icon-btn" data-open-entity="${esc(rec)}" title="Open this ${g.act ? 'act' : 'Opening'}'s record">${uiIcon('external-link')}</a>` : '';
     const headLabel = esc(g.kind === 'opening' ? `${STORY_OPENING.title} (in media res)` : g.title);
     const head = editing && g.act
-      ? `${toggle(key)} ${uiIcon('bookmark')} Act ${esc(String(g.act.number))}: ${nameInput('act', g.act.id, g.act.title, 'act')}${open}${del('act', g.act.id, 'act')}`
-      : `${toggle(key)} ${g.kind === 'opening' ? uiIcon('star') : uiIcon('bookmark')} ${rec ? `<a href="#" class="timeline-label" data-open-entity="${esc(rec)}" title="Open this ${g.act ? 'act' : 'Opening'}'s record">${headLabel}</a>` : headLabel}`;
+      ? `${toggle(key)} ${actIcon(key, uiIcon('bookmark'))} Act ${esc(String(g.act.number))}: ${nameInput('act', g.act.id, g.act.title, 'act')}${open}${del('act', g.act.id, 'act')}`
+      : `${toggle(key)} ${actIcon(key, g.kind === 'opening' ? uiIcon('star') : uiIcon('bookmark'))} ${rec ? `<a href="#" class="timeline-label" data-open-entity="${esc(rec)}" title="Open this ${g.act ? 'act' : 'Opening'}'s record">${headLabel}</a>` : headLabel}`;
     return `<li class="timeline-group"${drop(g.act ? `act::${g.act.id}` : 'opening')}><div class="timeline-group-head">${head}</div>
       ${kids(key, `${guide.purpose ? `<p class="dim small timeline-group-purpose">${esc(guide.purpose)}</p>` : ''}
       <ol class="campaign-timeline">${g.items.length ? g.items.map(node).join('') : '<li class="dim small">Nothing played in this act yet.</li>'}</ol>`)}</li>`;
   };
+  const next = editing ? '' : nextBeatHtml(doc, ui);
+  // Turn-step games are told in Tales, Stages and Scenes (design/adr/story-
+  // structure.md, direct request 2026-12-27): a Campaign Turn is a Tale (a
+  // dropdown when there is more than one), the rulebook's step groups are
+  // its Stages, and each scene is one Encounter with the turn steps played
+  // in it. The game-changing details of a step are on the Encounter only.
+  const taleHtml = (w) => {
+    const tales = listTales(doc, w.slot);
+    const view = taleView(doc, w.slot, (ui.timelineTale || {})[w.slot] || '');
+    const t = view.tale;
+    if (!t || !view.stages.length) return '';
+    const tl = tales.find((x) => x.id === t.id) || {};
+    const pick = tales.length > 1
+      ? `<select class="timeline-tale-select" data-tl-tale="${esc(w.slot)}" aria-label="Tale: the Campaign Turn the Timeline shows">${tales.map((x) => `<option value="${esc(x.id)}"${x.id === t.id ? ' selected' : ''}>${esc(x.label)}${x.current ? ' (now)' : ''}${x.inactive ? ' (set aside)' : ''}</option>`).join('')}</select>`
+      : `<b>${nums(esc(tl.label || `Campaign Turn ${t.number}`))}</b>`;
+    const rec = t.entityId && getEntity(doc, t.entityId) ? t.entityId : '';
+    const head = `${flows.length > 1 ? `<b>${esc(w.label)}</b> ` : ''}${pick}${rec ? `<a href="#" class="icon-btn" data-open-entity="${esc(rec)}" title="Open this Tale's record" aria-label="Open this Tale's record">${uiIcon('external-link')}</a>` : ''}${editing ? `<input type="number" min="1" class="rel-strength-input timeline-edit-num" data-tl-turn-number="${esc(t.id)}" value="${esc(String(t.number))}" aria-label="Campaign Turn number">${del('turn', t.id, 'Campaign Turn')}` : ''}${tl.current ? ' <span class="chip sm">now</span>' : ''}${t.startedAt ? ` <span class="dim small">began ${esc(day(t.startedAt))}</span>` : ''}`;
+    const allScenes = view.stages.flatMap((st) => st.scenes);
+    const stepRow = (sc, id) => {
+      const f = findTurnStep(doc, w.slot, id);
+      if (!f) return '';
+      const to = allScenes.filter((x) => x.scene.id !== sc.id && !x.scene.inactive);
+      const move = editing && to.length ? `<select class="timeline-step-move" data-tl-step-scene="${esc(sc.id)}::${esc(id)}" aria-label="Move this turn step to another scene" title="Move this turn step to another scene of this Tale"><option value="">Move to…</option>${to.map((x) => `<option value="${esc(x.scene.id)}">Scene ${esc(String(x.scene.number || ''))}: ${esc((x.encounter && x.encounter.name) || x.scene.summary || '')}</option>`).join('')}</select>` : '';
+      return `<div class="timeline-scene-step small"><b>${esc(plainStepTitle(stepTitleAndDetails(f.step.text).title || f.step.text))}</b> - ${nums(esc(`${f.group.label || 'Step'} ${f.index + 1}/${f.total}`))}${helpTip(plainStepText(f.step.text))}${move}</div>`;
+    };
+    // A scene shows its Encounter: the name and link where the scene's title
+    // was, then the scene's description, where it is, and its turn steps.
+    const sceneRow = (x) => {
+      const sc = x.scene; const e = x.encounter;
+      const key = `scene:${sc.id}`;
+      const ename = e ? (e.name || 'Unnamed encounter') : '';
+      const desc = String(sc.summary || '').trim();
+      const steps = x.stepIds.map((id) => stepRow(sc, id)).filter(Boolean);
+      const title = editing
+        ? `<span class="icon-btn timeline-drag" draggable="true" data-drag-scene="${esc(sc.id)}" title="Drag to reorder this scene in its stage, or onto another stage when it holds no turn steps" aria-label="Drag to move this scene">⠿</span>${e ? `${nameInput('encounter', e.id, ename, 'Encounter')}<a href="#" class="icon-btn" data-open-entity="${esc(e.id)}" title="Open this scene's Encounter" aria-label="Open this scene's Encounter">${uiIcon('external-link')}</a>` : `<span class="timeline-label">Scene ${esc(String(sc.number || ''))}</span>`}${del('scene', sc.id, 'scene')}`
+        : (e ? `<a href="#" class="timeline-label" data-open-entity="${esc(e.id)}" title="Open this scene's Encounter">${esc(ename)}</a>` : `<span class="timeline-label">Scene ${esc(String(sc.number || ''))}</span>`);
+      return `<li class="timeline-node timeline-scene${e ? done(e) : ''}${dim(sc.inactive || (e && e.status === 'inactive'))}${isBrief(key)}"${editing ? ` data-drop-scene="${esc(sc.id)}"` : ''}>
+        ${dot(key, esc(String(sc.number || '•')))}
+        ${title}
+        <div class="timeline-step-meta">${e && e.status ? statusChip(e) : ''}<span class="dim small">Scene ${esc(String(sc.number || ''))} · ${esc(day(sc.createdAt))}</span></div>
+        ${editing ? `<div class="small">${nameInput('scene', sc.id, desc, 'scene description')}</div>` : desc && desc !== ename ? `<div class="dim small timeline-scene-desc">${esc(desc)}</div>` : ''}
+        ${e ? placeHtml(e.id) : ''}
+        ${steps.length ? `<div class="timeline-scene-steps">${steps.join('')}</div>` : ''}
+        ${addStepHtml(sc)}
+      </li>`;
+    };
+    const looseRow = (e) => `<li class="timeline-node timeline-encounter${done(e)}${dim(e.status === 'inactive')}">
+        ${dot(`enc:${e.id}`, encDot(e, '◆'))}
+        <a href="#" class="timeline-label" data-open-entity="${esc(e.id)}" title="Open this Encounter">${esc(e.name || 'Unnamed encounter')}</a>
+        <div class="timeline-step-meta">${e.status ? statusChip(e) : ''}<span class="dim small">in no scene</span>
+          <button type="button" class="btn ghost sm" data-tl-encounter-scene="${esc(e.id)}" title="Make this Encounter a scene of its own">${uiIcon('plus')} Make it a scene</button></div>
+      </li>`;
+    const stageHtml = (st) => {
+      const key = `stage:${t.id}:${st.stage.id}`;
+      const ref = `${w.slot}::${t.id}::${st.stage.id}`;
+      const rows = st.scenes.map(sceneRow).join('') + st.loose.map(looseRow).join('');
+      const add = `<li class="timeline-node timeline-add-scene"><button type="button" class="btn ghost sm" data-tl-new-scene="${esc(ref)}" title="Start a new scene in ${esc(st.stage.label)}">${uiIcon('plus')} New scene</button></li>`;
+      return `<li class="timeline-group"${editing ? ` data-drop-stage="${esc(ref)}"` : ''}><div class="timeline-group-head">${toggle(key)} ${actIcon(key, uiIcon('bookmark'))} <b>${esc(st.stage.label)}</b></div>
+        ${kids(key, `<ol class="campaign-timeline">${rows || '<li class="dim small">No scene yet: every stage has at least one.</li>'}${add}</ol>`)}</li>`;
+    };
+    return `<li class="timeline-group timeline-tale"><div class="timeline-group-head timeline-tale-head">${uiIcon('rotate-ccw')} ${head}</div>
+      <ol class="timeline-groups">${view.stages.map(stageHtml).join('')}</ol></li>`;
+  };
   if (mode === 'turns') {
-    if (!groups.length) {
-      return `${filters}<p class="ws-placeholder">No Campaign Turns yet. Campaign Turn 1 starts as soon as you log a turn step (＋ Add to Journal), save an Encounter or start a scene, and each new Campaign Turn adds its own node.</p>`;
+    const tales = flows.map(taleHtml).filter(Boolean);
+    if (!tales.length) {
+      return `${filters}<p class="ws-placeholder">No Campaign Turns yet. Campaign Turn 1 starts as soon as you log a turn step (＋ Add to Journal), save an Encounter or start a scene, and each new Campaign Turn is a Tale of its own.</p>${next}`;
     }
-    const nTurns = groups.length;
-    const now = flows.map((w) => { const g = groups.find((x) => x.slot === w.slot && x.current); return g ? `${flows.length > 1 ? `${w.label} ` : ''}Turn ${g.turn}` : ''; }).filter(Boolean).join(', ');
-    return `${filterRow(helpTip(`Told in Campaign Turns and Turn Steps: ${nTurns} Campaign Turn${nTurns === 1 ? '' : 's'}, oldest first${now ? `, now on ${esc(now)}` : ''}. Each turn holds its steps, each step the scenes played at it, each scene its Encounters.`) + editHelp)}
-    <ol class="campaign-timeline timeline-tree">${groups.map(groupHtml).join('')}</ol>`;
+    const turnsHelp = editing ? helpTip('Edit mode: rename a scene\'s Encounter or description in place; drag ⠿ to reorder a scene in its stage, or onto another stage when it holds no turn steps (move its steps to another scene first); ✕ deletes. Changes are made to the records themselves.') : '';
+    return `${filterRow(helpTip('Told in Tales, Stages and Scenes: each Campaign Turn is a Tale (pick one when there are several), the rulebook\'s stages hold its scenes, and each scene is one Encounter with the turn steps played in it.') + turnsHelp)}
+    <ol class="timeline-groups">${tales.join('')}</ol>${next}`;
   }
   return `${filterRow(helpTip(`${parts.length ? `${parts.join(' · ')}, oldest first, told` : 'Told'} in Acts and Scenes.`) + editHelp)}
-    <ol class="timeline-groups">${groups.map(groupHtml).join('')}</ol>`;
+    <ol class="timeline-groups">${groups.map(groupHtml).join('')}</ol>${next}`;
+}
+
+// "What happens next…" after the Timeline's last entry (domain/nextBeat.js):
+// where the story is now, what the current Encounter still needs, and the
+// ways the story can move on from here.
+function nextBeatHtml(doc, ui) {
+  const btn = `<button type="button" class="btn${ui.nextBeatOpen ? ' active' : ''}" data-next-beat-toggle aria-expanded="${!!ui.nextBeatOpen}">${uiIcon('chevron-right')} What happens next…</button>`;
+  if (!ui.nextBeatOpen) return `<div class="next-beat">${btn}</div>`;
+  const view = nextBeatOptions(doc);
+  const levels = STORY_LOOP_LEVELS.map(([name, what]) => `${name}: ${what}.`).join(' ');
+  const encId = doc.context && doc.context.encounter && doc.context.encounter.id;
+  const enc = encId ? getEntity(doc, encId) : null;
+  const missing = enc ? encounterReadiness(doc, enc.id).filter((r) => !r.ok) : [];
+  const needs = missing.length
+    ? `<p class="small next-beat-needs">${uiIcon('triangle-alert')} “${esc(enc.name || 'This Encounter')}” still needs: ${esc(missing.map((r) => r.need).join(', '))}. <button type="button" class="btn ghost sm" data-next-beat-composer>Fill it in</button></p>`
+    : '';
+  const opts = view.options.map((o) => `
+      <button type="button" class="next-beat-option${o.recommended ? ' recommended' : ''}" data-next-beat="${esc(o.id)}">
+        <span class="next-beat-label">${esc(o.label)}${o.recommended ? ' <span class="chip sm">suggested</span>' : ''}</span>
+        ${o.detail ? `<span class="dim small">${esc(o.detail)}</span>` : ''}
+      </button>`).join('');
+  return `<div class="next-beat">${btn}
+    <div class="next-beat-panel">
+      <p class="small"><b>Now:</b> ${esc(view.where)}${view.style ? ` <span class="dim">(${esc(view.style)})</span>` : ''} ${helpTip(`How play fits together, biggest first. ${levels} Any level can be skipped.`)}</p>
+      ${needs}
+      <div class="next-beat-options">${opts}</div>
+    </div>
+  </div>`;
 }
 
 // --- Trade: Merchant Rules Lens (ADR 0003/0004) -----------------------------
@@ -5697,36 +6389,29 @@ function cargoManifestSection(doc, ui, { collapsible = false } = {}) {
 // second parallel concept (Threads' own `kind: 'contract'` data shape is
 // completely unchanged, only this display label). Scoped to the Party
 // panel specifically, per the request's own wording — the Trade drawer's
-// own Contracts section (this same function, `collapsible: false`) always
+// own Contracts section (this same function) always
 // reads "Contracts" regardless of genre, since Trade's Merchant framing
 // (buy/sell markets, supply/demand) doesn't shift the same way.
 function contractsLabel(genrePackId) {
   return genrePackId === 'fantasy' ? 'Quests' : 'Contracts';
 }
 
-// Direct follow-up request: "Move quests from Party panel to the
-// Navigator" — exported so workspace/index.js's Navigator can render it
-// too; party() itself no longer calls this at all. Still shared verbatim
-// with trade()'s own (non-collapsible) call site below — same function,
+// The Party panel's Quests tab (direct request, 2026-12-25: moved there
+// from the Navigator) and trade()'s own call site below share it — same function,
 // same markup, same already-generic (not container-scoped) data-trade-*/
 // data-thread-* handlers, just one more caller.
-export function contractsSection(doc, ui, { collapsible = false } = {}) {
+export function contractsSection(doc, ui, { label = 'Contracts' } = {}) {
   const locations = listEntities(doc, ['location']);
   const npcs = listEntities(doc, ['npc']);
   const contracts = listContracts(doc);
-  const collapsed = collapsible && isPartySectionCollapsed(ui, 'contracts', true);
-  const label = collapsible ? contractsLabel(doc.settings.genrePack) : 'Contracts';
   const headerActions = `<div class="trade-contract-head-actions">
         <button class="chip" data-trade-generate-contract title="Generate a new one, with its description, conflict and opportunity seeded from the current scene">${uiIcon('dices')} Generate</button>
         ${ui.tradeContractAddOpen ? '' : `<button class="chip" data-trade-contract-add-toggle>${uiIcon('plus')} ${esc(label.replace(/s$/, ''))}</button>`}
       </div>`;
-  const header = collapsible
-    ? partySectionHeaderHtml('contracts', label, collapsed, headerActions)
-    : `<div class="statblock-head" style="margin-top: var(--sp-4);">
+  const header = `<div class="statblock-head" style="margin-top: var(--sp-4);">
       <h4>${esc(label)}</h4>
       ${headerActions}
     </div>`;
-  if (collapsed) return header;
   return `${header}
     ${ui.tradeContractAddOpen ? contractAddForm(locations, npcs) : ''}
     <div class="trade-contract-list">
@@ -5782,8 +6467,7 @@ function guide(doc, ui = {}) {
     : `<input class="guide-title-input" data-guide-title-input value="${esc(active.title)}" placeholder="Untitled">`;
   return `
     ${helpBody('guide-intro', 'A table of contents for the campaign — <code>@Name</code> links an entity, <code>@[Doc Name]</code> references a document (<code>@[Doc Name#12]</code> or <code>@[Doc Name p.12]</code> jumps to a page). Click a mention to open it; arrow-key the cursor into it to edit its label. Saves automatically. To reorganize the tree, turn on Move documents beside Guide Documents, then drag a document onto another to put it above that one (hold for 2 seconds to put it inside).', ui)}
-    <div class="guide-doc-head">${titleEl}${richToolbarToggleHTML(`guide:${active.id}`, toolbarCollapsed(doc, ui, `guide:${active.id}`))}</div>
-    <div class="rich-field">${richToolbarHTML(`guide:${active.id}`, toolbarCollapsed(doc, ui, `guide:${active.id}`), { includeToggle: false })}<div class="mention-editor guide-editor${plainText(active.text).length > 140 ? ' is-long' : ''}" contenteditable="true" data-guide-input data-guide-active="${esc(active.id)}" data-placeholder="Colony Builder — see @[5PFH Planetfall p.12] for the turn sheet.&#10;Meet @Captain Reyes in Docking Bay 3.">${buildMentionEditorHTML(doc, active.text)}</div></div>
+    ${guideActiveDocHtml(doc, ui, active, titleEl)}
     ${mechanicsIndexList(doc)}
     <div class="guide-tree-section">
       <div class="guide-tree-head">
@@ -5796,6 +6480,25 @@ function guide(doc, ui = {}) {
       <div class="guide-tree-drop-root" data-drop-guide-node="__root__" title="Drag a document here to make it top-level">${uiIcon('file-text')} Top level</div>` : ''}
       <div class="guide-tree ${ui.guideReorderMode ? 'reordering' : ''}">${tree.map((node) => guideTreeRow(node, ui, active.id, 0)).join('')}</div>
     </div>`;
+}
+
+// The active document: its title row carries, at the right, collapse and
+// close for its text box, then the text editor's toolbar arrow. It starts
+// collapsed each time the Guide opens (ui.guideDocView, shell.js), so the
+// document list is easy to reach on a phone; choosing a document opens it.
+function guideActiveDocHtml(doc, ui, active, titleEl) {
+  const view = ui.guideDocView || 'collapsed';
+  if (view === 'closed') return '';
+  const open = view === 'open';
+  const tbKey = `guide:${active.id}`;
+  const controls = `<span class="guide-doc-controls">
+      <button type="button" class="icon-btn" data-guide-doc-collapse aria-expanded="${open}" title="${open ? 'Collapse the text' : 'Show the text'}" aria-label="${open ? 'Collapse the text' : 'Show the text'}">${open ? uiIcon('chevron-up') : uiIcon('chevron-down')}</button>
+      <button type="button" class="icon-btn" data-guide-doc-close title="Close this document (choose one below to open it again)" aria-label="Close this document">${uiIcon('x')}</button>
+    </span>`;
+  const head = `<div class="guide-doc-head">${titleEl}${controls}${open ? richToolbarToggleHTML(tbKey, toolbarCollapsed(doc, ui, tbKey)) : ''}</div>`;
+  if (!open) return head;
+  return `${head}
+    <div class="rich-field">${richToolbarHTML(tbKey, toolbarCollapsed(doc, ui, tbKey), { includeToggle: false })}<div class="mention-editor guide-editor${plainText(active.text).length > 140 ? ' is-long' : ''}" contenteditable="true" data-guide-input data-guide-active="${esc(active.id)}" data-placeholder="Colony Builder — see @[5PFH Planetfall p.12] for the turn sheet.&#10;Meet @Captain Reyes in Docking Bay 3.">${buildMentionEditorHTML(doc, active.text)}</div></div>`;
 }
 
 function guideTreeRow(node, ui, activeId, depth) {
@@ -5902,7 +6605,9 @@ function graph(doc, ui = {}) {
   // Factions lens keeps every faction, linked or not: an isolated one is
   // exactly what its health check is for.
   const gRaw = lens === 'factions' ? factionLensGraph(doc) : buildGraph(doc);
-  const g = lens === 'factions' ? gRaw : { nodes: gRaw.nodes.filter((n) => n.degree > 0), edges: gRaw.edges };
+  // The active scene's Encounter (ui.graphSceneId) stays in even with no
+  // links yet: the Graph opens on it (shell.js's startGraphOnScene).
+  const g = lens === 'factions' ? gRaw : relationshipGraph(doc, ui.graphSceneId);
   if (!g.nodes.length) {
     return `${graphLensBar(doc, lens)}<p class="empty-state">No entities with a relationship yet. Link two entities (drag one onto another, or use "Find entity to link" in the Entity Editor) and they'll appear here as a graph.</p>`;
   }
@@ -5927,12 +6632,24 @@ function graph(doc, ui = {}) {
       ${factionHealthHtml(doc)}`;
   }
   const W = 600, H = 520;
-  const pos = computeLayout(g, { width: W, height: H });
-  const active = doc.entities && doc.entities.activeId;
+  // The legend's type filter (ui.graphTypes): only those types are drawn;
+  // a link that ran through a hidden entity shows as a dotted line.
+  const all = g;
+  const typed = graphOfTypes(all, ui.graphTypes);
+  const shownGraph = { nodes: typed.nodes, edges: [...typed.edges, ...typed.implied] };
+  const pos = computeLayout(shownGraph, { width: W, height: H });
+  // The selected node: the active scene's Encounter when the Graph opens,
+  // then the last node clicked (ui.graphSelectedId); else the open record.
+  const active = ui.graphSelectedId || (doc.entities && doc.entities.activeId);
   const view = ui.graphView || { scale: 1, x: 0, y: 0 };
   const viewBox = `${view.x.toFixed(1)} ${view.y.toFixed(1)} ${(W / view.scale).toFixed(1)} ${(H / view.scale).toFixed(1)}`;
 
-  const edges = g.edges.map((e) => {
+  const implied = typed.implied.map((e) => {
+    const a = pos.get(e.a), b = pos.get(e.b);
+    if (!a || !b) return '';
+    return `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" class="graph-edge graph-edge-implied"><title>Linked through entities not shown</title></line>`;
+  }).join('');
+  const edges = typed.edges.map((e) => {
     const a = pos.get(e.a), b = pos.get(e.b);
     if (!a || !b) return '';
     const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
@@ -5947,8 +6664,8 @@ function graph(doc, ui = {}) {
   // layout stable while still making a searched-for entity easy to spot in
   // a cluster.
   const filter = (ui.graphFilter || '').trim().toLowerCase();
-  const above = labelsAbove(g.nodes, pos);
-  const nodes = g.nodes.map((n) => {
+  const above = labelsAbove(typed.nodes, pos);
+  const nodes = typed.nodes.map((n) => {
     const p = pos.get(n.id); if (!p) return '';
     const r = 7 + Math.min(6, n.degree);
     const matches = filter ? n.name.toLowerCase().includes(filter) : null;
@@ -5962,8 +6679,14 @@ function graph(doc, ui = {}) {
     </g>`;
   }).join('');
 
-  const present = new Set(g.nodes.map((n) => n.type));
-  const legend = ENTITY_TYPES.filter((t) => present.has(t)).map((t) => `<span class="graph-legend-item"><span class="dot node-${t}"></span>${entityTypeLabel(t, doc.settings.genrePack)}</span>`).join('');
+  // Each legend entry filters the Graph to that type (again to show all).
+  const present = new Set(all.nodes.map((n) => n.type));
+  const picked = new Set(ui.graphTypes || []);
+  const legend = ENTITY_TYPES.filter((t) => present.has(t)).map((t) => {
+    const on = picked.has(t);
+    const label = entityTypeLabel(t, doc.settings.genrePack);
+    return `<button type="button" class="graph-legend-item${on ? ' is-on' : ''}" data-graph-type="${esc(t)}" aria-pressed="${on}" title="${on ? 'Show every type again' : `Show only ${esc(label)}`}"><span class="dot node-${t}"></span>${esc(label)}</button>`;
+  }).join('');
 
   return `
     ${graphLensBar(doc, lens)}
@@ -5978,7 +6701,7 @@ function graph(doc, ui = {}) {
     </div>
     ${helpBody('graph-toolbar-tip', 'Scroll to zoom, drag to pan — useful once a campaign has a lot of links. Type a name above to highlight it in a busy cluster.', ui)}
     <div class="graph-frame"><svg class="graph-svg" viewBox="${viewBox}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Relationship graph — scroll to zoom, drag to pan">
-      <g class="graph-edges">${edges}</g>
+      <g class="graph-edges">${implied}${edges}</g>
       <g class="graph-nodes">${nodes}</g>
     </svg></div>`;
 }
@@ -6130,8 +6853,12 @@ function documents(doc, ui = {}) {
 
   // Uploads whose file was added on another device (roadmap 6.2). Unknown
   // until the blob-key listing has landed, so nothing is flagged before then.
-  const missingIds = ui.refDocBlobKeysLoaded ? new Set(missingDocuments(doc, storedRefKeys).map((d) => d.id)) : new Set();
+  const missingDocs = ui.refDocBlobKeysLoaded ? missingDocuments(doc, storedRefKeys) : [];
+  const missingIds = new Set(missingDocs.map((d) => d.id));
   const missingVisible = missingIds.size;
+  // Each by name, one per line, in a group that opens and closes (direct request, 2026-12-25).
+  const missingNames = missingDocs.map((d) => d.title || d.fileName || 'Untitled document')
+    .sort((a, b) => String(a).localeCompare(String(b)));
   function uploadedFileRowHtml(d) {
     return `
     <div class="doc-card ref-doc-card${missingIds.has(d.id) ? ' doc-missing' : ''}">
@@ -6210,7 +6937,8 @@ function documents(doc, ui = {}) {
     <div class="doc-list">${rows}</div>` : ''}
     <div class="statblock-head" style="margin-top: var(--sp-4);"><h4>Reference Library</h4>${helpToggle('documents-reflib')}</div>
     ${missingVisible ? `<div class="drawer-note doc-missing-note">
-      <span>${uiIcon('cloud-off')} ${missingVisible} document${missingVisible === 1 ? ' isn’t' : 's aren’t'} on this device yet.</span>
+      <button type="button" class="btn ghost sm doc-missing-toggle" data-doc-missing-list-toggle aria-expanded="${!!ui.docMissingListOpen}">${ui.docMissingListOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')} ${uiIcon('cloud-off')} ${missingVisible} document${missingVisible === 1 ? ' isn’t' : 's aren’t'} on this device yet.</button>
+      ${ui.docMissingListOpen ? `<ul class="doc-missing-list">${missingNames.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
       ${ui.p2pOffer && ui.p2pOffer.busy ? `<span class="small">${esc(ui.p2pOffer.progress)}</span>` : ''}
       ${ui.p2pOffer && !ui.p2pOffer.busy ? `<button type="button" class="btn sm" data-p2p-get-all>Get ${ui.p2pOffer.count} from ${esc(ui.p2pOffer.name)}</button>` : ''}
       <label class="btn sm">Import files…<input type="file" multiple hidden data-doc-missing-import-all></label>
@@ -6312,9 +7040,9 @@ function gallery(doc, ui = {}) {
       </div>
     </div>` : `
     <div class="gallery-toolbar">
-      <label class="chip">${uiIcon('image')} Upload image<input type="file" accept="image/*" hidden data-gallery-upload-select></label>
-      <button type="button" class="chip" data-gallery-link-add title="Add an image from a link (https, or a Google Drive share link); your other devices fetch the same link">${uiIcon('link')} From link</button>
-      ${ui.drive && ui.drive.originOk ? `<button type="button" class="chip" data-drive-pick="" ${ui.drive.busy ? 'disabled' : ''} title="Choose images from your Google Drive; your other devices signed in to the same Google account fetch the same files">${ui.drive.busy === 'picking' ? `${uiIcon('cloud')} Choosing…` : `${uiIcon('cloud')} From Google Drive`}</button>` : ''}
+      <label class="icon-btn file-btn" title="Upload an image" aria-label="Upload an image">${uiIcon('image')}<input type="file" accept="image/*" hidden data-gallery-upload-select></label>
+      <button type="button" class="icon-btn" data-gallery-link-add title="Add an image from a link (https, or a Google Drive share link); your other devices fetch the same link" aria-label="Add an image from a link">${uiIcon('link')}</button>
+      ${ui.drive && ui.drive.originOk ? `<button type="button" class="icon-btn" data-drive-pick="" ${ui.drive.busy ? 'disabled' : ''} title="${ui.drive.busy === 'picking' ? 'Choosing…' : 'Choose images from your Google Drive; your other devices signed in to the same Google account fetch the same files'}" aria-label="Add images from Google Drive">${uiIcon('cloud')}</button>` : ''}
     </div>`;
   const awaitingHtml = imagesAwaitingHtml(doc, ui);
 
@@ -6328,7 +7056,7 @@ function gallery(doc, ui = {}) {
     <div class="gallery-card">
       ${isGalleryVideo(img)
         ? `<video class="gallery-original-img" src="${esc(imageSrc(img))}" muted preload="metadata" aria-label="${esc(img.title || 'Gallery video')}"></video>`
-        : `<img class="${img.kind === 'thumbnail' ? 'gallery-thumb-circle' : 'gallery-original-img'}" src="${esc(imageSrc(img))}" alt="${esc(img.title || img.lockedTag || 'Gallery image')}">`}
+        : `<img class="${img.kind === 'thumbnail' ? 'gallery-thumb-circle' : 'gallery-original-img'}" data-gallery-preview title="Double-click or double-tap to preview" src="${esc(imageSrc(img))}" alt="${esc(img.title || img.lockedTag || 'Gallery image')}">`}
       <div class="gallery-card-meta">
         <span class="dim small">${isGalleryVideo(img) ? 'Video' : img.kind === 'thumbnail' ? 'Thumbnail' : 'Original'}${owner ? ` · ${esc(owner.name || 'Unnamed')}` : ''}</span>
         <div class="tag-chips">${tagChips}</div>
@@ -6337,16 +7065,22 @@ function gallery(doc, ui = {}) {
     </div>`;
   }).join('');
 
-  return `
-    ${uploadForm}
+  // Search, tags and the notes about images still loading sit in one group,
+  // collapsed by default; its arrow is in the panel's title row (shell.js's
+  // data-gallery-details-toggle).
+  const details = !ui.galleryDetailsOpen ? '' : `<div class="gallery-details">
     ${awaitingHtml}
-    <datalist id="gallery-tag-list">${allTags.map((t) => `<option value="${esc(t)}">`).join('')}</datalist>
     <input class="drawer-search" data-gallery-filter value="${esc(search)}" placeholder="Search by title or tag…">
     ${allTags.length ? `
     <button class="btn ghost sm" data-gallery-tag-list-toggle>${tagListOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')} Tags (${allTags.length})</button>
     ${tagListOpen ? `<div class="doc-tag-filter-chips">
       ${allTags.map((t) => `<button class="chip sm ${activeTags.has(t) ? 'active' : ''}" data-gallery-tag-filter="${esc(t)}">#${esc(t)}</button>`).join('')}
     </div>` : ''}` : ''}
+  </div>`;
+  return `
+    ${uploadForm}
+    <datalist id="gallery-tag-list">${allTags.map((t) => `<option value="${esc(t)}">`).join('')}</datalist>
+    ${details}
     <div class="gallery-grid">
       ${images.length ? cards : '<p class="ws-placeholder">No images yet — upload one above, or add a photo from any entity\'s inspector.</p>'}
     </div>`;
@@ -6385,7 +7119,7 @@ function battlemap(doc, ui = {}) {
       <input class="battlemap-name-input" data-battlemap-rename="${esc(active.id)}" value="${esc(active.name)}" placeholder="Map name">
       <button type="button" class="icon-btn" data-battlemap-remove="${esc(active.id)}" title="Delete this map" aria-label="Delete map">${uiIcon('x')}</button>
     </div>` : '';
-  const mapsBody = mapsCollapsed ? '' : mapTabs + nameRow;
+  const mapsBody = mapsCollapsed ? '' : mapTabs + nameRow + (active ? battlemapBuildingHtml(doc, active) : '');
   // No panel title (the drawer/card title already says Battlemap): "Maps"
   // and "Map Objectives" sit side by side as two collapsible columns of one
   // row; the help "?" rides on the Maps header.
@@ -6402,12 +7136,31 @@ function battlemap(doc, ui = {}) {
   // An MP4 background is an empty <video> placeholder here — shell.js's
   // syncBattlemapVideos() sets its src and keeps it playing across renders.
   const bgVideo = isGalleryVideo(bg);
-  // Only Gallery images tagged "battlemap" are offered as a pickable
-  // background — an upload made through THIS drawer (below) is
-  // auto-tagged with it, the same "auto-tag + lock" convention an entity
-  // photo upload already uses for its own type tag, so the picker never
-  // gets cluttered with unrelated entity portraits.
-  const pickableImages = listGalleryImages(doc, { tags: ['battlemap'] }).filter((img) => img.kind === 'thumbnail');
+  // The map shows the full, original file (direct request, 2026-12-07: no
+  // part of an imported file may be cut). A big picture is stored as a small
+  // copy for the Gallery plus the untouched original, paired by pairId; the
+  // map draws the original whenever there is one.
+  const bgFull = bg && !bgVideo && bg.pairId ? (getGalleryImage(doc, bg.pairId) || bg) : bg;
+  // "From Gallery" opens a picker over the whole Gallery with a search box
+  // and tag filters (direct request, 2026-12-07). Uploads made here are
+  // still tagged "battlemap", so that tag makes a quick filter.
+  const pickTags = ui.battlemapGalleryTags || new Set();
+  const pickerOpen = !!ui.battlemapGalleryPickOpen;
+  const pickable = pickerOpen ? listGalleryImages(doc, { search: ui.battlemapGallerySearch || '', tags: [...pickTags] }).filter((img) => img.kind !== 'original') : [];
+  const pickTagChips = pickerOpen ? listGalleryTagVocabulary(doc).map((tg) => `<button type="button" class="chip sm ${pickTags.has(tg) ? 'active' : ''}" data-battlemap-gallery-tag="${esc(tg)}">#${esc(tg)}</button>`).join('') : '';
+  const galleryPicker = !pickerOpen ? '' : `<div class="catalog-picker battlemap-gallery-picker">
+      <div class="catalog-picker-head">
+        <input class="drawer-search" data-battlemap-gallery-search="${esc(active.id)}" value="${esc(ui.battlemapGallerySearch || '')}" placeholder="Search the Gallery by title or tag…">
+        <button type="button" class="icon-btn" data-battlemap-gallery-pick-close title="Close" aria-label="Close">${uiIcon('x')}</button>
+      </div>
+      ${pickTagChips ? `<div class="entity-tag-filter-row">${pickTagChips}</div>` : ''}
+      <div class="battlemap-gallery-grid">
+        ${pickable.length ? pickable.map((img) => `<button type="button" class="battlemap-gallery-item ${active.backgroundImageId === img.id ? 'sel' : ''}" data-battlemap-gallery-pick="${esc(active.id)}::${esc(img.id)}" title="Use ${esc(img.title || 'this image')} as the background">
+          ${isGalleryVideo(img) ? `<span class="battlemap-gallery-video">${uiIcon('play')}</span>` : `<img src="${esc(imageSrc(img))}" alt="" loading="lazy">`}
+          <span class="battlemap-gallery-title">${esc(img.title || 'Untitled')}</span>
+        </button>`).join('') : '<p class="ws-placeholder">No Gallery images match.</p>'}
+      </div>
+    </div>`;
 
   const palette = BATTLEMAP_ICONS.map((i) => `
     <button type="button" class="chip sm ${ui.battlemapPlacingIcon === i.key ? 'active' : ''}" data-battlemap-palette-pick="${esc(i.key)}" title="${esc(i.label)}">${markHtml(doc, i)} ${esc(i.label)}</button>`).join('');
@@ -6449,13 +7202,12 @@ function battlemap(doc, ui = {}) {
   const objectivesBody = objectivesCollapsed ? '' : `
     <div class="battlemap-toolbar">
       <label class="chip sm" title="An image, or an MP4 video for an animated background">${uiIcon('image')} Background<input type="file" accept="image/*,video/mp4" data-battlemap-bg-upload="${esc(active.id)}" hidden></label>
-      ${pickableImages.length ? `<select data-battlemap-bg-select="${esc(active.id)}">
-        <option value="">— pick existing background —</option>
-        ${pickableImages.map((img) => `<option value="${esc(img.id)}" ${active.backgroundImageId === img.id ? 'selected' : ''}>${isGalleryVideo(img) ? '🎞 ' : ''}${esc(img.title || img.id)}</option>`).join('')}
-      </select>` : ''}
+      <button type="button" class="chip sm ${pickerOpen ? 'active' : ''}" data-battlemap-gallery-pick-toggle title="Pick a background from the Gallery">${uiIcon('image')} From Gallery</button>
+      ${bg ? `<button type="button" class="chip sm" data-battlemap-bg-clear="${esc(active.id)}" title="Remove the background (it stays in the Gallery)">${uiIcon('x')} Clear</button>` : ''}
       <label class="chip sm"><input type="checkbox" data-battlemap-grid-toggle="${esc(active.id)}" ${active.gridEnabled ? 'checked' : ''}> Grid</label>
       ${active.gridEnabled ? numStepper(`<input type="number" class="battlemap-grid-size-input" min="10" max="200" value="${active.gridSize}" data-battlemap-grid-size="${esc(active.id)}" title="Grid cell size (px)">`) : ''}
     </div>
+    ${galleryPicker}
     <div class="battlemap-palette">${palette}</div>`;
   return `<div class="battlemap-panel">
     <div class="battlemap-sections-row">${mapsColumn}
@@ -6466,7 +7218,7 @@ function battlemap(doc, ui = {}) {
     </div>
     ${help}
     <div class="battlemap-viewport ${ui.battlemapPlacingIcon ? 'placing' : ''}" data-battlemap-canvas="${esc(active.id)}" data-drop-battlemap="${esc(active.id)}">
-      <div class="battlemap-world" style="transform:translate(${cam.x}px,${cam.y}px) scale(${cam.scale});${bg && !bgVideo ? `background-image:url('${esc(imageSrc(bg))}');` : ''}${active.gridEnabled ? `--battlemap-grid-size:${active.gridSize}px;` : ''}">
+      <div class="battlemap-world" style="transform:translate(${cam.x}px,${cam.y}px) scale(${cam.scale});${bg && !bgVideo ? `background-image:url('${esc(imageSrc(bgFull) || imageSrc(bg))}');` : ''}${active.gridEnabled ? `--battlemap-grid-size:${active.gridSize}px;` : ''}">
         ${!bg ? '<p class="ws-placeholder battlemap-placeholder">No background set — upload or pick an image or MP4 above.</p>' : ''}
         ${bgVideo ? `<video class="battlemap-bg-video" data-battlemap-video="${esc(bg.id)}" muted loop autoplay playsinline disablepictureinpicture></video>` : ''}
         ${active.gridEnabled ? '<div class="battlemap-grid-overlay"></div>' : ''}
@@ -6597,7 +7349,9 @@ function hexLakeSvgHtml(hex, cx, cy) {
 
 // A star chart's jump routes are straight lines; a fantasy road wanders.
 function roadSegmentGeometry(hex, cx, cy, straight) {
-  const endPoint = (end) => (end === 'location' ? (hex.locationEntityId ? { x: cx, y: cy } : null) : HEX_EDGE_MIDPOINTS_LOCAL[end]);
+  // 'location' is the hex's centre: a road can end at a hex with no
+  // Location linked yet, and still meets it when one is.
+  const endPoint = (end) => (end === 'location' ? { x: cx, y: cy } : HEX_EDGE_MIDPOINTS_LOCAL[end]);
   return (hex.roads || []).map((seg, index) => {
     const a = endPoint(seg.from); const b = endPoint(seg.to);
     if (!a || !b) return null;
@@ -6848,7 +7602,7 @@ function hexcrawlPalette(uiState, doc, map = null) {
   return `
     ${hexcrawlMenuButton(ui, { kind: 'geography', icon: chart ? uiIcon('sparkles') : uiIcon('map'), label: chart ? 'Space' : 'Geography', title: chart ? 'Pick what fills a hex of space, then click a hex to paint it.' : 'Pick a terrain, then click a hex to paint it.', items: geoIcons, armedKey: geoKey })}
     ${chart ? hexcrawlMenuButton(ui, { kind: 'body', icon: uiIcon('orbit'), label: 'Stars & worlds', title: 'Pick a star, planet or moon, then click a hex to place it.', items: bodyItems, armedKey: bodyKey }) : ''}
-    ${hexcrawlMenuButton(ui, { kind: 'threat', icon: uiIcon('map-pin'), label: 'Locations', title: 'Pick a Location, then click a hex — it fills the next open corner, clockwise from top-right. With a Location armed, clicking a filled corner prompts to remove it.', items: threatIcons, armedKey: threatKey })}
+    ${hexcrawlMenuButton(ui, { kind: 'threat', icon: uiIcon('map-pin'), label: 'Locations', title: 'Pick a kind of Location, then click a hex: it becomes the hex’s Location, at its centre. Name a new one or pick one you have. Encounters go in the corners, from the Encounter button.', items: threatIcons, armedKey: threatKey })}
     <button type="button" class="hexcrawl-menu-btn ${quickEncounterArmed ? 'active' : ''}" data-hexcrawl-arm-quick-encounter aria-pressed="${quickEncounterArmed}" aria-label="Encounter" title="Encounter${quickEncounterArmed ? ' — armed (click again to stop)' : ''}. Adds an encounter of unknown type to the next open corner of the hex you click; set its actual type later from the Encounter entity it links to.">${uiIcon('swords')}</button>
     ${turfItems.length ? hexcrawlMenuButton(ui, { kind: 'turf', icon: uiIcon('flag'), label: 'Turf', title: 'Pick a faction, then click hexes to paint its turf; Clear turf removes it. A hex with a Location also shows who holds that place, from Factions.', items: turfItems, armedKey: turfKey }) : ''}
     ${hexcrawlMenuButton(ui, { kind: 'overlay', icon: uiIcon('route'), label: 'Overlays', title: chart ? 'Jump route: click one border, then another, to draw a segment; it connects to a hex\'s own Location; clicking a line prompts to remove it.' : 'River: click one border, then another, to draw a segment; clicking a line prompts to remove it. Lake: click a hex to add one (remove it from Hex Detail). Road: like River, but connects to a hex\'s own Location.', items: overlayItems, armedKey: overlayKey })}`;
@@ -6880,6 +7634,8 @@ function hexcrawlGrid(doc, mapId, ui) {
       // fallback UNDER a real Gallery thumbnail but ABOVE the plain
       // initial-letter fallback.
       const locTypeIcon = loc && !locThumb && loc.locationTypeIcon ? findLocationTypeIcon(loc.locationTypeIcon) : null;
+      // The Locations-menu type it was placed as (Town, Ruins…), next.
+      const placedKind = loc && !locThumb && !locTypeIcon && hex.locationKind ? findHexcrawlThreat(hex.locationKind) : null;
       // A star chart hex shows its star or world on black: the one painted on
       // it, else the Location's own photo, else one that fits the Location.
       const bodyArt = chart ? hexBodyArt(hex, loc) : null;
@@ -6892,6 +7648,7 @@ function hexcrawlGrid(doc, mapId, ui) {
         ? `<button type="button" class="hex-center hex-center-filled" data-hex-center="${esc(mapId)}::${q}::${r}" title="${esc(loc.name || 'Unnamed')}">
             ${locThumb ? `<img class="hex-center-img" src="${esc(imageSrc(locThumb))}" alt="">`
               : locTypeIcon ? `<span class="hex-center-type-icon" title="${esc(locTypeIcon.label)}">${markHtml(doc, locTypeIcon)}</span>`
+              : placedKind ? `<span class="hex-center-type-icon" title="${esc(placedKind.label)}">${markHtml(doc, placedKind)}</span>`
               : `<span class="hex-center-fallback">${esc((loc.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>`}
           </button>`
         // The empty center's ＋ shows only while ⚔️ Encounter is armed (direct
@@ -6914,9 +7671,11 @@ function hexcrawlGrid(doc, mapId, ui) {
         // link; removal moved to the Hex Detail panel's own "✕ Clear" per
         // row (same split Lake already uses: map click only ever adds/
         // links, Hex Detail is where you remove).
+        const placeId = t && hex.vertexPlaces ? hex.vertexPlaces[i] : null;
+        const cornerDungeon = placeId ? listDungeonMaps(doc).find((m) => m.locationEntityId === placeId) : null;
         const linkedConflictId = t ? hex.vertexConflicts[i] : null;
-        const linkedConflict = linkedConflictId ? getEntity(doc, linkedConflictId) : null;
-        const title = !t ? '' : threatToolArmed ? `${esc(t.label)} — click to remove`
+        const linkedConflict = (placeId && getEntity(doc, placeId)) || (linkedConflictId ? getEntity(doc, linkedConflictId) : null);
+        const title = !t ? '' : cornerDungeon ? `${esc(t.label)} — ${esc((getEntity(doc, placeId) || {}).name || cornerDungeon.name || 'Dungeon')} (click to open)`
           : linkedConflict ? `${esc(t.label)} — ${esc(linkedConflict.name || 'Unnamed')} (click to open)` : `${esc(t.label)} — click to link an Encounter`;
         return `<button type="button" class="hex-vertex ${t ? 'hex-vertex-filled' : ''}" data-hex-vertex="${esc(mapId)}::${q}::${r}::${i}" style="left:${vx}px;top:${vy}px" title="${title}"${t ? ` aria-label="${title}"` : ' tabindex="-1" aria-hidden="true"'}>${!t ? '' : chart && HEXCRAWL_STARCHART_THREAT_ICONS.some((i) => i.key === t.key) ? `<img class="hex-poi" draggable="false" src="./assets/starchart/poi-${esc(t.key)}.svg" alt="">` : markHtml(doc, t)}</button>`;
       }).join('');
@@ -6956,7 +7715,7 @@ function hexcrawlGrid(doc, mapId, ui) {
         const nb = edgeNeighbor(q, r, i);
         const isPendingStart = pendingStart && pendingStart.candidates && pendingStart.candidates.some((c) => (c.q === q && c.r === r && c.edge === i) || (c.q === nb.q && c.r === nb.r && c.edge === nb.edge));
         const pendingLabel = roadStart ? 'Road' : 'River';
-        return `<button type="button" class="hex-edge ${isPendingStart ? 'hex-edge-pending' : ''}" data-hex-edge="${esc(mapId)}::${q}::${r}::${i}::${nb.q}::${nb.r}::${nb.edge}" style="left:${ex}px;top:${ey}px"${riverToolArmed || roadToolArmed ? ` aria-label="Border ${i + 1} of hex ${q}, ${r}"` : ' tabindex="-1" aria-hidden="true"'} title="${isPendingStart ? `${pendingLabel} starts here — click another border to finish this segment` : ''}"></button>`;
+        return `<button type="button" class="hex-edge ${isPendingStart ? 'hex-edge-pending' : ''}" data-hex-edge="${esc(mapId)}::${q}::${r}::${i}::${nb.q}::${nb.r}::${nb.edge}" style="left:${ex}px;top:${ey}px"${riverToolArmed || roadToolArmed ? ` aria-label="Border ${i + 1} of hex ${q}, ${r}"` : ' tabindex="-1" aria-hidden="true"'} title="${isPendingStart ? (roadStart ? 'Road starts here — click another hex or border to lay it, or this border again to stop' : `${pendingLabel} starts here — click another border to finish this segment`) : ''}"></button>`;
       }).join('');
       const cellLeft = (center.x - HEX_W / 2).toFixed(1); const cellTop = (center.y - HEX_H / 2).toFixed(1);
       const active = ui.hexcrawlSelectedHex && ui.hexcrawlSelectedHex.q === q && ui.hexcrawlSelectedHex.r === r;
@@ -6995,6 +7754,7 @@ function hexcrawlGrid(doc, mapId, ui) {
           ${hexLakeSvgHtml(hex, shapeCx, shapeCy)}
           ${hexRiverSvgHtml(doc, mapId, q, r, hex, shapeCx, shapeCy)}
           ${hexRoadSvgHtml(hex, shapeCx, shapeCy, chart)}
+          ${roadStart && !roadStart.candidates && roadStart.q === q && roadStart.r === r ? `<circle class="hex-road-start" cx="${shapeCx.toFixed(1)}" cy="${shapeCy.toFixed(1)}" r="${(HEX_SIZE * 0.22).toFixed(1)}"><title>Road starts here — click another hex or border to lay it, or this hex again to stop</title></circle>` : ''}
         </svg>
         <div class="hex-cell" style="left:${cellLeft}px;top:${cellTop}px;width:${HEX_W.toFixed(1)}px;height:${HEX_H.toFixed(1)}px;clip-path:${HEX_CLIP_PATH}"
              data-hex-select="${esc(mapId)}::${q}::${r}" role="button" tabindex="${(ui.hexcrawlSelectedHex ? active : q === 0 && r === 0) ? 0 : -1}" aria-label="${esc([`Hex ${q}, ${r}`, geo && geo.label, loc && (loc.name || 'Unnamed')].filter(Boolean).join(': '))}">
@@ -7012,11 +7772,67 @@ function hexcrawlGrid(doc, mapId, ui) {
   return cells.join('');
 }
 
+// A Battlemap as a building with floors (design/WIKI-ROADMAP.md W3): the
+// building's page, a floor switcher once there are two floors, + Floor, this
+// floor's own page, and who and what is on this floor.
+function battlemapBuildingHtml(doc, map) {
+  const building = map.locationEntityId ? getEntity(doc, map.locationEntityId) : null;
+  const floors = listBattlemapFloors(doc, map.id);
+  const floorPage = map.floorEntityId ? getEntity(doc, map.floorEntityId) : null;
+  const switcher = floors.length > 1
+    ? `<label class="field-label sm">Floor <select data-battlemap-floor-select title="Switch floor">${floors.map((f) => `<option value="${esc(f.id)}" ${f.id === map.id ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>`
+    : '';
+  return `<div class="entity-chip-row battlemap-building-row">
+      ${building
+        ? `<button type="button" class="entity-chip" data-wiki-open="${esc(building.id)}" title="Read the building's wiki page">${uiIcon('book-open')} ${esc(building.name || 'Building')}</button>
+           <button type="button" class="icon-btn" data-battlemap-building-unlink="${esc(map.id)}" title="Unlink the building (its page stays)" aria-label="Unlink building">${uiIcon('x')}</button>`
+        : `<button type="button" class="chip sm" data-battlemap-building-link="${esc(map.id)}" title="Make this map a building: link it to a Location (or create one)">${uiIcon('map-pin')} Link building</button>`}
+      ${switcher}
+      <button type="button" class="chip sm" data-battlemap-floor-add="${esc(map.id)}" title="Add a floor above, as a new map">${uiIcon('plus')} Floor</button>
+      ${building ? (floorPage
+        ? `<button type="button" class="entity-chip" data-wiki-open="${esc(floorPage.id)}" title="Read this floor's wiki page">${uiIcon('book-open')} ${esc(floorPage.name || 'Floor')}</button>`
+        : `<button type="button" class="chip sm" data-battlemap-floor-page="${esc(map.id)}" title="Make a wiki page for this floor, inside the building's page">${uiIcon('book-open')} Make a floor page</button>`) : ''}
+    </div>${placeHereHtml(doc, map.floorEntityId || map.locationEntityId)}`;
+}
+
+// Who and what is in a place on a map (design/WIKI-ROADMAP.md W3): every
+// NPC, item and so on located at its page, as chips that open them.
+function placeHereHtml(doc, locationId) {
+  const here = entitiesHere(doc, locationId);
+  if (!here.length) return '';
+  return `<div class="map-here-row"><span class="dim small">Here:</span>${here.map((e) => `<button type="button" class="chip sm" data-open-entity="${esc(e.id)}">${esc(e.name || 'Unnamed')}</button>`).join('')}</div>`;
+}
+
+// The dungeons in a hex, and a menu to put one there: it becomes the hex's
+// main Location if the hex has none, otherwise it takes the next open corner
+// (domain/mapPlaces.js placeDungeonInHex).
+const DUNGEON_WHERE = { center: 'main Location', corner: 'corner', inside: 'inside the Location' };
+function hexDungeonsHtml(doc, mapId, sel, here) {
+  const hereGroups = new Set(here.map((d) => (listDungeonMaps(doc).find((m) => m.id === d.mapId) || {}).floorGroupId));
+  const tops = new Map();
+  for (const m of listDungeonMaps(doc)) {
+    if (hereGroups.has(m.floorGroupId)) continue;
+    const t = tops.get(m.floorGroupId);
+    if (!t || (m.floorIndex || 0) > (t.floorIndex || 0)) tops.set(m.floorGroupId, m);
+  }
+  const chips = here.map((d) => `<span class="hex-dungeon-item"><button type="button" class="chip sm" data-map-open="map:dungeoncrawl:${esc(d.mapId)}" title="Open this dungeon's map">${uiIcon('brick-wall')} ${esc(d.name || 'Dungeon')}</button> <span class="dim small">${esc(DUNGEON_WHERE[d.where] || '')}</span></span>`).join('');
+  return `<div class="field-label">Dungeons
+      ${chips ? `<div class="entity-chip-row">${chips}</div>` : ''}
+      <select data-hex-dungeon-place="${esc(mapId)}::${sel.q}::${sel.r}" title="Put a dungeon in this hex: it becomes the hex's Location, or takes the next open corner">
+        <option value="">Put a dungeon here…</option>
+        ${[...tops.values()].map((m) => `<option value="${esc(m.id)}">${esc(m.name || 'Dungeon')}</option>`).join('')}
+        <option value="__new">＋ New dungeon</option>
+      </select>
+    </div>`;
+}
+
 function hexDetailPanel(doc, mapId, ui) {
   const sel = ui.hexcrawlSelectedHex;
   if (!sel) return '';
   const hex = getHex(doc, mapId, sel.q, sel.r);
   const loc = hex.locationEntityId ? getEntity(doc, hex.locationEntityId) : null;
+  const surface = hexMapMode(listHexMaps(doc).find((m) => m.id === mapId)) !== 'starchart';
+  const dungeonsHere = surface ? hexDungeons(doc, mapId, sel.q, sel.r) : [];
   // Rows shown in ENCOUNTER_VERTEX_ORDER's own narrative sequence (top-right,
   // clockwise — "the sequence the encounters are experienced in the hex,"
   // direct follow-up request), not raw array index order, even though the
@@ -7029,10 +7845,17 @@ function hexDetailPanel(doc, mapId, ui) {
   const threatRows = ENCOUNTER_VERTEX_ORDER.map((i, seq) => {
     const threatKey = hex.threats[i];
     const t = threatKey ? findHexcrawlThreat(threatKey) : null;
-    const linkedConflict = t && hex.vertexConflicts[i] ? getEntity(doc, hex.vertexConflicts[i]) : null;
-    return `<div class="hex-detail-threat-row">
-      <span class="dim small">Location ${seq + 1}</span>
+    const cornerDungeon = t ? dungeonsHere.find((d) => d.where === 'corner' && d.corner === i) : null;
+    // The corner's Location (the Locations menu), else its Encounter.
+    const cornerPlace = t && !cornerDungeon && hex.vertexPlaces && hex.vertexPlaces[i] ? getEntity(doc, hex.vertexPlaces[i]) : null;
+    const linkedConflict = cornerPlace || (t && hex.vertexConflicts[i] ? getEntity(doc, hex.vertexConflicts[i]) : null);
+    // A filled row drags onto an empty one to move it to that corner.
+    const corner = `${esc(mapId)}::${sel.q}::${sel.r}::${i}`;
+    const dnd = t ? ` draggable="true" data-drag-hex-corner="${corner}" title="Drag onto an empty corner to move it"` : ` data-drop-hex-corner="${corner}"`;
+    return `<div class="hex-detail-threat-row${t ? ' hex-corner-draggable' : ''}"${dnd}>
+      <span class="dim small">${t ? `${uiIcon('grip-vertical')} ` : ''}Encounter ${seq + 1}</span>
       <span>${t ? `${markHtml(doc, t)} ${esc(t.label)}` : '—'}</span>
+      ${cornerDungeon ? `<button type="button" class="chip sm" data-map-open="map:dungeoncrawl:${esc(cornerDungeon.mapId)}" title="Open this dungeon's map">${uiIcon('brick-wall')} ${esc(cornerDungeon.name || 'Dungeon')}</button>` : ''}
       ${linkedConflict ? `<button type="button" class="chip sm" data-open-entity="${esc(linkedConflict.id)}">${esc(linkedConflict.name || 'Unnamed')}</button>` : ''}
       ${t ? `<button type="button" class="icon-btn" data-hex-vertex-pick="${esc(mapId)}::${sel.q}::${sel.r}::${i}" title="${linkedConflict ? 'Change encounter' : 'Link an encounter'}" aria-label="${linkedConflict ? 'Change encounter' : 'Link an encounter'}">${uiIcon('pencil')}</button>` : ''}
       ${t ? `<button type="button" class="icon-btn" data-hex-detail-threat-clear="${esc(mapId)}::${sel.q}::${sel.r}::${i}" title="Clear">${uiIcon('x')}</button>` : ''}
@@ -7043,12 +7866,18 @@ function hexDetailPanel(doc, mapId, ui) {
       <div class="section-head-row"><h3>Hex (${sel.q}, ${sel.r})</h3>
         <button type="button" class="icon-btn" data-hex-detail-close title="Close">${uiIcon('x')}</button>
       </div>
-      <label class="field-label">Geography
+      <label class="field-label">${surface ? 'Geography' : 'Space'}
         <select data-hex-detail-geography="${esc(mapId)}::${sel.q}::${sel.r}">
           <option value="">— none —</option>
-          ${HEXCRAWL_GEOGRAPHY_ICONS.map((i) => `<option value="${esc(i.key)}" ${hex.geography === i.key ? 'selected' : ''}>${i.glyph} ${esc(i.label)}</option>`).join('')}
+          ${(surface ? HEXCRAWL_GEOGRAPHY_ICONS : HEXCRAWL_STARCHART_GEOGRAPHY_ICONS).map((i) => `<option value="${esc(i.key)}" ${hex.geography === i.key ? 'selected' : ''}>${i.glyph} ${esc(i.label)}</option>`).join('')}
         </select>
       </label>
+      ${surface ? '' : `<label class="field-label">Star or world
+        <select data-hex-detail-body="${esc(mapId)}::${sel.q}::${sel.r}">
+          <option value="">— none —</option>
+          ${STARCHART_BODIES.map((b, n) => `${b.group && b.group !== (STARCHART_BODIES[n - 1] || {}).group ? `${n ? '</optgroup>' : ''}<optgroup label="${esc(b.group)}">` : ''}<option value="${esc(b.key)}" ${hex.body === b.key ? 'selected' : ''}>${esc(b.label)}</option>`).join('')}${STARCHART_BODIES.some((b) => b.group) ? '</optgroup>' : ''}
+        </select>
+      </label>`}
       ${listEntities(doc, ['faction']).length ? `<label class="field-label">Turf
         <select data-hex-detail-turf="${esc(mapId)}::${sel.q}::${sel.r}">
           <option value="">— none —</option>
@@ -7059,10 +7888,14 @@ function hexDetailPanel(doc, mapId, ui) {
       <div class="field-label">Location
         ${loc
           ? `<div class="entity-chip-row"><button type="button" class="chip" data-open-entity="${esc(loc.id)}">${esc(loc.name || 'Unnamed')}</button>
-              <button type="button" class="icon-btn" data-hex-detail-location-clear="${esc(mapId)}::${sel.q}::${sel.r}" title="Unlink">${uiIcon('x')}</button></div>`
-          : `<button type="button" class="btn ghost sm" data-hex-detail-location-pick="${esc(mapId)}::${sel.q}::${sel.r}">${uiIcon('plus')} Link Location</button>`}
+              <button type="button" class="btn ghost sm" data-wiki-open="${esc(loc.id)}" title="Read this hex's wiki page">${uiIcon('book-open')} Open page</button>
+              <button type="button" class="icon-btn" data-hex-detail-location-clear="${esc(mapId)}::${sel.q}::${sel.r}" title="Unlink">${uiIcon('x')}</button></div>
+             ${placeHereHtml(doc, loc.id)}`
+          : `<div class="entity-chip-row"><button type="button" class="btn ghost sm" data-hex-make-page="${esc(mapId)}::${sel.q}::${sel.r}" title="Make a wiki page for this hex and link it">${uiIcon('book-open')} Make a page</button>
+             <button type="button" class="btn ghost sm" data-hex-detail-location-pick="${esc(mapId)}::${sel.q}::${sel.r}">${uiIcon('plus')} Link Location</button></div>`}
       </div>
-      <div class="field-label">Locations (6 corners)${threatRows}</div>
+      <div class="field-label">Encounters (6 corners)${threatRows}</div>
+      ${surface ? hexDungeonsHtml(doc, mapId, sel, dungeonsHere) : ''}
       <div class="field-label">Lake
         ${hex.lake
           ? `<button type="button" class="btn ghost sm" data-hex-detail-lake-clear="${esc(mapId)}::${sel.q}::${sel.r}">Remove Lake</button>`
@@ -7226,11 +8059,18 @@ function dungeoncrawl(doc, ui = {}) {
   // dropdown and an icon showing Merge for merging the tiles." — those
   // four, in that exact order; Floor/+New/Delete (not part of that
   // explicit sequence) trail after Merge rather than breaking it up.
-  const mapOptions = maps.map((m) => `<option value="${esc(m.id)}" ${m.id === active.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('');
+  const mapOptions = maps.map((m) => `<option value="${esc(m.id)}" ${m.id === active.id ? 'selected' : ''}>${esc(dungeonMapName(doc, m))}</option>`).join('');
+  // The map's controls, links and floor plan fold away under one header
+  // above the tiles (direct request, 2026-12-25), to leave room for the map.
+  // Collapsed, the header still names the map.
+  const toolsCollapsed = (ui.collapsedActorGroups || new Set()).has('dungeoncrawl:tools');
+  const toolsHead = `<div class="section-head-row dc-tools-head"><button type="button" class="field-label-static actor-group-toggle" data-actor-group-toggle="dungeoncrawl:tools" aria-expanded="${!toolsCollapsed}">${toolsCollapsed ? uiIcon('chevron-right') : uiIcon('chevron-down')} Map tools${toolsCollapsed ? ` <span class="dim small">${esc(dungeonMapName(doc, active))}</span>` : ''}</button></div>`;
   return `${head}
+    ${toolsHead}
+    ${toolsCollapsed ? '' : `<div class="dc-tools">
     <div class="battlemap-toolbar">
       <select data-dungeoncrawl-select title="Switch map">${mapOptions}</select>
-      <button type="button" class="icon-btn" data-dungeoncrawl-rename-open="${esc(active.id)}" title="Rename map">${uiIcon('pencil')}</button>
+      <button type="button" class="icon-btn" data-dungeoncrawl-rename-open="${esc(active.id)}" title="${linkedLocation && !(active.floorIndex || 0) ? 'Rename this dungeon (renames its Location, where its name lives)' : 'Rename map'}" aria-label="Rename">${uiIcon('pencil')}</button>
       <select data-dungeoncrawl-dressing-arm title="Pick a dungeon-dressing object, then click a placed Tile to drop it on its 12x12 grid">
         <option value="">＋ Dressing…</option>
         ${dressingOptions}
@@ -7248,7 +8088,17 @@ function dungeoncrawl(doc, ui = {}) {
         ? `<button type="button" class="entity-chip" data-open-entity="${esc(linkedLocation.id)}" title="Open ${esc(linkedLocation.name || 'Unnamed')}">${uiIcon('map-pin')} ${esc(linkedLocation.name || 'Unnamed')}</button>
            <button type="button" class="icon-btn" data-dungeoncrawl-location-unlink="${esc(active.id)}" title="Unlink Location">${uiIcon('x')}</button>`
         : `<button type="button" class="chip sm" data-dungeoncrawl-location-link="${esc(active.id)}" title="Link this map to a Location (or create one)">${uiIcon('map-pin')} Link Location</button>`}
+      ${(() => {
+        // This floor's own wiki page (design/WIKI-ROADMAP.md W3).
+        const level = active.levelEntityId ? getEntity(doc, active.levelEntityId) : null;
+        return level
+          ? `<button type="button" class="entity-chip" data-wiki-open="${esc(level.id)}" title="Read this floor's wiki page">${uiIcon('book-open')} ${esc(level.name || 'Floor')}</button>`
+          : `<button type="button" class="chip sm" data-dungeoncrawl-floor-page="${esc(active.id)}" title="Make a wiki page for this floor${linkedLocation ? ', inside the dungeon’s page' : ''}">${uiIcon('book-open')} Make a floor page</button>`;
+      })()}
+      ${dungeonHexes(doc, active.id).map((h) => `<button type="button" class="chip sm" data-map-open="map:hexcrawl:${esc(h.hexMapId)}:${h.q},${h.r}" title="Show this dungeon's hex on ${esc(h.mapName || 'the hex map')}">${uiIcon('hexagon')} Hex ${h.q},${h.r}</button>`).join('')}
     </div>
+    ${dungeonFloorPlanHtml(active)}
+    </div>`}
     ${mergeMode ? `<p class="dim small">${mergeSelection.size === 0 ? 'Click two or more adjacent, already-placed Tiles to select them.' : mergeRect ? `${mergeSelection.size} Tiles selected — forms a valid ${mergeRect.w}×${mergeRect.h} rectangle.` : `${mergeSelection.size} Tiles selected — must form a solid rectangle with no gaps before they can be merged.`}</p>` : ''}
     ${armedDressing ? `<p class="dim small">Click anywhere on a placed Tile (small grid or the big view below) to drop a ${esc((findDungeonDressingIcon(armedDressing) || {}).label || armedDressing)} there — it snaps to the nearest 5' square. Double-click (then confirm) a placed dressing icon to remove it.</p>` : ''}
     ${dungeonNeedsEntrance(active) && !ui.dungeonCrawlPending
@@ -7260,6 +8110,37 @@ function dungeoncrawl(doc, ui = {}) {
       : ''}
     <div class="dungeoncrawl-grid">${dungeoncrawlCells(doc, active, ui)}</div>
     ${dungeoncrawlTileDetail(doc, active, ui)}`;
+}
+
+// The floor's theme and plan (direct request, 2026-12-07): what this floor
+// is for, the rooms that job needs (ticked once one is on the map), its
+// rules, and who lives here. Folded away until opened.
+function dungeonFloorPlanHtml(map) {
+  const plan = map.floorPlan;
+  const themeSelect = `<label class="field-label sm dc-theme-pick">Theme
+      <select data-dungeoncrawl-theme="${esc(map.id)}">
+        <option value="">No theme</option>
+        ${DUNGEON_THEMES.map((t) => `<option value="${esc(t.key)}" ${map.theme === t.key ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}
+      </select>
+    </label>`;
+  if (!plan) return `<div class="dc-floor-plan">${themeSelect}</div>`;
+  const placed = new Set(Object.values(map.tiles || {}).map((t) => t && t.archetypeKey));
+  return `<div class="dc-floor-plan">
+    ${themeSelect}
+    <details class="dc-floor-plan-body">
+      <summary><b>${esc(plan.label)}</b>: ${esc(plan.purpose)}</summary>
+      <button type="button" class="btn ghost sm" data-dungeoncrawl-plan-reroll="${esc(map.id)}" title="Roll a new purpose and new denizens for this floor">${uiIcon('dices')} Roll a new plan</button>
+      <p class="field-label sm">Rooms this floor needs</p>
+      <ul class="dc-plan-list">${plan.rooms.map((r) => `<li>${placed.has(r.tileKey) ? uiIcon('check') : uiIcon('circle')} <b>${esc(r.name)}</b>: ${esc(r.role)}</li>`).join('')}</ul>
+      <p class="field-label sm">Rules on this floor</p>
+      <ul class="dc-plan-list">${plan.rules.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+      <p class="field-label sm">Who lives here</p>
+      <ul class="dc-plan-list">
+        <li><b>${esc(plan.major.name)}</b> (rules this floor): ${esc(plan.major.role)}</li>
+        ${plan.supporting.map((s) => `<li><b>${esc(s.name)}</b>: ${esc(s.role)}</li>`).join('')}
+      </ul>
+    </details>
+  </div>`;
 }
 
 function dungeoncrawlCells(doc, map, ui) {
@@ -7372,14 +8253,16 @@ function dungeonTileArtHtml(archetype, pack, rotation) {
  *  whatever box the caller gives it (no absolute positioning, unlike
  *  dungeonTileArtHtml above) since the Tile Detail panel controls its own
  *  zoom level via a plain CSS width percentage on the PARENT element. */
-function dungeonTileDetailArtHtml(archetype, pack, rotation) {
+function dungeonTileDetailArtHtml(archetype, pack, rotation, secrets = true) {
   if (!archetype) return '';
   const rot = Number(rotation) || 0;
   if (archetype.entrance && pack.kind !== 'image') {
     return `<div class="dc-detail-art-inner" style="transform:rotate(${rot}deg)">${dungeonEntranceSvg(pack)}</div>`;
   }
   if (pack.kind === 'image') {
-    const dir = pack.imageFullDir || pack.imageDir;
+    // The GM picture shows the secret doors and hidden rooms; a tile with
+    // them turned off shows the plain picture here too.
+    const dir = (secrets && pack.imageFullDir) || pack.imageDir;
     return `<img class="dc-detail-art-inner" src="./${dir}/${esc(archetype.key)}.svg" alt="${esc(archetype.label)}" style="transform:rotate(${rot}deg)">`;
   }
   return `<div class="dc-detail-art-inner" style="transform:rotate(${rot}deg)">${dungeonProceduralTileSvg(archetype, pack)}</div>`;
@@ -7552,13 +8435,18 @@ function dungeonContentLegendHtml(doc, tile, mapId, x, y) {
       return `<li>${reroll}${npcChip}</li>`;
     }).join('');
     const rules = r.rules ? `<li class="dim small">${esc(r.rules)}: ${esc(r.note || '')}</li>` : '';
-    const journal = `<li><button type="button" class="btn ghost sm" data-dungeoncrawl-content-journal="${mapId},${x},${y},${c.key}">${uiIcon('book-open')} Add ${esc(c.label)} to Journal</button></li>`;
+    // Kept on the Location the tile belongs to (direct request, 2026-12-24);
+    // the Journal only when the tile has no Location yet.
+    const placeId = dungeonContentPlaceId(doc, mapId, x, y);
+    const place = placeId ? getEntity(doc, placeId) : null;
+    const journal = place
+      ? `<li><button type="button" class="btn ghost sm" data-dungeoncrawl-content-place="${mapId},${x},${y},${c.key}" title="Add it to ${esc(place.name || 'its Location')}'s record, under ${esc(c.label)}">${uiIcon('map-pin')} Add ${esc(c.label)} to ${esc(place.name || 'its Location')}</button></li>`
+      : `<li><button type="button" class="btn ghost sm" data-dungeoncrawl-content-journal="${mapId},${x},${y},${c.key}" title="This tile has no Location yet: link one to keep this on its record">${uiIcon('book-open')} Add ${esc(c.label)} to Journal</button></li>`;
     return `<ul class="dc-content-details">${lines}${rules}${journal}</ul>`;
   };
   return `<div class="dc-content-legend">
     <p class="field-label sm">Dynamic Content</p>
-    <p class="dim small dc-content-legend-how">Roll content rolls 1d6 for each kind below. On the number shown, it is on this tile, and a second 1d6 picks which of its six squares it is in. A dot of its color shows where, and the oracle says what it is.</p>
-    <button type="button" class="btn sm" data-dungeoncrawl-roll-content="${mapId},${x},${y}">${uiIcon('dices')} ${results.length ? 'Roll content again' : 'Roll content'}</button>
+    <button type="button" class="btn sm" data-dungeoncrawl-roll-content="${mapId},${x},${y}">${uiIcon('dices')} ${results.length ? 'Roll content again' : 'Roll content'}</button>${helpTip('Roll content rolls 1d6 for each kind below. On the number shown, it is on this tile, and a second 1d6 picks which of its six squares it is in. A dot of its color shows where, and the oracle says what it is.')}
     <div class="dc-content-legend-rows">
       ${DUNGEON_CONTENT_CATEGORIES.map((c) => `
         <div class="dc-content-legend-row">
@@ -7573,6 +8461,24 @@ function dungeonContentLegendHtml(doc, tile, mapId, x, y) {
       </div>
     </div>
   </div>`;
+}
+
+// A room's or tile's wiki page (design/WIKI-ROADMAP.md W3): open it, unlink
+// it, or make or link one; and who and what is in it.
+function dungeonRoomPageHtml(doc, map, x, y) {
+  const id = dungeonRoomLocationId(map, x, y);
+  const page = id ? getEntity(doc, id) : null;
+  const ref = `${map.id},${x},${y}`;
+  if (!page) {
+    return `<div class="entity-chip-row">
+      <button type="button" class="btn ghost sm" data-dungeoncrawl-room-page="${ref}" title="Make a wiki page for this room${map.levelEntityId ? ', inside this floor’s page' : ''}">${uiIcon('book-open')} Make a room page</button>
+      <button type="button" class="btn ghost sm" data-dungeoncrawl-room-link="${ref}" title="Link this room to a Location you already have">${uiIcon('map-pin')} Link a Location</button>
+    </div>`;
+  }
+  return `<div class="entity-chip-row">
+      <button type="button" class="entity-chip" data-wiki-open="${esc(page.id)}" title="Read this room's wiki page">${uiIcon('book-open')} ${esc(page.name || 'Room')}</button>
+      <button type="button" class="icon-btn" data-dungeoncrawl-room-unlink="${ref}" title="Unlink this room's page (the page stays)" aria-label="Unlink room page">${uiIcon('x')}</button>
+    </div>${placeHereHtml(doc, page.id)}`;
 }
 
 function dungeoncrawlTileDetail(doc, map, ui) {
@@ -7591,6 +8497,7 @@ function dungeoncrawlTileDetail(doc, map, ui) {
       <div class="dc-detail-viewport"><div class="dc-detail-art" style="width:100%;">${dungeonBigRoomArtHtml(pack)}</div></div>
       <label class="field-label">Notes</label>
       <textarea class="oracle-field-textarea" rows="2" data-dungeoncrawl-tile-notes="${map.id},${sel.x},${sel.y}" placeholder="Secrets, traps, encounters here…">${esc(tile.notes || '')}</textarea>
+      ${dungeonRoomPageHtml(doc, map, sel.x, sel.y)}
       <div class="btn-col">
         <button type="button" class="btn ghost sm" data-dungeoncrawl-unmerge-room="${map.id},${sel.x},${sel.y}">${uiIcon('undo-2')} Un-merge back into individual Tiles</button>
         <button type="button" class="btn ghost sm" data-dungeoncrawl-remove-room="${map.id},${sel.x},${sel.y}">${uiIcon('x')} Remove this Room</button>
@@ -7598,6 +8505,8 @@ function dungeoncrawlTileDetail(doc, map, ui) {
     </div>`;
   }
   const arch = findDungeonCrawlArchetype(tile.archetypeKey);
+  const hasSecrets = dungeonTileHasSecrets(tile);
+  const roomRole = dungeonTileRoomRole(map, tile.archetypeKey);
   // 25% to 250% (direct requests, 2026-12-06). The frame grows and shrinks
   // with the picture, up to 1080px wide or the space there is. Only past that
   // is the picture bigger than its frame, and then you drag it to move it
@@ -7619,7 +8528,7 @@ function dungeoncrawlTileDetail(doc, map, ui) {
     <h3>Tile (${sel.x},${sel.y}) — ${esc(arch ? arch.label : 'Unknown')}</h3>
     <div class="dc-detail-viewport dc-detail-viewport-fit" style="--dc-zoom:${zoom};">
       <div class="dc-detail-art" data-dungeoncrawl-detail-place="${map.id},${sel.x},${sel.y}">
-        ${arch ? dungeonTileDetailArtHtml(arch, pack, tile.rotation) : ''}
+        ${arch ? dungeonTileDetailArtHtml(arch, pack, tile.rotation, dungeonTileHasSecrets(tile)) : ''}
         ${dungeonContentDotsHtml(tile)}
         ${dungeonDressingOverlayHtml(tile, map.id, sel.x, sel.y)}
       </div>
@@ -7630,10 +8539,13 @@ function dungeoncrawlTileDetail(doc, map, ui) {
       <button type="button" class="icon-btn" data-dc-detail-zoom="in" title="Zoom in">${uiIcon('plus')}</button>
       <button type="button" class="icon-btn" data-dc-detail-zoom-reset title="Reset zoom">${uiIcon('rotate-ccw')}</button>
     </div>
-    ${dungeonContentLegendHtml(doc, tile, map.id, sel.x, sel.y)}
-    <p class="dim small">Rotation: ${tile.rotation}°${arch && arch.stairs ? ' · Stairs Down' : ''}${arch && arch.chamber ? ' · Chamber' : ''}${arch && arch.entrance ? ' · Entrance' : ''}</p>
+    ${roomRole ? `<p class="dc-room-role"><b>${esc(roomRole.name)}</b>: ${esc(roomRole.role)}</p>` : (arch && arch.room ? `<p class="dim small">${esc(arch.room.note)}</p>` : '')}
     <label class="field-label">Notes</label>
     <textarea class="oracle-field-textarea" rows="2" data-dungeoncrawl-tile-notes="${map.id},${sel.x},${sel.y}" placeholder="Secrets, traps, encounters here…">${esc(tile.notes || '')}</textarea>
+    ${dungeonRoomPageHtml(doc, map, sel.x, sel.y)}
+    ${arch && !arch.entrance ? `<button type="button" class="btn ghost sm ${hasSecrets ? 'active' : ''}" data-dungeoncrawl-secrets="${map.id},${sel.x},${sel.y},${hasSecrets ? '0' : '1'}" aria-pressed="${hasSecrets}" title="${hasSecrets ? 'This tile has secret doors and hidden rooms. Turn them off (clears its rolled content)' : 'This tile has no secret doors. Add secret doors and hidden rooms (clears its rolled content)'}">${uiIcon(hasSecrets ? 'eye' : 'eye-off')} Secret doors and rooms: ${hasSecrets ? 'on' : 'off'}</button>` : ''}
+    ${dungeonContentLegendHtml(doc, tile, map.id, sel.x, sel.y)}
+    <p class="dim small">Rotation: ${tile.rotation}°${arch && arch.stairs ? ' · Stairs Down' : ''}${arch && arch.chamber ? ' · Chamber' : ''}${arch && arch.entrance ? ' · Entrance' : ''}</p>
     <div class="btn-col">
       ${floorBtn}
       <button type="button" class="btn ghost sm" data-dungeoncrawl-reactivate="${map.id},${sel.x},${sel.y}">${uiIcon('rotate-cw')} Re-rotate this Tile</button>

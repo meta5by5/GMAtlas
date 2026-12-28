@@ -8,7 +8,9 @@
 // change. Each entry is the prompt and the last text reply of that turn (the
 // structured answer); progress notes between tool calls, tool calls and tool
 // output are left out. Safe to re-run: every day file is rebuilt from the
-// transcripts and only changed files are written. Email addresses are
+// transcripts and only changed files are written. Entries from a session
+// whose transcript is gone (Claude Code cleans old ones up) are kept from
+// the file as it was, so re-running never loses an entry. Email addresses are
 // replaced with <email>, since the files are committed.
 //
 // Run: node scripts/prompt-output.js
@@ -29,14 +31,31 @@ const pad = (n) => String(n).padStart(2, '0');
 const localDay = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const localTime = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
-/** Each prompt in a transcript with the final text reply of its turn. */
+/** Each prompt in a transcript with the final text reply of its turn. A
+ *  message sent while a turn was running (a queued_command attachment) is an
+ *  entry of its own; the turn's final reply goes under the last message of
+ *  the turn, and the ones before it point down to it. */
 function turns(file, sid) {
   const out = [];
   let cur = null;
+  const seen = new Set();
   for (const line of readFileSync(file, 'utf8').split('\n')) {
     let r;
     try { r = JSON.parse(line); } catch { continue; }
     if (!r || r.isSidechain || r.isMeta || r.isCompactSummary) continue;
+    const a = r.type === 'attachment' && r.attachment;
+    if (a && a.type === 'queued_command' && (!a.origin || a.origin.kind === 'human')) {
+      const txt = textOf(a.prompt).replace(REMINDER, '').trim();
+      const key = a.source_uuid || txt;
+      if (!txt || seen.has(key) || !cur) continue;
+      seen.add(key);
+      const at = new Date(a.timestamp || r.timestamp || '');
+      if (Number.isNaN(at.getTime())) continue;
+      cur.answeredBelow = true;
+      cur = { at, sid, prompt: txt, reply: '' };
+      out.push(cur);
+      continue;
+    }
     const content = r.message && r.message.content;
     if (r.type === 'user') {
       if (Array.isArray(content) && content.some((b) => b && b.type === 'tool_result')) continue;
@@ -54,6 +73,27 @@ function turns(file, sid) {
   return out;
 }
 
+/** The entries already in a day file: [{sid, time, prompt, reply}]. */
+function fileEntries(file) {
+  if (!existsSync(file)) return [];
+  const out = [];
+  let sid = '';
+  const text = readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+  const parts = text.split(/^(## Session .+|### \d+\. Prompt \(\d\d:\d\d\))$/m);
+  for (let i = 1; i < parts.length; i += 2) {
+    const head = parts[i];
+    const m = /^## Session (.+)$/.exec(head);
+    if (m) { sid = m[1].trim(); continue; }
+    const time = /\((\d\d:\d\d)\)/.exec(head)[1];
+    const body = parts[i + 1] || '';
+    const k = body.indexOf('\n#### Response\n');
+    const prompt = (k < 0 ? body : body.slice(0, k)).trim();
+    const reply = k < 0 ? '' : body.slice(k + '\n#### Response\n'.length).trim();
+    out.push({ sid, time, prompt, reply });
+  }
+  return out;
+}
+
 const byDay = new Map();
 for (const name of readdirSync(PROJ).filter((n) => n.endsWith('.jsonl'))) {
   for (const t of turns(join(PROJ, name), name.slice(0, -6))) {
@@ -64,13 +104,25 @@ for (const name of readdirSync(PROJ).filter((n) => n.endsWith('.jsonl'))) {
 }
 mkdirSync(OUT, { recursive: true });
 let written = 0;
+const liveSids = new Set(readdirSync(PROJ).filter((n) => n.endsWith('.jsonl')).map((n) => n.slice(0, -6)));
+const existing = new Set(existsSync(OUT) ? readdirSync(OUT).map((n) => /^prompt_output_(\d{4}-\d\d-\d\d)\.md$/.exec(n)).filter(Boolean).map((m) => m[1]) : []);
+for (const day of existing) if (!byDay.has(day)) byDay.set(day, []);
 for (const [day, items] of [...byDay].sort()) {
-  items.sort((a, b) => a.at - b.at);
+  // Keep what the file holds from sessions whose transcripts are gone.
+  for (const e of fileEntries(join(OUT, `prompt_output_${day}.md`))) {
+    if (liveSids.has(e.sid)) continue;
+    const [h, m] = e.time.split(':').map(Number);
+    const [y, mo, d] = day.split('-').map(Number);
+    items.push({ at: new Date(y, mo - 1, d, h, m), sid: e.sid, prompt: e.prompt, reply: e.reply === '_(no text reply)_' ? '' : e.reply, kept: true });
+  }
+  if (!items.length) continue;
+  items.sort((a, b) => a.at - b.at || (a.kept === b.kept ? 0 : a.kept ? -1 : 1));
   let body = `# Prompts and responses, ${day}\n`;
   let lastSid = '';
   items.forEach((t, i) => {
     if (t.sid !== lastSid) { body += `\n## Session ${t.sid}\n`; lastSid = t.sid; }
-    body += `\n### ${i + 1}. Prompt (${localTime(t.at)})\n\n${t.prompt}\n\n#### Response\n\n${t.reply || '_(no text reply)_'}\n`;
+    const reply = t.answeredBelow ? '_(Sent while this turn was still running; answered together with the next prompt, below.)_' : (t.reply || '_(no text reply)_');
+    body += `\n### ${i + 1}. Prompt (${localTime(t.at)})\n\n${t.prompt}\n\n#### Response\n\n${reply}\n`;
   });
   // These files are committed, so email addresses are masked.
   body = body.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, (m) => (/@(anthropic\.com|users\.noreply\.github\.com)$/.test(m) ? m : '<email>'));

@@ -14,7 +14,9 @@
 import { getEntity } from './entities.js';
 import { setStatblockField, addStatblockWeapon } from './statblocks.js';
 import { findFiveLeaguesOrigin } from '../data/fiveLeaguesOrigins.js';
-import { findFiveLeaguesArmorType, findFiveLeaguesWeapon, findFiveLeaguesWeaponTrait, findFiveLeaguesItem } from '../data/fiveLeaguesCharacter.js';
+import { matchTerms } from './termMatch.js';
+import { FIVE_LEAGUES_ENEMY_TRAITS, FIVE_LEAGUES_ABERRATION_TRAITS } from '../data/fiveLeaguesEnemyTraits.js';
+import { FIVE_LEAGUES_SKILLS, FIVE_LEAGUES_WEAPON_TRAITS, findFiveLeaguesArmorType, findFiveLeaguesWeapon, findFiveLeaguesWeaponTrait, findFiveLeaguesItem } from '../data/fiveLeaguesCharacter.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 
@@ -517,12 +519,18 @@ export function getFiveLeaguesAttackProfile(entity, { enemyRangedActive = false 
   };
 }
 
-function anyFiveLeaguesWeaponTraitTextMatches(entity, needle) {
-  const re = new RegExp(needle, 'i');
+// Does any weapon, or a Bestiary enemy's Traits field, name the trait
+// `key` (counterAttack, parry)? Traits text goes through
+// matchFiveLeaguesWeaponTraits, so 'parry', 'CA' or 'ctr atk' count; a
+// weapon's name still counts when it says the trait outright.
+function anyFiveLeaguesWeaponTraitTextMatches(entity, key) {
+  const label = (FIVE_LEAGUES_WEAPON_TRAITS.find((t) => t.key === key) || {}).label || key;
+  const re = new RegExp(label, 'i');
+  const names = (text, list) => matchFiveLeaguesWeaponTraits(text, list).some((t) => t.key === key);
   const gi = findFiveLeaguesGroupIndex(entity);
   if (gi !== -1) {
     const weapons = (entity.statblocks[gi] && entity.statblocks[gi].weapons) || [];
-    if (weapons.some((w) => re.test(String(w.traits || '')) || re.test(String(w.name || '')))) return true;
+    if (weapons.some((w) => names(w.traits) || re.test(String(w.name || '')))) return true;
   }
   // A Bestiary enemy has no Weapons table, but can carry the same real
   // trait (p.152's own Counter Attack/Parry Universal Enemy Traits) in
@@ -533,7 +541,7 @@ function anyFiveLeaguesWeaponTraitTextMatches(entity, needle) {
   const egi = findFiveLeaguesEnemyGroupIndex(entity);
   if (egi !== -1) {
     const fi = findFieldIndex(entity.statblocks[egi], 'Traits');
-    if (fi !== -1 && re.test(String(entity.statblocks[egi].fields[fi].value || ''))) return true;
+    if (fi !== -1 && names(entity.statblocks[egi].fields[fi].value, [...FIVE_LEAGUES_ENEMY_TRAITS, ...FIVE_LEAGUES_ABERRATION_TRAITS])) return true;
   }
   return false;
 }
@@ -550,7 +558,7 @@ function anyFiveLeaguesWeaponTraitTextMatches(entity, needle) {
  *  but only fight with one — the checkbox this feeds is always GM-
  *  overridable, never authoritative. */
 export function entityHasFiveLeaguesCounterAttack(entity) {
-  return anyFiveLeaguesWeaponTraitTextMatches(entity, 'counter attack');
+  return anyFiveLeaguesWeaponTraitTextMatches(entity, 'counterAttack');
 }
 
 /** A courtesy auto-detect for Parry (p.42) — true if the entity has a
@@ -563,4 +571,32 @@ export function entityHasFiveLeaguesCounterAttack(entity) {
 export function entityHasFiveLeaguesParry(entity) {
   if (entity && entity.fiveLeaguesArmor && entity.fiveLeaguesArmor.shield) return true;
   return anyFiveLeaguesWeaponTraitTextMatches(entity, 'parry');
+}
+
+/** A character's skills, by name (direct request, 2026-12-24): Five Leagues
+ *  skills, then any field of a "skills" character-sheet group that has a
+ *  value other than 0. In the order the sheet keeps them. */
+export function characterSkillNames(entity) {
+  if (!entity) return [];
+  const out = [];
+  for (const k of entity.fiveLeaguesSkills || []) {
+    const s = FIVE_LEAGUES_SKILLS.find((x) => x.key === k);
+    out.push(s ? s.label : String(k));
+  }
+  for (const g of entity.statblocks || []) {
+    for (const f of (g && g.fields) || []) {
+      if (String(f.section || '').toLowerCase() !== 'skills') continue;
+      const v = String(f.value == null ? '' : f.value).trim();
+      if (!v || /^[+-]?0$/.test(v)) continue;
+      out.push(`${f.key} ${v}`);
+    }
+  }
+  return [...new Set(out)];
+}
+
+// --- Weapon traits as typed ---------------------------------------------
+
+/** The catalog Weapon Traits a row's Traits text names (domain/termMatch.js). */
+export function matchFiveLeaguesWeaponTraits(text, traits = FIVE_LEAGUES_WEAPON_TRAITS) {
+  return matchTerms(text, traits);
 }

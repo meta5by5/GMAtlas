@@ -6,7 +6,7 @@
 // ISSUES/FINDINGS #1) — kept as two separate concerns here too, since a
 // tracker like "party credits" has no natural entity to live on.
 
-import { listEntities, getEntity } from './entities.js';
+import { listEntities, getEntity, joinFaction, PARTY_FACTION_ID } from './entities.js';
 import { hasCharacterTag } from './statblocks.js';
 import {
   findProgressDifficulty, STARFORGED_PROGRESS_TRACK_MAX,
@@ -107,7 +107,7 @@ export function listPartyTrackers(campaign) {
 // trackers when the GM switches statRuleset away from it).
 const RULESET_OWNED_TRACKER_NAMES = {
   starforged: ['momentum', 'supply'],
-  fiveleagues: ['gold marks', 'enemy threat', 'enemy plans'],
+  fiveleagues: ['gold marks', 'story points', 'adventure points', 'rations'],
 };
 
 /** Whichever of campaign.party.trackers belong to `rulesetId`, matched by
@@ -271,8 +271,13 @@ export function ensurePartyFiveLeaguesTrackers(campaign, settings = campaign.set
   const hasByName = (name) => party.trackers.some((t) => (t.name || '').trim().toLowerCase() === name);
   const newTracker = (name, kind) => ({ id: 'ptrk_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, kind, value: 0, moduleId: 'fiveleagues' });
   if (!hasByName('gold marks')) party.trackers.push(newTracker('Gold Marks', 'currency'));
-  if (!hasByName('enemy threat')) party.trackers.push(newTracker('Enemy Threat', 'counter'));
-  if (!hasByName('enemy plans')) party.trackers.push(newTracker('Enemy Plans', 'counter'));
+  // Enemy Threat and Enemy Plans are no longer Party trackers (direct
+  // request, 2026-12-25): the ones GMAtlas added go; a GM's own stay.
+  party.trackers = party.trackers.filter((t) => !(t.moduleId === 'fiveleagues' && /^enemy (threat|plans)$/i.test(String(t.name || '').trim())));
+  // Story Points, Adventure Points and Rations (direct request, 2026-12-25).
+  if (!hasByName('story points')) party.trackers.push(newTracker('Story Points', 'counter'));
+  if (!hasByName('adventure points')) party.trackers.push(newTracker('Adventure Points', 'counter'));
+  if (!hasByName('rations')) party.trackers.push(newTracker('Rations', 'counter'));
   return next;
 }
 
@@ -544,4 +549,61 @@ export function tagLegacyModuleTrackers(campaign) {
     if (moduleId) t.moduleId = moduleId;
   }
   return next;
+}
+
+/** Every player (a #character NPC) is a member of the Party faction, by its
+ *  id, whatever the faction is called. Adds the missing memberships; the same
+ *  campaign object back when there are none to add. */
+export function ensurePartyMemberships(campaign) {
+  if (!getEntity(campaign, PARTY_FACTION_ID)) return campaign;
+  let next = campaign;
+  for (const m of listPartyMembers(campaign)) {
+    // A link the GM gave another meaning (Leads, Rival Of…) is left as set.
+    const rel = (m.relationships || []).find((r) => r.to === PARTY_FACTION_ID);
+    if (rel && rel.type && rel.type !== 'linked') continue;
+    next = joinFaction(next, m.id, PARTY_FACTION_ID);
+  }
+  return next;
+}
+
+// --- Friends (direct request, 2026-12-25) ---------------------------------
+// The Party's Friends, each one awarded as a result of an Encounter. A
+// Friend is a name, an optional linked record (an NPC or a faction), the
+// Encounter it came from, and a note on what it is good for.
+
+export function listPartyFriends(campaign) {
+  return ((campaign.party && campaign.party.friends) || []).filter((f) => f && f.id);
+}
+
+export function addPartyFriend(campaign, { name = '', entityId = '', encounterId = '', note = '' } = {}) {
+  const next = clone(campaign);
+  const party = ensure(next);
+  if (!Array.isArray(party.friends)) party.friends = [];
+  const linked = entityId ? getEntity(next, entityId) : null;
+  const label = String(name || (linked && linked.name) || '').trim();
+  if (!label && !linked) return campaign;
+  if (entityId && party.friends.some((f) => f.entityId === entityId)) return campaign;
+  party.friends.push({
+    id: 'pfr_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    name: label, entityId: linked ? linked.id : '', encounterId: encounterId || '', note: String(note || ''),
+    awardedAt: new Date().toISOString(),
+  });
+  return next;
+}
+
+export function updatePartyFriend(campaign, id, patch = {}) {
+  const next = clone(campaign);
+  const party = ensure(next);
+  const f = (party.friends || []).find((x) => x.id === id);
+  if (!f) return campaign;
+  for (const k of ['name', 'note']) if (patch[k] !== undefined) f[k] = String(patch[k]);
+  return next;
+}
+
+export function removePartyFriend(campaign, id) {
+  const next = clone(campaign);
+  const party = ensure(next);
+  const before = (party.friends || []).length;
+  party.friends = (party.friends || []).filter((x) => x.id !== id);
+  return party.friends.length === before ? campaign : next;
 }

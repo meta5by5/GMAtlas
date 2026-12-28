@@ -1,9 +1,18 @@
 // wikiRecordFields.js — which fields a wiki page lays out for each entity
 // type, grouped into the page's record sections (design/WIKI-ROADMAP.md).
 // Content, not code: a genre pack or later phase extends a type by adding
-// rows here. Every field shows on the page, set or not (unset reads
-// "{none}"); any field an entity carries that isn't listed lands in the page's
-// "Other fields" section, so nothing a record holds goes unshown.
+// rows here.
+//
+// The page shows only fields that are set, and only fields the entity
+// record itself shows for this genre (direct request, 2026-12-08). So each
+// section and field carries the same rules the record's cards use:
+//   genres     shows only for these genre packs
+//   notGenres  shows for every other pack
+//   tags       the entity must carry one of these tags (e.g. World)
+//   notTags    hidden when the entity carries any of these tags
+//   kinds      a Location's place kind must be one of these ('' = none set)
+// Fields the record doesn't show (retired or bookkeeping) aren't listed,
+// and the page never invents an "other fields" section for them.
 //
 // kind:
 //   text    a short string           long    prose, drawn with wiki links
@@ -11,34 +20,34 @@
 //   list    an array of strings      ref     one entity id
 //   refs    an array of entity ids   items   an array of records, one line each
 //   object  one record, one line per field
-// A section with `genres` shows only for those genre packs, and one with
-// `notGenres` shows for every other pack; either still shows if any of its
-// fields is set, so stored data is never hidden.
+
+import { PLACE_DETAIL_FIELDS } from './placeDetails.js';
+
+export const SCIFI_GENRES = ['sci-fi-generic', 'hostile'];
 
 export const WIKI_COMMON_SECTION = {
   id: 'basics',
   title: 'Basics',
   fields: [
     ['tags', 'Tags', 'list'],
-    ['aliases', 'Also known as', 'list'],
-    ['visibility', 'Who can see this page', 'text'],
   ],
 };
 
 export const WIKI_RECORD_SECTIONS = {
   npc: [
     { id: 'npc', title: 'Character', fields: [['currentGoal', 'Current goal', 'text']] },
+    // Background details and traits (direct request, 2026-12-25; domain/battle.js).
+    { id: 'npc-background', title: 'Background & traits', fields: [['backgroundDetails', 'Background', 'items'], ['traits', 'Traits', 'list']] },
   ],
   faction: [
     {
       id: 'faction-profile',
-      title: 'Profile',
+      title: 'Faction card',
       fields: [
-        ['leadership', 'Leadership', 'text'],
         ['hq', 'HQ', 'text'],
-        ['homeworldId', 'Homeworld', 'ref'],
-        ['agenda', 'Agenda', 'long'],
+        ['leadership', 'Leadership', 'text'],
         ['scenarioSeed', 'Scenario seed', 'long'],
+        ['agenda', 'Agenda', 'long'],
         ['fear', 'Fear', 'text'],
         ['need', 'Need', 'text'],
         ['secret', 'Secret', 'text'],
@@ -53,83 +62,61 @@ export const WIKI_RECORD_SECTIONS = {
         ['wealth', 'Wealth', 'number'],
         ['hp', 'HP', 'number'],
         ['facCreds', 'Resource points (RP)', 'number'],
-        ['xp', 'XP', 'number'],
-        ['rulesProvider', 'Rules', 'text'],
       ],
     },
     {
       id: 'faction-holdings',
-      title: 'Holdings and goals',
+      title: 'Holdings',
       fields: [
+        ['homeworldId', 'Homeworld', 'ref'],
         ['assets', 'Assets', 'list'],
         ['factionAssets', 'Faction assets', 'items'],
         ['basesOfInfluence', 'Bases of influence', 'items'],
         ['governedLocationIds', 'Governs', 'refs'],
-        ['factionTags', 'Faction tags', 'items'],
-        ['currentGoalId', 'Current goal', 'text'],
-        ['seizeProgress', 'Seize progress', 'object'],
-        ['busyUntilTurn', 'Busy until turn', 'number'],
       ],
     },
   ],
   location: [
     {
-      id: 'location-place',
-      title: 'Place',
+      // The same details the record's Place details card shows, picked by
+      // place kind and genre (data/placeDetails.js).
+      id: 'location-details',
+      title: 'Place details',
       fields: [
-        ['objectType', 'Kind of world', 'text'],
-        ['sector', 'Sector', 'text'],
-        ['starSystem', 'Star system', 'text'],
-        ['zone', 'Zone', 'text'],
-        ['hex', 'Hex', 'text'],
-        ['colonyBaseId', 'Colony or base', 'ref'],
-        ['districtId', 'District', 'ref'],
-        ['developmentLevel', 'Development', 'text'],
-        ['biome', 'Biome', 'text'],
-        ['bases', 'Bases', 'list'],
-        ['tradeCodes', 'Trade codes', 'list'],
-      ],
-    },
-    {
-      id: 'location-senses',
-      title: 'Story and senses',
-      fields: [
-        ['locationStory', 'Location story', 'long'],
-        ['sights', 'Sights', 'text'],
-        ['smells', 'Smells', 'text'],
-        ['sounds', 'Sounds', 'text'],
+        ['objectType', 'Location type', 'text', { genres: SCIFI_GENRES, kinds: ['', 'region', 'hex', 'site', 'building', 'other'] }],
+        ...PLACE_DETAIL_FIELDS.map((f) => [f.key, f.label, f.key === 'locationStory' ? 'long' : 'text', { kinds: f.kinds, genres: f.genres }]),
       ],
     },
     {
       id: 'location-uwp',
-      title: 'World profile',
-      notGenres: ['fantasy'],
+      title: 'World Profile',
+      genres: SCIFI_GENRES,
+      tags: ['world'],
       fields: [
-        ['starport', 'Starport', 'text'],
-        ['worldSize', 'Size', 'text'],
-        ['atmosphere', 'Atmosphere', 'text'],
-        ['hydrographics', 'Hydrographics', 'text'],
-        ['population', 'Population', 'text'],
-        ['government', 'Government', 'text'],
-        ['lawLevel', 'Law level', 'text'],
-        ['techLevel', 'Tech level', 'text'],
-        ['gasGiant', 'Gas giant', 'bool'],
+        ['hex', 'Hex', 'text', { tags: ['system', 'star'] }],
+        ['zone', 'Zone', 'text', { tags: ['system', 'star'] }],
+        ['worldSize', 'World size', 'text', { notTags: ['system', 'star'] }],
+        ['atmosphere', 'Atmosphere', 'text', { notTags: ['system', 'star'] }],
+        ['biome', 'Biome', 'text', { notTags: ['system', 'star'] }],
+        ['hydrographics', 'Hydrographics', 'text', { notTags: ['system', 'star'] }],
+        ['gasGiant', 'Gas giant in system', 'bool', { notTags: ['system', 'star'] }],
       ],
     },
     {
-      id: 'location-settlement',
-      title: 'Settlement and realm',
-      genres: ['fantasy'],
+      id: 'location-demographics',
+      title: 'World Demographics',
+      genres: SCIFI_GENRES,
+      tags: ['world'],
+      notTags: ['system', 'star'],
       fields: [
-        ['settlementType', 'Settlement type', 'text'],
-        ['notableFeature', 'First look', 'text'],
-        ['authority', 'Authority', 'text'],
-        ['currentTrouble', 'Current trouble', 'text'],
-        ['currentProject', 'Current project', 'text'],
-        ['localColor', 'Local color', 'text'],
-        ['tradeResource', 'Trade', 'text'],
-        ['realmType', 'Realm', 'text'],
-        ['danger', 'Danger', 'text'],
+        ['starport', 'Starport', 'text'],
+        ['bases', 'Bases', 'list'],
+        ['techLevel', 'Tech level', 'text'],
+        ['lawLevel', 'Law level', 'text'],
+        ['tradeCodes', 'Trade codes', 'list'],
+        ['developmentLevel', 'Economy', 'text'],
+        ['population', 'Population', 'text'],
+        ['government', 'Government', 'text'],
       ],
     },
   ],
@@ -154,7 +141,6 @@ export const WIKI_RECORD_SECTIONS = {
       fields: [
         ['status', 'Status', 'text'],
         ['locationId', 'Takes place at', 'ref'],
-        ['sceneNumber', 'From scene', 'number'],
         ['situation', 'Situation', 'long'],
         ['intent', 'Intent', 'text'],
         ['objective', 'Objective', 'long'],
@@ -169,6 +155,8 @@ export const WIKI_RECORD_SECTIONS = {
         ['sessionHooks', 'Session hooks', 'items'],
       ],
     },
+    // Battle Conditions and Results (direct request, 2026-12-25).
+    { id: 'conflict-battle', title: 'Battle', fields: [['battleConditions', 'Battle Conditions', 'items'], ['battleResults', 'Battle Results', 'items']] },
     {
       id: 'conflict-depth',
       title: 'Depth',
@@ -180,7 +168,6 @@ export const WIKI_RECORD_SECTIONS = {
         ['gmNotes', 'GM notes', 'long'],
         ['irreversibleFacts', 'Irreversible facts', 'items'],
         ['factionPostures', 'Faction postures', 'items'],
-        ['informationAsymmetry', 'Information asymmetry', 'object'],
       ],
     },
   ],
@@ -200,8 +187,8 @@ export const WIKI_RECORD_SECTIONS = {
     },
     {
       id: 'faction-conflict-sides',
-      title: 'Sides',
-      fields: [['sides', 'Sides', 'items']],
+      title: 'Participants',
+      fields: [['sides', 'Participants', 'items'], ['conflictBackground', 'Conflict Background', 'long']],
     },
     {
       id: 'faction-conflict-pressure',
@@ -215,12 +202,3 @@ export const WIKI_RECORD_SECTIONS = {
     },
   ],
 };
-
-// Keys a page never lists as a record field: identity and bookkeeping, text
-// the page already draws as prose (overview, revealed), things the page shows
-// in their own sections (relationships, statblocks, place kind), oracle
-// side-channels, and inert carried-over fields (CLAUDE.md, migration rule 5).
-export const WIKI_RECORD_SKIP = [
-  'id', 'type', 'name', 'createdAt', 'updatedAt', 'overview', 'revealed', 'relationships', 'statblocks', 'statblocksManualOrder',
-  'placeKind', 'sensorySource', 'fantasyFieldSource', 'starSystemId', 'starId', 'fromComposer', 'sceneId', '_legacy',
-];

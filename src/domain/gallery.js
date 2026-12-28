@@ -109,10 +109,26 @@ export function removeGalleryTag(campaign, id, tag) {
   return next;
 }
 
+/** Whether an image belongs to this campaign (direct request, 2026-12-13:
+ *  the Gallery shows only the active campaign's images): one added on its
+ *  own, or the photo of a record this campaign still has. A photo whose
+ *  record is gone (deleted, or taken out with its content pack, or that
+ *  came from another campaign) is left out. */
+export function galleryImageInCampaign(campaign, img) {
+  if (!img) return false;
+  if (!img.entityId) return true;
+  return ((campaign.entities && campaign.entities.items) || []).some((e) => e && e.id === img.entityId);
+}
+
+/** The campaign's own images (galleryImageInCampaign). */
+export function campaignGalleryImages(campaign) {
+  return ((campaign && campaign.gallery && campaign.gallery.images) || []).filter((img) => galleryImageInCampaign(campaign, img));
+}
+
 export function listGalleryImages(campaign, { search = '', tags = [] } = {}) {
   const q = String(search || '').trim().toLowerCase();
   const required = tags.map((t) => String(t || '').trim().toLowerCase()).filter(Boolean);
-  const all = (campaign.gallery && campaign.gallery.images) || [];
+  const all = campaignGalleryImages(campaign);
   return all.filter((img) => {
     if (required.length && !required.every((t) => (img.tags || []).some((x) => x.toLowerCase() === t))) return false;
     if (!q) return true;
@@ -124,7 +140,7 @@ export function listGalleryImages(campaign, { search = '', tags = [] } = {}) {
  *  entities.js's listTagVocabulary/documents.js's allDocumentTags. */
 export function listGalleryTagVocabulary(campaign) {
   const set = new Set();
-  for (const img of (campaign.gallery && campaign.gallery.images) || []) {
+  for (const img of campaignGalleryImages(campaign)) {
     for (const t of img.tags || []) set.add(t);
   }
   return [...set].sort((a, b) => a.localeCompare(b));
@@ -146,7 +162,19 @@ export function setEntityThumbnail(campaign, entityId, imageId) {
   const next = clone(campaign);
   const e = (next.entities.items || []).find((x) => x.id === entityId);
   const img = ensure(next).images.find((x) => x.id === imageId && x.kind === 'thumbnail' && !isGalleryVideo(x));
-  if (e && img) e.thumbnailId = imageId;
+  if (e && img) {
+    e.thumbnailId = imageId;
+    // Like an upload, the picture is tagged with the entity's type (and so
+    // is its full-size original), unless it already has that tag.
+    const type = String(e.type || '').trim();
+    if (type) {
+      const pair = img.pairId ? ensure(next).images.find((x) => x.id === img.pairId) : null;
+      for (const rec of [img, pair].filter(Boolean)) {
+        rec.tags = Array.isArray(rec.tags) ? rec.tags : [];
+        if (!rec.tags.some((t) => String(t).toLowerCase() === type.toLowerCase())) rec.tags.push(type);
+      }
+    }
+  }
   return next;
 }
 

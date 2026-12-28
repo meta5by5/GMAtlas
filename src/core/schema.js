@@ -460,6 +460,8 @@ export function defaultRulesProfile(name = 'Default', now = new Date().toISOStri
     // something else occupies its slot, render itself instead of being
     // mistaken for a reference back to whatever now fills that slot.
     storyboardPositions: { composer: 'dashboard', navigator: 'narrative', advisor: 'copilot' },
+    // Where the Wiki opens: 'same' tab, a new 'tab' (default) or a new 'window'.
+    wikiOpenIn: 'tab',
     moduleEnabled: GATEABLE_MODULES.reduce((acc, id) => { acc[id] = true; return acc; }, {}),
     ruleset: {
       // Phase A audit (A4): 'hostile' is no longer a Genre Pack id (it's

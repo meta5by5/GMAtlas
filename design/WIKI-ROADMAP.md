@@ -2,7 +2,9 @@
 
 **Status:** In progress. W0 was signed off, and W1 and W2 were built on
 2026-11-08. D1 (connect Google Drive) was built on 2026-11-24
-(design/adr/google-drive.md). W3–W6 and D2–D4 are still a proposal.
+(design/adr/google-drive.md). W3 was built on 2026-12-07, W4 on 2026-12-08,
+W5 on 2026-12-09 and W6 on 2026-12-10, which completes the wiki phases.
+D2–D4 are still a proposal.
 
 **Source:** `design/onetimecmd.md`. That file holds the requested scope and a
 Claude chat's recommendations and build prompt.
@@ -116,6 +118,12 @@ output for GM text.
 (An earlier draft of this decision had `overview` and `revealed` the wrong
 way round. W2 follows the Entity Editor's labels.)
 
+**Public (W7, built 2026-12-27).** A third visibility, `'public'`: players
+see the page as for `'players'`, and every signed-in user can read its
+`playerSafe` copy for the `public` audience under the wiki's **Active
+Campaigns**, grouped by GM. That copy names and links only other Public
+pages. See design/adr/public-wiki.md.
+
 ### 3.7 Search stays client-side and zero-dependency
 D1's FTS5 can't help: synced text reaches the server sealed with the campaign
 key, so the server can't read it. MiniSearch would be the app's second
@@ -157,7 +165,7 @@ The text sources scanned are:
 - text documents;
 - hex, tile and battlemap notes.
 
-Not done yet: `setDungeonRoomLocation` (W3).
+`setDungeonRoomLocation` came later, with W3.
 
 - `entity.aliases[]`, `entity.visibility` (`'gm'` default),
   `entity.placeKind` (locations only). All are optional; old documents are
@@ -203,8 +211,13 @@ Built as written below, with these specifics:
   that campaign's profile has the Wiki off.
   - A page there is the same Read view.
   - Page links stay in the portal.
-  - ✎ Edit, red-link page creation, and journal, Guide and map sources go
-    back to the campaign.
+  - ✎ Edit shows the Entity Editor's own form in the page, an Encounter
+    record's Encounter form included (direct request, 2026-12-11). Its
+    events run through the campaign's own handlers (`shell.js`
+    `dispatchWikiEditorEvent`), so an edit there is an edit in the Entity
+    Editor. The GM stays in the wiki until Done, Read or Back to campaign. A
+    page made from a red link opens in that form too.
+  - Journal, Guide and map sources go back to the campaign.
   - The in-campaign Wiki panel still renders wherever a profile puts it in
     a Storyboard position.
 - **Left nav and full record** (direct request, 2026-11-09).
@@ -213,14 +226,23 @@ Built as written below, with these specifics:
     Red links (GM only). On a page it adds "On this page", listing the
     page's sections and each record card. On a phone the menu becomes a
     scrolling strip of chips.
-  - A page shows the entity's whole record as cards: Basics, the type's own
-    sections, each statblock (with its weapons, items and attacks), and
-    "Other fields" for anything the catalog doesn't name. Unset fields read
-    `{none}`.
-  - Which fields each type shows is data: `data/wikiRecordFields.js`. A
-    genre-gated section (UWP outside fantasy, settlement fields in fantasy)
-    still shows if it holds data. `domain/wiki.js recordSections()` builds
-    it; Player View gets the same cards cut to the player whitelist.
+  - A page shows the entity's record as cards: Basics, the type's own
+    sections, and each active statblock (with its weapons, items and
+    attacks).
+  - Revised 2026-12-08 (direct request): a page shows only what the entity
+    record shows. Only fields that are filled in appear, and a section with
+    none is left out. A field or section that doesn't fit the genre stays
+    hidden even when it holds data. The data is kept, just not shown.
+    Fields the record doesn't show never appear: there is no "Other fields"
+    section and no `{none}` placeholder.
+  - Which fields each type shows is data: `data/wikiRecordFields.js`. Each
+    section or field can carry the same rules the record's cards use:
+    `genres`, `notGenres`, `tags` (e.g. World) and `notTags` (e.g. system,
+    star). `domain/wiki.js recordSections()` builds it; the infobox uses
+    the same filter; Player View gets the same cards cut to the player
+    whitelist.
+  - Who can see a page is a GM only / Players switch, shown both on the
+    entity record (beside a Wiki page button) and under the page's title.
   - **VitePress was considered and not adopted.** It builds a static site
     from Markdown files at build time with Vue and Vite. Wiki content lives
     in each browser's campaign document (encrypted when synced), so there
@@ -254,7 +276,54 @@ The original plan:
     appear in its "Linked from";
   - rename it, and every link still resolves and shows the new name.
 
-### W3 — Map binding
+### W3 — Map binding — built 2026-12-07
+Built as written below. The pure logic is in `domain/mapPlaces.js`. Specifics:
+- **Pages.** "Make a page" on a hex, a dungeon floor, a room or tile, or a
+  Battlemap floor creates a Location with the right place kind and puts it
+  inside its parent (the dungeon, the floor, the building). "Link a
+  Location" uses an existing one instead.
+- **What holds the link.** The map holds it:
+  - a hex: `hex.locationEntityId`;
+  - a dungeon: `map.locationEntityId` on every floor;
+  - a dungeon floor: `map.levelEntityId`;
+  - a dungeon room or tile: `tile.locationEntityId` (a merged Room keeps it
+    on its top-left tile);
+  - a building: `map.locationEntityId` on every floor;
+  - a building floor: `map.floorEntityId`.
+- **On the map.** A page's "On the map" section is worked out from the maps
+  (`mapPlacesFor`), never stored on the page. Each spot has Show on map,
+  which opens the map with the hex or tile selected. A hex also shows a
+  small map of itself and its six neighbours, and its notes. This section is
+  GM only.
+- **Here.** The hex, room and Battlemap floor panels list who and what is
+  located there (`entitiesHere`).
+- **Stairs.** When two dungeon floors joined by stairs both have pages,
+  their pages get a `connects_to` link. A floor made below the stairs of a
+  floor with a page gets a page too.
+- **Buildings.** A Battlemap floor is its own map. "+ Floor" adds one above
+  the top floor; a floor switcher appears once there are two.
+- **Dungeons in hexes** (added 2026-12-08). Hex Detail's "Put a dungeon
+  here" puts an existing or new dungeon in the hex (`placeDungeonInHex`).
+  The dungeon becomes the hex's main Location if the hex has none.
+  Otherwise it takes the next open corner as a Dungeon corner, linked by
+  `hex.vertexPlaces[i]`, and its page goes inside the hex's Location.
+  Clearing the corner unlinks it. A dungeon whose page sits inside the hex's
+  Location also counts as in the hex. Hex Detail lists the hex's dungeons
+  (`hexDungeons`), the Dungeon Crawl panel shows a Hex chip
+  (`dungeonHexes`), and clicking a Dungeon corner on the map opens the
+  dungeon.
+- **Parent pages, place details and site themes** (added 2026-12-08;
+  `design/adr/place-details-and-site-themes.md`).
+  - Making a room page also makes its floor and dungeon pages if they are
+    missing. A Battlemap floor page also makes its building page.
+  - A Location's details depend on its kind of place (room, floor, site and
+    so on), and they roll from its site's theme.
+  - A page's Place fact links to its spot on the map.
+- **The acceptance path.** Hex → its page → the dungeon in it → a room →
+  "Show on map". Each room's breadcrumb leads back up through its floor and
+  dungeon.
+
+The original plan:
 - **Hexcrawl.** A bound hex opens its page; an unbound hex offers "Make a
   page", which creates a `placeKind: hex` location and binds it. The page
   shows a mini hex map with that hex highlighted, plus "Show on map". A
@@ -272,7 +341,33 @@ The original plan:
 - Acceptance: hex → its page → the dungeon inside → a room → "Show on map"
   back to the hex.
 
-### W4 — Journal
+### W4 — Journal — built 2026-12-08
+Built as written below. The pure logic is in `domain/journal.js`. Specifics:
+- **Sessions.** "Start session N" in the Journal adds a `Session` entry with
+  `sessionMarker: true`, its number and an optional in-world date. An entry
+  with no `sessionNumber` of its own belongs to the session whose marker
+  comes before it. That is worked out when read (`journalSessionNumbers`),
+  not stored, so entries from scenes, oracle rolls, trade and factions all
+  get it. The Journal lists entries under a heading per session, newest
+  first.
+- **Editing an entry** (the pencil) shows its session number and in-world
+  date. Blanking the number makes it follow the session before it again. A
+  session's first entry keeps its number and also shows "Who came": the
+  Party members (NPCs tagged #character), as on/off chips (`attendees`).
+- **In-world dates** are free text. `inWorldDateKey` reads "3021-04-05",
+  Traveller's "105-1105" (day-year), and labelled numbers like "Year 3,
+  Day 40", "Week 2" or "Day 12". Any other text is kept but can't be sorted.
+- **Quick events.** One line under the session bar. Enter, or the Event
+  button, adds it as an `Event` entry. The in-world date box keeps its date
+  for the next event.
+- **Appears in sessions** on a wiki page now groups by session
+  (`entitySessions`): each session the entity is mentioned in, or came to,
+  with its in-world date and the entries.
+- **The Timeline** has an "In-world dates" switch. It lists every Journal
+  entry with an in-world date, earliest first (`inWorldTimeline`). Dates
+  that can't be read come last.
+
+The original plan:
 - Optional fields on a journal entry: `sessionNumber`, `inWorldDate` (free
   text, plus a sortable key when it parses), `attendees[]` (Party member
   ids).
@@ -285,13 +380,78 @@ The original plan:
   ordering beside scene order.
 
 ### W5 — Navigation
+**Built (2026-12-09).** What was built:
+- **The quick switcher is the app's existing search box** (Ctrl/Cmd+K), not
+  a second box.
+  - Pages come first, best match first: the exact name, names that start
+    with the text, names that contain it, other names (aliases), tags, then
+    the page's text (`searchPages` in `domain/search.js`).
+  - When a page matched on something other than its name, the result says
+    why, e.g. "also known as The Grey Lady".
+  - Three filters sit under the box: kind of page, tag, and who can see it.
+    With a filter set and nothing typed, it lists every page that passes.
+  - Enter opens the first result. The Down and Up arrows move through the
+    list.
+- **The wiki's own view** (`#/wiki`) has a "Go to a page" box at the top of
+  its left list.
+  - Ctrl/Cmd+K jumps to that box, and Enter opens the first page.
+  - In Player View it lists only shared pages. It never matches other names
+    or GM notes, so nothing hidden leaks into the results.
+- **Recently viewed** (`ui/recentPages.js`) lists the last eight pages
+  opened in this window, newest first. It shows when nothing has been typed,
+  in both boxes. It lives only in memory and starts again for another
+  campaign.
+- **Connections** is a new section on every wiki page (`neighbourhood` in
+  `domain/graph.js`).
+  - A small graph of the page and the pages it links to. "Two steps out"
+    adds what those pages link to.
+  - Closest pages are kept first, up to 24. Clicking a circle opens that
+    page.
+  - In Player View, hidden pages are left out, and the graph doesn't pass
+    through them to reach pages beyond.
+
+The original plan:
 - A **Ctrl/Cmd+K quick switcher** over `universalSearch`, plus aliases and
   bodies (decision 3.7), with type, tag and visibility filters.
 - Recently viewed (an ephemeral UI list, not in the document).
 - A neighbourhood graph: `domain/graph.js` limited to one entity at depth 1
   or 2, shown on its page.
 
-### W6 — Markdown export
+### W7 — Public pages and Active Campaigns — built 2026-12-27
+A page can be GM only, Players or Public. The GM's signed-in device
+publishes the Public pages' player-safe plain-text copy (`publicWiki`) to
+the service, the one deliberate exception to end-to-end encryption. The
+wiki links to Active Campaigns (`#/wiki/active`): every campaign with
+Public pages, grouped by its GM, readable by any signed-in user.
+Decisions and limits are in design/adr/public-wiki.md.
+
+### W6 — Markdown export — built 2026-12-10
+Built as written below. The pure logic is in `domain/wikiExport.js`; the
+download is `ui/wikiDownload.js`. Specifics:
+- **Where.** An **Export** button beside Player View on the Wiki panel and
+  the wiki's front page saves the whole wiki as a zip. A download icon in
+  each page's bar saves that page as one `.md` file.
+- **Which copy.** The view decides: the GM view saves the GM copy, and
+  Player View saves the players' copy.
+- **Files.**
+  - One file per page, at `<type>/<name>.md`, the folder named for the type
+    as the campaign's genre says it. Two pages with one name get `-2`.
+  - `index.md` lists every page by type.
+- **Front matter.** Title, type and place kind; the GM copy adds aliases,
+  tags, visibility and the page's id.
+- **Text.**
+  - The editor's text becomes Markdown: paragraphs, bold, italics, links
+    and lists.
+  - A link to a page in the export becomes a relative link. Anything else
+    (a hidden page, a document, a red link) becomes its plain text.
+- **What each copy holds.**
+  - GM copy: the overview (GM blocks kept, marked "GM only"), GM notes,
+    details, contains, here, relationships with their notes, and linked
+    from.
+  - Players' copy: built only from `playerSafe`. A test checks it for GM
+    text, aliases, tags and GM-only pages.
+
+The original plan:
 - Export one page, or the whole wiki, as markdown:
   - one file per page, with front matter;
   - mentions become relative links;
