@@ -4070,7 +4070,8 @@ input[type="number"] { -moz-appearance: textfield; }
 /* The Timeline's edit mode. */
 .timeline-edit-name { flex: 1 1 10rem; min-width: 0; width: auto; text-align: left; color: var(--text); }
 .timeline-edit-num { width: 3.5rem; color: var(--text); }
-.timeline-drag { cursor: grab; }
+/* A finger on ⠿ drags the entry (shell.js's touch drag); it never scrolls. */
+.timeline-drag { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .timeline-step-meta { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); }
 .campaign-timeline { list-style: none; margin: 0; padding: 0 0 0 var(--sp-2); position: relative; }
 .campaign-timeline::before { content: ''; position: absolute; left: calc(var(--sp-2) + 0.75rem); top: 0.5rem; bottom: 0.5rem; width: 1px; background: var(--border-strong); }
@@ -4633,7 +4634,7 @@ html.popout-dungeoncrawl .dungeoncrawl-grid { max-width: min(100%, max(480px, ca
 .campaign-timeline button.timeline-dot-btn:hover { border-color: var(--accent); color: var(--accent); }
 .campaign-timeline button.timeline-dot-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .campaign-timeline .timeline-active > button.timeline-dot-btn { padding: 5px; }
-.campaign-timeline .timeline-node.is-brief > :not(.timeline-dot):not(.timeline-label):not(.timeline-drag):not(.timeline-edit-name):not(.timeline-edit-num):not(.icon-btn) { display: none; }
+.campaign-timeline .timeline-node.is-brief > :not(.timeline-dot):not(.timeline-label):not(.timeline-drag):not(.timeline-edit-name):not(.timeline-edit-num):not(.icon-btn):not(.timeline-scene-head) { display: none; }
 .campaign-timeline .timeline-node.is-brief > .timeline-dot { border-style: dashed; }
 .timeline-group-icon { padding: 0; }
 
@@ -4658,6 +4659,10 @@ html.popout-dungeoncrawl .dungeoncrawl-grid { max-width: min(100%, max(480px, ca
 .lore-parent { margin: var(--sp-1) 0; }
 
 /* A Tale scene's row: its name, then ＋ (add a turn step) and ✕ at the right. */
+/* A scene is a block: its row, then its date line, description and turn
+   steps, each on a line of its own under it. */
+.campaign-timeline .timeline-scene > :not(.timeline-dot) { flex: 1 1 100%; min-width: 0; }
+.timeline-scene-desc-edit { display: flex; }
 .timeline-scene-head { display: flex; align-items: center; gap: var(--sp-1); }
 .timeline-scene-name { display: inline-flex; align-items: center; gap: var(--sp-1); flex: 1 1 auto; min-width: 0; flex-wrap: wrap; }
 .timeline-scene-actions { display: inline-flex; align-items: center; gap: var(--sp-1); margin-left: auto; flex: 0 0 auto; }

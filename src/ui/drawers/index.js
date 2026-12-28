@@ -6184,7 +6184,7 @@ function colony(doc, ui = {}) {
         ${dot(key, esc(String(sc.number || '•')))}
         ${title}
         <div class="timeline-step-meta">${e && e.status ? statusChip(e) : ''}<span class="dim small">Scene ${esc(String(sc.number || ''))} · ${esc(day(sc.createdAt))}</span></div>
-        ${editing ? `<div class="small">${nameInput('scene', sc.id, desc, 'scene description')}</div>` : desc && desc !== ename ? `<div class="dim small timeline-scene-desc">${esc(desc)}</div>` : ''}
+        ${editing ? `<div class="small timeline-scene-desc-edit">${nameInput('scene', sc.id, desc, 'scene description')}</div>` : desc && desc !== ename ? `<div class="dim small timeline-scene-desc">${esc(desc)}</div>` : ''}
         ${e ? placeHtml(e.id) : ''}
         ${steps.length ? `<div class="timeline-scene-steps">${steps.join('')}</div>` : ''}
         ${add.picker}

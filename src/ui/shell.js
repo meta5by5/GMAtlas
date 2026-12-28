@@ -11780,6 +11780,37 @@ function onDragLeave(ev) {
   if (target) target.classList.remove('drop-hover');
 }
 
+/** A Timeline scene dropped on a scene (it goes before it) or a stage (it
+ *  goes last); the mouse and touch paths both end here. */
+function completeTaleSceneDrop(target, taleSceneId) {
+  const doc = store.get();
+  const onScene = target.dataset.dropScene;
+  const beforeScene = onScene ? (doc.scenes || []).find((x) => x.id === onScene) : null;
+  const stageId = beforeScene ? sceneStageId(doc, beforeScene) : String(target.dataset.dropStage || '').split('::')[2];
+  if (!stageId || onScene === taleSceneId) return;
+  if (sceneMoveBlocked(doc, taleSceneId, stageId) === 'has-steps') return toast(SCENE_STEPS_FIRST);
+  // A move that puts turn steps out of order asks first (direct request,
+  // 2026-12-27): reassign the steps, or go ahead anyway.
+  const issues = sceneMoveOrderIssues(doc, taleSceneId, stageId, onScene || '');
+  if (issues.length && !window.confirm(stepOrderWarning(issues))) return toast('Not moved: reassign the turn steps first');
+  const before = JSON.stringify((doc.scenes || []).map((x) => [x.id, x.number, x.stageOrder, x.stageId]));
+  store.update((d) => withTurnStepListsOverlay(d, (c) => moveSceneInTale(c, taleSceneId, stageId, onScene || '')));
+  const after = JSON.stringify((store.get().scenes || []).map((x) => [x.id, x.number, x.stageOrder, x.stageId]));
+  if (after !== before) return toast('Moved; the scenes are renumbered');
+  // Dropped where it already is (in its own stage): nothing to do.
+  const moved = (doc.scenes || []).find((x) => x.id === taleSceneId);
+  return toast(moved && sceneStageId(doc, moved) === stageId ? 'Already in that place' : MOVE_REFUSED);
+}
+
+/** A Timeline entry (an act-mode turn, step, act or scene) dropped on a
+ *  data-drop-tl target; the mouse and touch paths both end here. */
+function completeTimelineDrop(target, tlRef) {
+  const [kind, id] = tlRef.split('::');
+  if (!canMoveStoryItem(store.get(), kind, id, target.dataset.dropTl)) return toast(MOVE_REFUSED);
+  store.update((d) => moveStoryItem(d, kind, id, target.dataset.dropTl));
+  toast('Moved');
+}
+
 function onDrop(ev) {
   // An armed Entities row's drag is one-shot (see onDragEnd).
   if (entityLinkArmedId && ev.dataTransfer.getData(ENTITY_DRAG_TYPE) === entityLinkArmedId) disarmEntityLink();
@@ -11802,20 +11833,7 @@ function onDrop(ev) {
     document.querySelectorAll('.drop-hover').forEach((x) => x.classList.remove('drop-hover'));
     if (!target) return;
     ev.preventDefault();
-    const doc = store.get();
-    const onScene = target.dataset.dropScene;
-    const beforeScene = onScene ? (doc.scenes || []).find((x) => x.id === onScene) : null;
-    const stageId = beforeScene ? sceneStageId(doc, beforeScene) : String(target.dataset.dropStage || '').split('::')[2];
-    if (!stageId || onScene === taleSceneId) return;
-    if (sceneMoveBlocked(doc, taleSceneId, stageId) === 'has-steps') return toast(SCENE_STEPS_FIRST);
-    // A move that puts turn steps out of order asks first (direct request,
-    // 2026-12-27): reassign the steps, or go ahead anyway.
-    const issues = sceneMoveOrderIssues(doc, taleSceneId, stageId, onScene || '');
-    if (issues.length && !window.confirm(stepOrderWarning(issues))) return toast('Not moved: reassign the turn steps first');
-    const before = JSON.stringify((doc.scenes || []).map((x) => [x.id, x.number, x.stageOrder, x.stageId]));
-    store.update((d) => withTurnStepListsOverlay(d, (c) => moveSceneInTale(c, taleSceneId, stageId, onScene || '')));
-    const after = JSON.stringify((store.get().scenes || []).map((x) => [x.id, x.number, x.stageOrder, x.stageId]));
-    return toast(after === before ? MOVE_REFUSED : 'Moved; the scenes are renumbered');
+    return completeTaleSceneDrop(target, taleSceneId);
   }
   const tlRef = ev.dataTransfer.getData(TIMELINE_DRAG_TYPE);
   if (tlRef) {
@@ -11823,11 +11841,7 @@ function onDrop(ev) {
     document.querySelectorAll('[data-drop-tl].drop-hover').forEach((x) => x.classList.remove('drop-hover'));
     if (target) {
       ev.preventDefault();
-      const [kind, id] = tlRef.split('::');
-      const before = store.get();
-      store.update((d) => moveStoryItem(d, kind, id, target.dataset.dropTl));
-      if (store.get() !== before) toast('Moved');
-      else if (!canMoveStoryItem(before, kind, id, target.dataset.dropTl)) toast(MOVE_REFUSED);
+      completeTimelineDrop(target, tlRef);
     }
     return;
   }
@@ -12772,6 +12786,18 @@ function onTouchStart(ev) {
     };
     return;
   }
+  // A Timeline handle (a scene's, or an act-mode entry's): its CSS
+  // touch-action: none keeps the finger from scrolling the list instead.
+  const sceneSrc = t.closest('[data-drag-scene], [data-drag-tl]');
+  if (sceneSrc) {
+    const touch = ev.touches[0];
+    touchDrag = {
+      taleSceneId: sceneSrc.dataset.dragScene || null, timelineRef: sceneSrc.dataset.dragTl || null,
+      guideNodeId: null, actorRef: null, combatTrackerEntryId: null, entityId: null, documentId: null,
+      startX: touch.clientX, startY: touch.clientY, engaged: false, lastTarget: null, ghostEl: null, hoverKey: null, hoverTimer: null,
+    };
+    return;
+  }
   const guideSrc = t.closest('[data-drag-guide-node]');
   const actorSrc = !guideSrc && t.closest('[data-drag-actor]');
   // Combat Initiative Tracker's own row-reorder handle (direct follow-up
@@ -12855,7 +12881,11 @@ function onTouchMove(ev) {
   // accepts the dice-roller icon/panel as a valid touch-drop target, same
   // as the mouse path's own onDragOver; a document drag never does (the
   // tracker only ever holds entities).
-  const dropSelector = touchDrag.guideNodeId
+  const dropSelector = touchDrag.taleSceneId
+    ? '[data-drop-scene], [data-drop-stage]'
+    : touchDrag.timelineRef
+      ? '[data-drop-tl]'
+    : touchDrag.guideNodeId
     ? '[data-drop-guide-node]'
     : touchDrag.combatTrackerEntryId
       ? '[data-drop-combat-tracker-entry]'
@@ -12893,6 +12923,8 @@ function onTouchEnd(ev) {
     if (!drag.lastTarget) renderDrawerBody();
   }
   if (!drag.engaged || !drag.lastTarget) return; // a tap, or released off any valid target
+  if (drag.taleSceneId) { completeTaleSceneDrop(drag.lastTarget, drag.taleSceneId); return; }
+  if (drag.timelineRef) { completeTimelineDrop(drag.lastTarget, drag.timelineRef); return; }
   if (drag.guideNodeId) { completeGuideNodeDrop(drag.lastTarget, drag.guideNodeId); return; }
   // Combat Initiative Tracker's own row reorder (direct follow-up report:
   // "the reorder handle does not work on mobile") — checked first, same
@@ -12916,7 +12948,10 @@ function onTouchEnd(ev) {
 }
 
 function makeTouchDragGhost(drag) {
-  const label = drag.guideNodeId
+  const tlRow = (drag.taleSceneId || drag.timelineRef) && document.querySelector(drag.taleSceneId ? `[data-drag-scene="${CSS.escape(drag.taleSceneId)}"]` : `[data-drag-tl="${CSS.escape(drag.timelineRef)}"]`);
+  const tlInput = tlRow && tlRow.parentElement && tlRow.parentElement.querySelector('input');
+  const label = drag.taleSceneId || drag.timelineRef ? ((tlInput && tlInput.value) || 'Scene')
+    : drag.guideNodeId
     ? (((store.get().guide && store.get().guide.docs) || []).find((d) => d.id === drag.guideNodeId) || {}).title
     : drag.combatTrackerEntryId
       ? (() => {
