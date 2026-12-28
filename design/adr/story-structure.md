@@ -168,9 +168,19 @@ change in play belongs on the Encounter.
   (`stepsDone`); its status can't be set to Complete until all are done.
   Other play can happen in the scene too.
 
-Not built yet: the Navigator asking, when a turn step is picked, whether
-it joins the active scene or starts a new one and whether that becomes the
-active scene; and the step's rulebook details (features, objectives,
+- **A step picked in the Navigator** (the step card's ◂/▸, or ▶ beside a
+  step in Up next) asks, in the inline prompt, whether it is played in the
+  active scene or a new one, and whether a new one becomes the active scene
+  (only one is). The active scene is the one being played
+  (`activeSceneFor`). Joining it adds the step to the scene and its
+  Encounter's goals; a new scene goes in the step's stage of the current
+  Tale, its Encounter named for the step with the step's details as its
+  overview, and either becomes the scene being played (its Encounter Active
+  and in the Composer) or waits behind it. A step already in a scene of
+  this turn asks nothing and just becomes current (`stepSceneQuestion`,
+  `playStepInScene`).
+
+Not built yet: the step's rulebook details (features, objectives,
 rewards, opportunities, consequences) read from the GM's own PDF at the
 step's cited page and shown under the Encounter's Situation, kept on the
 device only.

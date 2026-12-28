@@ -53,8 +53,9 @@ import { getNpcSceneState } from '../../domain/scenes.js';
 import { getCurrentTurnStep } from '../../domain/turnSteps.js';
 import {
   storyMode, activeTurnWorkflows, currentAct, listActs, actGuidance, nextActTemplate, storyTimeline,
-  encountersAtStep, upcomingTurnSteps, campaignTurnFor, firstLine, currentTurnRecord,
+  encountersAtStep, upcomingTurnSteps, campaignTurnFor, firstLine, currentTurnRecord, stepOwner,
 } from '../../domain/storyStructure.js';
+import { sceneEncounter, stepEncounterChoices } from '../../domain/tales.js';
 import { isGameSystemActivated, isTurnStepSystemActive, providerLabel } from '../../data/rulesConstitution.js';
 import { listPartyTrackersForRuleset } from '../../domain/party.js';
 import { TURN_STEP_ORACLE_LINKS, TURN_STEP_LOCATION_STEPS } from '../../data/turnStepWorkflowMeta.js';
@@ -1336,16 +1337,13 @@ function navigatorStoryCard(doc, ui) {
 // Add to Scene (direct request, 2026-12-14): any other Encounter can be
 // brought into the scene being played at this step (a new scene when there
 // is none to play in).
-function addToSceneHtml(doc, def, here) {
+function addToSceneHtml(doc, def, here, stepId) {
   const at = new Set(here.map((e) => e.id));
   const scenes = doc.scenes || [];
-  const sc = scenes[scenes.length - 1];
-  const inScene = sc && !sc.inactive ? `Scene ${sc.number}` : 'a new scene';
-  const others = ((doc.entities && doc.entities.items) || [])
-    .filter((e) => isPlayEncounter(e) && !at.has(e.id));
+  const others = stepEncounterChoices(doc, def.slot, stepId).filter((e) => !at.has(e.id));
   if (!others.length) return '';
   const sceneOf = (e) => { const s = e.sceneId && scenes.find((x) => x.id === e.sceneId); return s ? ` (Scene ${s.number})` : ' (no scene)'; };
-  return `<select class="workflow-add-to-scene" data-story-add-encounter="${esc(def.slot)}" aria-label="Add an Encounter to the scene at this step" title="Brings an Encounter into ${esc(inScene)} at this step">
+  return `<select class="workflow-add-to-scene" data-story-add-encounter="${esc(def.slot)}::${esc(stepId)}" aria-label="Play this step in an Encounter's scene" title="Adds this step to the chosen Encounter's goals and its scene (a new scene in this stage when it has none)">
       <option value="">＋ Add to Scene…</option>
       ${others.map((e) => `<option value="${esc(e.id)}">${esc(e.name || 'Unnamed')}${esc(sceneOf(e))}</option>`).join('')}
     </select>`;
@@ -1358,17 +1356,21 @@ function workflowStoryHtml(doc, def, current, turnValue) {
   // Planetfall's Colony equally, when both are on).
   const main = storyMode(doc) === 'turns' && activeTurnWorkflows(doc).some((w) => w.slot === def.slot);
   const rec = currentTurnRecord(doc, def.slot);
-  const here = main ? encountersAtStep(doc, { slot: def.slot, turn: Number(turnValue) || 1, stepId: current.step.id, turnId: rec && rec.number === Math.max(1, Number(turnValue) || 1) ? rec.id : '' }) : [];
+  const stamped = main ? encountersAtStep(doc, { slot: def.slot, turn: Number(turnValue) || 1, stepId: current.step.id, turnId: rec && rec.number === Math.max(1, Number(turnValue) || 1) ? rec.id : '' }) : [];
+  // The Encounter of the scene playing this step, and any stamped with it.
+  const owner = main ? stepOwner(doc, { slot: def.slot, turn: Math.max(1, Number(turnValue) || 1) }, current.step.id) : null;
+  const lead = owner ? sceneEncounter(doc, owner.id) : null;
+  const here = lead ? [lead, ...stamped.filter((e) => e.id !== lead.id)] : stamped;
   const up = upcomingTurnSteps(doc, def.slot, 3);
   return `
     ${main ? `<div class="workflow-encounters">
       <div class="field-label-static small">Encounters at this step</div>
       ${here.length ? `<div class="entity-chips">${here.map((e) => `<button type="button" class="entity-chip" data-open-entity="${esc(e.id)}">${uiIcon('diamond')} ${esc(e.name || 'Unnamed')}</button>`).join('')}</div>` : '<span class="dim small">None yet.</span>'}
       <button type="button" class="btn ghost sm" data-story-new-encounter="${esc(def.slot)}" title="Starts a new Encounter in the Composer; saved, it is tied to this ${esc(def.label)} step">${uiIcon('plus')} New Encounter for this step</button>
-      ${addToSceneHtml(doc, def, here)}
+      ${addToSceneHtml(doc, def, here, current.step.id)}
     </div>` : ''}
     ${up.length ? `<div class="workflow-upcoming"><div class="field-label-static small">Up next</div>
-      <ol class="small">${up.map((s) => `<li><b>${esc(s.groupLabel)} ${s.index + 1}/${s.total}</b> <span class="workflow-upcoming-text">${buildMentionEditorHTML(doc, s.fullText || s.text)}</span></li>`).join('')}</ol></div>` : '<div class="dim small">Last step of this Campaign Turn: ▸ starts the next turn.</div>'}`;
+      <ol class="small">${up.map((s) => `<li><button type="button" class="icon-btn" data-nav-step-pick="${esc(def.slot)}::${esc(s.id)}" title="Play this step now: in the active scene or a new one" aria-label="Play this step now">${uiIcon('play')}</button> <b>${esc(s.groupLabel)} ${s.index + 1}/${s.total}</b> <span class="workflow-upcoming-text">${buildMentionEditorHTML(doc, s.fullText || s.text)}</span></li>`).join('')}</ol></div>` : '<div class="dim small">Last step of this Campaign Turn: ▸ starts the next turn.</div>'}`;
 }
 
 function navigatorWorkflowStepCard(doc, ui, def) {

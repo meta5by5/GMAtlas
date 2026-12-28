@@ -491,7 +491,7 @@ export function upcomingTurnSteps(campaign, slot, n = 3) {
     const next = advanceTurnStep(c, slot);
     const nc = getCurrentTurnStep(next, slot);
     if (!nc || (nc.group.id === cur.group.id && nc.index === cur.index)) break;
-    out.push({ groupLabel: nc.group.label || '', index: nc.index, total: nc.total, text: firstLine(nc.step.text), fullText: String(nc.step.text || '') });
+    out.push({ id: nc.step.id, groupLabel: nc.group.label || '', index: nc.index, total: nc.total, text: firstLine(nc.step.text), fullText: String(nc.step.text || '') });
     c = next; cur = nc;
   }
   return out;

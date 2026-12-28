@@ -268,4 +268,49 @@ commit and deploy, then build the Navigator prompt
 
 #### Response
 
+I've committed, pushed and deployed the Tale/Stage/Scene work: it's `b74b80f` (0.188.0), and dev serves 0.188.0. The Navigator prompt is built as 0.189.0 but isn't committed or deployed yet. All 1158 tests pass, and a headless-browser run of the prompt showed no page errors.
+
+**When it asks:** when you pick a turn step in the Navigator, either with the step card's ◂/▸ arrows or with a new ▶ beside each step in Up next. If that step is already in a scene of this turn, it doesn't ask; it just makes it the current step.
+
+**What it asks** (in the inline prompt):
+1. **Where is the step played?** In the active scene (it names that scene), or in a new scene. With no active scene, only "a new scene" is offered.
+2. **If it's a new scene, should it become the active scene?** Only one scene can be active.
+
+**What each answer does:**
+- **Active scene:** the step is added to that scene and to its Encounter's goals.
+- **New scene, made active:** the scene goes in the step's stage of the current Tale. Its Encounter is named for the step, with the step's details as its overview. That Encounter becomes Active and opens in the Composer, and the previous one is set to Inactive.
+- **New scene, not active:** the scene is created the same way but waits behind the active scene, which you keep playing.
+
+The browser run covered all three answers. Each scene still had exactly one Encounter, and only one Encounter was active at a time.
+
+The ADR, changelog and memory are updated. The last unbuilt piece is each step's rulebook details from your own PDF, shown under the Encounter's Situation. Say "commit and deploy" when you want 0.189.0 on dev.
+
+### 12. Prompt (20:53)
+
+The Turn Step should be added to the encounter selected in the 'Add to Scene' dropdown of 'Encounters at this step' on Navigator panel. It shows the right encounter option but the turnstep in Campaign Workflow is not added to the selected encounter as intended.
+
+#### Response
+
+I fixed it. Choosing an Encounter in **Add to Scene** under "Encounters at this step" now adds the current turn step to that Encounter. The step shows in its goals and in its scene on the Timeline.
+
+**Why it failed:** the picker still worked the old way. It filed the chosen Encounter under the latest scene and never touched the step. The one-Encounter-per-scene cleanup then split that Encounter back into its own scene, so the step never reached it.
+
+**What it does now** (new `addStepToEncounter` in [tales.js](src/domain/tales.js)):
+- **Encounter already in a scene:** the step joins that scene and the Encounter's goals. Whichever scene in this Campaign Turn had the step gives it up, along with its logged entries. That scene's Encounter is now stamped with its next step, so it drops off "Encounters at this step".
+- **Encounter in no scene:** it gets a new scene in the step's stage, holding the step.
+- **The list:** it offers Encounters in a scene of the current Tale or in no scene, and leaves out the one already playing the step. It no longer offers Encounters from earlier turns, since a step can't go into a different turn's scene.
+- **"Encounters at this step":** the Encounter of the scene playing the step is listed first.
+
+**Checks:**
+- All 1159 tests pass, including a new one for this.
+- In a headless browser run, with step "Determine job offers" (dl3) in Scene 2, I picked Scene 1's Encounter "Assign/resolve crew tasks". The step moved to that Encounter and Scene 1, Scene 2 ended up with no steps, the toast confirmed it, and there were no page errors.
+
+This is added to the 0.189.0 changelog with the Navigator prompt. 0.189.0 is still not committed or deployed; say "commit and deploy" when you want it on dev.
+
+### 13. Prompt (21:15)
+
+commit and deploy
+
+#### Response
+
 _(no text reply)_

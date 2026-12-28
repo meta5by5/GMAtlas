@@ -24,9 +24,9 @@ import { imageSrc, setBlobResolver } from './imageSrc.js';
 import { BUILD } from '../core/buildInfo.js';
 import { CONTEXT_QUESTIONS } from '../core/schema.js';
 import { continueStory, restartStory, applyStoryShift, rollOracle, addNote, setJournalDraft, submitJournalDraft, editNote, patchContext, editContextText, logRoll, generateNpc, deepenNpc, drawSuggestionLenses, suggestNextWithLens, drawSuggestedOracles, drawFactionActivityOracles, drawConsequenceOracles, updateSceneField, rollNpcSceneField, editNpcSceneField, rollLocationSensoryField, editLocationSensoryField, rollLocationFantasyField, editLocationFantasyField, rollWhereDetailField, addContextEntity, removeContextEntity } from '../domain/session.js';
-import { oneEncounterPerScene, sceneEncounter, sceneStageId, sceneMoveBlocked, moveSceneInTale, moveStepToScene, newSceneInStage, encountersWithoutScene, unfinishedSceneSteps, setSceneStepDone } from '../domain/tales.js';
-import { breadcrumbTrail, storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure, stepTitleAndDetails, linkStoryRecords, oneScenePerStep, currentTurnRecord } from '../domain/storyStructure.js';
-import { storyItemRecords, settleStoryRecord, orphanEncounters, addEncounterToScene, moveStoryItem, canMoveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, laterStoryItems, reopenEncounter, sceneSummaryTakenBy } from '../domain/timelineEdit.js';
+import { oneEncounterPerScene, sceneEncounter, sceneStageId, sceneMoveBlocked, moveSceneInTale, moveStepToScene, newSceneInStage, encountersWithoutScene, unfinishedSceneSteps, setSceneStepDone, stepSceneQuestion, playStepInScene, addStepToEncounter } from '../domain/tales.js';
+import { breadcrumbTrail, storyMode, storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure, stepTitleAndDetails, linkStoryRecords, oneScenePerStep, currentTurnRecord } from '../domain/storyStructure.js';
+import { storyItemRecords, settleStoryRecord, orphanEncounters, moveStoryItem, canMoveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, laterStoryItems, reopenEncounter, sceneSummaryTakenBy } from '../domain/timelineEdit.js';
 import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor, placeSceneActor, sceneActorCandidates } from '../domain/scenes.js';
 import { buildStoryOptions, gatherSceneContext, composeNarrativeDraft } from '../domain/copilot.js';
 import { isPlayEncounter, applyToEncounter, encounterSyncKeys, syncCurrentEncounter, encounterFormView, composerHoldsUnsaved, startStepEncounter, setEncounterStatus, oneActiveEncounter, sceneLocationsFromEncounters, encounterLocationIds, currentScene } from '../domain/encounters.js';
@@ -503,7 +503,7 @@ function withTurnStepListsOverlay(campaign, mutatorFn) {
   }
   return next;
 }
-function applyTurnStepMutation(slot, mutatorFn) {
+function applyTurnStepMutation(slot, mutatorFn, fromNavigator = null) {
   // Navigator workflow manager: only ever called by a Prev/Next click
   // (never by "Start"/add-to-journal, which has its own clear — see
   // logTurnStepToJournal) — clears this slot's ephemeral map link
@@ -511,7 +511,33 @@ function applyTurnStepMutation(slot, mutatorFn) {
   // step the GM has now moved away from doesn't keep showing "under the
   // step" for a DIFFERENT step that happens to become current next.
   if (navigatorStepMapLink[slot]) navigatorStepMapLink = { ...navigatorStepMapLink, [slot]: null };
-  return store.update((d) => withTurnStepListsOverlay(d, (c) => mutatorFn(c, slot)));
+  const out = store.update((d) => withTurnStepListsOverlay(d, (c) => mutatorFn(c, slot)));
+  // Picked in the Navigator: where is the step played? (tales.js)
+  if (fromNavigator) { const cur = getCurrentTurnStep(store.get(), slot); if (cur) askStepScene(slot, cur.step.id, fromNavigator); }
+  return out;
+}
+// A turn step picked in the Navigator (direct request, 2026-12-27): play it
+// in the active scene or a new one, and say whether a new one becomes the
+// active scene (only one is). A step already in a scene of this turn asks
+// nothing; with no scene being played there is only the new one to ask about.
+function askStepScene(slot, stepId, anchorEl) {
+  const d = store.get();
+  if (storyMode(d) !== 'turns') return;
+  const q = stepSceneQuestion(d, slot, stepId);
+  if (!q) return;
+  if (q.held) {
+    if (getCurrentTurnStep(d, slot).step.id !== stepId) store.update((x) => withTurnStepListsOverlay(x, (c) => playStepInScene(c, slot, stepId)));
+    return toast(`${q.title} is played in Scene ${q.held.number || ''}`.trim());
+  }
+  const enc = q.active ? sceneEncounter(d, q.active.id) : null;
+  const where = q.active ? `Scene ${q.active.number}: ${(enc && enc.name) || q.active.summary || ''}` : '';
+  const fields = [
+    { key: 'into', type: 'select', value: q.active ? 'active' : 'new', label: `Where is "${q.title}" played?`,
+      options: [...(q.active ? [{ value: 'active', label: `In the active scene (${where.slice(0, 60)})` }] : []), { value: 'new', label: 'In a new scene' }] },
+    { key: 'make', type: 'select', value: 'yes', label: 'A new scene: make it the active scene? Only one scene is active',
+      options: [{ value: 'yes', label: 'Yes, play it now' }, { value: 'no', label: q.active ? 'No, keep playing the active scene' : 'No, start it later' }] },
+  ];
+  openInlinePrompt('step-scene', { fields, meta: { slot, stepId, title: q.title }, anchorRect: anchorEl && anchorEl.getBoundingClientRect ? anchorEl.getBoundingClientRect() : undefined });
 }
 // Shared by the Campaign panel's own "▶ Start" buttons (data-turn-step-
 // start et al) AND the Navigator workflow manager's "+ Add to Journal" —
@@ -4054,6 +4080,8 @@ function onClick(ev) {
   }
   if (hit('[data-entity-generate-toggle]')) { entityGenerateOpen = !entityGenerateOpen; return render(); }
   if (hit('[data-tl-filters-toggle]')) { timelineFiltersOpen = !timelineFiltersOpen; return render(); }
+  const navStep = hit('[data-nav-step-pick]');
+  if (navStep) { const [slot, stepId] = navStep.dataset.navStepPick.split('::'); return askStepScene(slot, stepId, navStep); }
   // A Tale's new scene in a stage (tales.js): it takes an Encounter in no
   // scene, picked from the list, or a new one described here.
   const newTaleScene = hit('[data-tl-new-scene]');
@@ -7930,7 +7958,7 @@ function onClick(ev) {
   // Any navigation resets the Crew Tasks box's own ephemeral picks (direct
   // follow-up request) — a fresh visit to dl2 always starts blank.
   if (hit('[data-turn-step-prev]')) {
-    return applyTurnStepMutation('colony', retreatTurnStep);
+    return applyTurnStepMutation('colony', retreatTurnStep, t.closest('.workflow-step-card'));
   }
   const turnStepNext = hit('[data-turn-step-next]');
   if (turnStepNext) {
@@ -7954,14 +7982,14 @@ function onClick(ev) {
         return addNote(clean, formatTurnAdvanceNote(turn, changes), 'Planetfall', { timeline: 'campaign-turn' });
       });
     }
-    return applyTurnStepMutation('colony', advanceTurnStep);
+    return applyTurnStepMutation('colony', advanceTurnStep, t.closest('.workflow-step-card'));
   }
   // Starship tab's own Campaign Turn/Turn Step (direct follow-up request:
   // "add a Campaign Turn and Turn Step with 5PFH profile") — same shape as
   // Colony's above, slot 'starship', but startNextStarshipCampaignTurn has
   // no rulebook accrual to apply (a plain, separate counter — direct
   // follow-up request).
-  if (hit('[data-starship-turn-step-prev]')) return applyTurnStepMutation('starship', retreatTurnStep);
+  if (hit('[data-starship-turn-step-prev]')) return applyTurnStepMutation('starship', retreatTurnStep, t.closest('.workflow-step-card'));
   const starshipTurnStepNext = hit('[data-starship-turn-step-next]');
   if (starshipTurnStepNext) {
     const current = getCurrentTurnStep(store.get(), 'starship');
@@ -7974,11 +8002,11 @@ function onClick(ev) {
         return addNote(clean, `Starship Campaign Turn advanced to ${turn}.`, 'Starship', { timeline: 'campaign-turn' });
       });
     }
-    return applyTurnStepMutation('starship', advanceTurnStep);
+    return applyTurnStepMutation('starship', advanceTurnStep, t.closest('.workflow-step-card'));
   }
   // Warband tab's own Campaign Turn/Turn Step (Five Leagues from the
   // Borderlands) — same shape as Starship's above, slot 'warband'.
-  if (hit('[data-warband-turn-step-prev]')) return applyTurnStepMutation('warband', retreatTurnStep);
+  if (hit('[data-warband-turn-step-prev]')) return applyTurnStepMutation('warband', retreatTurnStep, t.closest('.workflow-step-card'));
   const warbandTurnStepNext = hit('[data-warband-turn-step-next]');
   if (warbandTurnStepNext) {
     const current = getCurrentTurnStep(store.get(), 'warband');
@@ -7991,7 +8019,7 @@ function onClick(ev) {
         return addNote(clean, `Warband Campaign Turn advanced to ${turn}.`, 'Warband', { timeline: 'campaign-turn' });
       });
     }
-    return applyTurnStepMutation('warband', advanceTurnStep);
+    return applyTurnStepMutation('warband', advanceTurnStep, t.closest('.workflow-step-card'));
   }
   // "Start" — the step's own ruleset is still a placeholder for future
   // triggered actions TBD (direct quote), but the default behavior (direct
@@ -9668,19 +9696,19 @@ function onChange(ev) {
   const relLabel = t.closest('[data-entity-rel-label]');
   if (relLabel) { const active = store.get().entities.activeId; return store.update((d) => updateRelationshipLabel(d, active, relLabel.dataset.entityRelLabel, t.value)); }
 
-  // The Navigator's Add to Scene: the Encounter joins the scene being played
-  // at this step (stamped with the step, and its turn record when there is one).
+  // The Navigator's Add to Scene: the step being played joins the chosen
+  // Encounter's goals and its scene (a new scene in the step's stage when it
+  // has none), leaving whichever scene of this turn had it.
   const addToScene = t.closest('[data-story-add-encounter]');
   if (addToScene) {
     const encId = t.value; if (!encId) return;
-    const d0 = store.get();
-    const slot = addToScene.dataset.storyAddEncounter || '';
-    let ref = storyRefNow(d0, { slot });
-    const rec = ref.kind === 'turn' ? currentTurnRecord(d0, ref.slot) : null;
-    if (rec && Number(rec.number) === Math.max(1, Number(ref.turn) || 1)) ref = { ...ref, turnId: rec.id };
-    store.update((d) => addEncounterToScene(d, encId, ref));
-    const sc = (store.get().scenes || []).slice(-1)[0];
-    return toast(`Added to Scene ${sc ? sc.number : ''}`.trim());
+    const [slot, stepId] = String(addToScene.dataset.storyAddEncounter || '').split('::');
+    store.update((d) => withTurnStepListsOverlay(d, (c) => addStepToEncounter(c, slot, stepId, encId)));
+    const after = store.get();
+    const enc = (after.entities.items || []).find((x) => x.id === encId);
+    if (!enc || !(enc.turnStepIds || []).includes(stepId)) { t.value = ''; return toast("That Encounter's scene is in another Campaign Turn or set aside", 'warn'); }
+    const sc = enc && (after.scenes || []).find((x) => x.id === enc.sceneId);
+    return toast(`Step added to ${enc ? enc.name || 'the Encounter' : 'the Encounter'}${sc ? ` (Scene ${sc.number})` : ''}`);
   }
 
   // An NPC's Faction memberships: the Join picker makes it a Member Of.
@@ -13112,6 +13140,15 @@ function commitInlinePrompt() {
   }
   if (kind === 'tl-held-each') {
     return settleHeldRecords(meta.held.map((r) => [r.id, values[`rec:${r.id}`] || 'leave']));
+  }
+  if (kind === 'step-scene') {
+    const makeActive = values.make !== 'no';
+    const into = values.into === 'active' ? 'active' : 'new';
+    if (into === 'new' && makeActive && composerHoldsUnsaved(store.get()) && !window.confirm('Play this step in a new scene now? This replaces the unsaved Encounter Composer. Save it first if you want to keep it.')) return;
+    store.update((d) => withTurnStepListsOverlay(d, (c) => playStepInScene(c, meta.slot, meta.stepId, { into, makeActive })));
+    const sc = (store.get().scenes || []).find((x) => (x.spansSteps || []).includes(meta.stepId) && !x.inactive);
+    if (!sc) return toast('That step could not be placed');
+    return toast(into === 'active' ? `${meta.title} added to Scene ${sc.number}` : `${meta.title}: Scene ${sc.number}${makeActive ? ', now the active scene' : ', waiting behind the active scene'}`);
   }
   if (kind === 'tl-new-scene') {
     let made = null;

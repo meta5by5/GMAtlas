@@ -17,9 +17,9 @@
 // carries the turn-step lists.
 
 import { getEntity, createEntity } from './entities.js';
-import { isPlayEncounter, composerEncounterFields, saveComposerEncounter, encounterLocationIds } from './encounters.js';
-import { listTurnRecords, currentTurnRecord, sceneSteps, firstLine } from './storyStructure.js';
-import { turnStepSequence, findTurnStep } from './nextBeat.js';
+import { isPlayEncounter, composerEncounterFields, saveComposerEncounter, encounterLocationIds, setEncounterStatus, loadEncounterIntoComposer } from './encounters.js';
+import { listTurnRecords, currentTurnRecord, startTurnRecord, sceneSteps, firstLine, stepOwner, campaignTurnFor, stepTitleAndDetails } from './storyStructure.js';
+import { turnStepSequence, findTurnStep, activeSceneFor, narrateSteps, plainStepTitle } from './nextBeat.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 const newId = (p) => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -360,4 +360,128 @@ export function setSceneStepDone(campaign, encId, stepId, done = true) {
   const rec = getEntity(next, encId);
   rec.stepsDone = done ? [...had, stepId] : had.filter((id) => id !== stepId);
   return next;
+}
+
+// --- a turn step picked in the Navigator ------------------------------------
+// Picking a step (its arrows, or one from Up next) asks where it is played:
+// in the active scene, or a new scene, and whether a new one becomes the
+// active scene (only one is). A step already in a scene of this Campaign
+// Turn just becomes the current step.
+
+/** What the Navigator asks about step `stepId` on `slot`: { held } the
+ *  scene of this turn that already plays it (nothing to ask), else
+ *  { active } the scene being played (null when there is none), with the
+ *  step's `title`. Null when it isn't a step of the workflow. Needs the
+ *  overlaid document. */
+export function stepSceneQuestion(campaign, slot, stepId) {
+  const e = turnStepSequence(campaign, slot).find((x) => x.step.id === stepId);
+  if (!e) return null;
+  const held = stepOwner(campaign, { slot, turn: campaignTurnFor(campaign, slot) }, stepId);
+  const active = held ? null : activeSceneFor(campaign, slot);
+  return { held, active: active && !active.inactive ? active : null, title: plainStepTitle(stepTitleAndDetails(e.step.text).title || firstLine(e.step.text)) || 'This step' };
+}
+
+/** Makes `stepId` the current step on `slot` and plays it in a scene:
+ *  `into` 'active' adds it to the scene being played (its Encounter's goals
+ *  too); 'new' (or no scene being played) starts a scene for it in its stage
+ *  of the current Tale, with an Encounter named for the step and its details
+ *  as the overview. With `makeActive` the new scene is the one being
+ *  played: last in campaign.scenes, its Encounter Active and in the
+ *  Composer; otherwise it waits behind the active one. A step already in a
+ *  scene of this turn only becomes current. Needs the overlaid document. */
+export function playStepInScene(campaign, slot, stepId, { into = 'active', makeActive = true, at } = {}) {
+  const e = turnStepSequence(campaign, slot).find((x) => x.step.id === stepId);
+  if (!e) return campaign;
+  let next = { ...campaign, turnStepProgress: { ...(campaign.turnStepProgress || {}), [slot]: clone(e.progress) } };
+  const turn = campaignTurnFor(next, slot);
+  if (stepOwner(next, { slot, turn }, stepId)) return next;
+  const active = activeSceneFor(next, slot);
+  if (into === 'active' && active && !active.inactive) {
+    next = clone(next);
+    const sc = next.scenes.find((s) => s.id === active.id);
+    sc.spansSteps = [...new Set([...sceneSteps(sc), stepId])];
+    const lead = sceneEncounter(next, sc.id);
+    if (lead) { const rec = getEntity(next, lead.id); rec.turnStepIds = [...new Set([...(rec.turnStepIds || []), stepId])]; }
+    return next;
+  }
+  let rec = currentTurnRecord(next, slot);
+  if (!rec || rec.number !== turn) { next = startTurnRecord(next, slot, turn, { at }); rec = currentTurnRecord(next, slot); }
+  const parts = stepTitleAndDetails(e.step.text);
+  const title = plainStepTitle(parts.title || firstLine(e.step.text)) || 'New scene';
+  const made = newSceneInStage(next, { slot, turnId: rec.id, stageId: e.group.id, name: title, at });
+  if (!made.sceneId) return next;
+  next = made.campaign;
+  const total = (e.group.steps || []).length;
+  const ref = { kind: 'turn', slot, turnId: rec.id, turn: rec.number, groupId: e.group.id, groupLabel: e.group.label || '', stepId, stepIndex: e.index, total };
+  const sc = next.scenes.find((s) => s.id === made.sceneId);
+  Object.assign(sc, { spansSteps: [stepId], summary: narrateSteps(slot, [e.step]) || title, storyRef: { ...ref } });
+  Object.assign(getEntity(next, made.encounterId), {
+    name: title, turnStepIds: [stepId], storyRef: { ...ref },
+    overview: [`Turn ${rec.number}: ${e.group.label || 'Step'} ${e.index + 1}/${total}`, parts.details].filter(Boolean).join('\n\n'),
+  });
+  if (!makeActive) return next;
+  next.scenes = [...next.scenes.filter((s) => s.id !== sc.id), sc];
+  next = setEncounterStatus(next, made.encounterId, 'active');
+  return loadEncounterIntoComposer(next, made.encounterId);
+}
+
+/** Plays turn step `stepId` (the current one) in Encounter `encId`'s scene:
+ *  the Navigator's Add to Scene (direct request, 2026-12-27). The step joins
+ *  that scene and the Encounter's goals, leaving any other scene of this
+ *  Campaign Turn that had it, with its logged entries. An Encounter in no
+ *  scene gets one in the step's stage of the current Tale. Unchanged when
+ *  either is unknown, or the Encounter's scene is in another Tale or set
+ *  aside. Needs the overlaid document. */
+export function addStepToEncounter(campaign, slot, stepId, encId, { at } = {}) {
+  const e = turnStepSequence(campaign, slot).find((x) => x.step.id === stepId);
+  if (!e || !isPlayEncounter(getEntity(campaign, encId))) return campaign;
+  const turn = campaignTurnFor(campaign, slot);
+  let next = campaign;
+  let rec = currentTurnRecord(next, slot);
+  if (!rec || rec.number !== turn) { next = startTurnRecord(next, slot, turn, { at }); rec = currentTurnRecord(next, slot); }
+  let sceneId = getEntity(next, encId).sceneId;
+  let sc = sceneId && (next.scenes || []).find((s) => s && s.id === sceneId);
+  if (!sc) {
+    const made = newSceneInStage(next, { slot, turnId: rec.id, stageId: e.group.id, encounterId: encId, at });
+    if (!made.sceneId) return campaign;
+    next = made.campaign; sceneId = made.sceneId;
+  } else if (sc.inactive || !inTale(sc.storyRef, rec)) return campaign;
+  const owner = stepOwner(next, { slot, turn }, stepId);
+  next = clone(next);
+  sc = next.scenes.find((s) => s.id === sceneId);
+  if (owner && owner.id !== sceneId) {
+    const f = next.scenes.find((s) => s.id === owner.id);
+    f.spansSteps = sceneSteps(f).filter((id) => id !== stepId);
+    for (const j of next.journal || []) if (j && j.sceneId === owner.id && j.storyRef && j.storyRef.stepId === stepId) j.sceneId = sceneId;
+    for (const x of next.entities.items || []) {
+      if (!isPlayEncounter(x) || x.sceneId !== owner.id) continue;
+      if (Array.isArray(x.turnStepIds)) x.turnStepIds = x.turnStepIds.filter((id) => id !== stepId);
+      // No longer at this step: stamped with the scene's next step, or none.
+      if (x.storyRef && x.storyRef.stepId === stepId) {
+        const rest = sceneSteps(f)[0];
+        const r = rest && findTurnStep(next, slot, rest);
+        x.storyRef = r ? { ...x.storyRef, stepId: rest, stepIndex: r.index, groupId: r.group.id, groupLabel: r.group.label || '', total: r.total } : (({ stepId: _s, stepIndex: _i, ...k }) => k)(x.storyRef);
+      }
+    }
+  }
+  sc.spansSteps = [...new Set([...sceneSteps(sc), stepId])];
+  const enc = getEntity(next, encId);
+  enc.turnStepIds = [...new Set([...(Array.isArray(enc.turnStepIds) ? enc.turnStepIds : []), stepId])];
+  const ref = { kind: 'turn', slot, turnId: rec.id, turn: rec.number, groupId: e.group.id, groupLabel: e.group.label || '', stepId, stepIndex: e.index, total: (e.group.steps || []).length };
+  if (!enc.storyRef || !enc.storyRef.stepId || !inTale(enc.storyRef, rec)) enc.storyRef = { ...ref };
+  if (!sc.storyRef || !inTale(sc.storyRef, rec)) sc.storyRef = { ...ref };
+  return next;
+}
+
+/** The Encounters Add to Scene can give step `stepId` to: every one not
+ *  already playing it, in a scene of the current Tale or in none. */
+export function stepEncounterChoices(campaign, slot, stepId) {
+  const rec = currentTurnRecord(campaign, slot);
+  const scenes = new Map(((campaign && campaign.scenes) || []).filter(Boolean).map((s) => [s.id, s]));
+  return (((campaign && campaign.entities) || {}).items || []).filter((x) => {
+    if (!isPlayEncounter(x)) return false;
+    const s = x.sceneId && scenes.get(x.sceneId);
+    if (!s) return true;
+    return !s.inactive && !!rec && inTale(s.storyRef, rec) && !sceneSteps(s).includes(stepId);
+  });
 }

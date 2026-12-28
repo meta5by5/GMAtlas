@@ -18385,3 +18385,68 @@ test('tales: a new scene behind the one being played is numbered after the other
   assert.deepEqual(r.campaign.scenes.map((s) => [s.id === 's1' ? 's1' : 'new', s.number]), [['new', 2], ['s1', 1]]);
   assert.equal(getEnt(r.campaign, r.encounterId).sceneNumber, 2);
 });
+
+test('tales: a step picked in the Navigator plays in the active scene, or a new scene that may become active', async () => {
+  const T = await import('../src/domain/tales.js');
+  let c = taleCampaign([taleScene('s1', { number: 1, storyRef: tRef({ turnId: 't2', turn: 2, stepId: 'a' }), spansSteps: ['a'] })], [taleEnc('e1', 's1', '2026-01-01', { status: 'active', storyRef: tRef({ turnId: 't2', turn: 2 }) })]);
+  c = { ...c, party: { ...c.party, warbandCampaignTurn: 2 } };
+  const q = T.stepSceneQuestion(c, 'warband', 'b');
+  assert.equal(q.held, null);
+  assert.equal(q.active.id, 's1');
+  assert.equal(q.title, 'Trade');
+  assert.equal(T.stepSceneQuestion(c, 'warband', 'a').held.id, 's1', 'already played: nothing to ask');
+  // into the active scene
+  const a = T.playStepInScene(c, 'warband', 'b', { into: 'active' });
+  assert.deepEqual(a.scenes[0].spansSteps, ['a', 'b']);
+  assert.deepEqual(getEnt(a, 'e1').turnStepIds, ['b']);
+  assert.equal(getCurrentTurnStep(a, 'warband').step.id, 'b', 'it is the current step');
+  // a new scene, not active: waits behind the active one
+  const n = T.playStepInScene(c, 'warband', 'c', { into: 'new', makeActive: false });
+  const ns = n.scenes.find((s) => s.id !== 's1');
+  assert.equal(n.scenes.at(-1).id, 's1');
+  assert.deepEqual(ns.spansSteps, ['c']);
+  assert.equal(ns.storyRef.groupId, 'adv', 'in the step\'s stage');
+  assert.equal(ns.storyRef.turnId, 't2');
+  const ne = n.entities.items.find((e) => e.sceneId === ns.id);
+  assert.equal(ne.name, 'Travel');
+  assert.match(ne.overview, /^Turn 2: Adventuring Stage 1\/1/);
+  assert.equal(getEnt(n, 'e1').status, 'active');
+  // a new scene made active
+  const m = T.playStepInScene(c, 'warband', 'c', { into: 'new', makeActive: true });
+  const me = m.entities.items.find((e) => e.sceneId === m.scenes.at(-1).id);
+  assert.notEqual(m.scenes.at(-1).id, 's1', 'it is the scene being played');
+  assert.equal(me.status, 'active');
+  assert.equal(getEnt(m, 'e1').status, 'inactive', 'only one is active');
+  assert.equal(m.context.encounter.id, me.id, 'the Composer edits it');
+  assert.equal(T.oneEncounterPerScene(m), m);
+});
+
+test('tales: Add to Scene gives the current step to the chosen Encounter and its scene', async () => {
+  const T = await import('../src/domain/tales.js');
+  let c = taleCampaign([
+    taleScene('s1', { number: 1, storyRef: tRef({ turnId: 't2', turn: 2, stepId: 'a' }), spansSteps: ['a', 'b'] }),
+    taleScene('s2', { number: 2, storyRef: tRef({ turnId: 't2', turn: 2 }), spansSteps: [] }),
+  ], [
+    taleEnc('e1', 's1', '2026-01-01', { status: 'inactive', turnStepIds: ['a', 'b'], storyRef: tRef({ turnId: 't2', turn: 2, stepId: 'b' }) }),
+    taleEnc('e2', 's2', '2026-01-02', { status: 'active', storyRef: tRef({ turnId: 't2', turn: 2 }) }),
+    taleEnc('e3', '', '2026-01-03', {}),
+  ]);
+  c = { ...c, party: { ...c.party, warbandCampaignTurn: 2 } };
+  assert.deepEqual(T.stepEncounterChoices(c, 'warband', 'b').map((e) => e.id), ['e2', 'e3'], 'not the one already playing it');
+  // moved from s1 to e2's scene
+  const m = T.addStepToEncounter(c, 'warband', 'b', 'e2');
+  assert.deepEqual(m.scenes.find((s) => s.id === 's1').spansSteps, ['a']);
+  assert.deepEqual(m.scenes.find((s) => s.id === 's2').spansSteps, ['b']);
+  assert.deepEqual(getEnt(m, 'e2').turnStepIds, ['b']);
+  assert.deepEqual(getEnt(m, 'e1').turnStepIds, ['a']);
+  assert.equal(getEnt(m, 'e2').storyRef.stepId, 'b', 'its Encounter is at this step');
+  assert.equal(getEnt(m, 'e1').storyRef.stepId, 'a', 'the old one is no longer at it');
+  // an Encounter in no scene gets one in the step's stage
+  const n = T.addStepToEncounter(c, 'warband', 'c', 'e3');
+  const ns = n.scenes.find((s) => s.id === getEnt(n, 'e3').sceneId);
+  assert.ok(ns);
+  assert.deepEqual(ns.spansSteps, ['c']);
+  assert.equal(ns.storyRef.groupId, 'adv');
+  assert.deepEqual(getEnt(n, 'e3').turnStepIds, ['c']);
+  assert.equal(T.oneEncounterPerScene(n), n);
+});
