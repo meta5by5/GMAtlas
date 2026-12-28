@@ -337,4 +337,31 @@ Then include a Summary and Detail content sections on the Lore entity record typ
 
 #### Response
 
-Final test run, then commit, push and deploy:
+All three are committed, pushed to `main` and deployed to dev, which now serves **0.191.0**. Tests pass: 1163 app tests and 32 server tests. Nothing went to production.
+
+**1. Navigator fixes (0.189.0, `2ece146`).** The Navigator asks which scene a picked step goes into, and Add to Scene now gives the current step to the Encounter you choose.
+
+**2. Public wiki pages and Active Campaigns (0.190.0, `3beebd1`)**
+- **Visibility:** pages now have GM only, Players and **Public**. Players see a Public page exactly as they see a Players page.
+- **Encryption:** this is the one exception to end-to-end encryption, and only for what the GM marks Public. When a GM is signed in, their device sends the Public pages' player-safe copy to the service as plain text, a few seconds after an edit. The Public button's tooltip says this.
+  - That copy links only to other Public pages.
+  - It never includes images, documents or the Secret field.
+- **Active Campaigns:** the wiki home page and its side list link to it. It lists every campaign with Public pages, grouped by the GM's display name (never their email). Any signed-in user can open a campaign and read its pages. A GM can remove their own campaigns from the list.
+- **Server:** I added a new database table and four sign-in-only endpoints, and applied the migration to the dev database. Unauthenticated requests get a 401 on dev.
+- **Not tested signed in:** I couldn't sign in from here, so I tested the server side with server tests and the pages with a stubbed account. Publishing for real, from a signed-in browser on dev, still needs a check by you.
+
+**3. Lore (0.191.0, `c9daf1e`)**
+- **Fields:** a Lore record now has **Summary** and **Detail** above **Secret / hidden (GM)**. That field is renamed everywhere and still never appears in any player, export or Public copy.
+- **Import Lore:** the button sits left of Wiki page, with your tooltip. Pick a Markdown file, plus any image files it uses.
+  - The file splits at its top heading level. Each section becomes a Lore sub-page named "01. Heading", "02. …", with its index kept for sorting.
+  - Each sub-page's Summary is the section's text, and its Detail lists the section's links.
+  - The parent's Detail gets the text before the first section, then a numbered list linking each sub-page.
+- **Pictures:** they go to the Gallery and show inline in the text. Relative paths only work if you pick those image files along with the Markdown, because a browser can't read the file's neighbours. Web pictures are saved when the site allows it, and otherwise shown from their link.
+- **Browser check:** a real import made two sub-pages, sent the picture to the Gallery and showed it inline, with no page errors.
+
+**Decisions I made that you may want changed:**
+- Lore **Summary and Detail are visible to players** on a shared page. Only the Secret stays GM-only.
+- **Importing the same file twice** makes a second set of sub-pages, with the parent's name added to clashing names. It doesn't merge them.
+- **A deleted campaign stays listed** in Active Campaigns until the GM removes it there.
+
+I haven't merged `main` into the `server` branch.
