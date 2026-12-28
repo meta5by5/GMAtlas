@@ -137,7 +137,7 @@ migrations/0003_account_settings.sql  account_settings (one encrypted, versioned
 migrations/0004_admin.sql     feature_flags; audit_log indexes
 migrations/0005_rate_limits.sql  rate_events (per-client sign-in limits)
 migrations/0006_passkeys.sql  passkeys, webauthn_challenges
-migrations/0007_public_wiki.sql  public_campaigns (Public wiki pages, plain text; design/adr/public-wiki.md)
+migrations/0008_public_wiki.sql  public_campaigns (Public wiki pages, plain text; design/adr/public-wiki.md)
 src/passkeys.js, src/webauthn.js  passkey sign-in (WebCrypto + a small CBOR decoder)
 src/oauth.js                  Continue with Google / Discord (PKCE)
 src/admin.js                  /api/admin/*: users, entitlements, flags, audit (role-checked)

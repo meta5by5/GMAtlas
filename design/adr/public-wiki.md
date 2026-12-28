@@ -39,7 +39,7 @@ users don't hold the campaign's key, and they shouldn't.
   one empty copy per visit, which removes its row. Nothing is sent when
   signed out or under `file://`.
 - **The service keeps one row per (owner, campaign)** (`public_campaigns`,
-  migration 0007). It rebuilds each page to the known fields and limits,
+  migration 0008). It rebuilds each page to the known fields and limits,
   and drops anything else a client sends (`server/src/publicWiki.js`).
   Every signed-in user can list them, grouped by GM display name (never an
   email), and read one. Only the owner can write or delete their own. A
