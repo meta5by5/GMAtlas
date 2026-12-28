@@ -340,7 +340,9 @@ function gmParts(doc, e, ui) {
   const record = recordSections(doc, e.id, { glossary: currentGlossary() }) || [];
   const parts = [
     part('overview', 'Overview', leadHtml(textHtml(doc, e.overview || ''), e.overview)),
-    part('gm-notes', 'GM notes', plainSnippet(e.revealed || '').replace(/<[^>]*>|&nbsp;/g, '').trim()
+    part('lore-summary', 'Summary', e.type === 'lore' && e.summary ? textHtml(doc, e.summary) : ''),
+    part('lore-detail', 'Detail', e.type === 'lore' && e.detail ? textHtml(doc, e.detail) : ''),
+    part('gm-notes', 'Secret / hidden (GM)', plainSnippet(e.revealed || '').replace(/<[^>]*>|&nbsp;/g, '').trim()
       ? `<div class="wiki-text wiki-gm-block"><span class="wiki-gm-tag">GM only</span>${buildMentionEditorHTML(doc, wikiLinksToMentions(e.revealed))}</div>`
       : ''),
     part('details', 'Details', recordHtml(doc, record), record.map((s) => ({ id: s.id, title: s.title }))),
@@ -389,6 +391,8 @@ function playerParts(doc, e, ui) {
   const crumbs = safe.breadcrumb.length ? breadcrumbHtml({ ...safe }) : '';
   const parts = [
     part('overview', 'Overview', safe.overview ? leadHtml(`<div class="wiki-text">${buildMentionEditorHTML(doc, wikiLinksToMentions(safe.overview))}</div>`, safe.overview) : ''),
+    part('lore-summary', 'Summary', safe.summary ? `<div class="wiki-text">${buildMentionEditorHTML(doc, wikiLinksToMentions(safe.summary))}</div>` : ''),
+    part('lore-detail', 'Detail', safe.detail ? `<div class="wiki-text">${buildMentionEditorHTML(doc, wikiLinksToMentions(safe.detail))}</div>` : ''),
     part('details', 'Details', safe.record.length ? recordHtml(doc, safe.record) : '', safe.record.map((s) => ({ id: s.id, title: s.title }))),
     part('contains', 'Contains', linkList(safe.children)),
     part('here', 'Here', linkList(safe.here)),

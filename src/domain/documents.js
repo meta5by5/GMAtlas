@@ -668,6 +668,19 @@ export function parseInlineNodes(text) {
         continue;
       }
 
+      // ![alt](gallery:<id>): a Gallery picture shown in the text (a
+      // Markdown import's pictures, design/adr/lore-import.md). Only a
+      // Gallery id, never a url, so the text can't point an <img> anywhere.
+      if (source[i] === '!' && source[i + 1] === '[') {
+        const m = /^!\[([^\]\n]*)\]\(gallery:([\w-]{1,80})\)/.exec(source.slice(i, end));
+        if (m) {
+          flush(i);
+          nodes.push({ type: 'image', alt: m[1], id: m[2] });
+          i += m[0].length; textStart = i;
+          continue;
+        }
+      }
+
       // [label](url) external link, or [label](color:#hex) — checked before
       // the symmetric-marker delimiters below since it's a two-part,
       // asymmetric shape they can't express. A stray '[' that isn't part of

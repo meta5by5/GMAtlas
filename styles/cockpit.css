@@ -4648,3 +4648,12 @@ html.popout-dungeoncrawl .dungeoncrawl-grid { max-width: min(100%, max(480px, ca
 /* Navigator: Up next shows each step in full, with its page links (2026-12-14). */
 .workflow-upcoming-text, .workflow-upcoming-text * { display: inline; margin: 0; }
 .workflow-add-to-scene { max-width: 100%; margin-top: var(--sp-1); }
+
+/* A Gallery picture in rich text (Import Lore, design/adr/lore-import.md). */
+.rt-image { display: block; max-width: 100%; height: auto; margin: var(--sp-2) 0; }
+.rt-image-missing { display: inline-block; padding: var(--sp-1) var(--sp-2); border: 1px dashed var(--border); color: var(--text-dim); }
+/* A Lore record's Summary, Detail and its imported sections. */
+.lore-field { margin-top: var(--sp-2); }
+.lore-subpages ol { margin: var(--sp-1) 0 var(--sp-2); padding-left: var(--sp-6); }
+.lore-subpages li { margin: var(--sp-1) 0; }
+.lore-parent { margin: var(--sp-1) 0; }

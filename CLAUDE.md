@@ -127,14 +127,14 @@ src/
     store.js       the ONLY persistence access (IndexedDB); pubsub via subscribe()
     migrate.js     legacy key absorption, lossless
     buildInfo.js   hand-maintained phase/version/changelog (Settings → Build)
-  data/            70 files — every game-content catalog (oracle tables x3 genre
+  data/            82 files — every game-content catalog (oracle tables x3 genre
                    packs, genre pack registry, rulesets, statblock/gear templates,
                    gear catalog, Rules Constitution provider registry, two
                    interchangeable faction content catalogs, trade economy/
                    commodities/biomes, UWP tables, suggestion lenses, enhancement
                    types, battlemap icons, Reference Library manifest). All content
                    is data — no ruleset vocabulary belongs in src/domain/.
-  domain/          98 files, pure/DOM-free, covered by tests/domain.test.js.
+  domain/          99 files, pure/DOM-free, covered by tests/domain.test.js.
                    session.js/context.js/scenes.js/copilot.js/recap.js orchestrate
                    the WHO/WHERE/WHAT/WHY/HOW model and Co-Pilot; oracles.js is the
                    roll engine; entities.js/statblocks.js/threads.js/graph.js/
@@ -168,7 +168,9 @@ src/
                    additions (design/adr/composer-encounters-and-panels.md,
                    shadowdark-ruleset.md); wiki.js is the campaign wiki's
                    links/backlinks/rename/playerSafe and wikiExport.js its Markdown
-                   export (design/WIKI-ROADMAP.md); search.js/
+                   export (design/WIKI-ROADMAP.md); loreImport.js is Import Lore, a
+                   Markdown file as a Lore record's numbered sub-pages
+                   (design/adr/lore-import.md); search.js/
                    activities.js/contentPack.js/titleCase.js are cross-cutting;
                    inlineBlobs.js/syncOps.js/licensing.js are sync groundwork
                    (design/adr/sync-groundwork.md); imageTransfer.js moves images

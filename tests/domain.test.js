@@ -17310,7 +17310,7 @@ test('W6 export: one file per page in a folder per type, with front matter and r
   assert.match(md, /\[The Spy\]\(the-spy\.md\)/, 'a mention in the same folder');
   assert.match(md, /\*\*care\*\*/, 'bold kept');
   assert.match(md, /> \*\*GM only:\*\* He is the traitor\./, 'GM blocks marked in the GM copy');
-  assert.match(md, /## GM notes\n\nGM SECRET/);
+  assert.match(md, /## Secret \/ hidden \(GM\)\n\nGM SECRET/);
   assert.equal(WX.relativePath('index.md', 'npc/a.md'), 'npc/a.md');
   assert.equal(WX.relativePath('npc/a.md', 'location/b.md'), '../location/b.md');
   assert.equal(WX.slugify('  Ünïcode — Name! '), 'unicode-name');
@@ -18487,4 +18487,55 @@ test('public wiki: the Active Campaigns routes', () => {
   assert.deepEqual(parsePortalRoute('#/wiki/active/usr_1/camp_2'), { view: 'wiki-active', gmId: 'usr_1', campaignId: 'camp_2', pageId: '' });
   assert.deepEqual(parsePortalRoute('#/wiki/active/usr_1/camp_2/ent_3'), { view: 'wiki-active', gmId: 'usr_1', campaignId: 'camp_2', pageId: 'ent_3' });
   assert.deepEqual(parsePortalRoute('#/wiki/ent_9'), { view: 'wiki-page', id: 'ent_9' });
+});
+
+// --- Import Lore (design/adr/lore-import.md) ----------------------------------
+import { parseLoreMarkdown, markdownToRich, markdownLinks, markdownImages, applyLoreImport, loreSubPages } from '../src/domain/loreImport.js';
+
+test('lore import: a Markdown file becomes the Lore record\'s Detail and numbered sub-pages, one per section, with links and pictures', () => {
+  const md = '# The Ashen Hand\n\nAn order of fire priests.\n\n## Origins\n\nFounded by __Vel__ in the _old_ city. See [the map](https://example.com/map) and [[Black Keep]].\n\n![Seal](images/seal.png)\n\n### A detail\n\n* one\n* two\n\n## Rites\n\nThey burn [the map](https://example.com/map) twice.\n\n```\n## not a heading\n```\n';
+  const p = parseLoreMarkdown(md);
+  assert.equal(p.title, 'The Ashen Hand');
+  assert.equal(p.intro, 'An order of fire priests.');
+  assert.deepEqual(p.sections.map((s) => [s.index, s.heading]), [[1, 'Origins'], [2, 'Rites']], 'the top level only; a fenced heading isn\'t one');
+  assert.deepEqual(markdownImages(md), [{ alt: 'Seal', src: 'images/seal.png' }]);
+  assert.deepEqual(markdownLinks(p.sections[0].body), [{ text: 'the map', url: 'https://example.com/map' }, { text: 'Black Keep', name: 'Black Keep' }]);
+  const rich = markdownToRich(p.sections[0].body, { 'images/seal.png': 'img_1' });
+  assert.match(rich, /Founded by \*\*Vel\*\* in the \*old\* city/);
+  assert.match(rich, /@\[Black Keep\]/);
+  assert.match(rich, /!\[Seal\]\(gallery:img_1\)/, 'a picture links to its Gallery record');
+  assert.match(rich, /\*\*A detail\*\*\n\n- one\n- two/);
+  assert.equal(markdownToRich('![x](local.png) ![y](https://e.com/y.png)'), 'x [y](https://e.com/y.png)', 'a picture not imported: its alt, or a link');
+
+  let c = defaultCampaign();
+  const made = createEntity(c, { type: 'lore', name: 'Ashen Hand' });
+  c = wkSetVisibility(made.campaign, made.id, 'players');
+  const out = applyLoreImport(c, made.id, p, { images: { 'images/seal.png': 'img_1' } });
+  const subs = loreSubPages(out.campaign, made.id);
+  assert.deepEqual(subs.map((s) => [s.name, s.loreIndex]), [['01. Origins', 1], ['02. Rites', 2]]);
+  assert.match(subs[0].summary, /gallery:img_1/);
+  assert.equal(subs[0].detail, '- [the map](https://example.com/map)\n- @[Black Keep]');
+  assert.equal(subs[1].visibility, 'players', 'sub-pages share the record\'s visibility');
+  const parent = getEnt(out.campaign, made.id);
+  assert.equal(parent.detail, 'An order of fire priests.\n\n1. @[01. Origins]\n2. @[02. Rites]');
+  assert.equal(parent.summary, 'The Ashen Hand');
+  assert.ok((parent.relationships || []).some((r) => r.targetId === subs[0].id || r.id === subs[0].id || JSON.stringify(r).includes(subs[0].id)), 'linked to its sub-pages');
+  // again: names taken get the record's name
+  const again = applyLoreImport(out.campaign, made.id, p);
+  assert.ok(again.ids.map((id) => getEnt(again.campaign, id).name).includes('01. Origins (Ashen Hand)'));
+  assert.equal(applyLoreImport(c, 'nope', p).campaign, c);
+});
+
+test('lore import: a Gallery picture round-trips the rich-text parser; Summary and Detail reach players, the Secret never', () => {
+  assert.deepEqual(parseInlineNodes('a ![Seal](gallery:img_1) b').map((n) => n.type), ['text', 'image', 'text']);
+  assert.ok(!parseInlineNodes('![x](https://e.com/x.png)').some((n) => n.type === 'image'), 'only Gallery ids, never a url');
+  let c = defaultCampaign();
+  const made = createEntity(c, { type: 'lore', name: 'Rites' });
+  c = updateEntity(made.campaign, made.id, { summary: 'They burn ![Seal](gallery:img_1) things.', detail: '- [map](https://e.com/m)', revealed: 'SECRET-X' });
+  c = wkSetVisibility(c, made.id, 'public');
+  const safe = wkPlayerSafe(c, made.id);
+  assert.match(safe.summary, /They burn/);
+  assert.ok(!JSON.stringify(safe).includes('SECRET'));
+  const pub = wkPublicWiki(c).pages[0];
+  assert.equal(pub.overview, 'They burn Seal things.\n\n- map');
 });

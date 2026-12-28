@@ -140,7 +140,7 @@ export function searchPages(campaign, q, filters = {}) {
       // Players never see a page's other names or its GM notes.
       const alias = filters.playerSafe ? null : (e.aliases || []).find((a) => lower(a).includes(query));
       const tagHit = tags.find((t) => lower(t).includes(query));
-      const body = stripHtml((filters.playerSafe ? [e.overview] : [e.overview, e.revealed]).filter(Boolean).join(' '));
+      const body = stripHtml((filters.playerSafe ? [e.overview, e.summary, e.detail] : [e.overview, e.summary, e.detail, e.revealed]).filter(Boolean).join(' '));
       if (alias) { rank = 3; why = `also known as ${alias}`; }
       else if (tagHit) { rank = 4; why = `#${tagHit.replace(/^#/, '')}`; }
       else if (lower(body).includes(query)) { rank = 5; why = snippetAround(body, query); }

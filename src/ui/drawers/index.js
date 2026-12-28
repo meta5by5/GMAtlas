@@ -46,6 +46,7 @@ import { IMPACT_LEVELS } from '../../data/factionEventKinds.js';
 import { CONFLICT_STAGES, CONFLICT_STATUSES, CONFLICT_STAKES, CONFLICT_RESOLUTION_PATHS, CONFLICT_SIDE_ROLES, CONFLICT_PRESSURES, CONFLICT_PRESSURE_MAX } from '../../data/conflictLadder.js';
 import { plainSnippet, wikiPanel, wikiPage, wikiReadButton, visibilitySwitch } from './wiki.js';
 import { PLACE_KINDS, PLACE_KIND_LABEL } from '../../domain/wiki.js';
+import { loreSubPages } from '../../domain/loreImport.js';
 import { placeDetailFields, placeTheme, themeLabel, siteThemeChoices } from '../../domain/placeDetails.js';
 import { lightState, lightRemaining, isLit, formatLight } from '../../domain/torchTimer.js';
 import {
@@ -612,6 +613,7 @@ function inspector(doc, e, ui) {
     })()}
     <div class="entity-wiki-row">
       ${visibilitySwitch(e)}
+      ${e.type === 'lore' ? `<label class="btn ghost sm file-btn" title="Import from Markdown file and parse to Detail and generate linked Lore sub-pages for each Section">${uiIcon('import')} Import Lore<input type="file" accept=".md,.markdown,text/markdown,text/plain,image/*" multiple data-lore-import="${esc(e.id)}" hidden></label>` : ''}
       <button type="button" class="btn ghost sm" data-wiki-portal="${esc(e.id)}" title="Open this entity's wiki page">${uiIcon('book-open')} Wiki page</button>
     </div>
     ${isFiveLeaguesAberrationEntity(e) ?'<p class="fiveleagues-enemy-subtitle">Aberration</p>' : ''}
@@ -634,13 +636,14 @@ function inspector(doc, e, ui) {
     ${e.type === 'conflict' && ui.encounterFormHtml ? ui.encounterFormHtml(doc, e.id, ui) : ''}
     ${characterSheetSectionHtml(e, doc, ui)}
     ${inactiveStatblocksHtml(e, doc)}
+    ${e.type === 'lore' ? loreFieldsHtml(doc, e, ui) : ''}
     ${isPartyCharacter ? '' : `<div class="revealed-block">
       <span class="field-label-row">
-        <button class="section-toggle" data-reveal-toggle="${esc(e.id)}">${e.revealedOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')} Revealed / hidden (GM)</button>
+        <button class="section-toggle" data-reveal-toggle="${esc(e.id)}">${e.revealedOpen ? uiIcon('chevron-down') : uiIcon('chevron-right')} Secret / hidden (GM)</button>
         ${oracleLinkIcon(e.type, 'revealed')}
         ${e.revealedOpen ? richToolbarToggleHTML(`entity:${e.id}:revealed`, toolbarCollapsed(doc, ui, `entity:${e.id}:revealed`)) : ''}
       </span>
-      ${e.revealedOpen ? `<div class="rich-field">${richToolbarHTML(`entity:${e.id}:revealed`, toolbarCollapsed(doc, ui, `entity:${e.id}:revealed`), { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-entity-field="revealed" data-placeholder="Secrets, twists, true motives.">${buildMentionEditorHTML(doc, e.revealed)}</div></div>` : ''}
+      ${e.revealedOpen ? `<div class="rich-field">${richToolbarHTML(`entity:${e.id}:revealed`, toolbarCollapsed(doc, ui, `entity:${e.id}:revealed`), { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-entity-field="revealed" data-placeholder="Secrets, twists, true motives. Only the GM ever sees this.">${buildMentionEditorHTML(doc, e.revealed)}</div></div>` : ''}
     </div>`}
     <hr class="field-divider">
     ${npcSection(e)}
@@ -656,6 +659,25 @@ function inspector(doc, e, ui) {
     ${placeDungeonContentSection(doc, e)}
     ${relBlockHtml}
     ${entityConfigurationSectionHtml(doc, e, ui)}`;
+}
+
+// A Lore record's Summary and Detail (direct request, 2026-12-27), above
+// its Secret: rich fields like Overview. Import Lore fills them
+// (domain/loreImport.js); its sub-pages are listed under Detail in order.
+function loreFieldsHtml(doc, e, ui) {
+  const field = (key, label, placeholder) => {
+    const tk = `entity:${e.id}:${key}`;
+    const collapsed = toolbarCollapsed(doc, ui, tk);
+    return `<div class="field-label lore-field">
+        <span class="field-label-row"><span class="field-label-static">${label}</span><span class="field-label-actions">${richToolbarToggleHTML(tk, collapsed)}</span></span>
+        <div class="rich-field">${richToolbarHTML(tk, collapsed, { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-entity-field="${key}" data-placeholder="${placeholder}">${buildMentionEditorHTML(doc, e[key] || '')}</div></div>
+      </div>`;
+  };
+  const subs = loreSubPages(doc, e.id);
+  const subList = subs.length ? `<div class="lore-subpages"><span class="field-label-static small">Sections</span><ol>${subs.map((s) => `<li><button type="button" class="entity-chip" data-open-entity="${esc(s.id)}">${esc(s.name || 'Unnamed')}</button></li>`).join('')}</ol></div>` : '';
+  const parent = e.loreParentId && getEntity(doc, e.loreParentId);
+  const up = parent ? `<div class="lore-parent dim small">Section ${esc(String(e.loreIndex || ''))} of <button type="button" class="entity-chip" data-open-entity="${esc(parent.id)}">${esc(parent.name || 'Unnamed')}</button></div>` : '';
+  return `${up}${field('summary', 'Summary', 'The lore in brief, as the party can learn it.')}${field('detail', 'Detail', 'The full account, and links to more.')}${subList}`;
 }
 
 // The Type <select> + tag editor + tag chip list.

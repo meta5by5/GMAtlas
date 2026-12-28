@@ -194,6 +194,7 @@ import {
   countGuideDescendants, removeGuideDoc, moveGuideDoc, moveGuideDocBefore,
 } from '../domain/guide.js';
 import { titleFromFilename } from '../domain/titleCase.js';
+import { parseLoreMarkdown, markdownImages, applyLoreImport } from '../domain/loreImport.js';
 import { buildSessionRecap, formatSessionRecap } from '../domain/recap.js';
 import { addTemplateSystem, addTemplateField, updateTemplateField, removeTemplateField, moveTemplateField } from '../domain/statblockTemplates.js';
 import { universalSearch } from '../domain/search.js';
@@ -5261,7 +5262,7 @@ function onClick(ev) {
   // below is shared by both) from the candidates listbox (onChange, below)
   // now inserts a real @mention at the end of Focus directly, same
   // insertMentionNode path the drag-and-drop mention handler above uses.
-  // Revealed/hidden (GM) starts collapsed on every entity, but once a GM
+  // Secret / hidden (GM) starts collapsed on every entity, but once a GM
   // opens it, docs/adr/next-request.md (2026-07-06) asks that it "stay
   // revealed on future loading of the given entity" — a real persisted
   // campaign field (entity.revealedOpen), not ephemeral UI state, since it
@@ -8486,6 +8487,49 @@ function fileImageSource(file, dim) {
     .catch(() => null);
 }
 
+// Import Lore's file work: the pictures go to the Gallery first (a picked
+// file whose name matches, a data: picture, or an https one, saved when the
+// site allows it and otherwise shown from its link), then the pure import
+// runs with their Gallery ids (domain/loreImport.js).
+async function importLoreFiles(parentId, files) {
+  const md = files.find((f) => /\.(md|markdown|txt)$/i.test(f.name || '') || /markdown|text\/plain/.test(f.type || ''));
+  if (!md) return toast('Pick a Markdown (.md) file, and any pictures it shows with it');
+  const campaignId = activeCampaignId();
+  const text = await md.text();
+  const parsed = parseLoreMarkdown(text);
+  if (!parsed.sections.length && !parsed.intro) return toast('That file has no text to import');
+  const pictures = new Map(files.filter((f) => /^image\//.test(f.type || '')).map((f) => [String(f.name || '').toLowerCase(), f]));
+  const images = {};
+  let missing = 0;
+  const dim = 256;
+  for (const pic of markdownImages(text)) {
+    let base = '';
+    try { base = decodeURIComponent(pic.src.split(/[?#]/)[0].split('/').pop() || '').toLowerCase(); } catch { base = ''; }
+    const title = pic.alt || titleFromFilename(base || 'picture');
+    let blob = pictures.get(base) || null;
+    let source = blob ? await fileImageSource(blob, dim) : null;
+    const https = /^https:\/\//i.test(pic.src);
+    if (!blob && /^data:image\//i.test(pic.src)) { try { blob = await (await fetch(pic.src)).blob(); } catch { blob = null; } }
+    if (!blob && https) {
+      source = { kind: 'link', url: pic.src, name: base || 'image', dim };
+      try { blob = await fetchImageBlob(pic.src); } catch { blob = null; }
+    }
+    if (!blob && !https) { missing += 1; continue; }
+    const fields = blob ? { mimeType: blob.type || 'image/png', ...(await loadAndMaybeResize(blob, dim)) } : { mimeType: 'image/*' };
+    let id = null;
+    await store.updateCampaign(campaignId, (d) => {
+      const r = addGalleryImages(d, { entityId: null, lockedTag: 'lore', title, source, ...fields });
+      id = r.originalId || r.thumbnailId;
+      return r.campaign;
+    });
+    if (id) images[pic.src] = id;
+  }
+  let made = 0;
+  await store.updateCampaign(campaignId, (d) => { const r = applyLoreImport(d, parentId, parsed, { images }); made = r.ids.length; return r.campaign; });
+  const pics = Object.keys(images).length;
+  toast(`Imported ${made} section${made === 1 ? '' : 's'}${pics ? `, ${pics} picture${pics === 1 ? '' : 's'} to the Gallery` : ''}${missing ? `. ${missing} picture${missing === 1 ? ' wasn’t' : 's weren’t'} found: pick them with the Markdown file` : ''}`);
+}
+
 // A link's bytes, when the site allows this page to read them (many image
 // hosts do; Google Drive usually doesn't). Rejects otherwise.
 async function fetchImageBlob(url, depth = 0) {
@@ -10474,6 +10518,17 @@ function onChange(ev) {
         renderDnd5eImportReviewOverlay();
       })
       .catch((err) => toast(`PDF import failed — ${err.message}`));
+    return;
+  }
+
+  // Import Lore (design/adr/lore-import.md): a Markdown file, with any
+  // pictures it shows picked alongside it, becomes this Lore record's
+  // Detail and one numbered sub-page per section.
+  const loreImport = t.closest('[data-lore-import]');
+  if (loreImport) {
+    const files = [...(t.files || [])];
+    t.value = '';
+    if (files.length) importLoreFiles(loreImport.dataset.loreImport, files).catch((err) => toast(`Lore import failed — ${err.message}`));
     return;
   }
 

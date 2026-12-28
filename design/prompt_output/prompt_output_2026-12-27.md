@@ -329,4 +329,12 @@ commit and deploy when done
 
 #### Response
 
-Running the final checks, then committing:
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 16. Prompt (21:29)
+
+Then include a Summary and Detail content sections on the Lore entity record type above the 'Revealed / hidden (GM)' (which should be renamed to 'Secret / hidden (GM)' and never shown to anyone by the GM). Add a button to the left of the 'Wiki Page' for 'Import Lore' (with a tooltip saying, 'Import from Markdown file and parse to Detail and generate linked Lore sub-pages for each Section'). This should open a file picker that then imports, prases and generates records linked to this Lore Summary where each section is linked and numbered to retain indexes for visual sorting. The imported content is pasted to the Summary of the Lore records generated and any links in the section are added to the Detail section. Links to pictures should import the picture to the Gallery and update the link.
+
+#### Response
+
+Final test run, then commit, push and deploy:

@@ -28,6 +28,8 @@
 
 import { uiIcon } from './uiIcon.js';
 import { findDocumentTabByTitle, parseTextBlocks, parseInlineNodes } from '../domain/documents.js';
+import { getGalleryImage } from '../domain/gallery.js';
+import { imageSrc } from './imageSrc.js';
 import { findByName } from '../domain/entities.js';
 import { findMapByName } from '../domain/mapMentions.js';
 import { findExpectedReferenceDoc } from '../data/referenceLibraryManifest.js';
@@ -110,9 +112,21 @@ function renderInlineNodes(doc, nodes) {
     // serializeMentionEditor reads back below, since a browser's CSSOM
     // commonly normalizes an inline `style="color:#hex"` to rgb(...) form
     // once parsed into real DOM, which would silently mangle a round-trip.
+    else if (node.type === 'image') html += renderImageNode(doc, node);
     else if (node.type === 'color') html += `<span class="rt-color" data-color="${escAttr(node.color)}" style="color:${escAttr(node.color)}">${renderInlineNodes(doc, node.children)}</span>`;
   }
   return html;
+}
+
+// A Gallery picture in the text: drawn from the Gallery record, or its alt
+// text in a box when the picture isn't on this device (or was deleted).
+function renderImageNode(doc, node) {
+  const img = getGalleryImage(doc, node.id);
+  const src = imageSrc(img);
+  const attrs = `data-rt-image="${escAttr(node.id)}" data-alt="${escAttr(node.alt)}" contenteditable="false"`;
+  return src
+    ? `<img class="rt-image" ${attrs} src="${escAttr(src)}" alt="${escAttr(node.alt)}" title="${escAttr(node.alt || (img && img.title) || 'Picture')}">`
+    : `<span class="rt-image rt-image-missing" ${attrs}>${escText(node.alt || 'Picture')}</span>`;
 }
 
 function renderTableBlock(doc, block) {
@@ -173,6 +187,7 @@ export function serializeMentionEditor(container) {
     if (node.tagName === 'U') { out += '_'; for (const c of node.childNodes) walk(c); out += '_'; return; }
     if (node.tagName === 'SMALL') { out += '~'; for (const c of node.childNodes) walk(c); out += '~'; return; }
     if (node.classList && node.classList.contains('rt-lg')) { out += '^'; for (const c of node.childNodes) walk(c); out += '^'; return; }
+    if (node.dataset && node.dataset.rtImage) { out += `![${(node.dataset.alt || '').replace(/[\]\n]/g, ' ')}](gallery:${node.dataset.rtImage})`; return; }
     if (node.tagName === 'A' && node.classList.contains('ext-link')) {
       out += '[';
       for (const c of node.childNodes) walk(c);

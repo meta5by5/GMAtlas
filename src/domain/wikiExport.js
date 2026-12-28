@@ -170,7 +170,11 @@ export function pageMarkdown(campaign, id, { player = false, paths, exportedAt =
 
   if (player) add('Overview', text(page.overview));
   else add('Overview', text(gmBlocksToMarkdown(htmlToMarkdown(e.overview || ''))));
-  if (!player) add('GM notes', text(e.revealed || ''));
+  if (e.type === 'lore') {
+    add('Summary', text(player ? page.summary : gmBlocksToMarkdown(htmlToMarkdown(e.summary || ''))));
+    add('Detail', text(player ? page.detail : gmBlocksToMarkdown(htmlToMarkdown(e.detail || ''))));
+  }
+  if (!player) add('Secret / hidden (GM)', text(e.revealed || ''));
 
   const record = player ? page.record : (recordSections(campaign, id) || []);
   const details = record

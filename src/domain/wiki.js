@@ -474,6 +474,10 @@ export function playerSafe(campaign, id, { audience = 'players' } = {}) {
     typeLabel: page.typeLabel,
     placeKind: page.placeKind,
     overview: unlinkHidden(campaign, stripGmBlocks(e.overview || ''), audience),
+    // A Lore record's Summary and Detail are for players too; its Secret
+    // (revealed) never is.
+    summary: e.type === 'lore' ? unlinkHidden(campaign, stripGmBlocks(e.summary || ''), audience) : '',
+    detail: e.type === 'lore' ? unlinkHidden(campaign, stripGmBlocks(e.detail || ''), audience) : '',
     infobox: page.infobox.filter((f) => PLAYER_INFOBOX_KEYS.has(f.key)),
     // The record, cut to the same whitelist; sections left with nothing go.
     record: recordSections(campaign, id)
@@ -710,6 +714,8 @@ export function plainPageText(text) {
   return String(text || '')
     .replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|h\d)>/gi, '\n').replace(/<[^>]*>/g, '')
     .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+    .replace(/!\[([^\]\n]*)\]\(gallery:[\w-]+\)/g, (whole, alt) => alt)
+    .replace(/(^|[^@])\[([^\]\n]+)\]\((?:https?:|color:)[^)\s]*\)/g, (whole, pre, label) => `${pre}${label}`)
     .replace(/\[\[([^\[\]\n]+?)\]\]/g, (whole, inner) => shownText(inner, true))
     .replace(/@\[([^\]]+)\]/g, (whole, inner) => shownText(inner, false))
     .replace(/(^|[^\w@[\]])@([A-Za-z0-9_''-]+)/g, (whole, pre, name) => `${pre}${name}`)
@@ -735,7 +741,7 @@ export function publicWiki(campaign) {
       id: p.id,
       name: String(p.name || 'Unnamed').slice(0, 200),
       typeLabel: String(p.typeLabel || '').slice(0, 60),
-      overview: plainPageText(p.overview).slice(0, L.textChars),
+      overview: [p.overview, p.summary, p.detail].map(plainPageText).filter(Boolean).join('\n\n').slice(0, L.textChars),
       facts: p.infobox.slice(0, L.facts).map((f) => ({ label: String(f.label || '').slice(0, 60), value: String(f.value || '').slice(0, 200) })),
       related,
     };
