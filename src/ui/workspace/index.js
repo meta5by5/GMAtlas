@@ -806,7 +806,7 @@ function whatConflictDetailBody(c) {
       <label class="field-label sm">Why the gap matters
         <input data-conflict-field="${esc(c.id)}::causeGapHook" value="${esc(c.causeGapHook)}" placeholder="What happens if the party notices">
       </label>
-      <label class="field-label sm">Someone innocent gets hurt regardless
+      <label class="field-label sm">Impact on someone innocent regardless
         <input data-conflict-field="${esc(c.id)}::thirdPartyCasualty" value="${esc(c.thirdPartyCasualty)}" placeholder="Who, and how">
       </label>
       <span class="field-label-static">Session hooks</span>
@@ -1795,6 +1795,18 @@ function locationConflictsBlock(doc) {
 // perpetual auto-tracking — that would silently clobber whatever the GM
 // just typed on the very next unrelated render, the exact risk this field
 // was originally built read-only to avoid).
+// A link to the scene being played, whose content the summary is drawn from
+// (direct request, 2026-12-27): it opens that scene's Encounter.
+function activeSceneLink(doc) {
+  const scenes = doc.scenes || [];
+  const sc = scenes[scenes.length - 1];
+  if (!sc || sc.inactive) return '';
+  const e = sceneEncounter(doc, sc.id);
+  if (!e) return '';
+  const what = `Scene ${sc.number || scenes.length}: ${e.name || 'Unnamed encounter'}`;
+  return `<a href="#" class="icon-btn scene-summary-source" data-open-entity="${esc(e.id)}" title="Open the active scene (${esc(what)})" aria-label="Open the active scene, ${esc(what)}">${uiIcon('external-link')}</a>`;
+}
+
 function narrativeComposerBlock(doc, ui) {
   const selected = (ui && ui.selectedStoryOptionIds) || new Set();
   const liveDraft = composeNarrativeDraft(doc, { selectedOptionIds: Array.from(selected) });
@@ -1802,7 +1814,7 @@ function narrativeComposerBlock(doc, ui) {
   const draft = override !== null && override !== undefined ? override : liveDraft;
   const helpKey = 'nav:scene-summary';
   return `<div class="threads narrative-composer">
-    <div class="threads-head"><h3>Scene Summary</h3>${helpToggle(helpKey)}</div>
+    <div class="threads-head"><h3>Scene Summary</h3>${activeSceneLink(doc)}${helpToggle(helpKey)}</div>
     ${wsHelpBody(helpKey, "Reflects WHO/WHERE's Focus text live, plus whichever Story Options you check in the Advisor — until you edit it directly or click Reload, after which it's yours to keep editing.", ui)}
     <div class="mention-editor narrative-composer-preview" contenteditable="true" data-scene-summary-field data-placeholder="Nothing to compose yet — write something in WHO/WHERE's Focus field, check a Story Option in the Advisor, or type your own.">${buildMentionEditorHTML(doc, draft)}</div>
     <div class="shift-actions">

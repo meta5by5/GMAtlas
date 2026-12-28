@@ -5940,6 +5940,21 @@ function colony(doc, ui = {}) {
   // A scene played over several steps lists them, each with its tooltip.
   // A scene in a Campaign Turn can take any step of that turn no scene plays
   // yet; adding one moves play past it (direct request, 2026-12-13).
+  // A scene's ＋ (add a turn step) and, once pressed, its list of steps no
+  // scene plays yet. The Tale view puts the ＋ on the scene's own row.
+  const addStepParts = (sc) => {
+    const r = sc && sc.storyRef;
+    if (!r || r.kind !== 'turn' || !r.slot || sc.inactive) return { btn: '', picker: '' };
+    const free = freeTurnSteps(doc, r.slot, r);
+    if (!free.length) return { btn: '', picker: '' };
+    const open = ui.timelineAddStepFor === sc.id;
+    const btn = `<button type="button" class="icon-btn" data-scene-add-step-open="${open ? '' : esc(sc.id)}" title="${open ? 'Close the list' : 'Add campaign turn step'}" aria-label="${open ? 'Close the list of turn steps' : 'Add campaign turn step'}" aria-expanded="${open}">${uiIcon('plus')}</button>`;
+    const picker = open ? `<div class="timeline-add-step small"><select data-scene-add-step="${esc(sc.id)}" aria-label="Add a campaign turn step to this scene" title="Add a turn step no scene plays yet; play moves on past it">
+      <option value="">Add campaign turn step…</option>
+      ${free.map((st) => `<option value="${esc(st.id)}">${esc(plainStepTitle(stepTitleAndDetails(st.text).title || st.text) || 'Step')}</option>`).join('')}
+    </select></div>` : '';
+    return { btn, picker };
+  };
   const addStepHtml = (sc) => {
     const r = sc && sc.storyRef;
     if (!r || r.kind !== 'turn' || !r.slot || sc.inactive) return '';
@@ -6077,7 +6092,7 @@ function colony(doc, ui = {}) {
       const sc = (doc.scenes || []).find((x) => x.id === it.id) || {};
       return `<li class="timeline-node timeline-scene${dim(sc.inactive)}${isBrief(key)}"${drop(`scene::${it.id}`)}>
       ${dot(key, esc(String(it.number || '•')))}
-      ${editing ? `${handle('scene', it.id)}<span class="timeline-label">Scene ${esc(String(it.number || ''))}:</span>${nameInput('scene', it.id, sc.summary || it.label, 'scene')}${moveSelect('scene', it.id)}${del('scene', it.id, 'scene')}`
+      ${editing ? `${handle('scene', it.id)}<span class="timeline-label">Scene ${esc(String(it.number || ''))}:</span>${nameInput('scene', it.id, sc.summary || it.label, 'scene')}${del('scene', it.id, 'scene')}`
     : sceneTitle(it.id, it.number, it.label)}
       <span class="dim small">${esc(day(it.at))}</span>
       ${coversHtml(it.id)}
@@ -6143,25 +6158,28 @@ function colony(doc, ui = {}) {
       : `<b>${nums(esc(tl.label || `Campaign Turn ${t.number}`))}</b>`;
     const rec = t.entityId && getEntity(doc, t.entityId) ? t.entityId : '';
     const head = `${flows.length > 1 ? `<b>${esc(w.label)}</b> ` : ''}${pick}${rec ? `<a href="#" class="icon-btn" data-open-entity="${esc(rec)}" title="Open this Tale's record" aria-label="Open this Tale's record">${uiIcon('external-link')}</a>` : ''}${editing ? `<input type="number" min="1" class="rel-strength-input timeline-edit-num" data-tl-turn-number="${esc(t.id)}" value="${esc(String(t.number))}" aria-label="Campaign Turn number">${del('turn', t.id, 'Campaign Turn')}` : ''}${tl.current ? ' <span class="chip sm">now</span>' : ''}${t.startedAt ? ` <span class="dim small">began ${esc(day(t.startedAt))}</span>` : ''}`;
-    const allScenes = view.stages.flatMap((st) => st.scenes);
-    const stepRow = (sc, id) => {
+    const stepRow = (sc, id, stageScenes) => {
       const f = findTurnStep(doc, w.slot, id);
       if (!f) return '';
-      const to = allScenes.filter((x) => x.scene.id !== sc.id && !x.scene.inactive);
-      const move = editing && to.length ? `<select class="timeline-step-move" data-tl-step-scene="${esc(sc.id)}::${esc(id)}" aria-label="Move this turn step to another scene" title="Move this turn step to another scene of this Tale"><option value="">Move to…</option>${to.map((x) => `<option value="${esc(x.scene.id)}">Scene ${esc(String(x.scene.number || ''))}: ${esc((x.encounter && x.encounter.name) || x.scene.summary || '')}</option>`).join('')}</select>` : '';
+      // Every other scene of the scene's stage, whatever its state.
+      const to = stageScenes.filter((x) => x.scene.id !== sc.id);
+      const move = editing && to.length ? `<select class="timeline-step-move" data-tl-step-scene="${esc(sc.id)}::${esc(id)}" aria-label="Move this turn step to another scene" title="Move this turn step to another scene of this stage"><option value="">Move to…</option>${to.map((x) => `<option value="${esc(x.scene.id)}">Scene ${esc(String(x.scene.number || ''))}: ${esc((x.encounter && x.encounter.name) || x.scene.summary || '')}${x.scene.inactive || (x.encounter && x.encounter.status === 'inactive') ? ' (inactive)' : x.encounter && x.encounter.status === 'complete' ? ' (complete)' : ''}</option>`).join('')}</select>` : '';
       return `<div class="timeline-scene-step small"><b>${esc(plainStepTitle(stepTitleAndDetails(f.step.text).title || f.step.text))}</b> - ${nums(esc(`${f.group.label || 'Step'} ${f.index + 1}/${f.total}`))}${helpTip(plainStepText(f.step.text))}${move}</div>`;
     };
     // A scene shows its Encounter: the name and link where the scene's title
     // was, then the scene's description, where it is, and its turn steps.
-    const sceneRow = (x) => {
+    const sceneRow = (x, stageScenes) => {
       const sc = x.scene; const e = x.encounter;
       const key = `scene:${sc.id}`;
       const ename = e ? (e.name || 'Unnamed encounter') : '';
       const desc = String(sc.summary || '').trim();
-      const steps = x.stepIds.map((id) => stepRow(sc, id)).filter(Boolean);
-      const title = editing
-        ? `<span class="icon-btn timeline-drag" draggable="true" data-drag-scene="${esc(sc.id)}" title="Drag to reorder this scene in its stage, or onto another stage when it holds no turn steps" aria-label="Drag to move this scene">⠿</span>${e ? `${nameInput('encounter', e.id, ename, 'Encounter')}<a href="#" class="icon-btn" data-open-entity="${esc(e.id)}" title="Open this scene's Encounter" aria-label="Open this scene's Encounter">${uiIcon('external-link')}</a>` : `<span class="timeline-label">Scene ${esc(String(sc.number || ''))}</span>`}${del('scene', sc.id, 'scene')}`
+      const steps = x.stepIds.map((id) => stepRow(sc, id, stageScenes)).filter(Boolean);
+      const add = addStepParts(sc);
+      const name = editing
+        ? `<span class="icon-btn timeline-drag" draggable="true" data-drag-scene="${esc(sc.id)}" title="Drag to reorder this scene, in its stage or onto another stage when it holds no turn steps; the scenes renumber" aria-label="Drag to move this scene">⠿</span>${e ? `${nameInput('encounter', e.id, ename, 'Encounter')}<a href="#" class="icon-btn" data-open-entity="${esc(e.id)}" title="Open this scene's Encounter" aria-label="Open this scene's Encounter">${uiIcon('external-link')}</a>` : `<span class="timeline-label">Scene ${esc(String(sc.number || ''))}</span>`}`
         : (e ? `<a href="#" class="timeline-label" data-open-entity="${esc(e.id)}" title="Open this scene's Encounter">${esc(ename)}</a>` : `<span class="timeline-label">Scene ${esc(String(sc.number || ''))}</span>`);
+      // The scene's row: its name, then ＋ (add a turn step) and ✕ at the right.
+      const title = `<div class="timeline-scene-head"><span class="timeline-scene-name">${name}</span><span class="timeline-scene-actions">${add.btn}${editing ? del('scene', sc.id, 'scene') : ''}</span></div>`;
       return `<li class="timeline-node timeline-scene${e ? done(e) : ''}${dim(sc.inactive || (e && e.status === 'inactive'))}${isBrief(key)}"${editing ? ` data-drop-scene="${esc(sc.id)}"` : ''}>
         ${dot(key, esc(String(sc.number || '•')))}
         ${title}
@@ -6169,7 +6187,7 @@ function colony(doc, ui = {}) {
         ${editing ? `<div class="small">${nameInput('scene', sc.id, desc, 'scene description')}</div>` : desc && desc !== ename ? `<div class="dim small timeline-scene-desc">${esc(desc)}</div>` : ''}
         ${e ? placeHtml(e.id) : ''}
         ${steps.length ? `<div class="timeline-scene-steps">${steps.join('')}</div>` : ''}
-        ${addStepHtml(sc)}
+        ${add.picker}
       </li>`;
     };
     const looseRow = (e) => `<li class="timeline-node timeline-encounter${done(e)}${dim(e.status === 'inactive')}">
@@ -6181,7 +6199,7 @@ function colony(doc, ui = {}) {
     const stageHtml = (st) => {
       const key = `stage:${t.id}:${st.stage.id}`;
       const ref = `${w.slot}::${t.id}::${st.stage.id}`;
-      const rows = st.scenes.map(sceneRow).join('') + st.loose.map(looseRow).join('');
+      const rows = st.scenes.map((x) => sceneRow(x, st.scenes)).join('') + st.loose.map(looseRow).join('');
       const add = `<li class="timeline-node timeline-add-scene"><button type="button" class="btn ghost sm" data-tl-new-scene="${esc(ref)}" title="Start a new scene in ${esc(st.stage.label)}">${uiIcon('plus')} New scene</button></li>`;
       return `<li class="timeline-group"${editing ? ` data-drop-stage="${esc(ref)}"` : ''}><div class="timeline-group-head">${toggle(key)} ${actIcon(key, uiIcon('bookmark'))} <b>${esc(st.stage.label)}</b></div>
         ${kids(key, `<ol class="campaign-timeline">${rows || '<li class="dim small">No scene yet: every stage has at least one.</li>'}${add}</ol>`)}</li>`;
@@ -6194,7 +6212,7 @@ function colony(doc, ui = {}) {
     if (!tales.length) {
       return `${filters}<p class="ws-placeholder">No Campaign Turns yet. Campaign Turn 1 starts as soon as you log a turn step (＋ Add to Journal), save an Encounter or start a scene, and each new Campaign Turn is a Tale of its own.</p>${next}`;
     }
-    const turnsHelp = editing ? helpTip('Edit mode: rename a scene\'s Encounter or description in place; drag ⠿ to reorder a scene in its stage, or onto another stage when it holds no turn steps (move its steps to another scene first); ✕ deletes. Changes are made to the records themselves.') : '';
+    const turnsHelp = editing ? helpTip('Edit mode: rename a scene\'s Encounter or description in place; drag ⠿ to reorder a scene in its stage, or onto another stage when it holds no turn steps (move its steps to another scene first), and the scenes renumber; a move that puts turn steps out of order asks first; ✕ deletes. Changes are made to the records themselves.') : '';
     return `${filterRow(helpTip('Told in Tales, Stages and Scenes: each Campaign Turn is a Tale (pick one when there are several), the rulebook\'s stages hold its scenes, and each scene is one Encounter with the turn steps played in it.') + turnsHelp)}
     <ol class="timeline-groups">${tales.join('')}</ol>${next}`;
   }
@@ -7586,7 +7604,7 @@ function hexcrawlPalette(uiState, doc, map = null) {
     ${hexcrawlMenuButton(ui, { kind: 'geography', icon: chart ? uiIcon('sparkles') : uiIcon('map'), label: chart ? 'Space' : 'Geography', title: chart ? 'Pick what fills a hex of space, then click a hex to paint it.' : 'Pick a terrain, then click a hex to paint it.', items: geoIcons, armedKey: geoKey })}
     ${chart ? hexcrawlMenuButton(ui, { kind: 'body', icon: uiIcon('orbit'), label: 'Stars & worlds', title: 'Pick a star, planet or moon, then click a hex to place it.', items: bodyItems, armedKey: bodyKey }) : ''}
     ${hexcrawlMenuButton(ui, { kind: 'threat', icon: uiIcon('map-pin'), label: 'Locations', title: 'Pick a kind of Location, then click a hex: it becomes the hex’s Location, at its centre. Name a new one or pick one you have. Encounters go in the corners, from the Encounter button.', items: threatIcons, armedKey: threatKey })}
-    <button type="button" class="hexcrawl-menu-btn ${quickEncounterArmed ? 'active' : ''}" data-hexcrawl-arm-quick-encounter aria-pressed="${quickEncounterArmed}" aria-label="Encounter" title="Encounter${quickEncounterArmed ? ' — armed (click again to stop)' : ''}. Adds an encounter of unknown type to the next open corner of the hex you click; set its actual type later from the Encounter entity it links to.">${uiIcon('swords')}</button>
+    <button type="button" class="hexcrawl-menu-btn ${quickEncounterArmed ? 'active' : ''}" data-hexcrawl-arm-quick-encounter aria-pressed="${quickEncounterArmed}" aria-label="Encounter" title="Encounter${quickEncounterArmed ? ' — armed (click again to stop)' : ''}. Click a hex near one of its corners to put an encounter there and pick or create its Encounter; set its actual type later from the Encounter entity it links to.">${uiIcon('swords')}</button>
     ${turfItems.length ? hexcrawlMenuButton(ui, { kind: 'turf', icon: uiIcon('flag'), label: 'Turf', title: 'Pick a faction, then click hexes to paint its turf; Clear turf removes it. A hex with a Location also shows who holds that place, from Factions.', items: turfItems, armedKey: turfKey }) : ''}
     ${hexcrawlMenuButton(ui, { kind: 'overlay', icon: uiIcon('route'), label: 'Overlays', title: chart ? 'Jump route: click one border, then another, to draw a segment; it connects to a hex\'s own Location; clicking a line prompts to remove it.' : 'River: click one border, then another, to draw a segment; clicking a line prompts to remove it. Lake: click a hex to add one (remove it from Hex Detail). Road: like River, but connects to a hex\'s own Location.', items: overlayItems, armedKey: overlayKey })}`;
 }
@@ -7904,7 +7922,7 @@ function hexDetailPanel(doc, mapId, ui) {
 // 2026-11-27): ＋ New Map as an icon, the maximize toggle, then the help as an
 // ⓘ tooltip right beside ✕. shell.js's headExtraForDrawer passes the
 // maximize button in.
-const HEXCRAWL_HELP = "Pick a Geography or Location icon below, then click a hex to paint it — a Location icon fills the next open corner automatically and offers to link (or create) a Conflict entity for the encounter that happens there, since one place can see many encounters over time. River: click one border, then another, to draw a segment between them; it keeps going into the next hex, and clicking an existing river line prompts to remove it. Lake: click a hex to add one, or click again for a new shape — rivers can connect to it from any border; remove one from the Hex Detail panel. Road: works just like River, but connects to a hex's own linked Location instead of a lake or the ocean. Link a Location entity to a hex from its Hex Detail (＋ Link Location), or, with Encounter armed, from the ＋ at its center; click a linked hex's center icon to open that entity. Click anywhere else on a hex to see/edit its details below the map. Scroll to pan, wheel to zoom.";
+const HEXCRAWL_HELP = "Pick a Geography or Location icon below, then click a hex to paint it — with Encounter armed, a click near one of a hex's corners puts an encounter there and offers to link (or create) an Encounter for the encounter that happens there, since one place can see many encounters over time. River: click one border, then another, to draw a segment between them; it keeps going into the next hex, and clicking an existing river line prompts to remove it. Lake: click a hex to add one, or click again for a new shape — rivers can connect to it from any border; remove one from the Hex Detail panel. Road: works just like River, but connects to a hex's own linked Location instead of a lake or the ocean. Link a Location entity to a hex from its Hex Detail (＋ Link Location), or, with Encounter armed, from the ＋ at its center; click a linked hex's center icon to open that entity. Click anywhere else on a hex to see/edit its details below the map. Scroll to pan, wheel to zoom.";
 export function hexcrawlHeadExtra(maximizeHtml = '', align = 'end') {
   return `<button type="button" class="icon-btn" data-hexcrawl-add title="New Map" aria-label="New Map">${uiIcon('plus')}</button>${maximizeHtml}${helpTip(HEXCRAWL_HELP, { align })}`;
 }

@@ -110,7 +110,7 @@ export const ENCOUNTER_DETAIL_FIELDS = [
   ['statedCause', "What people say it's about"],
   ['rootCause', "What's actually driving it"],
   ['causeGapHook', 'Why the gap matters'],
-  ['thirdPartyCasualty', 'Someone innocent gets hurt regardless'],
+  ['thirdPartyCasualty', 'Impact on someone innocent regardless'],
   ['precipitatingIncident', 'Precipitating incident'],
   ['deepRootSummary', 'Deep root'],
   ['partyLeverage', 'Party leverage'],
@@ -379,7 +379,7 @@ export function composerPrompt(campaign, { genre = '', ruleset = '' } = {}) {
     line('What people say it is about', s.encounter.statedCause),
     line('What is actually driving it', s.encounter.rootCause),
     line('Why the gap matters', s.encounter.causeGapHook),
-    line('Someone innocent gets hurt', s.encounter.thirdPartyCasualty),
+    line('Impact on someone innocent', s.encounter.thirdPartyCasualty),
     line('What lit the fuse', s.encounter.precipitatingIncident),
     line('Party leverage', s.encounter.partyLeverage),
   ].filter(Boolean);

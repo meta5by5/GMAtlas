@@ -365,3 +365,41 @@ All three are committed, pushed to `main` and deployed to dev, which now serves 
 - **A deleted campaign stays listed** in Active Campaigns until the GM removes it there.
 
 I haven't merged `main` into the `server` branch.
+
+### 17. Prompt (22:01)
+
+merge main into server
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 18. Prompt (22:03)
+
+<pasted_content id="ed24">
+In the Timeline panel, 
+Scene reordering must allow and remember drag-drop of scene entries to reposition them and the scene ordering should renumber automatically. A warning should alert when attempting to resequence scenes where the turnsteps would be out of order. It should suggest reassigning the turnsteps (though accepting if confirmed) before committing changes. Do another check with same alert when clicking the 'Done' edit button.
+
+The '+' button for 'Add Campaign Turn step' should be right aligned on the same row as the scene record. To the right of that should be the 'X' button to delete the scene. 
+
+The scene 'Move to' dropdown should be removed since the manual handle is added to reorder scenes.
+
+The edit mode for turn steps should list all other scenes in the Stage, but incorrectly is showing only scenes meeting certain active state criteria.
+	
+
+To the right of 'Scene Summary' on Navigator should be a link to go to the active scene from which the content is pulled for the summary.
+
+Rename 'Someone innocent gets hurt regardless' to 'Impact on someone innocent regardless' in Encounter entity template.
+</pasted_content id="ed24">
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 19. Prompt (22:07)
+
+A click on a hex when the 'Encounter' is activated in Hexcrawl should open the encounter picker to assign an encounter to that corner of the hex that was clicked.
+
+#### Response
+
+Now committing and deploying.

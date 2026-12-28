@@ -695,3 +695,32 @@ export function breadcrumbTrail(campaign) {
   }
   return encounters.slice(-BREADCRUMB_LENGTH).map((e) => ({ label: e.label || 'Unnamed encounter', entityId: e.id }));
 }
+
+/** Numbers scenes 1..n in play order, except that a Tale's scenes take
+ *  those same numbers in the order the GM gave them on the Timeline
+ *  (scene.taleSeq, tales.js sequenceTale): a scene dragged earlier gets
+ *  the earlier number. Changes `c` in place (pass a clone) and keeps each
+ *  Encounter's sceneNumber in step. */
+export function numberScenes(c) {
+  const scenes = (c && c.scenes) || [];
+  const groups = new Map();
+  scenes.forEach((s, i) => {
+    if (!s) return;
+    s.number = i + 1;
+    const k = s.storyRef && s.storyRef.kind === 'turn' ? sameTurnKey(c, s.storyRef) : '';
+    if (!k) return;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push({ s, i });
+  });
+  for (const list of groups.values()) {
+    if (!list.some((x) => Number.isFinite(x.s.taleSeq))) continue;
+    const nums = list.map((x) => x.i + 1);
+    const seq = (x) => (Number.isFinite(x.s.taleSeq) ? x.s.taleSeq : Infinity);
+    list.slice().sort((a, b) => seq(a) - seq(b) || a.i - b.i).forEach((x, k) => { x.s.number = nums[k]; });
+  }
+  const num = new Map(scenes.filter(Boolean).map((s) => [s.id, s.number]));
+  for (const e of ((c && c.entities && c.entities.items) || [])) {
+    if (e && e.type === 'conflict' && e.sceneId && num.has(e.sceneId)) e.sceneNumber = num.get(e.sceneId);
+  }
+  return c;
+}

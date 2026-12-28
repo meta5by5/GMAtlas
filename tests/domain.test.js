@@ -18378,7 +18378,7 @@ test('tales: a scene\'s turn steps are its Encounter\'s goals, all done before i
   assert.deepEqual(getEnt(c, 'e1').stepsDone, []);
 });
 
-test('tales: a new scene behind the one being played is numbered after the others', async () => {
+test('tales: a new scene is numbered where it shows on the Timeline (here, a later stage)', async () => {
   const T = await import('../src/domain/tales.js');
   const c = taleCampaign([taleScene('s1', { number: 1, storyRef: tRef() })], [taleEnc('e1', 's1', '2026-01-01')]);
   const r = T.newSceneInStage(c, { slot: 'warband', turnId: 't1', stageId: 'adv', name: 'Later' });
@@ -18538,4 +18538,30 @@ test('lore import: a Gallery picture round-trips the rich-text parser; Summary a
   assert.ok(!JSON.stringify(safe).includes('SECRET'));
   const pub = wkPublicWiki(c).pages[0];
   assert.equal(pub.overview, 'They burn Seal things.\n\n- map');
+});
+
+test('tales: a dragged scene is remembered in its new place and the scenes renumber; moves that put turn steps out of order are flagged', async () => {
+  const T = await import('../src/domain/tales.js');
+  const S = await import('../src/domain/storyStructure.js');
+  const c = taleCampaign([
+    taleScene('s1', { number: 1, storyRef: tRef(), spansSteps: ['a'] }),
+    taleScene('s2', { number: 2, storyRef: tRef(), spansSteps: ['b'] }),
+    taleScene('s3', { number: 3, storyRef: tRef(), spansSteps: [] }),
+  ], [taleEnc('e1', 's1', '2026-01-01'), taleEnc('e2', 's2', '2026-01-02'), taleEnc('e3', 's3', '2026-01-03')]);
+  assert.deepEqual(T.taleStepOrderIssues(c, 'warband', 't1'), [], 'in order');
+  // s3 (no steps) to the top: fine, and it becomes Scene 1
+  assert.deepEqual(T.sceneMoveOrderIssues(c, 's3', 'prep', 's1'), []);
+  const m = T.moveSceneInTale(c, 's3', 'prep', 's1');
+  const num = (d) => Object.fromEntries(d.scenes.map((s) => [s.id, s.number]));
+  assert.deepEqual(num(m), { s1: 2, s2: 3, s3: 1 });
+  assert.equal(getEnt(m, 'e3').sceneNumber, 1);
+  assert.deepEqual(T.taleView(m, 'warband', 't1').stages[0].scenes.map((x) => x.scene.id), ['s3', 's1', 's2'], 'remembered');
+  assert.deepEqual(num(S.numberScenes(structuredClone(m))), num(m), 'any later renumbering keeps it');
+  // s2 (Trade, step 2) above s1 (Local Events, step 1): out of order
+  const issues = T.sceneMoveOrderIssues(c, 's2', 'prep', 's1');
+  assert.equal(issues.length, 1);
+  assert.equal(issues[0].step, 'Local Events');
+  assert.equal(issues[0].laterStep, 'Trade');
+  assert.match(T.stepOrderWarning(issues), /Scene 2 plays "Local Events", which comes before "Trade" in Scene 1/);
+  assert.equal(T.taleStepOrderIssues(T.moveSceneInTale(c, 's2', 'prep', 's1'), 'warband', 't1').length, 1, 'the Done check finds it too');
 });
