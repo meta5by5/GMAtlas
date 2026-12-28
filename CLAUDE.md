@@ -134,7 +134,7 @@ src/
                    commodities/biomes, UWP tables, suggestion lenses, enhancement
                    types, battlemap icons, Reference Library manifest). All content
                    is data — no ruleset vocabulary belongs in src/domain/.
-  domain/          99 files, pure/DOM-free, covered by tests/domain.test.js.
+  domain/          100 files, pure/DOM-free, covered by tests/domain.test.js.
                    session.js/context.js/scenes.js/copilot.js/recap.js orchestrate
                    the WHO/WHERE/WHAT/WHY/HOW model and Co-Pilot; oracles.js is the
                    roll engine; entities.js/statblocks.js/threads.js/graph.js/

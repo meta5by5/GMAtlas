@@ -436,7 +436,7 @@ function bondFieldFor(e, otherName) {
 function oracleLinkIcon(entityType, field) {
   const tags = oracleLinkTagsFor(entityType, field);
   if (!tags) return '';
-  return `<button class="icon-btn icon-mono" data-oracle-field-link="${entityType}.${field}" title="Jump to relevant Oracle table(s): ${tags.map((t) => esc(t)).join(', ')}" aria-label="Jump to relevant Oracle tables">${uiIcon('sparkle')}</button>`;
+  return `<button class="icon-btn icon-mono" data-oracle-field-link="${entityType}.${field}" title="Jump to relevant Oracle table(s): ${tags.map((t) => esc(t)).join(', ')}; what you roll there is added to this field and copied" aria-label="Jump to relevant Oracle tables">${uiIcon('sparkle')}</button>`;
 }
 
 // A field label + its optional 🔮 link, right-aligned on the same line —
@@ -3204,7 +3204,10 @@ function oracle(doc, ui) {
   // surprised their result landed on Scene Summary instead of the Journal.
   // Selecting a tab other than Oracle or the Navigator, or closing this one,
   // clears the flag — and this banner with it, same render pass.
-  const routeBanner = ui.oracleRouteToNavigator
+  const fieldRoute = ui.oracleFieldRoute;
+  const routeBanner = fieldRoute
+    ? `<div class="oracle-tag-filter-badge oracle-route-banner">${uiIcon('arrow-right')} Rolls here are added to <b>${esc(fieldRoute.label)}</b> and copied <button type="button" class="icon-btn" data-oracle-field-route-clear title="Stop adding rolls to ${esc(fieldRoute.label)}; they go to the Journal again" aria-label="Stop adding rolls to this field">${uiIcon('x')}</button></div>`
+    : ui.oracleRouteToNavigator
     ? `<div class="oracle-tag-filter-badge oracle-route-banner">${uiIcon('compass')} Rolls here append to the Navigator\'s Scene Summary instead of the Journal, until you select a tab or panel other than Oracle or the Navigator.</div>`
     : '';
   // The Table switch: the rolled table's whole list in a panel beside this
@@ -3384,7 +3387,7 @@ function oracleResultHtml(res, key) {
   const body = roll.lines
     ? `<dl class="oracle-result-lines">${roll.lines.map((l) => `<dt>${esc(l.label)} ${num(l)}</dt><dd>${esc(l.result)}</dd>`).join('')}</dl>`
     : `${num(roll)}<div class="oracle-result-value">${esc(roll.result)}</div>`;
-  return `<div class="oracle-result" role="status">${body}<button type="button" class="icon-btn oracle-result-clear" data-oracle-result-clear title="Clear this result" aria-label="Clear this result">${uiIcon('x')}</button></div>`;
+  return `<div class="oracle-result" role="status">${body}<span class="oracle-result-actions"><button type="button" class="icon-btn" data-oracle-list-copy title="Copy this result" aria-label="Copy this result">${uiIcon('copy')}</button><button type="button" class="icon-btn oracle-result-clear" data-oracle-result-clear title="Clear this result" aria-label="Clear this result">${uiIcon('x')}</button></span></div>`;
 }
 
 function oracleGroupRow(doc, node, forceOpen, expanded, editorOpen, tagEditorOpen, tables, result) {

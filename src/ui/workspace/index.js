@@ -1918,10 +1918,10 @@ function worldFlagsBlock(doc) {
 // entries (added for this split, see the map's own comment), rendered here
 // rather than importing drawers/index.js's identical-shaped oracleLinkIcon
 // (the two UI modules don't otherwise depend on each other).
-function sceneFieldIcon(field) {
+function sceneFieldIcon(field, sceneId) {
   const tags = oracleLinkTagsFor('scene', field);
   if (!tags) return '';
-  return `<button class="icon-btn icon-mono" data-oracle-field-link="scene.${field}" title="Jump to relevant Oracle table(s): ${tags.map(esc).join(', ')}" aria-label="Jump to relevant Oracle tables">${uiIcon('sparkle')}</button>`;
+  return `<button class="icon-btn icon-mono" data-oracle-field-link="scene.${field}" data-oracle-field-scene="${esc(sceneId || '')}" title="Jump to relevant Oracle table(s): ${tags.map(esc).join(', ')}; what you roll there is added to this field and copied" aria-label="Jump to relevant Oracle tables">${uiIcon('sparkle')}</button>`;
 }
 
 // A <textarea>, not <input> — these can run to a full sentence or two, and
@@ -1938,7 +1938,7 @@ function sceneField(scene, key, label, placeholder, ui) {
   return `<div class="field-label sm">
     <span class="field-label-row">
       <button type="button" class="scene-field-toggle" data-scene-field-toggle="${esc(scene.id)}::${key}">${open ? uiIcon('chevron-down') : uiIcon('chevron-right')} ${esc(label)}</button>
-      ${sceneFieldIcon(key)}
+      ${sceneFieldIcon(key, scene.id)}
     </span>
     ${open ? `<textarea data-scene-field="${esc(scene.id)}::${key}" rows="1" placeholder="${esc(placeholder)}">${esc(scene[key] || '')}</textarea>` : ''}
   </div>`;

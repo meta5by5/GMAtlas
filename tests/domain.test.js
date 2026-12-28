@@ -18616,3 +18616,41 @@ test('Kind of place includes the Hexcrawl Locations types, which nest and show d
   assert.equal(E.getEntity(c, inn).placeKind, 'building', 'its own kind is kept');
   void vale;
 });
+
+test('an oracle roll goes back to the field it was asked for: entity text fields and Scene Details fields', async () => {
+  const R = await import('../src/domain/oracleFieldRoute.js');
+  const E = await import('../src/domain/entities.js');
+  assert.equal(R.oracleResultText({ result: 'A smuggler' }), 'A smuggler');
+  assert.equal(R.oracleResultText({ lines: [{ label: 'Role', result: 'Pilot' }, { label: 'Goal', result: 'Escape' }] }), 'Role: Pilot\nGoal: Escape');
+  let c = defaultCampaign();
+  const made = E.createEntity(c, { type: 'faction', name: 'Red Hand' }); c = made.campaign;
+  const ent = { kind: 'entity', id: made.id, field: 'agenda' };
+  c = R.appendOracleResultToField(c, ent, 'Seize the port');
+  assert.equal(E.getEntity(c, made.id).agenda, 'Seize the port');
+  c = R.appendOracleResultToField(c, ent, 'Role: Pilot\nGoal: Escape');
+  assert.equal(E.getEntity(c, made.id).agenda, 'Seize the port\nRole: Pilot\nGoal: Escape', 'a rich field takes it on new lines');
+  const hq = { kind: 'entity', id: made.id, field: 'hq' };
+  c = R.appendOracleResultToField(c, hq, 'Old mill');
+  c = R.appendOracleResultToField(c, hq, 'Role: Pilot\nGoal: Escape', { separator: '; ' });
+  assert.equal(E.getEntity(c, made.id).hq, 'Old mill; Role: Pilot; Goal: Escape', 'a one-line field joins it on one line');
+  const scene = { id: 'scX', number: 1, text: '', opening: '' };
+  c = { ...c, scenes: [scene] };
+  c = R.appendOracleResultToField(c, { kind: 'scene', id: 'scX', field: 'driver' }, 'A storm rolls in');
+  assert.equal(c.scenes[0].driver, 'A storm rolls in');
+  const same = R.appendOracleResultToField(c, { kind: 'entity', id: 'gone', field: 'overview' }, 'x');
+  assert.equal(same, c, 'a missing target leaves it unchanged');
+  assert.equal(R.appendOracleResultToField(c, ent, '  '), c, 'nothing to add');
+});
+
+test('picking another row for a roll already added to a field changes it there, unless the field was edited since', async () => {
+  const R = await import('../src/domain/oracleFieldRoute.js');
+  const E = await import('../src/domain/entities.js');
+  let c = defaultCampaign();
+  const made = E.createEntity(c, { type: 'faction', name: 'Red Hand' }); c = made.campaign;
+  const hq = { kind: 'entity', id: made.id, field: 'hq' };
+  c = R.appendOracleResultToField(c, hq, 'Old mill');
+  c = R.appendOracleResultToField(c, hq, 'Role: Pilot\nGoal: Escape', { separator: '; ' });
+  c = R.reviseOracleResultInField(c, hq, 'Role: Pilot\nGoal: Escape', 'Role: Pilot\nGoal: Revenge', { separator: '; ' });
+  assert.equal(E.getEntity(c, made.id).hq, 'Old mill; Role: Pilot; Goal: Revenge');
+  assert.equal(R.reviseOracleResultInField(c, hq, 'Not there', 'X', { separator: '; ' }), c);
+});

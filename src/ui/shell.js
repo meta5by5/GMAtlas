@@ -41,6 +41,7 @@ import { parseShadowdark, importShadowdark } from '../domain/shadowdarkImport.js
 import { COMPOSER_STEPS } from './workspace/index.js';
 import { addOracleEntry, updateOracleEntry, removeOracleEntry, resetOracleTable, addOracleTag, removeOracleTag, currentTableEntries, tablesWithOverrides, repickRoll, formatRoll, replaceLastText } from '../domain/oracles.js';
 import { formatFieldRoll, WHERE_DETAIL_ORACLE_PATH, reviseOracleJournalEntry } from '../domain/session.js';
+import { oracleResultText, appendOracleResultToField, reviseOracleResultInField } from '../domain/oracleFieldRoute.js';
 import { relationshipGraph, graphViewCentredOn } from '../domain/graph.js';
 import { getNpcSceneState, NPC_SCENE_FIELD_ORACLE_PATH, sceneRepeatsPrevious } from '../domain/scenes.js';
 import { LOCATION_SENSORY_ORACLE_PATH, LOCATION_FANTASY_FIELD_ORACLE_PATH } from '../domain/entities.js';
@@ -1257,6 +1258,12 @@ let oracleTagFilter = null; // ephemeral — array of tags a field's 🔮 link j
 // and any back-and-forth between Oracle and the Navigator; selecting any other
 // tab (endOracleRoutingUnlessKept) or closing Oracle clears it.
 let oracleRouteToNavigator = false;
+// A field's oracle link (an entity's Overview, Agenda, a scene's Driver...)
+// sends what is rolled back to that field (direct request, 2026-12-28):
+// { kind: 'entity'|'scene', id, field, label, separator }, or null. Kept while
+// the GM moves between Oracle and the record; closing Oracle, the banner's
+// ✕, another oracle link, or selecting another kind of tab clears it.
+let oracleFieldRoute = null;
 let expandedGuideNodes = new Set(); // ephemeral — which Guide tree nodes are expanded (docs/adr/0017)
 let guideRenameOpen = new Set(); // ephemeral — which Guide docs (tree row or the active title) are showing an inline rename input
 let entitySearch = ''; // ephemeral — Entities panel name/tag search
@@ -2722,9 +2729,10 @@ function onClick(ev) {
     const text = `${table.book} ${table.title} (p.${table.page}): ${r.roll != null ? `rolled ${r.roll}, ` : 'chose '}${range}: ${r.row.text}`;
     rbOracleResult = { key: `${bookId}::${tableId}`, roll: r.roll, rowIndex: table.rows.indexOf(r.row), text };
     rbOracleOpen.add(`${bookId}::${tableId}`);
-    if (oracleRoutingActive()) { appendToSceneSummary(text); toast('Added to Scene Summary'); return render(); }
+    if (deliverOracleResult(r.row.text)) return render();
+    if (oracleRoutingActive()) { appendToSceneSummary(text); toast('Added to Scene Summary, and copied'); return render(); }
     store.update((d) => logRoll(d, text, 'Oracle'));
-    toast(text);
+    toast(`${text} (copied)`);
     return renderDrawerBody();
   }
   const rbScan = hit('[data-rb-scan]');
@@ -3984,28 +3992,31 @@ function onClick(ev) {
     // the Scene Summary INSTEAD of the Journal; any other roll goes to the
     // Journal only.
     const routeToNavigator = oracleRoutingActive();
+    const routeToField = oracleFieldRouteActive();
     (async () => {
       const forced = await resolveOracleDiceIndex(path);
-      let text = '';
+      let text = ''; let resultText = '';
       // genrePack: store.get() (overlaid with the active Rules Profile's
       // own ruleset.genrePack) — real bug, see oracles.js's
       // currentTableEntries doc comment: the raw doc a store.update()
       // mutator receives never reflects a profile switch on its own.
       store.update((d) => {
-        const r = rollOracle(d, path, { ...forced, genrePack: store.get().settings.genrePack, toJournal: !routeToNavigator });
+        const r = rollOracle(d, path, { ...forced, genrePack: store.get().settings.genrePack, toJournal: !routeToNavigator && !routeToField });
         text = r.text;
+        resultText = oracleResultText(r.roll);
         oracleResult = { key: path.join('>'), roll: r.roll, text: r.text, journalId: r.journalId, toSummary: routeToNavigator };
         return r.campaign;
       });
       oracleListScrollPending = true;
       oracleListTab = null;
       renderDrawerBody();
+      if (deliverOracleResult(resultText)) return render();
       if (routeToNavigator) {
         appendToSceneSummary(text);
-        toast('Added to Scene Summary');
+        toast('Added to Scene Summary, and copied');
         render();
       } else {
-        toast(text.split('\n').slice(-1)[0]);
+        toast(`${text.split('\n').slice(-1)[0]} (copied)`);
       }
     })();
     return;
@@ -5647,6 +5658,7 @@ function onClick(ev) {
   if (hit('[data-oracle-result-clear]')) { oracleResult = null; return renderDrawerBody(); }
   // The table list beside the Oracle panel: choosing another row makes it
   // the result, and changes it wherever the roll was written.
+  if (hit('[data-oracle-field-route-clear]')) { oracleFieldRoute = null; toast('Rolls go to the Journal again'); return renderDrawerBody(); }
   const oraclePick = hit('[data-oracle-pick]');
   if (oraclePick) return pickOracleRow(oraclePick.dataset.oraclePick);
   // The table list's title row: copy the latest results, or copy them and
@@ -5655,9 +5667,9 @@ function onClick(ev) {
     const text = oracleResult && oracleResult.roll ? (oracleResult.text || formatRoll(oracleResult.roll)) : '';
     if (!text) return toast('Nothing rolled yet');
     const toJournal = !!hit('[data-oracle-list-journal]');
-    const copied = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text) : Promise.reject();
-    if (!toJournal) { copied.then(() => toast('Copied'), () => toast('Could not copy')); return; }
-    copied.catch(() => {});
+    // The results alone (not the table's path), as a roll copies them.
+    const copied = copyText(toJournal ? text : (oracleResultText(oracleResult.roll) || text));
+    if (!toJournal) { copied.then((ok) => toast(ok ? 'Copied' : 'Could not copy')); return; }
     store.update((d) => addNote(d, text, 'Oracle'));
     openDrawerTab('journal');
     render();
@@ -5669,17 +5681,19 @@ function onClick(ev) {
   if (rollGroupBtn) {
     const path = rollGroupBtn.dataset.rollGroup.split('>');
     const routeToNavigator = oracleRoutingActive();
-    let text = '';
-    store.update((d) => { const r = rollOracle(d, path, { group: true, genrePack: store.get().settings.genrePack, toJournal: !routeToNavigator }); text = r.text; oracleResult = { key: path.join('>'), roll: r.roll, text: r.text, journalId: r.journalId, toSummary: routeToNavigator }; return r.campaign; });
+    const routeToField = oracleFieldRouteActive();
+    let text = ''; let resultText = '';
+    store.update((d) => { const r = rollOracle(d, path, { group: true, genrePack: store.get().settings.genrePack, toJournal: !routeToNavigator && !routeToField }); text = r.text; resultText = oracleResultText(r.roll); oracleResult = { key: path.join('>'), roll: r.roll, text: r.text, journalId: r.journalId, toSummary: routeToNavigator }; return r.campaign; });
     oracleListScrollPending = true;
     oracleListTab = null;
     renderDrawerBody();
+    if (deliverOracleResult(resultText)) return render();
     if (routeToNavigator) {
       appendToSceneSummary(text);
       render();
-      return toast('Added to Scene Summary');
+      return toast('Added to Scene Summary, and copied');
     }
-    return toast(text.split('\n').slice(-1)[0]);
+    return toast(`${text.split('\n').slice(-1)[0]} (copied)`);
   }
 
   // --- oracle: table entry editor (Phase 8) --------------------------------
@@ -5744,7 +5758,10 @@ function onClick(ev) {
   if (oracleFieldLink) {
     const [entityType, field] = oracleFieldLink.dataset.oracleFieldLink.split('.');
     const tags = oracleLinkTagsFor(entityType, field);
-    if (tags) { oracleTagFilter = tags; oracleFilter = ''; openDrawerTab('oracle'); render(); }
+    if (!tags) return;
+    oracleFieldRoute = oracleFieldRouteFor(oracleFieldLink, entityType, field);
+    oracleRouteToNavigator = false;
+    oracleTagFilter = tags; oracleFilter = ''; openDrawerTab('oracle'); render();
     return;
   }
   // Navigator workflow manager's own per-step 🔮 link (data/
@@ -5756,7 +5773,7 @@ function onClick(ev) {
     const tags = TURN_STEP_ORACLE_LINKS[turnStepOracleLink.dataset.turnstepOracleLink];
     // One of the two links that live on the Navigator panel (the other is
     // data-oracle-tag-jump below), so rolls from here go to its Scene Summary.
-    if (tags) { oracleTagFilter = tags; oracleFilter = ''; oracleRouteToNavigator = true; openDrawerTab('oracle'); render(); }
+    if (tags) { oracleTagFilter = tags; oracleFilter = ''; oracleRouteToNavigator = true; oracleFieldRoute = null; openDrawerTab('oracle'); render(); }
     return;
   }
   // "Helpful Oracles" (Navigator workflow card, workspace/index.js) — same
@@ -5770,6 +5787,7 @@ function onClick(ev) {
     oracleTagFilter = [oracleTagJump.dataset.oracleTagJump];
     oracleFilter = '';
     oracleRouteToNavigator = true;
+    oracleFieldRoute = null;
     openDrawerTab('oracle');
     return render();
   }
@@ -11065,8 +11083,50 @@ function oracleRoutingActive() {
 // moving between those two is still the same oracle activity. `id` can be the
 // Navigator's content id or, on phone/tablet, the slot tab holding it.
 function endOracleRoutingUnlessKept(id) {
-  if (id === 'oracle' || resolveSlotContentId(id, store.getActiveProfile()) === 'narrative') return;
+  if (id === 'oracle') return;
+  // A field's route survives a look at the record it came from.
+  if (oracleFieldRoute && !(id === 'entity-detail' || isEntityTab(id) || (oracleFieldRoute.kind === 'scene' && resolveSlotContentId(id, store.getActiveProfile()) === 'narrative'))) oracleFieldRoute = null;
+  if (resolveSlotContentId(id, store.getActiveProfile()) === 'narrative') return;
   oracleRouteToNavigator = false;
+}
+
+// Whether a roll right now goes to the field whose oracle link opened Oracle.
+function oracleFieldRouteActive() {
+  return !!oracleFieldRoute && (activeDrawer === 'oracle' || anchoredPanels.includes('oracle'));
+}
+
+// The fields that are one line (an <input>): a group roll goes in on one
+// line there. The rest are rich text or a textarea.
+const ONE_LINE_ENTITY_FIELDS = new Set(['hq', 'leadership', 'fear', 'need', 'secret']);
+
+/** Where a field's oracle link sends its rolls: the open entity's field, or
+ *  the link's scene's Scene Details field. Named for the banner. */
+function oracleFieldRouteFor(link, entityType, field) {
+  const doc = store.get();
+  const fieldName = String(((link.closest('.field-label-row') || {}).textContent) || field).trim().replace(/\s+/g, ' ') || field;
+  if (entityType === 'scene') {
+    const sceneId = link.dataset.oracleFieldScene || '';
+    const sc = (doc.scenes || []).find((x) => x.id === sceneId);
+    return sc ? { kind: 'scene', id: sceneId, field, label: `Scene ${sc.number || ''} › ${fieldName}`, separator: '\n' } : null;
+  }
+  const id = (doc.entities || {}).activeId;
+  const e = id ? getEntity(doc, id) : null;
+  return e ? { kind: 'entity', id, field, label: `${e.name || 'Unnamed'} › ${fieldName}`, separator: ONE_LINE_ENTITY_FIELDS.has(field) ? '; ' : '\n' } : null;
+}
+
+/** A roll's result: added to the routed field when one is set, and copied
+ *  to the clipboard either way. Returns whether it went to the field. */
+function deliverOracleResult(resultText) {
+  const text = String(resultText || '').trim();
+  if (!text) return false;
+  copyText(text);
+  if (!oracleFieldRouteActive()) return false;
+  const route = oracleFieldRoute;
+  store.update((d) => appendOracleResultToField(d, route, text, { separator: route.separator }));
+  // Picking another row then changes it in the field (pickOracleRow).
+  if (oracleResult) oracleResult = { ...oracleResult, toField: route, fieldText: text };
+  toast(`Added to ${route.label}, and copied`);
+  return true;
 }
 
 function openDrawerTab(id) {
@@ -11222,7 +11282,7 @@ function closeDrawerTab(id) {
   // tab, which wouldn't cover closing Oracle while it's the only/last
   // pinned tab (activeDrawer just goes to null, no other id ever passes
   // through openDrawerTab).
-  if (id === 'oracle') oracleRouteToNavigator = false;
+  if (id === 'oracle') { oracleRouteToNavigator = false; oracleFieldRoute = null; }
   openDrawers = openDrawers.filter((d) => d !== id);
   anchoredPanels = anchoredPanels.filter((d) => d !== id);
   if (activeDrawer === id) activeDrawer = openDrawers[openDrawers.length - 1] || null;
@@ -11245,6 +11305,7 @@ function closeDrawerTab(id) {
 // place (see the drawer-tabs strip's own visibility gate).
 function closeAllDrawerTabs() {
   oracleRouteToNavigator = false;
+  oracleFieldRoute = null;
   openDrawers = [];
   activeDrawer = null;
   render();
@@ -13625,7 +13686,16 @@ function pickOracleRow(pick) {
   const oldText = res.text || formatRoll(res.roll);
   oracleResult = { ...res, roll, text };
   let where = '';
-  if (res.toSummary) {
+  if (res.toField) {
+    const newText = oracleResultText(roll);
+    const before = store.get();
+    if (reviseOracleResultInField(before, res.toField, res.fieldText, newText, { separator: res.toField.separator }) !== before) {
+      store.update((d) => reviseOracleResultInField(d, res.toField, res.fieldText, newText, { separator: res.toField.separator }));
+      oracleResult = { ...oracleResult, fieldText: newText };
+      where = res.toField.label;
+    }
+    copyText(newText);
+  } else if (res.toSummary) {
     const current = currentSceneSummary();
     const revised = replaceLastText(current, oldText, text);
     if (revised !== current) { sceneSummaryOverride = revised; where = 'Scene Summary'; }
@@ -13638,7 +13708,7 @@ function pickOracleRow(pick) {
   }
   const chosen = roll.lines ? (roll.lines.find((l) => l.label === label) || {}).result : roll.result;
   render();
-  toast(where ? `Changed to “${chosen}” in the ${where}` : `Changed to “${chosen}” (the ${res.toSummary ? 'Scene Summary' : 'Journal entry'} was edited since, so it was left as is)`);
+  toast(where ? `Changed to “${chosen}” in ${res.toField ? '' : 'the '}${where}` : `Changed to “${chosen}” (the ${res.toField ? res.toField.label : res.toSummary ? 'Scene Summary' : 'Journal entry'} was edited since, so it was left as is)`);
 }
 
 // Whether the Navigator fills one of the Storyboard's three positions in
@@ -15838,7 +15908,7 @@ function headExtraForDrawer(tabId) {
 function buildDrawerUi() {
   return {
     encounterFormHtml, timelineKinds, timelineEntityId, timelineCollapsed, timelineBrief, timelineEditing, timelineByDate, timelineFiltersOpen, nextBeatOpen,
-    oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleResult, oracleListTab, oracleRouteToNavigator: oracleRoutingActive(), navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docMissingListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView, graphSceneId, graphSelectedId, graphTypes,
+    oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleResult, oracleListTab, oracleRouteToNavigator: oracleRoutingActive(), oracleFieldRoute: oracleFieldRouteActive() ? oracleFieldRoute : null, navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docMissingListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView, graphSceneId, graphSelectedId, graphTypes,
     fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen, entityBioEditing, timelineAddStepFor, timelineTale,
     entitySearch, entityTypeFilter, entityGroupBy, entityTagFilters, entityTagListOpen, entityFiltersOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),
     enhancementDraft, expandedEnhancements, basesOfInfluenceToggled, expandedConflictDepth, expandedSceneFields, collapsedToolbars, expandedPartyMembers, expandedPartyStatField, collapsedOverview, expandedRelationships, collapsedEntityTags, expandedContracts, tradeLocationTagFilter, mechanicsScanning, tocScanning, tocOfferOpen, tocLibrary: store.getAppConfig().tocLibrary || {}, rulebookTerms: store.getAppConfig().rulebookTerms || {}, rulebookTables: store.getAppConfig().rulebookTables || {}, rbOracleOpen, rbOracleTab, rbGlossaryQuery, rbGlossaryCategory, rbOracleResult, rbScanning, canScanToc: canScanToc(), lensPickerOpen, lensDraw, whyLensPickerOpen, whyLensDraw, suggestedOracleEntries, dismissedStoryOptionIds, selectedStoryOptionIds, expandedDashboardSections, expandedSceneNpcs, expandedLocationDetails, expandedFactionsNearby, collapsedActorGroups, inspirationDrafts, refDocBlobKeys, refDocBlobKeysLoaded, expandedWhatConflicts,

@@ -112,4 +112,38 @@ Yes
 
 #### Response
 
+All three changes are committed as `76b0795`, pushed to `main` and deployed to dev, which now serves 0.194.0:
+- Kind of place includes the Hexcrawl Locations types, and the hex icon follows the Location's kind.
+- A scene that shows no turn steps can move to another stage.
+- On Five Leagues, an Encounter's step list is headed "Campaign steps this turn".
+
+The `server` branch doesn't have these yet; I can merge `main` into it when you want.
+
+### 8. Prompt (16:35)
+
+suggested oracles for fields in entity records must copy the results rolled in the suggested oracles back to the source field where the oracle was originally requested. Currently, the oracle can be rolled, but result is not being copied to the field in the entity record, nor can the oracle results even be copied in the oracles panel. Any oracle or group of oracles that generate a signle or group result much copy the result into clipboard, have a button to copy results, and automatically paste the results into the origin field where the user clicked to jump over to the oracles panel.
+
+#### Response
+
+When you click a field's oracle link now, whatever you roll in the Oracle panel is added to the end of that field and copied to the clipboard. All 1169 tests pass, three of them new, and it works end to end in the browser. Nothing is committed yet.
+
+- **Which fields:** every field with an oracle link. On entities that's Overview, Secret, and a faction's HQ, Leadership, Scenario seed, Agenda, Fear, Need and Secret. In the Composer it's a scene's Opening, Driver, Clue, Complication and Likely consequence.
+- **Which rolls:** a single table, a whole group, or a rulebook table. While the field is set, rolls go there instead of the Journal.
+- **How it's added:** text fields get each roll on a new line. One-line fields (HQ, Leadership, Fear, Need, Secret) get a group roll joined with "; ".
+- **Seeing where rolls go:** the Oracle panel shows a banner such as "Rolls here are added to Red Hand › Agenda and copied", with a ✕ to stop. The link stays set while you switch between Oracle and the record. Closing Oracle, opening another panel, or using a different oracle link clears it.
+- **Picking another row:** if you choose a different row after a roll, the field is updated to the new result too, unless you've edited the field since.
+- **Copying:** every roll is now copied, also when it goes to the Journal or the Scene Summary. The result under a rolled table has its own copy button. Before, copying only worked from the optional Table view, which is why you couldn't copy results.
+
+In the browser test on a faction's Agenda, a single roll and a group roll both landed in the field and were copied, and nothing went to the Journal. The copy button worked, and after the banner's ✕ a roll went to the Journal and left the field alone. That was an entity field; the scene fields use the same code but I only covered them with a unit test.
+
+The change is mostly in [oracleFieldRoute.js](src/domain/oracleFieldRoute.js) (new) and [shell.js](src/ui/shell.js). I also recorded it in the Design Constitution and updated the domain file count in CLAUDE.md.
+
+Should I commit and deploy it to dev?
+
+### 9. Prompt (16:51)
+
+commit and deploy
+
+#### Response
+
 _(no text reply)_

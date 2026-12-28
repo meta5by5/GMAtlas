@@ -3410,13 +3410,14 @@ button.graph-legend-item.is-on { text-decoration: underline; text-underline-offs
 /* A console readout: the result first, its roll in mono. */
 .oracle-group-bar { display: flex; align-items: center; padding-right: 0.4rem; }
 .oracle-group-bar > .oracle-group-head { flex: 1; min-width: 0; }
-.oracle-result { position: relative; margin: var(--sp-1) 0 var(--sp-3); padding: var(--sp-3) 2.5rem var(--sp-3) var(--sp-3); background: var(--bg-inset); border: 1px solid var(--border-strong); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+.oracle-result { position: relative; margin: var(--sp-1) 0 var(--sp-3); padding: var(--sp-3) 2.75rem var(--sp-3) var(--sp-3); background: var(--bg-inset); border: 1px solid var(--border-strong); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
 .oracle-result-value { font-size: var(--fs-2xl); font-weight: 600; line-height: 1.25; }
 .oracle-result-roll { font-family: var(--font-mono); font-size: var(--fs-md); color: var(--accent); }
 .oracle-result-lines { margin: 0; }
 .oracle-result-lines dt { font-size: var(--fs-sm); color: var(--text-dim); }
 .oracle-result-lines dd { margin: 0 0 var(--sp-2); font-size: var(--fs-xl); font-weight: 600; line-height: 1.25; }
-.oracle-result-clear { position: absolute; top: var(--sp-1); right: var(--sp-1); }
+/* Copy and clear, top right of the result. */
+.oracle-result-actions { position: absolute; top: var(--sp-1); right: var(--sp-1); display: flex; flex-direction: column; gap: 2px; }
 /* The Table switch: the rolled table's list beside the Oracle panel (the
    drawer widens over the next section for it; narrow, it wraps below). */
 .oracle-table-switch { white-space: nowrap; }

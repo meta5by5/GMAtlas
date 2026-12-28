@@ -518,7 +518,15 @@ content overrides and full-replacement tag overrides layered on shipped
 genre-pack content; a per-table 🏷 tag editor with locked (unremovable) tags
 where an entity field links to them; a filterable, groupable Oracle drawer
 tree. Rolling by tag **filters the visible table tree to matching tables** —
-it does not merge same-tagged tables into one combined weighted pool.
+it does not merge same-tagged tables into one combined weighted pool. A
+field's oracle link (an entity's Overview, Agenda…, a scene's Scene Details
+field) also routes what is then rolled, one table, a group or a rulebook
+table, back into that field instead of the Journal, named in a banner with a
+✕ to stop (`domain/oracleFieldRoute.js`; shell.js `oracleFieldRoute`). It
+lasts while the GM moves between Oracle and the record, and ends when Oracle
+closes or another kind of tab is selected. Picking another row changes it
+in the field. Every roll is also copied to the clipboard, and a result has
+its own copy button.
 
 **Scene generation.** Continue Story / What Happens Next? — an oracle-driven
 composer producing Action/Theme/Descriptor/Focus/sensory/Clue/Complication/
