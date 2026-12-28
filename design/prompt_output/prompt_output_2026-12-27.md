@@ -402,4 +402,22 @@ A click on a hex when the 'Encounter' is activated in Hexcrawl should open the e
 
 #### Response
 
-Now committing and deploying.
+With the Encounter tool armed in Hexcrawl, clicking a hex now opens the Encounter picker for the corner nearest the click. Before, it always used the next open corner. The Timeline changes from your earlier list ship in the same release, 0.192.0.
+
+**Hexcrawl**
+- **Empty corner:** it gets an Unknown encounter icon, and the picker opens so you can pick an existing Encounter or create a new one. Clicking right on an empty corner works the same way.
+- **Corner that already has an encounter:** clicking on its icon still opens that Encounter. Clicking inside the hex near it opens the picker, so you can change or remove the link.
+- **Keyboard:** a hex picked with the keyboard has no click position, so it still uses the next open corner.
+- **Cancelling:** if you close the picker without choosing, the Unknown icon stays on the corner, as it did before. Remove it from Hex Detail.
+- The Encounter button's tooltip and the Hexcrawl help text now describe the new behaviour. The change is in [shell.js](src/ui/shell.js) (`placeArmedEncounter` and the new `nearestHexCorner`).
+
+**Timeline and Navigator**
+- Dragging a scene keeps it where you drop it, and the Tale's scenes renumber in the order shown.
+- If a move would put a turn step before an earlier one, you're asked first, with a suggestion to reassign the steps. It goes ahead if you confirm, and Done runs the same check on the whole Tale.
+- The scene Move to… dropdown is gone.
+- Each scene row has ＋ (add a turn step) and ✕ (delete) at its right end.
+- A turn step's Move to… now lists every other scene in its stage, active or not.
+- A link beside Scene Summary in the Navigator opens the scene it's drawn from.
+- The Encounter field now reads "Impact on someone innocent regardless".
+
+All 1164 tests pass. I checked the hex clicks in a headless browser, both a click inside the hex near a corner and a click on an empty corner, and the Timeline changes in an earlier run; neither showed page errors. I updated the story-structure design note, committed as `2fc2d61`, pushed to `main`, and deployed to dev, which now serves 0.192.0.
