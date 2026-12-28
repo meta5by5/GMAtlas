@@ -127,11 +127,53 @@ workflow with no record yet starts one. A turn stamp carries the record's
 `turnId`, so what was played stays with the turn it was played in, whatever
 the counter says later.
 
-**The Timeline as a tree** (Campaign Turns): turn record → turn step →
-scene → Encounter, drawn from the records (the latest marked *now*), never
-from the live counter. A Campaign Turn change logged before records
-existed still makes a node. Every node with children collapses, with the
-existing icon button and no new styles.
+**Tales, Stages and Scenes** (Campaign Turns; `domain/tales.js`, direct
+request 2026-12-27). A Campaign Turn is a **Tale**: the Timeline shows one
+Tale at a time, from a dropdown when the workflow has more than one (the
+one being played by default; the pick is view state, not saved). The turn
+step list's groups are its **Stages** (5LFB: Preparation, Adventuring,
+Encounters, Resolution), shown where Acts are, in the order play reaches
+them. Under each stage are its scenes, and every stage offers ＋ New scene,
+so a stage always has a scene slot. A **scene is one Encounter**: its row
+shows the Encounter's name and link, then the scene's description, where
+it is, and one row per turn step it holds (`spansSteps`). A scene is in one
+stage: `scene.stageId`, else the group it was filed at, else its first
+step's group. The turn steps are only listed on the Timeline; what they
+change in play belongs on the Encounter.
+
+- **One Encounter per scene, in every structure** (`oneEncounterPerScene`,
+  run after every store update and once when a campaign opens). A scene
+  with several Encounters is split: the oldest stays, and each other one
+  becomes its own scene right after it, in the same stage, taking the turn
+  steps it played (`turnStepIds`) and their logged entries. A scene with
+  none gets one, named and described from the scene: Active and held by the
+  Composer for the scene being played, Complete for an earlier scene,
+  Inactive for one set aside. The scene being played stays last in
+  `campaign.scenes`, so the Composer keeps its scene. Acts and Scenes games
+  keep their acts; only this rule applies to them.
+- **New scene** in a stage takes an Encounter that is in no scene (picked
+  in the inline prompt) or a new one made with it, so the scene's
+  description is the Encounter's. It holds no turn steps, goes last in the
+  stage, and is filed behind the scene being played, numbered after the
+  others; the Composer is untouched (`syncCurrentEncounter` resets it only
+  when the scene being played changes). An Encounter in no scene shows in
+  its stage with "Make it a scene".
+- **Edit mode**: a scene's ⠿ drags it onto another scene (it goes before
+  it) or onto a stage (it goes last). The stage's scenes then carry a
+  `stageOrder`. It can change stage only when it holds no turn steps; with
+  steps, a message says to move them first, which each step row's Move to…
+  list does (to any scene of the same Tale, `moveStepToScene`).
+- **The steps are the scene's goals.** The Encounter's record lists its
+  scene's turn steps under the Overview, each with a done box
+  (`stepsDone`); its status can't be set to Complete until all are done.
+  Other play can happen in the scene too.
+
+Not built yet: the Navigator asking, when a turn step is picked, whether
+it joins the active scene or starts a new one and whether that becomes the
+active scene; and the step's rulebook details (features, objectives,
+rewards, opportunities, consequences) read from the GM's own PDF at the
+step's cited page and shown under the Encounter's Situation, kept on the
+device only.
 
 **Where scenes come from.** A scene is the latest one started: ▶ New scene
 on the Story card (the Advisor's Continue Story, a scene rolled from the

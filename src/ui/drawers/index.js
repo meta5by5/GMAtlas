@@ -21,6 +21,7 @@ import { STORY_OPENING } from '../../data/storyStructures.js';
 import { STORY_LOOP_LEVELS } from '../../data/storyLoop.js';
 import { nextBeatOptions, encounterReadiness, findTurnStep, plainStepText, plainStepTitle, freeTurnSteps, sceneStepEncounters } from '../../domain/nextBeat.js';
 import { canMoveStoryItem } from '../../domain/timelineEdit.js';
+import { listTales, taleView, sceneStepRows } from '../../domain/tales.js';
 import { mapPlacesFor } from '../../domain/mapPlaces.js';
 import { termText, currentGlossary, glossaryTip } from '../rulebookText.js';
 import { RULEBOOK_TERM_SETS } from '../../data/rulebookTerms.js';
@@ -628,6 +629,7 @@ function inspector(doc, e, ui) {
         ? `<div class="inspector-photo-row">${entityPhotoHtml(doc, e, ui)}</div><div class="inspector-overview-below">${overviewHtml}</div>`
         : `<div class="inspector-photo-row">${entityPhotoHtml(doc, e, ui)}<div class="inspector-photo-fields">${overviewHtml}</div></div>`;
     })()}
+    ${isPlayEncounter(e) ? encounterStepGoalsHtml(doc, e) : ''}
     ${isPlayEncounter(e) ? encounterStatusSwitch(e) : ''}
     ${e.type === 'conflict' && ui.encounterFormHtml ? ui.encounterFormHtml(doc, e.id, ui) : ''}
     ${characterSheetSectionHtml(e, doc, ui)}
@@ -1663,6 +1665,18 @@ function entityPhotoBadges(e) {
 // An Encounter's status, set here (direct request, 2026-12-20): Active,
 // Inactive or Complete. Only one Encounter is Active; making this one Active
 // sets the other aside. The Timeline shows it as the same icon.
+// A scene's turn steps on its Encounter's record (tales.js), one row each
+// under the Overview: the goals the scene has to meet before it concludes.
+function encounterStepGoalsHtml(doc, e) {
+  const rows = e.sceneId ? sceneStepRows(doc, e.sceneId) : [];
+  if (!rows.length) return '';
+  const done = new Set(Array.isArray(e.stepsDone) ? e.stepsDone : []);
+  return `<div class="encounter-step-goals">
+    <span class="field-label-static">Turn steps${helpTip('The turn steps played in this scene. Other play can happen in it too, but every step must be done before the Encounter is Complete.')}</span>
+    ${rows.map((r) => `<label class="encounter-step-goal small"><input type="checkbox" data-scene-step-done="${esc(e.id)}::${esc(r.id)}" ${done.has(r.id) ? 'checked' : ''} aria-label="Done"><span><b>${esc(plainStepTitle(stepTitleAndDetails(r.text).title || r.text))}</b> - ${esc(`${r.stageLabel || 'Step'} ${r.index + 1}/${r.total}`)}${helpTip(plainStepText(r.text))}</span></label>`).join('')}
+  </div>`;
+}
+
 function encounterStatusSwitch(e) {
   return `<div class="encounter-status-switch" role="group" aria-label="Encounter status">
     <span class="field-label-static">Status</span>
@@ -5881,14 +5895,6 @@ function colony(doc, ui = {}) {
   const mode = storyMode(doc);
   const flows = mode === 'turns' ? activeTurnWorkflows(doc) : [];
   const flowLabel = (slotId) => (flows.length > 1 ? `${(flows.find((w) => w.slot === slotId) || {}).label || ''} · ` : '');
-  const stepSrc = (s) => String(s.item.source || '').replace(/^Turn Step — /, '');
-  // A turn step's own description, from its Turn Step List, as an ⓘ tooltip
-  // beside its name.
-  const stepTip = (ref) => {
-    const found = ref && ref.kind === 'turn' && ref.stepId ? findTurnStep(doc, ref.slot, ref.stepId) : null;
-    const said = found ? plainStepText(found.step.text) : '';
-    return said ? helpTip(said) : '';
-  };
   // Each Location is a link to its record, by its name; the description
   // follows. The pin is the Encounter's (direct request, 2026-12-24): each Encounter
   // shows where it takes place, under its name; a scene shows none of its own.
@@ -5908,17 +5914,6 @@ function colony(doc, ui = {}) {
         : `<a href="#" class="timeline-place-link" data-open-entity="${esc(p.id)}" title="${esc(p.name)} is on no map yet: open its record">${esc(p.name)}</a>`;
     }).join(', ');
     return `<div class="timeline-place small">${uiIcon('map-pin')} ${links}${links && at.text ? '<span class="dim"> · </span>' : ''}${at.text ? `<span class="dim">${esc(at.text)}</span>` : ''}</div>`;
-  };
-  // A logged turn step names the scene it happened in (nextBeat.js
-  // sceneForLoggedStep) and where that was, unless that scene is already
-  // listed under the step.
-  const stepSceneHtml = (s) => {
-    const j = !s.item.unlogged && (doc.journal || []).find((x) => x.id === s.item.id);
-    const sc = j && j.sceneId ? (doc.scenes || []).find((x) => x.id === j.sceneId) : null;
-    if (!sc || (s.encounters || []).some((e) => e.kind === 'scene' && e.id === sc.id)) return '';
-    // The scene's description shows once, on the scene (direct request,
-    // 2026-12-20).
-    return `<div class="dim small">in Scene ${esc(String(sc.number || ''))}</div>`;
   };
   // A scene played over several steps lists them, each with its tooltip.
   // A scene in a Campaign Turn can take any step of that turn no scene plays
@@ -5986,19 +5981,7 @@ function colony(doc, ui = {}) {
   };
   const targets = [];
   if (editing) {
-    if (mode === 'turns') {
-      const seen = new Set();
-      for (const g of storyTimeline(doc, { mode, slots: flows.map((w) => w.slot) })) {
-        if (!g.record) continue;
-        targets.push({ value: `turn::${g.id}`, label: `${flowLabel(g.slot)}${g.title} (before its first step)`, kind: 'turn' });
-        for (const st of g.steps) {
-          const v = st.ref && st.ref.kind === 'turn' && st.ref.stepId ? `step::${g.id}::${st.ref.stepId}` : '';
-          if (!v || seen.has(v)) continue;
-          seen.add(v);
-          targets.push({ value: v, label: `${flowLabel(g.slot)}${g.title} › ${stepSrc(st)}`, kind: 'step' });
-        }
-      }
-    } else {
+    if (mode !== 'turns') {
       targets.push({ value: 'opening', label: `${STORY_OPENING.title} (in media res)`, kind: 'act' });
       for (const a of listActs(doc)) targets.push({ value: `act::${a.id}`, label: `Act ${a.number}: ${a.title}`, kind: 'act' });
     }
@@ -6103,83 +6086,9 @@ function colony(doc, ui = {}) {
   // Campaign Turn -> Turn Step -> what was played at that step.
   const groups = storyTimeline(doc, { mode, slots: flows.map((w) => w.slot), kinds, entityId });
   const editHelp = editing ? helpTip('Edit mode: rename anything in place; move an entry with ⠿ (drag it onto a turn, step, act or scene) or its Move to… list, and what is under it moves too; ✕ deletes. Moving or deleting changes the records themselves, not just this view.') : '';
-  // Campaign Turns are a tree (direct request, 2026-11-26): the turn is the
-  // top node, its turn steps under it, the scenes played at each step under
-  // the step, and each scene's Encounters under the scene. A loose Encounter
-  // (made with no scene) hangs off its step directly.
-  const playedHtml = (list) => (list.length
-    ? `<ol class="timeline-subtree">${list.map((e) => (e.kind === 'scene' ? node(e) : encounterNode(e, true))).join('')}</ol>` : '');
-  const stepNode = (s, g) => {
-    const src = stepSrc(s);
-    const key = `step:${g.id}:${s.item.id}`;
-    const target = g.record && s.ref && s.ref.kind === 'turn' && s.ref.stepId ? `step::${g.id}::${s.ref.stepId}` : '';
-    const logged = !s.item.unlogged;
-    // A step not logged shows what was played at it as the step itself
-    // (direct requests, 2026-11-27): each Encounter's name, or each scene's,
-    // on top, then its status (or date) and the step under it; a scene's
-    // own Encounters stay under the scene.
-    if (!logged && s.encounters.length) {
-      return s.encounters.map((e) => {
-        if (e.kind === 'scene') {
-          const sk = `scene:${e.id}`;
-          const sc = (doc.scenes || []).find((x) => x.id === e.id) || {};
-          return `<li class="timeline-node timeline-turn-step timeline-step-encounter timeline-scene${dim(sc.inactive)}${isBrief(sk)}"${drop(`scene::${e.id}`)}>
-      ${dot(sk, esc(String(e.number || '•')))}
-      ${editing ? `${handle('scene', e.id)}<span class="timeline-label">Scene ${esc(String(e.number || ''))}:</span>${nameInput('scene', e.id, sc.summary || e.label, 'scene')}${moveSelect('scene', e.id)}${del('scene', e.id, 'scene')}`
-    : sceneTitle(e.id, e.number, e.label)}
-      <div class="timeline-step-meta"><span class="dim small">${esc(day(e.at))}</span></div>
-      ${coversHtml(e.id)}
-      ${e.encounters.length ? (`<ul class="timeline-branches">${e.encounters.map((x) => encounterNode(x, true, encStepsHtml(e.id, x.id))).join('')}</ul>`) : ''}
-    </li>`;
-        }
-        return `<li class="timeline-node timeline-turn-step timeline-step-encounter${done(e)}${dim(e.status === 'inactive')}${isBrief(`enc:${e.id}`)}"${drop(target)}>
-      ${dot(`enc:${e.id}`, encDot(e, uiIcon('chevron-right')))}
-      ${editing ? `${handle('encounter', e.id)}${nameInput('encounter', e.id, e.label, 'Encounter')}<a href="#" class="icon-btn" data-open-entity="${esc(e.id)}" title="Open this encounter">${uiIcon('external-link')}</a>${moveSelect('encounter', e.id)}${del('encounter', e.id, 'Encounter')}`
-    : `<a href="#" class="timeline-label" data-open-entity="${esc(e.id)}" title="Open this encounter">${esc(String(e.label || '').replace(/^Turn \d+:\s*/, ''))}</a>`}
-      <div class="timeline-step-meta">
-        ${e.status ? statusChip(e) : ''}
-        <span class="small"><b>${nums(esc(src))}</b>${stepTip(s.ref)}</span>
-      </div>
-      ${placeHtml(e.id)}
-    </li>`;
-      }).join('');
-    }
-    return `<li class="timeline-node timeline-turn-step${s.item.unlogged ? ' timeline-unlogged' : ''}${dim(!s.item.unlogged && ((doc.journal || []).find((j) => j.id === s.item.id) || {}).inactive)}${isBrief(key)}"${drop(target)}>
-      ${dot(key, uiIcon('chevron-right'))}
-      ${s.encounters.length ? toggle(key) : ''}
-      ${editing && logged ? `${handle('turn-step', s.item.id)}<span class="timeline-label small"><b>${esc(src)}</b></span>${nameInput('turn-step', s.item.id, journalText(s.item.id), 'turn step')}${moveSelect('turn-step', s.item.id)}${del('turn-step', s.item.id, 'turn step')}`
-    : `<span class="timeline-label small"><b>${nums(esc(src))}</b>${s.item.label ? ` ${esc(s.item.label)}` : ''}</span>${stepTip(s.ref)}`}
-      <span class="dim small">${s.item.unlogged ? 'not logged' : esc(day(s.item.at))}</span>
-      ${stepSceneHtml(s)}
-      ${kids(key, playedHtml(s.encounters))}
-    </li>`;
-  };
-  const turnNode = (g) => {
-    const turnKey = `turn:${g.id}`;
-    const leadKey = `step:${g.id}:lead`;
-    const turnTarget = g.record ? `turn::${g.id}` : '';
-    const lead = g.lead.length ? `<li class="timeline-node timeline-turn-step timeline-unlogged${isBrief(leadKey)}"${drop(turnTarget)}>
-      ${dot(leadKey, uiIcon('chevron-right'))}${toggle(leadKey)}<span class="timeline-label small"><b>Before the first step</b></span>${kids(leadKey, playedHtml(g.lead))}</li>` : '';
-    const steps = lead + g.steps.map((s) => stepNode(s, g)).join('');
-    const legacyJournal = !g.record && /^legacy:(?!turn:)/.test(String(g.id)) ? String(g.id).slice('legacy:'.length) : '';
-    const title = editing && g.record
-      ? `<span class="timeline-label"><b>${esc(flowLabel(g.slot))}Campaign Turn</b></span><input type="number" min="1" class="rel-strength-input timeline-edit-num" data-tl-turn-number="${esc(g.id)}" value="${esc(String(g.turn))}" aria-label="Campaign Turn number">${g.entityId ? `<a href="#" class="icon-btn" data-open-entity="${esc(g.entityId)}" title="Open this Campaign Turn's record">${uiIcon('external-link')}</a>` : ''}${del('turn', g.id, 'Campaign Turn')}`
-      // A Campaign Turn is its own record (an Encounter-type entity); its
-      // name opens it (direct request, 2026-11-27).
-      : `${g.entityId ? `<a href="#" class="timeline-label" data-open-entity="${esc(g.entityId)}" title="Open this Campaign Turn's record"><b>${esc(flowLabel(g.slot))}${nums(esc(g.title))}</b></a>` : `<span class="timeline-label"><b>${esc(flowLabel(g.slot))}${nums(esc(g.title))}</b></span>`}${editing && legacyJournal ? del('campaign-turn', legacyJournal, 'Campaign Turn change') : ''}`;
-    return `<li class="timeline-node timeline-turn-node${g.current ? ' timeline-current' : ''}${dim(g.inactive)}${isBrief(turnKey)}"${drop(turnTarget)}>
-      ${dot(turnKey, uiIcon('rotate-ccw'))}
-      ${steps ? toggle(turnKey) : ''}
-      ${title}
-      ${g.current ? '<span class="chip sm">now</span>' : ''}
-      ${g.startedAt ? `<span class="dim small">began ${esc(day(g.startedAt))}</span>` : ''}
-      ${steps ? kids(turnKey, `<ol class="timeline-subtree">${steps}</ol>`) : '<div class="dim small timeline-empty">No steps logged yet: ＋ Add to Journal on a step, or save an Encounter, and it appears here.</div>'}
-    </li>`;
-  };
   // An act's (or the Opening's) icon folds it to its title, as its arrow does.
   const actIcon = (key, inner) => `<button type="button" class="icon-btn timeline-group-icon" data-tl-toggle="${esc(key)}" aria-expanded="${!closed.has(key)}" title="${closed.has(key) ? 'Show what\'s in it' : 'Show just the title'}" aria-label="${closed.has(key) ? 'Show what\'s in it' : 'Show just the title'}">${inner}</button>`;
   const groupHtml = (g) => {
-    if (g.kind === 'turn') return turnNode(g);
     const guide = g.kind === 'opening' ? STORY_OPENING : actGuidance(g.act);
     const key = `act:${g.act ? g.act.id : 'opening'}`;
     // The Opening and each act are their own records too (direct request,
@@ -6196,14 +6105,76 @@ function colony(doc, ui = {}) {
       <ol class="campaign-timeline">${g.items.length ? g.items.map(node).join('') : '<li class="dim small">Nothing played in this act yet.</li>'}</ol>`)}</li>`;
   };
   const next = editing ? '' : nextBeatHtml(doc, ui);
+  // Turn-step games are told in Tales, Stages and Scenes (design/adr/story-
+  // structure.md, direct request 2026-12-27): a Campaign Turn is a Tale (a
+  // dropdown when there is more than one), the rulebook's step groups are
+  // its Stages, and each scene is one Encounter with the turn steps played
+  // in it. The game-changing details of a step are on the Encounter only.
+  const taleHtml = (w) => {
+    const tales = listTales(doc, w.slot);
+    const view = taleView(doc, w.slot, (ui.timelineTale || {})[w.slot] || '');
+    const t = view.tale;
+    if (!t || !view.stages.length) return '';
+    const tl = tales.find((x) => x.id === t.id) || {};
+    const pick = tales.length > 1
+      ? `<select class="timeline-tale-select" data-tl-tale="${esc(w.slot)}" aria-label="Tale: the Campaign Turn the Timeline shows">${tales.map((x) => `<option value="${esc(x.id)}"${x.id === t.id ? ' selected' : ''}>${esc(x.label)}${x.current ? ' (now)' : ''}${x.inactive ? ' (set aside)' : ''}</option>`).join('')}</select>`
+      : `<b>${nums(esc(tl.label || `Campaign Turn ${t.number}`))}</b>`;
+    const rec = t.entityId && getEntity(doc, t.entityId) ? t.entityId : '';
+    const head = `${flows.length > 1 ? `<b>${esc(w.label)}</b> ` : ''}${pick}${rec ? `<a href="#" class="icon-btn" data-open-entity="${esc(rec)}" title="Open this Tale's record" aria-label="Open this Tale's record">${uiIcon('external-link')}</a>` : ''}${editing ? `<input type="number" min="1" class="rel-strength-input timeline-edit-num" data-tl-turn-number="${esc(t.id)}" value="${esc(String(t.number))}" aria-label="Campaign Turn number">${del('turn', t.id, 'Campaign Turn')}` : ''}${tl.current ? ' <span class="chip sm">now</span>' : ''}${t.startedAt ? ` <span class="dim small">began ${esc(day(t.startedAt))}</span>` : ''}`;
+    const allScenes = view.stages.flatMap((st) => st.scenes);
+    const stepRow = (sc, id) => {
+      const f = findTurnStep(doc, w.slot, id);
+      if (!f) return '';
+      const to = allScenes.filter((x) => x.scene.id !== sc.id && !x.scene.inactive);
+      const move = editing && to.length ? `<select class="timeline-step-move" data-tl-step-scene="${esc(sc.id)}::${esc(id)}" aria-label="Move this turn step to another scene" title="Move this turn step to another scene of this Tale"><option value="">Move to…</option>${to.map((x) => `<option value="${esc(x.scene.id)}">Scene ${esc(String(x.scene.number || ''))}: ${esc((x.encounter && x.encounter.name) || x.scene.summary || '')}</option>`).join('')}</select>` : '';
+      return `<div class="timeline-scene-step small"><b>${esc(plainStepTitle(stepTitleAndDetails(f.step.text).title || f.step.text))}</b> - ${nums(esc(`${f.group.label || 'Step'} ${f.index + 1}/${f.total}`))}${helpTip(plainStepText(f.step.text))}${move}</div>`;
+    };
+    // A scene shows its Encounter: the name and link where the scene's title
+    // was, then the scene's description, where it is, and its turn steps.
+    const sceneRow = (x) => {
+      const sc = x.scene; const e = x.encounter;
+      const key = `scene:${sc.id}`;
+      const ename = e ? (e.name || 'Unnamed encounter') : '';
+      const desc = String(sc.summary || '').trim();
+      const steps = x.stepIds.map((id) => stepRow(sc, id)).filter(Boolean);
+      const title = editing
+        ? `<span class="icon-btn timeline-drag" draggable="true" data-drag-scene="${esc(sc.id)}" title="Drag to reorder this scene in its stage, or onto another stage when it holds no turn steps" aria-label="Drag to move this scene">⠿</span>${e ? `${nameInput('encounter', e.id, ename, 'Encounter')}<a href="#" class="icon-btn" data-open-entity="${esc(e.id)}" title="Open this scene's Encounter" aria-label="Open this scene's Encounter">${uiIcon('external-link')}</a>` : `<span class="timeline-label">Scene ${esc(String(sc.number || ''))}</span>`}${del('scene', sc.id, 'scene')}`
+        : (e ? `<a href="#" class="timeline-label" data-open-entity="${esc(e.id)}" title="Open this scene's Encounter">${esc(ename)}</a>` : `<span class="timeline-label">Scene ${esc(String(sc.number || ''))}</span>`);
+      return `<li class="timeline-node timeline-scene${e ? done(e) : ''}${dim(sc.inactive || (e && e.status === 'inactive'))}${isBrief(key)}"${editing ? ` data-drop-scene="${esc(sc.id)}"` : ''}>
+        ${dot(key, esc(String(sc.number || '•')))}
+        ${title}
+        <div class="timeline-step-meta">${e && e.status ? statusChip(e) : ''}<span class="dim small">Scene ${esc(String(sc.number || ''))} · ${esc(day(sc.createdAt))}</span></div>
+        ${editing ? `<div class="small">${nameInput('scene', sc.id, desc, 'scene description')}</div>` : desc && desc !== ename ? `<div class="dim small timeline-scene-desc">${esc(desc)}</div>` : ''}
+        ${e ? placeHtml(e.id) : ''}
+        ${steps.length ? `<div class="timeline-scene-steps">${steps.join('')}</div>` : ''}
+        ${addStepHtml(sc)}
+      </li>`;
+    };
+    const looseRow = (e) => `<li class="timeline-node timeline-encounter${done(e)}${dim(e.status === 'inactive')}">
+        ${dot(`enc:${e.id}`, encDot(e, '◆'))}
+        <a href="#" class="timeline-label" data-open-entity="${esc(e.id)}" title="Open this Encounter">${esc(e.name || 'Unnamed encounter')}</a>
+        <div class="timeline-step-meta">${e.status ? statusChip(e) : ''}<span class="dim small">in no scene</span>
+          <button type="button" class="btn ghost sm" data-tl-encounter-scene="${esc(e.id)}" title="Make this Encounter a scene of its own">${uiIcon('plus')} Make it a scene</button></div>
+      </li>`;
+    const stageHtml = (st) => {
+      const key = `stage:${t.id}:${st.stage.id}`;
+      const ref = `${w.slot}::${t.id}::${st.stage.id}`;
+      const rows = st.scenes.map(sceneRow).join('') + st.loose.map(looseRow).join('');
+      const add = `<li class="timeline-node timeline-add-scene"><button type="button" class="btn ghost sm" data-tl-new-scene="${esc(ref)}" title="Start a new scene in ${esc(st.stage.label)}">${uiIcon('plus')} New scene</button></li>`;
+      return `<li class="timeline-group"${editing ? ` data-drop-stage="${esc(ref)}"` : ''}><div class="timeline-group-head">${toggle(key)} ${actIcon(key, uiIcon('bookmark'))} <b>${esc(st.stage.label)}</b></div>
+        ${kids(key, `<ol class="campaign-timeline">${rows || '<li class="dim small">No scene yet: every stage has at least one.</li>'}${add}</ol>`)}</li>`;
+    };
+    return `<li class="timeline-group timeline-tale"><div class="timeline-group-head timeline-tale-head">${uiIcon('rotate-ccw')} ${head}</div>
+      <ol class="timeline-groups">${view.stages.map(stageHtml).join('')}</ol></li>`;
+  };
   if (mode === 'turns') {
-    if (!groups.length) {
-      return `${filters}<p class="ws-placeholder">No Campaign Turns yet. Campaign Turn 1 starts as soon as you log a turn step (＋ Add to Journal), save an Encounter or start a scene, and each new Campaign Turn adds its own node.</p>${next}`;
+    const tales = flows.map(taleHtml).filter(Boolean);
+    if (!tales.length) {
+      return `${filters}<p class="ws-placeholder">No Campaign Turns yet. Campaign Turn 1 starts as soon as you log a turn step (＋ Add to Journal), save an Encounter or start a scene, and each new Campaign Turn is a Tale of its own.</p>${next}`;
     }
-    const nTurns = groups.length;
-    const now = flows.map((w) => { const g = groups.find((x) => x.slot === w.slot && x.current); return g ? `${flows.length > 1 ? `${w.label} ` : ''}Turn ${g.turn}` : ''; }).filter(Boolean).join(', ');
-    return `${filterRow(helpTip(`Told in Campaign Turns and Turn Steps: ${nTurns} Campaign Turn${nTurns === 1 ? '' : 's'}, oldest first${now ? `, now on ${esc(now)}` : ''}. Each turn holds its steps, each step the scenes played at it, each scene its Encounters.`) + editHelp)}
-    <ol class="campaign-timeline timeline-tree">${groups.map(groupHtml).join('')}</ol>${next}`;
+    const turnsHelp = editing ? helpTip('Edit mode: rename a scene\'s Encounter or description in place; drag ⠿ to reorder a scene in its stage, or onto another stage when it holds no turn steps (move its steps to another scene first); ✕ deletes. Changes are made to the records themselves.') : '';
+    return `${filterRow(helpTip('Told in Tales, Stages and Scenes: each Campaign Turn is a Tale (pick one when there are several), the rulebook\'s stages hold its scenes, and each scene is one Encounter with the turn steps played in it.') + turnsHelp)}
+    <ol class="timeline-groups">${tales.join('')}</ol>${next}`;
   }
   return `${filterRow(helpTip(`${parts.length ? `${parts.join(' · ')}, oldest first, told` : 'Told'} in Acts and Scenes.`) + editHelp)}
     <ol class="timeline-groups">${groups.map(groupHtml).join('')}</ol>${next}`;

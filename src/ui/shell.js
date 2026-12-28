@@ -24,6 +24,7 @@ import { imageSrc, setBlobResolver } from './imageSrc.js';
 import { BUILD } from '../core/buildInfo.js';
 import { CONTEXT_QUESTIONS } from '../core/schema.js';
 import { continueStory, restartStory, applyStoryShift, rollOracle, addNote, setJournalDraft, submitJournalDraft, editNote, patchContext, editContextText, logRoll, generateNpc, deepenNpc, drawSuggestionLenses, suggestNextWithLens, drawSuggestedOracles, drawFactionActivityOracles, drawConsequenceOracles, updateSceneField, rollNpcSceneField, editNpcSceneField, rollLocationSensoryField, editLocationSensoryField, rollLocationFantasyField, editLocationFantasyField, rollWhereDetailField, addContextEntity, removeContextEntity } from '../domain/session.js';
+import { oneEncounterPerScene, sceneEncounter, sceneStageId, sceneMoveBlocked, moveSceneInTale, moveStepToScene, newSceneInStage, encountersWithoutScene, unfinishedSceneSteps, setSceneStepDone } from '../domain/tales.js';
 import { breadcrumbTrail, storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure, stepTitleAndDetails, linkStoryRecords, oneScenePerStep, currentTurnRecord } from '../domain/storyStructure.js';
 import { storyItemRecords, settleStoryRecord, orphanEncounters, addEncounterToScene, moveStoryItem, canMoveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, laterStoryItems, reopenEncounter, sceneSummaryTakenBy } from '../domain/timelineEdit.js';
 import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor, placeSceneActor, sceneActorCandidates } from '../domain/scenes.js';
@@ -2153,6 +2154,8 @@ let nextBeatOpen = false; // the Timeline's "What happens next…" choices are s
 let timelineByDate = false; // the Timeline shows Journal entries by in-world date (W4)
 let timelineFiltersOpen = false; // the Timeline's 🔍 shows its filters; closed by default
 let timelineAddStepFor = ''; // the scene whose ＋ Add campaign turn step list is showing
+const timelineTale = {}; // workflow slot -> the Tale (Campaign Turn record id) the Timeline shows; the one being played when unset
+const SCENE_STEPS_FIRST = 'This scene holds turn steps: move them to another scene first (its steps\' Move to… list in edit mode), then it can go to another stage';
 const entityBioEditing = new Set(); // NPCs whose Biography box is being edited
 const MOVE_REFUSED = "Can't move that there: a turn step stays in its Campaign Turn and in one scene";
 function hookEncounterStore() {
@@ -2177,8 +2180,9 @@ function hookEncounterStore() {
       // turn step in only one scene of its turn.
       // Players are always members of the Party faction (ensurePartyMemberships).
       // Only one Encounter is Active (oneActiveEncounter). A scene's location
-      // is its first Encounter's (sceneLocationsFromEncounters).
-      const stamped = ensurePartyMemberships(sceneLocationsFromEncounters(oneActiveEncounter(linkStoryRecords(oneScenePerStep(stampNewStoryItems(storyIds, syncCurrentEncounter(before, out), ref))))));
+      // is its first Encounter's (sceneLocationsFromEncounters). Every scene
+      // has exactly one Encounter (oneEncounterPerScene, tales.js).
+      const stamped = ensurePartyMemberships(sceneLocationsFromEncounters(oneActiveEncounter(linkStoryRecords(oneEncounterPerScene(oneScenePerStep(stampNewStoryItems(storyIds, syncCurrentEncounter(before, out), ref)))))));
       if (storyEncounterSlot && ((stamped.entities && stamped.entities.items) || []).some((e) => isPlayEncounter(e) && !storyIds.entityIds.has(e.id))) storyEncounterSlot = '';
       return stamped;
     }, opts);
@@ -3086,6 +3090,9 @@ function onClick(ev) {
   if (encStatus) {
     const [id, status] = encStatus.dataset.encounterStatus.split('::');
     const before = (store.get().entities.items || []).filter((e) => isPlayEncounter(e) && e.status === 'active' && e.id !== id).map((e) => e.name || 'Encounter');
+    // A scene's turn steps are its goals: all done before it is Complete.
+    const open = status === 'complete' ? unfinishedSceneSteps(store.get(), id) : [];
+    if (open.length) return toast(`Finish this scene's turn steps first (${open.length} not done yet)`);
     store.update((d) => setEncounterStatus(d, id, status));
     return toast(status === 'active' && before.length ? `Active. ${before.join(', ')} set aside as Inactive` : `Encounter ${status}`);
   }
@@ -4047,6 +4054,23 @@ function onClick(ev) {
   }
   if (hit('[data-entity-generate-toggle]')) { entityGenerateOpen = !entityGenerateOpen; return render(); }
   if (hit('[data-tl-filters-toggle]')) { timelineFiltersOpen = !timelineFiltersOpen; return render(); }
+  // A Tale's new scene in a stage (tales.js): it takes an Encounter in no
+  // scene, picked from the list, or a new one described here.
+  const newTaleScene = hit('[data-tl-new-scene]');
+  if (newTaleScene) {
+    const [slot, turnId, stageId] = newTaleScene.dataset.tlNewScene.split('::');
+    const orphans = encountersWithoutScene(store.get());
+    const fields = [];
+    if (orphans.length) fields.push({ key: 'enc', type: 'select', value: '', label: 'Encounter', options: [{ value: '', label: 'A new Encounter' }, ...orphans.map((e) => ({ value: e.id, label: `In no scene: ${e.name || 'Unnamed'}` }))] });
+    fields.push({ key: 'value', label: 'Scene description (also the Encounter\'s, for a new one)', placeholder: 'What happens in this scene', value: '' });
+    openInlinePrompt('tl-new-scene', { fields, meta: { slot, turnId, stageId }, anchorRect: newTaleScene.getBoundingClientRect() });
+    return;
+  }
+  const encScene = hit('[data-tl-encounter-scene]');
+  if (encScene) {
+    store.update((d) => settleStoryRecord(d, encScene.dataset.tlEncounterScene, 'new-scene'));
+    return toast('A scene of its own');
+  }
   // A scene's ＋ shows its Add campaign turn step list; ✕ hides it.
   const addStepOpen = hit('[data-scene-add-step-open]');
   if (addStepOpen) { timelineAddStepFor = addStepOpen.dataset.sceneAddStepOpen || ''; return renderDrawerBody(); }
@@ -9521,6 +9545,24 @@ function onChange(ev) {
     if (taken) { toast(`Scene ${taken.number || ''} already has that description`); return renderDrawerBody(); }
     return store.update((d) => renameStoryItem(d, kind, id, t.value));
   }
+  const stepDone = t.closest('[data-scene-step-done]');
+  if (stepDone) {
+    const [encId, stepId] = stepDone.dataset.sceneStepDone.split('::');
+    return store.update((d) => setSceneStepDone(d, encId, stepId, t.checked));
+  }
+  // The Tale the Timeline shows (tales.js).
+  const talePick = t.closest('[data-tl-tale]');
+  if (talePick) { timelineTale[talePick.dataset.tlTale] = t.value; return renderDrawerBody(); }
+  // A turn step moves to another scene of its Tale (edit mode).
+  const stepScene = t.closest('[data-tl-step-scene]');
+  if (stepScene && t.value) {
+    const [fromId, stepId] = stepScene.dataset.tlStepScene.split('::');
+    const before = store.get();
+    store.update((d) => moveStepToScene(d, fromId, stepId, t.value));
+    if (store.get() === before) { renderDrawerBody(); return toast(MOVE_REFUSED); }
+    const sc = (store.get().scenes || []).find((x) => x.id === t.value);
+    return toast(`Moved to Scene ${(sc && sc.number) || ''}`.trim());
+  }
   // A turn step no scene plays yet, added to this scene (direct request,
   // 2026-12-13): play moves on past it.
   const addStep = t.closest('[data-scene-add-step]');
@@ -10882,7 +10924,7 @@ function checkTimelineSoon() {
   setTimeout(() => {
     timelineCheckQueued = false;
     const d0 = store.get();
-    if (oneScenePerStep(d0) !== d0) store.update((d) => oneScenePerStep(d));
+    if (oneScenePerStep(d0) !== d0 || oneEncounterPerScene(d0) !== d0) store.update((d) => oneScenePerStep(d));
     promptOrphanEncounters();
   }, 0);
 }
@@ -11435,6 +11477,9 @@ const GUIDE_NODE_DRAG_TYPE = 'application/x-gmatlas-guide-node';
 // The Timeline's edit mode: an entry ("kind::id") dragged onto a turn,
 // step, act or scene (data-drop-tl, a moveStoryItem target).
 const TIMELINE_DRAG_TYPE = 'application/x-gmatlas-timeline';
+// A Tale's scene (tales.js), dragged onto another scene of it (goes before
+// it, in its stage) or onto a stage (goes last).
+const TALE_SCENE_DRAG_TYPE = 'application/x-gmatlas-tale-scene';
 // A Hex Detail corner row, moved onto an empty corner of the same hex.
 const HEX_CORNER_DRAG_TYPE = 'application/x-gmatlas-hex-corner';
 // Repositioning an already-placed Battlemap icon (docs/adr/0023) — a
@@ -11461,6 +11506,12 @@ function onDragStart(ev) {
   const cornerSrc = ev.target.closest('[data-drag-hex-corner]');
   if (cornerSrc) {
     ev.dataTransfer.setData(HEX_CORNER_DRAG_TYPE, cornerSrc.dataset.dragHexCorner);
+    ev.dataTransfer.effectAllowed = 'move';
+    return;
+  }
+  const sceneSrc = ev.target.closest('[data-drag-scene]');
+  if (sceneSrc) {
+    ev.dataTransfer.setData(TALE_SCENE_DRAG_TYPE, sceneSrc.dataset.dragScene);
     ev.dataTransfer.effectAllowed = 'move';
     return;
   }
@@ -11538,6 +11589,16 @@ function onDragOver(ev) {
   if (types.includes(HEX_CORNER_DRAG_TYPE)) {
     const target = ev.target.closest('[data-drop-hex-corner]');
     if (target) { ev.preventDefault(); target.classList.add('drop-hover'); }
+    return;
+  }
+  if (types.includes(TALE_SCENE_DRAG_TYPE)) {
+    const target = ev.target.closest('[data-drop-scene], [data-drop-stage]');
+    if (target) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      document.querySelectorAll('.drop-hover').forEach((x) => { if (x !== target) x.classList.remove('drop-hover'); });
+      target.classList.add('drop-hover');
+    }
     return;
   }
   if (types.includes(TIMELINE_DRAG_TYPE)) {
@@ -11632,6 +11693,21 @@ function onDrop(ev) {
       if (toMap === mapId && tq === q && tr === r) store.update((d) => moveHexCorner(d, mapId, Number(q), Number(r), Number(from), Number(to)));
     }
     return;
+  }
+  const taleSceneId = ev.dataTransfer.getData(TALE_SCENE_DRAG_TYPE);
+  if (taleSceneId) {
+    const target = ev.target.closest('[data-drop-scene], [data-drop-stage]');
+    document.querySelectorAll('.drop-hover').forEach((x) => x.classList.remove('drop-hover'));
+    if (!target) return;
+    ev.preventDefault();
+    const doc = store.get();
+    const onScene = target.dataset.dropScene;
+    const beforeScene = onScene ? (doc.scenes || []).find((x) => x.id === onScene) : null;
+    const stageId = beforeScene ? sceneStageId(doc, beforeScene) : String(target.dataset.dropStage || '').split('::')[2];
+    if (!stageId || onScene === taleSceneId) return;
+    if (sceneMoveBlocked(doc, taleSceneId, stageId) === 'has-steps') return toast(SCENE_STEPS_FIRST);
+    store.update((d) => withTurnStepListsOverlay(d, (c) => moveSceneInTale(c, taleSceneId, stageId, onScene || '')));
+    return toast(store.get() === doc ? MOVE_REFUSED : 'Moved');
   }
   const tlRef = ev.dataTransfer.getData(TIMELINE_DRAG_TYPE);
   if (tlRef) {
@@ -13037,6 +13113,11 @@ function commitInlinePrompt() {
   if (kind === 'tl-held-each') {
     return settleHeldRecords(meta.held.map((r) => [r.id, values[`rec:${r.id}`] || 'leave']));
   }
+  if (kind === 'tl-new-scene') {
+    let made = null;
+    store.update((d) => withTurnStepListsOverlay(d, (c) => { const r = newSceneInStage(c, { ...meta, encounterId: values.enc || '', name: value }); made = r.sceneId; return r.campaign; }));
+    return toast(made ? 'New scene' : 'That stage is not in this Tale');
+  }
   if (kind === 'tl-orphans') {
     const choices = meta.orphans.map((r) => [r.id, values[`rec:${r.id}`] || 'new-scene']);
     store.update((d) => choices.reduce((c, [rid, choice]) => settleStoryRecord(c, rid, choice), d));
@@ -13344,7 +13425,8 @@ function promptOrphanEncounters() {
   if (!orphans.length) return;
   const options = [
     { value: 'new-scene', label: 'Start a new scene for it' },
-    ...(doc.scenes || []).map((sc) => ({ value: `scene:${sc.id}`, label: `Assign to Scene ${sc.number}${sc.summary ? `: ${String(sc.summary).slice(0, 40)}` : ''}` })),
+    // A scene is one Encounter (tales.js): only a scene with none can take it.
+    ...(doc.scenes || []).filter((sc) => !sceneEncounter(doc, sc.id)).map((sc) => ({ value: `scene:${sc.id}`, label: `Assign to Scene ${sc.number}${sc.summary ? `: ${String(sc.summary).slice(0, 40)}` : ''}` })),
   ];
   const btn = root && root.querySelector('[data-drawer-open="colony"]');
   openInlinePrompt('tl-orphans', {
@@ -15586,7 +15668,7 @@ function buildDrawerUi() {
   return {
     encounterFormHtml, timelineKinds, timelineEntityId, timelineCollapsed, timelineBrief, timelineEditing, timelineByDate, timelineFiltersOpen, nextBeatOpen,
     oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleResult, oracleListTab, oracleRouteToNavigator: oracleRoutingActive(), navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docMissingListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView, graphSceneId, graphSelectedId, graphTypes,
-    fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen, entityBioEditing, timelineAddStepFor,
+    fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen, entityBioEditing, timelineAddStepFor, timelineTale,
     entitySearch, entityTypeFilter, entityGroupBy, entityTagFilters, entityTagListOpen, entityFiltersOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),
     enhancementDraft, expandedEnhancements, basesOfInfluenceToggled, expandedConflictDepth, expandedSceneFields, collapsedToolbars, expandedPartyMembers, expandedPartyStatField, collapsedOverview, expandedRelationships, collapsedEntityTags, expandedContracts, tradeLocationTagFilter, mechanicsScanning, tocScanning, tocOfferOpen, tocLibrary: store.getAppConfig().tocLibrary || {}, rulebookTerms: store.getAppConfig().rulebookTerms || {}, rulebookTables: store.getAppConfig().rulebookTables || {}, rbOracleOpen, rbOracleTab, rbGlossaryQuery, rbGlossaryCategory, rbOracleResult, rbScanning, canScanToc: canScanToc(), lensPickerOpen, lensDraw, whyLensPickerOpen, whyLensDraw, suggestedOracleEntries, dismissedStoryOptionIds, selectedStoryOptionIds, expandedDashboardSections, expandedSceneNpcs, expandedLocationDetails, expandedFactionsNearby, collapsedActorGroups, inspirationDrafts, refDocBlobKeys, refDocBlobKeysLoaded, expandedWhatConflicts,
     factionsActive: isModuleVisible(store.getActiveProfile(), 'faction-events'),

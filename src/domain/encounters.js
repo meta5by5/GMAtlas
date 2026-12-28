@@ -575,7 +575,8 @@ function liveKey(campaign) {
 /** What syncCurrentEncounter compares against: taken before an edit. */
 export function encounterSyncKeys(campaign) {
   const enc = composerEncounterFields(campaign);
-  return { id: enc.id, name: enc.name, sceneCount: ((campaign && campaign.scenes) || []).length, live: liveKey(campaign), rec: recordKey(enc.id ? getEntity(campaign, enc.id) : null) };
+  const sc = currentScene(campaign);
+  return { id: enc.id, name: enc.name, sceneCount: ((campaign && campaign.scenes) || []).length, sceneId: sc ? sc.id : '', live: liveKey(campaign), rec: recordKey(enc.id ? getEntity(campaign, enc.id) : null) };
 }
 
 /** Keeps the current Encounter and its record equal after an edit (see above). */
@@ -583,7 +584,10 @@ export function syncCurrentEncounter(before, campaign) {
   if (!before || !campaign) return campaign;
   const enc = composerEncounterFields(campaign);
   if (!enc.id || enc.id !== before.id) return campaign;
-  if (((campaign.scenes || []).length) > before.sceneCount) return newComposerEncounter(campaign);
+  // A new scene being played starts a fresh Composer; one added behind it
+  // (a Tale's new scene in an earlier stage, tales.js) does not.
+  const sc = currentScene(campaign);
+  if (((campaign.scenes || []).length) > before.sceneCount && (before.sceneId === undefined || (sc ? sc.id : '') !== before.sceneId)) return newComposerEncounter(campaign);
   const rec = getEntity(campaign, enc.id);
   if (!rec || rec.type !== 'conflict') return campaign;
   if (liveKey(campaign) !== before.live || enc.name !== before.name) {

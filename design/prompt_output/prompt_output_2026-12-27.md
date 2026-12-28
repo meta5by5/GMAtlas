@@ -201,4 +201,71 @@ Simplification review in (12 findings, overlapping altitude on background tables
 
 #### Response
 
-The hex click now goes through the shared armed-tool helper and opens Hex Detail, with no page errors. Committing and deploying:
+The security review and the cleanup are done. Both commits are pushed to `main`: `01fcc94` (0.186.0) has the Combat Tracker change, and `88d9295` (0.187.0) has the hardening and cleanup. Dev now serves 0.187.0. All 1147 tests pass, and a browser smoke test of the screens I touched showed no page errors.
+
+**Combat Tracker:** Counter Attack and Parry are now recognised however they're typed, on weapons and in a Bestiary enemy's Traits field. For example, `ctr atk`, `CA`, `parry (p.42)` and `Counter Attack: …` all count. A trait name inside another word, like "Unparryable", no longer does. I also had to rank matches so `CA` picks Counter Attack instead of tying with Charge.
+
+**Security review:** nothing of high confidence across the recent redesign commits. Imported or synced text is escaped wherever it's shown, the rulebook tables can't be unlocked without the licence plus your own PDF, and no document bytes reach synced data. One cheap hardening step was suggested and I applied it: every place that opens a PDF now runs PDF.js with eval turned off, as the viewer already did.
+
+**Cleanup:**
+- **Bug fixed:** unlocking a rulebook's tables showed a literal `{b.short}` in its message. Both places now share one message.
+- **Duplicates merged:**
+  - which records count as played Encounters (was written four times);
+  - your background's rulebook tables (the panel and "Roll all" had separate copies);
+  - the Hexcrawl armed-tool clicks;
+  - opening the entity picker (ten copies);
+  - rolling a rulebook table (four copies);
+  - modifier badges and table-row ranges.
+
+  The trait matcher now lives in its own ruleset-neutral module, so other lookups can use it later.
+- **Less work on each update or render:** modifier word patterns are built once; scenes and their first Encounters are looked up in one pass; the Location tree finds parents once; a Location record works out where it sits on the maps once.
+- **PDF viewer:** a redraw while a document was still loading opened it a second time. It now opens once, and a page you ask for during loading is honoured.
+- **Removed:** the Warband tab code that could no longer be reached, plus a few unused options and imports.
+
+Not done yet, because each is a bigger change:
+- moving the Combat Tracker's roll-modifier rules out of the click handler into tested code;
+- moving modifier vocabulary like "Credits" and "Gold Marks" into the data files;
+- deciding which panel to show once per render rather than at each use;
+- a glossary search index;
+- reading a rulebook once for both of its scans.
+
+**Tale/Stage/Scene redesign:** not started; it's the next piece of work. I've saved your three answers so I won't need to ask again: split existing multi-Encounter scenes; take step details from your own PDF; apply it to turn-step games only.
+
+### 10. Prompt (18:47)
+
+Start the Tale/Stage/Scene redesign
+
+#### Response
+
+I've built the first part of the redesign: the Timeline now shows Tales, Stages and Scenes in turn-step games, and every scene has exactly one Encounter. It's version 0.188.0. All 1157 tests pass, 10 of them new, and a headless-browser run of the new screens showed no page errors. Nothing is committed or deployed yet.
+
+**What's built** (the logic is in a new file, [tales.js](src/domain/tales.js)):
+- **Tales:** the Timeline shows one Campaign Turn at a time. When a workflow has more than one, a dropdown picks which; it defaults to the turn being played.
+- **Stages:** the rulebook's step groups (Preparation, Adventuring and so on) appear where Acts are, in the order play reaches them. Every stage has a ＋ New scene button, and an empty stage says it has no scene yet.
+- **Scenes:** each scene row shows its Encounter's name as the link, then the scene description, the location, and one row per turn step.
+- **One Encounter per scene, in every game:**
+  - A scene with several Encounters is split, as you chose: the first stays and each other one becomes its own scene right after it, taking the steps it played.
+  - A scene with no Encounter gets one, named and described from the scene.
+  - This runs after every change and when a campaign opens.
+- **New scene:** if any Encounters are in no scene, it lets you pick one of them or make a new Encounter. The scene you're playing and the Composer are left alone, and it keeps its number.
+- **Edit mode:** a scene's drag handle reorders it within its stage. It can go to another stage only if it holds no turn steps. Otherwise a message says to move the steps first, using each step row's "Move to…" list.
+- **Steps as goals:** the Encounter record lists its scene's turn steps under the Overview, each with a done box. The Encounter can't be set to Complete until every step is done.
+
+**What you should know before committing:**
+- **Existing campaigns change when opened.** The split and the new Encounters for empty scenes are written into your data, and there's no undo for that step.
+- **The kind and person filters do nothing in turn-step games now.** They still work in Acts and Scenes games.
+- **One control is gone.** You can no longer move a step to another Encounter within the same scene, since a scene now has only one. The step's "Move to…" list moves it to another scene instead.
+
+**Still to build:**
+- **Navigator prompt:** when you pick a turn step, ask whether it joins the active scene or starts a new one, and whether that scene becomes the active one.
+- **Rulebook details:** each step's details from your own PDF at its cited page, shown under the Encounter's Situation and kept on your device only.
+
+I've updated the [story-structure ADR](design/adr/story-structure.md), the changelog and CLAUDE.md. Say "commit and deploy" when you want it pushed to dev.
+
+### 11. Prompt (19:05)
+
+commit and deploy, then build the Navigator prompt
+
+#### Response
+
+_(no text reply)_

@@ -133,7 +133,7 @@ src/
                    commodities/biomes, UWP tables, suggestion lenses, enhancement
                    types, battlemap icons, Reference Library manifest). All content
                    is data — no ruleset vocabulary belongs in src/domain/.
-  domain/          81 files, pure/DOM-free, covered by tests/domain.test.js.
+  domain/          98 files, pure/DOM-free, covered by tests/domain.test.js.
                    session.js/context.js/scenes.js/copilot.js/recap.js orchestrate
                    the WHO/WHERE/WHAT/WHY/HOW model and Co-Pilot; oracles.js is the
                    roll engine; entities.js/statblocks.js/threads.js/graph.js/
@@ -155,7 +155,8 @@ src/
                    (resource pools), factionAnalytics.js; trade.js/missions.js/
                    enhancements.js/expeditions.js are economy & jobs;
                    storyStructure.js is how the story is told (Acts and Scenes, or
-                   Campaign Turns and Turn Steps) and ties play to it, timelineEdit.js
+                   Campaign Turns and Turn Steps) and ties play to it, tales.js its Tales,
+                   Stages and one-Encounter Scenes for turn games, timelineEdit.js
                    the Timeline's edit mode (design/adr/story-structure.md);
                    documents.js/guide.js/mechanicsIndex.js/toc.js/worldbuilding.js/
                    hostileLocations.js are content & reference; party.js/colony.js/

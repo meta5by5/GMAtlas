@@ -4062,6 +4062,10 @@ input[type="number"] { -moz-appearance: textfield; }
 /* An Encounter's status as an icon on the Timeline, and its switch on the record. */
 .timeline-status { display: inline-flex; align-items: center; color: var(--text-dim); }
 .timeline-status-active { color: var(--accent); }
+/* A scene's turn steps on its Encounter's record (tales.js). */
+.encounter-step-goals { display: flex; flex-direction: column; gap: var(--sp-1); margin: var(--sp-3) 0 var(--sp-2); }
+.encounter-step-goal { display: flex; align-items: baseline; gap: var(--sp-2); }
+.encounter-step-goal input { flex: none; width: auto; }
 .encounter-status-switch { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1); margin: var(--sp-2) 0; }
 .timeline-empty { flex-basis: 100%; }
 /* The Timeline's edit mode. */

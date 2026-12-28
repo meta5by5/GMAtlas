@@ -18228,3 +18228,160 @@ test('Combat Tracker reads Counter Attack and Parry from abbreviated or annotate
   const enemy = { statblocks: [{ kind: 'lifeform', ruleset: 'fiveleagues', templateId: 'fiveleagues-lifeform', fields: [{ key: 'Traits', value: 'Brave\nCA: inflicts a Hit even as defender' }] }] };
   assert.equal(entityHasFiveLeaguesCounterAttack(enemy), true);
 });
+
+// ---- Tales, Stages and Scenes (2026-12-27) ----------------------------------
+function taleCampaign(scenes = [], items = []) {
+  const base = defaultCampaign();
+  return { ...base,
+    turnStepLists: [{ id: 'L', groups: [
+      { id: 'prep', label: 'Preparation Stage', steps: [{ id: 'a', text: 'Local Events — roll', branchTo: null }, { id: 'b', text: 'Trade — buy', branchTo: 'adv' }] },
+      { id: 'adv', label: 'Adventuring Stage', steps: [{ id: 'c', text: 'Travel — go', branchTo: null }] },
+    ] }],
+    turnStepSlotAssignments: { warband: 'L' },
+    turnStepProgress: { warband: { groupId: null, stepIndex: 0, returnStack: [] } },
+    story: { acts: [], turns: [{ id: 't1', slot: 'warband', number: 1, startedAt: '2026-01-01' }, { id: 't2', slot: 'warband', number: 2, startedAt: '2026-02-01' }] },
+    scenes, entities: { ...base.entities, items: [...base.entities.items, ...items] },
+  };
+}
+const taleScene = (id, extra = {}) => ({ id, number: 0, createdAt: `2026-01-0${id.slice(-1)}`, summary: `Scene ${id}`, protagonistIds: [], antagonistIds: [], bystanderIds: [], assetIds: [], locationIds: [], npcStates: {}, dismissedFactionIds: [], ...extra });
+const taleEnc = (id, sceneId, createdAt, extra = {}) => ({ id, type: 'conflict', name: id, status: 'complete', createdAt, sceneId, tags: [], relationships: [], statblocks: [], ...extra });
+const tRef = (extra = {}) => ({ kind: 'turn', slot: 'warband', turnId: 't1', turn: 1, groupId: 'prep', ...extra });
+
+test('tales: a Campaign Turn is a Tale and its step groups are its Stages, in play order', async () => {
+  const T = await import('../src/domain/tales.js');
+  const c = taleCampaign();
+  assert.deepEqual(T.listTales(c, 'warband').map((t) => [t.id, t.label, t.current]), [['t1', 'Campaign Turn 1', false], ['t2', 'Campaign Turn 2', true]]);
+  assert.deepEqual(T.taleStages(c, 'warband').map((s) => s.label), ['Preparation Stage', 'Adventuring Stage']);
+});
+
+test('tales: every scene gets exactly one Encounter — several are split, none gets one', async () => {
+  const T = await import('../src/domain/tales.js');
+  let c = taleCampaign(
+    [taleScene('s1', { storyRef: tRef({ stepId: 'a' }), spansSteps: ['a', 'b'] }), taleScene('s2', { storyRef: tRef(), summary: 'The road out' })],
+    [taleEnc('e1', 's1', '2026-01-01T01'), taleEnc('e2', 's1', '2026-01-01T02', { turnStepIds: ['b'] }), taleEnc('e3', 's1', '2026-01-01T03')],
+  );
+  c = { ...c, journal: [{ id: 'j1', timeline: 'turn-step', sceneId: 's1', storyRef: tRef({ stepId: 'b' }) }] };
+  const out = T.oneEncounterPerScene(c);
+  assert.equal(out.scenes.length, 4, 's1 split in three, s2 kept');
+  const ids = out.scenes.map((s) => s.id);
+  assert.equal(ids[0], 's1', 'the first Encounter stays');
+  const e2 = getEnt(out, 'e2'); const e3 = getEnt(out, 'e3');
+  assert.equal(ids[1], e2.sceneId, 'each other one becomes its own scene right after it');
+  assert.equal(ids[2], e3.sceneId);
+  assert.equal(getEnt(out, 'e1').sceneId, 's1');
+  const s2of = out.scenes[1];
+  assert.deepEqual(s2of.spansSteps, ['b'], 'the split scene takes the steps its Encounter played');
+  assert.deepEqual(out.scenes[0].spansSteps, ['a']);
+  assert.equal(s2of.storyRef.groupId, 'prep', 'in the same stage');
+  assert.equal(out.journal[0].sceneId, s2of.id, 'the logged step follows');
+  // s2 had none: one is made, named and described from the scene, and as the
+  // scene being played it is Active and held by the Composer.
+  const made = out.entities.items.find((e) => e.sceneId === 's2');
+  assert.equal(made.name, 'The road out');
+  assert.equal(made.overview, 'The road out');
+  assert.equal(made.status, 'active');
+  assert.equal(out.context.encounter.id, made.id);
+  assert.deepEqual(out.scenes.map((s) => s.number), [1, 2, 3, 4], 'scenes renumber');
+  assert.equal(T.oneEncounterPerScene(out), out, 'unchanged once it holds');
+});
+
+test('tales: splitting the scene being played keeps it last, with the Composer\'s Encounter', async () => {
+  const T = await import('../src/domain/tales.js');
+  let c = taleCampaign([taleScene('s1', { storyRef: tRef() })], [taleEnc('e1', 's1', '2026-01-01T01'), taleEnc('e2', 's1', '2026-01-01T02')]);
+  c = { ...c, context: { ...c.context, encounter: { id: 'e2' } } };
+  const out = T.oneEncounterPerScene(c);
+  assert.equal(out.scenes.at(-1).id, getEnt(out, 'e2').sceneId, 'the held Encounter\'s scene is the one being played');
+  assert.equal(out.entities.activeId, c.entities.activeId);
+});
+
+test('tales: the Tale view puts scenes in their stages, in the GM\'s order', async () => {
+  const T = await import('../src/domain/tales.js');
+  const c = taleCampaign(
+    [taleScene('s1', { storyRef: tRef({ stepId: 'a' }), spansSteps: ['a'] }), taleScene('s2', { storyRef: tRef({ groupId: 'adv' }) }),
+      taleScene('s3', { storyRef: tRef({ turnId: 't2', turn: 2 }) }), taleScene('s4', { storyRef: tRef(), stageOrder: 0 })],
+    [taleEnc('e1', 's1', '2026-01-01'), taleEnc('loose', null, '2026-01-02', { storyRef: tRef({ groupId: 'adv' }) })],
+  );
+  const v = T.taleView(c, 'warband', 't1');
+  assert.equal(v.tale.id, 't1');
+  assert.deepEqual(v.stages.map((s) => s.scenes.map((x) => x.scene.id)), [['s4', 's1'], ['s2']], 'a reordered scene first; another tale\'s scene left out');
+  assert.equal(v.stages[0].scenes[1].encounter.id, 'e1');
+  assert.deepEqual(v.stages[0].scenes[1].stepIds, ['a']);
+  assert.deepEqual(v.stages[1].loose.map((e) => e.id), ['loose']);
+  assert.equal(T.taleView(c, 'warband').tale.id, 't2', 'defaults to the turn being played');
+});
+
+test('tales: a scene moves within its stage, and to another stage only with no turn steps', async () => {
+  const T = await import('../src/domain/tales.js');
+  const c = taleCampaign(
+    [taleScene('s1', { storyRef: tRef({ stepId: 'a' }), spansSteps: ['a'] }), taleScene('s2', { storyRef: tRef() }), taleScene('s3', { storyRef: tRef() })],
+    [taleEnc('e1', 's1', '2026-01-01'), taleEnc('e2', 's2', '2026-01-02', { storyRef: tRef() })],
+  );
+  const order = (x) => T.taleView(x, 'warband', 't1').stages.map((s) => s.scenes.map((y) => y.scene.id));
+  const r = T.moveSceneInTale(c, 's3', 'prep', 's1');
+  assert.deepEqual(order(r), [['s3', 's1', 's2'], []]);
+  assert.equal(T.sceneMoveBlocked(c, 's1', 'adv'), 'has-steps');
+  assert.equal(T.moveSceneInTale(c, 's1', 'adv'), c, 'refused: its steps must be reassigned first');
+  const m = T.moveSceneInTale(c, 's2', 'adv');
+  assert.deepEqual(order(m), [['s1', 's3'], ['s2']]);
+  assert.equal(m.scenes[1].storyRef.groupLabel, 'Adventuring Stage');
+  assert.equal(getEnt(m, 'e2').storyRef.groupId, 'adv', 'its Encounter goes with it');
+  // once its step is reassigned, s1 can move
+  const freed = T.moveStepToScene(c, 's1', 'a', 's2');
+  assert.deepEqual(freed.scenes[0].spansSteps, []);
+  assert.deepEqual(freed.scenes[1].spansSteps, ['a']);
+  assert.deepEqual(getEnt(freed, 'e2').turnStepIds, ['a']);
+  assert.equal(T.sceneMoveBlocked(freed, 's1', 'adv'), '');
+  assert.equal(T.moveStepToScene(c, 's1', 'zz', 's2'), c, 'not one of its steps');
+});
+
+test('tales: a new scene in a stage takes an Encounter in no scene, or a new one, behind the scene being played', async () => {
+  const T = await import('../src/domain/tales.js');
+  const c = taleCampaign([taleScene('s1', { storyRef: tRef() })], [taleEnc('e1', 's1', '2026-01-01'), taleEnc('orphan', null, '2026-01-02', { status: 'active' })]);
+  assert.deepEqual(T.encountersWithoutScene(c).map((e) => e.id), ['orphan']);
+  const a = T.newSceneInStage(c, { slot: 'warband', turnId: 't1', stageId: 'adv', encounterId: 'orphan' });
+  assert.equal(a.campaign.scenes.at(-1).id, 's1', 'the scene being played stays last');
+  assert.equal(getEnt(a.campaign, 'orphan').sceneId, a.sceneId);
+  assert.equal(getEnt(a.campaign, 'orphan').storyRef.groupId, 'adv');
+  assert.equal(a.campaign.scenes[0].summary, 'orphan', 'the scene is described as its Encounter');
+  const b = T.newSceneInStage(c, { slot: 'warband', turnId: 't1', stageId: 'prep', name: 'Market day' });
+  const e = getEnt(b.campaign, b.encounterId);
+  assert.equal(e.name, 'Market day');
+  assert.equal(e.overview, 'Market day', 'made together, the scene description is the Encounter\'s');
+  assert.equal(T.oneEncounterPerScene(b.campaign), b.campaign, 'one Encounter each already');
+  assert.equal(T.newSceneInStage(c, { slot: 'warband', turnId: 'nope', stageId: 'prep' }).sceneId, null);
+});
+
+test('tales: a scene added behind the one being played leaves the Composer alone', async () => {
+  const EN = await import('../src/domain/encounters.js');
+  const T = await import('../src/domain/tales.js');
+  let c = taleCampaign([taleScene('s1', { storyRef: tRef() })], [taleEnc('e1', 's1', '2026-01-01', { status: 'active' })]);
+  c = EN.loadEncounterIntoComposer(c, 'e1');
+  const before = EN.encounterSyncKeys(c);
+  const r = T.newSceneInStage(c, { slot: 'warband', turnId: 't1', stageId: 'adv', name: 'Later' });
+  assert.equal(EN.syncCurrentEncounter(before, r.campaign).context.encounter.id, 'e1');
+});
+
+test('tales: a scene\'s turn steps as rows for its Encounter record', async () => {
+  const T = await import('../src/domain/tales.js');
+  const c = taleCampaign([taleScene('s1', { storyRef: tRef(), spansSteps: ['b', 'a'] })]);
+  assert.deepEqual(T.sceneStepRows(c, 's1').map((r) => [r.id, r.stageLabel, r.index]), [['b', 'Preparation Stage', 1], ['a', 'Preparation Stage', 0]]);
+});
+
+test('tales: a scene\'s turn steps are its Encounter\'s goals, all done before it concludes', async () => {
+  const T = await import('../src/domain/tales.js');
+  let c = taleCampaign([taleScene('s1', { storyRef: tRef(), spansSteps: ['a', 'b'] })], [taleEnc('e1', 's1', '2026-01-01', { status: 'active' })]);
+  assert.deepEqual(T.unfinishedSceneSteps(c, 'e1'), ['a', 'b']);
+  c = T.setSceneStepDone(c, 'e1', 'a');
+  assert.deepEqual(T.unfinishedSceneSteps(c, 'e1'), ['b']);
+  assert.equal(T.setSceneStepDone(c, 'e1', 'a'), c, 'already done');
+  c = T.setSceneStepDone(c, 'e1', 'a', false);
+  assert.deepEqual(getEnt(c, 'e1').stepsDone, []);
+});
+
+test('tales: a new scene behind the one being played is numbered after the others', async () => {
+  const T = await import('../src/domain/tales.js');
+  const c = taleCampaign([taleScene('s1', { number: 1, storyRef: tRef() })], [taleEnc('e1', 's1', '2026-01-01')]);
+  const r = T.newSceneInStage(c, { slot: 'warband', turnId: 't1', stageId: 'adv', name: 'Later' });
+  assert.deepEqual(r.campaign.scenes.map((s) => [s.id === 's1' ? 's1' : 'new', s.number]), [['new', 2], ['s1', 1]]);
+  assert.equal(getEnt(r.campaign, r.encounterId).sceneNumber, 2);
+});
