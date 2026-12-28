@@ -163,7 +163,8 @@ change in play belongs on the Encounter.
   `stageOrder`, and the Tale's scenes a `taleSeq` (`sequenceTale`), so the
   Tale's scenes are numbered in the order the Timeline shows them
   (`numberScenes`, storyStructure.js). It can change stage only when it
-  holds no turn steps; with steps, a message says to move them first, which
+  holds no turn steps (counting only steps still in the turn-step list, the
+  ones the Timeline shows); with steps, a message says to move them first, which
   each step row's Move to… list does (to any other scene of the stage,
   active or not, `moveStepToScene`). There is no scene Move to…; the ⠿
   moves scenes. A move that would play a turn step before an earlier one

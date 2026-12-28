@@ -218,7 +218,9 @@ export function sceneMoveBlocked(campaign, sceneId, stageId) {
   if (!scene || !turnOf(campaign, scene)) return 'no-scene';
   const slot = scene.storyRef.slot;
   if (!taleStages(campaign, slot).some((st) => st.id === stageId)) return 'no-stage';
-  if (sceneStageId(campaign, scene) !== stageId && sceneSteps(scene).length) return 'has-steps';
+  // Only steps still in the turn-step list count (the Timeline shows no
+  // others): a scene that shows no steps can always change stage.
+  if (sceneStageId(campaign, scene) !== stageId && sceneSteps(scene).some((id) => findTurnStep(campaign, slot, id))) return 'has-steps';
   return '';
 }
 

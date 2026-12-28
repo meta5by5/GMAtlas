@@ -15,6 +15,7 @@ import { listThreads } from './threads.js';
 import { rollLocationSensoryField, rollLocationFantasyField, editLocationSensoryField, editLocationFantasyField } from './session.js';
 import { DUNGEON_THEMES, findDungeonTheme } from '../data/dungeonThemes.js';
 import { PLACE_DETAIL_FIELDS, SITE_THEME_DETAILS, GENERIC_PLACE_DETAILS } from '../data/placeDetails.js';
+import { basePlaceKind } from '../data/hexcrawlIcons.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 const pick = (list, rng) => list[Math.floor(rng() * list.length)];
@@ -55,7 +56,7 @@ export function placeDetailFields(campaign, id) {
   const e = getEntity(campaign, id);
   if (!e || e.type !== 'location') return [];
   const genre = (campaign.settings && campaign.settings.genrePack) || 'sci-fi-generic';
-  const kind = e.placeKind || '';
+  const kind = basePlaceKind(e.placeKind);
   return PLACE_DETAIL_FIELDS.filter((f) => f.kinds.includes(kind) && (!f.genres || f.genres.includes(genre)));
 }
 

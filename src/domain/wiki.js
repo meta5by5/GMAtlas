@@ -18,16 +18,19 @@ import { findMapByName } from './mapMentions.js';
 import { WIKI_COMMON_SECTION, WIKI_RECORD_SECTIONS } from '../data/wikiRecordFields.js';
 import { placeTheme, themeLabel } from './placeDetails.js';
 import { characterBonusLines } from './characterBonuses.js';
+import { HEXCRAWL_THREAT_ICONS, MAP_PLACE_KINDS, basePlaceKind } from '../data/hexcrawlIcons.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 const lower = (s) => String(s || '').trim().toLowerCase();
 
 /** What kind of place a Location is (roadmap decision 3.3). Optional: a
  *  location without one is just a location. */
-export const PLACE_KINDS = ['realm', 'region', 'hex', 'site', 'building', 'floor', 'dungeon', 'level', 'room', 'other'];
+export const PLACE_KINDS = ['realm', 'region', 'hex', 'site', 'building', 'floor', 'dungeon', 'level', 'room', 'other',
+  ...MAP_PLACE_KINDS.filter((k) => k !== 'dungeon')];
 export const PLACE_KIND_LABEL = {
   realm: 'Realm', region: 'Region', hex: 'Hex', site: 'Site', building: 'Building', floor: 'Floor',
   dungeon: 'Dungeon', level: 'Level', room: 'Room', other: 'Other',
+  ...Object.fromEntries(HEXCRAWL_THREAT_ICONS.filter((i) => i.key !== 'dungeon').map((i) => [i.key, i.label])),
 };
 
 /** Who can see an entity's page. Everything is GM-only until set otherwise
@@ -617,8 +620,8 @@ export function recordSections(campaign, id, { glossary = [] } = {}) {
   const placeKind = e.type === 'location' ? (e.placeKind || '') : '';
   const view = e.type === 'location' ? { ...e, siteTheme: themeLabel(placeTheme(campaign, id).key) } : e;
   for (const s of WIKI_RECORD_SECTIONS[e.type] || []) {
-    if (!ruleApplies(s, genre, tags, placeKind)) continue;
-    add(s.id, s.title, s.fields.filter((f) => ruleApplies(f[3], genre, tags, placeKind)).map(([k, l, kind]) => fieldOf(campaign, view, k, l, kind)));
+    if (!ruleApplies(s, genre, tags, basePlaceKind(placeKind))) continue;
+    add(s.id, s.title, s.fields.filter((f) => ruleApplies(f[3], genre, tags, basePlaceKind(placeKind))).map(([k, l, kind]) => fieldOf(campaign, view, k, l, kind)));
   }
 
   // Statblocks the record shows as live sheets; an inactive (archived) one

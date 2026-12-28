@@ -72,7 +72,13 @@ the document's identity.
 
 ### 3.3 Dungeons, rooms, buildings and floors are Locations, not new types
 Each is a `location` entity with a **place kind**, a new field:
-`region | hex | site | building | dungeon | floor | level | room | other`.
+`realm | region | hex | site | building | dungeon | floor | level | room | other`,
+plus the Hexcrawl Locations-menu types (`lair | raiders | hazard | anomaly |
+patrol | ruins | town | city | keep | unknown`, `MAP_PLACE_KINDS` in
+data/hexcrawlIcons.js). A map type nests, and has the details and wiki
+sections of, a site (`basePlaceKind`; Dungeon stays a dungeon). A Location
+placed on a hex as a type takes that kind (unless it has another; a hex
+page's `hex` gives way), and its kind, when a map type, picks its hex icon.
 - Nesting uses the existing `located_at` / `contains`.
 - The fantasy and sci-fi terms come from the genre pack, as
   `LOCATION_HIERARCHY_TERMS` already does.

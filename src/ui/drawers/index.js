@@ -96,7 +96,7 @@ import { BATTLEMAP_ICONS, findBattlemapIcon } from '../../data/battlemapIcons.js
 import { listHexMaps, getActiveHexMap, getHex, axialToPixel, hexVertexPoints, HEX_SIZE, ENCOUNTER_VERTEX_ORDER, hexEdgeMidpoints, edgeNeighbor, hexMapMode, hexMapHasLocation, hexBodyArt } from '../../domain/hexcrawls.js';
 import { STARCHART_BODIES } from '../../data/starchartArt.js';
 import { isSciFiPlaces } from '../../data/locationGroups.js';
-import { HEXCRAWL_GEOGRAPHY_ICONS, findHexcrawlGeography, HEXCRAWL_THREAT_ICONS, findHexcrawlThreat, HEXCRAWL_STARCHART_GEOGRAPHY_ICONS, HEXCRAWL_STARCHART_THREAT_ICONS, SURFACE_VARIANTS } from '../../data/hexcrawlIcons.js';
+import { HEXCRAWL_GEOGRAPHY_ICONS, findHexcrawlGeography, HEXCRAWL_THREAT_ICONS, findHexcrawlThreat, HEXCRAWL_STARCHART_GEOGRAPHY_ICONS, HEXCRAWL_STARCHART_THREAT_ICONS, SURFACE_VARIANTS, MAP_PLACE_KINDS, basePlaceKind } from '../../data/hexcrawlIcons.js';
 import {
   listDungeonMaps, getActiveDungeonMap, dungeonMapName, getDungeonTile, computeDungeonAppendCells, computeMergeRectangle, dungeonNeedsEntrance,
   listDungeonFloors, floorLabel, DUNGEON_GRID_SIZE, canRollDungeonContent, dungeonContentDots, dungeonContentPresentOn, isDungeonContentPresent,
@@ -1266,7 +1266,7 @@ function placeDetailsSection(doc, e, ui = {}) {
         <div class="rich-field">${richToolbarHTML(storyKey, toolbarCollapsed(doc, ui, storyKey), { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-location-story="${id}" data-placeholder="How are factions operating here? What's brewing?">${buildMentionEditorHTML(doc, e.locationStory)}</div></div>
       </div>`
     : '';
-  const objectType = isScifiGenrePack(doc) && ['', 'region', 'hex', 'site', 'building', 'other'].includes(e.placeKind || '')
+  const objectType = isScifiGenrePack(doc) && ['', 'region', 'hex', 'site', 'building', 'other'].includes(basePlaceKind(e.placeKind))
     ? `<label class="field-label">Location type
         <select data-location-field="${id}::objectType">
           <option value="">— unset —</option>
@@ -1693,8 +1693,9 @@ function encounterStepGoalsHtml(doc, e) {
   const rows = e.sceneId ? sceneStepRows(doc, e.sceneId) : [];
   if (!rows.length) return '';
   const done = new Set(Array.isArray(e.stepsDone) ? e.stepsDone : []);
+  const heading = findRuleset((doc.settings && doc.settings.statRuleset) || '').encounterStepsLabel || 'Turn steps';
   return `<div class="encounter-step-goals">
-    <span class="field-label-static">Turn steps${helpTip('The turn steps played in this scene. Other play can happen in it too, but every step must be done before the Encounter is Complete.')}</span>
+    <span class="field-label-static">${esc(heading)}${helpTip('The turn steps played in this scene. Other play can happen in it too, but every step must be done before the Encounter is Complete.')}</span>
     ${rows.map((r) => `<label class="encounter-step-goal small"><input type="checkbox" data-scene-step-done="${esc(e.id)}::${esc(r.id)}" ${done.has(r.id) ? 'checked' : ''} aria-label="Done"><span><b>${esc(plainStepTitle(stepTitleAndDetails(r.text).title || r.text))}</b> - ${esc(`${r.stageLabel || 'Step'} ${r.index + 1}/${r.total}`)}${helpTip(plainStepText(r.text))}</span></label>`).join('')}
   </div>`;
 }
@@ -7635,8 +7636,10 @@ function hexcrawlGrid(doc, mapId, ui) {
       // fallback UNDER a real Gallery thumbnail but ABOVE the plain
       // initial-letter fallback.
       const locTypeIcon = loc && !locThumb && loc.locationTypeIcon ? findLocationTypeIcon(loc.locationTypeIcon) : null;
-      // The Locations-menu type it was placed as (Town, Ruins…), next.
-      const placedKind = loc && !locThumb && !locTypeIcon && hex.locationKind ? findHexcrawlThreat(hex.locationKind) : null;
+      // Its Kind of place when that is a map type (Town, Ruins…), else the
+      // type it was placed as, next.
+      const kindKey = loc && MAP_PLACE_KINDS.includes(loc.placeKind) ? loc.placeKind : hex.locationKind;
+      const placedKind = loc && !locThumb && !locTypeIcon && kindKey ? findHexcrawlThreat(kindKey) : null;
       // A star chart hex shows its star or world on black: the one painted on
       // it, else the Location's own photo, else one that fits the Location.
       const bodyArt = chart ? hexBodyArt(hex, loc) : null;

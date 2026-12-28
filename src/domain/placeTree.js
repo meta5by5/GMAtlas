@@ -6,12 +6,14 @@
 // Pure and DOM-free.
 
 import { getEntity, addRelationship, removeRelationship, listEntities } from './entities.js';
+import { basePlaceKind } from '../data/hexcrawlIcons.js';
 
 /** The tags that make a Location a realm without a place kind. */
 const REALM_TAGS = ['world', 'realm', 'plane'];
 
 /** Which kinds of place each kind sits inside. A kind not listed (other, or
- *  none) can sit inside any Location. */
+ *  none) can sit inside any Location. A map type (Town, Ruins...) nests as a
+ *  site (basePlaceKind). */
 export const PARENT_KINDS = {
   realm: [],
   region: ['realm'],
@@ -92,12 +94,12 @@ function descendantIds(campaign, id) {
 export function parentChoices(campaign, id) {
   const e = getEntity(campaign, id);
   if (!isLocation(e)) return [];
-  const kind = placeKindOf(e);
+  const kind = basePlaceKind(placeKindOf(e));
   const want = PARENT_KINDS[kind];
   const below = descendantIds(campaign, id);
   return listEntities(campaign)
     .filter((x) => isLocation(x) && x.id !== id && !below.has(x.id))
-    .filter((x) => !want || want.includes(placeKindOf(x)))
+    .filter((x) => !want || want.includes(basePlaceKind(placeKindOf(x))))
     .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
 }
 
@@ -138,7 +140,7 @@ export function placeTree(campaign, locations) {
       kids.get(p.id).push(e);
     } else roots.push(e);
   }
-  const order = (a, b) => (RANK[placeKindOf(a)] ?? 8) - (RANK[placeKindOf(b)] ?? 8) || String(a.name || '').localeCompare(String(b.name || ''));
+  const order = (a, b) => (RANK[basePlaceKind(placeKindOf(a))] ?? 8) - (RANK[basePlaceKind(placeKindOf(b))] ?? 8) || String(a.name || '').localeCompare(String(b.name || ''));
   const seen = new Set();
   const build = (e, depth) => {
     seen.add(e.id);

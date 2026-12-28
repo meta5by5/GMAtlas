@@ -320,6 +320,9 @@ export const RULESETS = [
     id: 'fiveleagues',
     label: 'Five Leagues from Borderlands',
     doc: 'assets/docs/5LFB/five-leagues-from-the-borderlands-3e.pdf',
+    // The heading over a scene's turn steps on its Encounter's record
+    // (default 'Turn steps').
+    encounterStepsLabel: 'Campaign steps this turn',
     characterTemplate: {
       attributeRollMethod: 'flat', // d6 + stat vs target
       attributeTarget: 6,

@@ -18565,3 +18565,54 @@ test('tales: a dragged scene is remembered in its new place and the scenes renum
   assert.match(T.stepOrderWarning(issues), /Scene 2 plays "Local Events", which comes before "Trade" in Scene 1/);
   assert.equal(T.taleStepOrderIssues(T.moveSceneInTale(c, 's2', 'prep', 's1'), 'warband', 't1').length, 1, 'the Done check finds it too');
 });
+
+test('Five Leagues heads an Encounter\'s turn steps "Campaign steps this turn"; other rulesets keep the default', () => {
+  assert.equal(findRuleset('fiveleagues').encounterStepsLabel, 'Campaign steps this turn');
+  assert.equal(findRuleset('fiveparsecs').encounterStepsLabel, undefined);
+});
+
+test('tales: a scene showing no turn steps can change stage, even with a step id the list no longer has', async () => {
+  const T = await import('../src/domain/tales.js');
+  const c = taleCampaign([
+    taleScene('s1', { number: 1, storyRef: tRef(), spansSteps: ['a'] }),
+    taleScene('s2', { number: 2, storyRef: tRef(), spansSteps: [] }),
+    taleScene('s3', { number: 3, storyRef: tRef(), spansSteps: ['gone'] }),
+  ], []);
+  assert.equal(T.sceneMoveBlocked(c, 's1', 'adv'), 'has-steps', 'a scene with a step stays');
+  for (const id of ['s2', 's3']) {
+    assert.equal(T.sceneMoveBlocked(c, id, 'adv'), '');
+    const m = T.moveSceneInTale(c, id, 'adv');
+    const sc = m.scenes.find((s) => s.id === id);
+    assert.equal(T.sceneStageId(m, sc), 'adv', `${id} moved`);
+    assert.deepEqual(sc.spansSteps, []);
+  }
+});
+
+test('Kind of place includes the Hexcrawl Locations types, which nest and show details as sites and map onto the hex both ways', async () => {
+  const W = await import('../src/domain/wiki.js');
+  const P = await import('../src/domain/placeTree.js');
+  const D = await import('../src/domain/placeDetails.js');
+  const H = await import('../src/domain/hexcrawls.js');
+  const E = await import('../src/domain/entities.js');
+  for (const k of ['lair', 'raiders', 'hazard', 'anomaly', 'patrol', 'ruins', 'town', 'city', 'keep', 'dungeon', 'unknown']) assert.ok(W.PLACE_KINDS.includes(k), k);
+  assert.equal(W.PLACE_KIND_LABEL.lair, 'Monster Lair');
+  assert.equal(W.PLACE_KIND_LABEL.raiders, 'Bandits / Raiders');
+  assert.equal(W.PLACE_KINDS.filter((k) => k === 'dungeon').length, 1);
+  let c = defaultCampaign();
+  let made = E.createEntity(c, { type: 'location', name: 'Vale' }); c = W.setPlaceKind(made.campaign, made.id, 'region'); const vale = made.id;
+  made = E.createEntity(c, { type: 'location', name: 'Site' }); c = W.setPlaceKind(made.campaign, made.id, 'site'); const site = made.id;
+  made = E.createEntity(c, { type: 'location', name: 'Brindle' }); c = W.setPlaceKind(made.campaign, made.id, 'town'); const town = made.id;
+  made = E.createEntity(c, { type: 'location', name: 'Inn' }); c = W.setPlaceKind(made.campaign, made.id, 'building'); const inn = made.id;
+  assert.deepEqual(P.parentChoices(c, town).map((e) => e.name), ['Vale'], 'a town sits in a region, like a site');
+  assert.ok(P.parentChoices(c, inn).some((e) => e.id === town), 'a building can be in a town');
+  assert.deepEqual(D.placeDetailFields(c, town).map((f) => f.key), D.placeDetailFields(c, site).map((f) => f.key), 'a town has a site\'s details');
+  // Placing a Location as a type gives it that kind; a hex page's 'hex' gives way, another kind stays.
+  const hm = H.createHexMap(c, 'M'); c = hm.campaign;
+  const mapId = hm.id;
+  made = E.createEntity(c, { type: 'location', name: 'Hex page' }); c = W.setPlaceKind(made.campaign, made.id, 'hex'); const page = made.id;
+  c = H.setHexLocation(c, mapId, 0, 0, page, 'ruins');
+  assert.equal(E.getEntity(c, page).placeKind, 'ruins');
+  c = H.setHexLocation(c, mapId, 1, 0, inn, 'keep');
+  assert.equal(E.getEntity(c, inn).placeKind, 'building', 'its own kind is kept');
+  void vale;
+});

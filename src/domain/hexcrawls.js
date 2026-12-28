@@ -16,7 +16,7 @@
 // VERTEX — see hexVertexPoints below — each a HEXCRAWL_THREAT_ICONS key
 // or null, addressed by plain array index like 5PFH's weapon table).
 
-import { findHexcrawlGeography } from '../data/hexcrawlIcons.js';
+import { findHexcrawlGeography, MAP_PLACE_KINDS } from '../data/hexcrawlIcons.js';
 import { getEntity, createEntity } from './entities.js';
 import { findStarchartBody, STAR_WORDS, PLANET_WORDS, MOON_WORDS } from '../data/starchartArt.js';
 
@@ -360,6 +360,9 @@ export function setHexLocation(campaign, mapId, q, r, entityId, kind) {
   if (hex.locationEntityId !== entityId) delete hex.locationKind;
   hex.locationEntityId = entityId;
   if (kind) hex.locationKind = String(kind);
+  // Placed as a type (Town, Ruins...): that is its Kind of place too,
+  // unless it already has another (a hex page's 'hex' gives way).
+  if (ent && kind && MAP_PLACE_KINDS.includes(kind) && (!ent.placeKind || ent.placeKind === 'hex')) ent.placeKind = String(kind);
   return next;
 }
 

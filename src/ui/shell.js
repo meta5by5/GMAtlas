@@ -7593,7 +7593,8 @@ function onClick(ev) {
       const e = created.campaign.entities.items.find((x) => x.id === newId);
       if (map && map.mode === 'starchart' && e) e.tags = [...new Set([...(e.tags || []), 'system'])];
       // It is this hex's wiki page (design/WIKI-ROADMAP.md W3).
-      if (e) e.placeKind = 'hex';
+      // Placed as a type, the type is its kind instead (setHexLocation).
+      if (e && !kind) e.placeKind = 'hex';
       return setHexLocation(created.campaign, mapId, q, r, newId, kind);
     });
     if (newId) {

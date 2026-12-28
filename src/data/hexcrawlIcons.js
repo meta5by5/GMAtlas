@@ -109,6 +109,17 @@ export function isHexPlaceKey(key) {
   return !!key && key !== 'unknown';
 }
 
+/** The Hexcrawl Locations-menu types are also kinds of place (direct
+ *  request, 2026-12-28): a Location's Kind of place can be Town, Ruins,
+ *  Monster Lair..., and its hex shows that type's icon. */
+export const MAP_PLACE_KINDS = HEXCRAWL_THREAT_ICONS.map((i) => i.key);
+
+/** The kind a place kind follows for nesting, place details and wiki
+ *  sections: a map type is a site, except Dungeon, which is a dungeon. */
+export function basePlaceKind(kind) {
+  return kind && kind !== 'dungeon' && MAP_PLACE_KINDS.includes(kind) ? 'site' : (kind || '');
+}
+
 export function findHexcrawlThreat(key) {
   return HEXCRAWL_THREAT_ICONS.find((i) => i.key === key) || HEXCRAWL_STARCHART_THREAT_ICONS.find((i) => i.key === key) || null;
 }
