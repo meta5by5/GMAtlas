@@ -19,7 +19,7 @@ export const ENCOUNTER_WIZARD_GUIDE = {
     ],
     tags: ['character', 'leadership', 'faction', 'agenda'],
     target: 'npc',
-    fields: [['npc', 'A new NPC'], ['encounter.thirdPartyCasualty', 'Someone innocent gets hurt']],
+    fields: [['npc', 'A new NPC'], ['encounter.thirdPartyCasualty', 'Impact on someone innocent']],
   },
   where: {
     hint: 'Pick the place, then roll to describe the site and what surrounds it.',

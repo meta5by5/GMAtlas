@@ -1829,9 +1829,8 @@ button.doc-badge:hover { background: var(--accent-soft); }
    corner circles for encounter/conflicts should not be visible during a
    mouseover without being populated with an icon for a conflict" — the
    earlier faint hover hint for an EMPTY corner is removed entirely (an
-   empty corner was never a manual placement target anyway — see
-   data-hex-vertex's own doc comment in shell.js — so a hover hint there
-   only suggested a click would do something, when it wouldn't).
+   empty corner does something only while Encounter is armed, and the
+   armed tool's own tooltip says so).
    .hex-vertex-filled (a placed Encounter) stays fully visible regardless
    of hover, unaffected by this. */
 .hex-vertex {
@@ -4669,3 +4668,8 @@ html.popout-dungeoncrawl .dungeoncrawl-grid { max-width: min(100%, max(480px, ca
 .lore-subpages ol { margin: var(--sp-1) 0 var(--sp-2); padding-left: var(--sp-6); }
 .lore-subpages li { margin: var(--sp-1) 0; }
 .lore-parent { margin: var(--sp-1) 0; }
+
+/* A Tale scene's row: its name, then ＋ (add a turn step) and ✕ at the right. */
+.timeline-scene-head { display: flex; align-items: center; gap: var(--sp-1); }
+.timeline-scene-name { display: inline-flex; align-items: center; gap: var(--sp-1); flex: 1 1 auto; min-width: 0; flex-wrap: wrap; }
+.timeline-scene-actions { display: inline-flex; align-items: center; gap: var(--sp-1); margin-left: auto; flex: 0 0 auto; }

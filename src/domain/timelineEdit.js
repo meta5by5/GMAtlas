@@ -10,7 +10,7 @@
 
 import { removeEntity, getEntity, addRelationship } from './entities.js';
 import { loadEncounterIntoComposer } from './encounters.js';
-import { listTurnRecords, sceneSteps, stepOwner } from './storyStructure.js';
+import { listTurnRecords, sceneSteps, stepOwner, numberScenes } from './storyStructure.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 
@@ -207,11 +207,7 @@ export function setTurnRecordNumber(campaign, turnId, number) {
 
 /** Renumbers scenes 1..n in play order and keeps each Encounter's
  *  sceneNumber in step. */
-function renumberScenes(c) {
-  const num = new Map();
-  (c.scenes || []).forEach((s, i) => { s.number = i + 1; num.set(s.id, i + 1); });
-  for (const e of encounters(c)) if (e.sceneId && num.has(e.sceneId)) e.sceneNumber = num.get(e.sceneId);
-}
+function renumberScenes(c) { numberScenes(c); }
 
 /** Deletes one entry. A scene's Encounters stay, where the scene was; an
  *  Encounter is removed with its record; a logged turn step or Campaign

@@ -27,8 +27,8 @@ import { imageSrc, setBlobResolver } from './imageSrc.js';
 import { BUILD } from '../core/buildInfo.js';
 import { CONTEXT_QUESTIONS } from '../core/schema.js';
 import { continueStory, restartStory, applyStoryShift, rollOracle, addNote, setJournalDraft, submitJournalDraft, editNote, patchContext, editContextText, logRoll, generateNpc, deepenNpc, drawSuggestionLenses, suggestNextWithLens, drawSuggestedOracles, drawFactionActivityOracles, drawConsequenceOracles, updateSceneField, rollNpcSceneField, editNpcSceneField, rollLocationSensoryField, editLocationSensoryField, rollLocationFantasyField, editLocationFantasyField, rollWhereDetailField, addContextEntity, removeContextEntity } from '../domain/session.js';
-import { oneEncounterPerScene, sceneEncounter, sceneStageId, sceneMoveBlocked, moveSceneInTale, moveStepToScene, newSceneInStage, encountersWithoutScene, unfinishedSceneSteps, setSceneStepDone, stepSceneQuestion, playStepInScene, addStepToEncounter } from '../domain/tales.js';
-import { breadcrumbTrail, storyMode, storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure, stepTitleAndDetails, linkStoryRecords, oneScenePerStep, currentTurnRecord } from '../domain/storyStructure.js';
+import { oneEncounterPerScene, sceneEncounter, sceneStageId, sceneMoveBlocked, moveSceneInTale, moveStepToScene, newSceneInStage, encountersWithoutScene, unfinishedSceneSteps, setSceneStepDone, stepSceneQuestion, playStepInScene, addStepToEncounter, sceneMoveOrderIssues, taleStepOrderIssues, stepOrderWarning } from '../domain/tales.js';
+import { breadcrumbTrail, storyMode, activeTurnWorkflows, storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure, stepTitleAndDetails, linkStoryRecords, oneScenePerStep, currentTurnRecord } from '../domain/storyStructure.js';
 import { storyItemRecords, settleStoryRecord, orphanEncounters, moveStoryItem, canMoveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, laterStoryItems, reopenEncounter, sceneSummaryTakenBy } from '../domain/timelineEdit.js';
 import { addSceneProtagonist, removeSceneProtagonist, addSceneAntagonist, removeSceneAntagonist, addSceneBystander, removeSceneBystander, addSceneAsset, removeSceneAsset, addSceneLocation, removeSceneLocation, setSceneSystem, addSceneDismissedFaction, removeSceneDismissedFaction, moveSceneActor, placeSceneActor, sceneActorCandidates } from '../domain/scenes.js';
 import { buildStoryOptions, gatherSceneContext, composeNarrativeDraft } from '../domain/copilot.js';
@@ -506,6 +506,13 @@ function withTurnStepListsOverlay(campaign, mutatorFn) {
     return clean;
   }
   return next;
+}
+// The step-order problems in each Tale the Timeline shows (the one picked
+// in its Tale list, else the turn being played).
+function timelineStepOrderIssues() {
+  const d = store.get();
+  if (storyMode(d) !== 'turns') return [];
+  return activeTurnWorkflows(d).flatMap((w) => taleStepOrderIssues(d, w.slot, (timelineTale || {})[w.slot] || ''));
 }
 function applyTurnStepMutation(slot, mutatorFn, fromNavigator = null) {
   // Navigator workflow manager: only ever called by a Prev/Next click
@@ -3142,6 +3149,12 @@ function onClick(ev) {
   if (hit('[data-next-beat-composer]')) { revealComposerEncounter(); return; }
   if (hit('[data-tl-edit]')) {
     blurActiveField();
+    // Done checks the turn steps are still in order, with the same warning
+    // a scene move gives; cancelling stays in edit mode.
+    if (timelineEditing) {
+      const issues = timelineStepOrderIssues();
+      if (issues.length && !window.confirm(stepOrderWarning(issues).replace(/Go ahead anyway\?$/, 'Finish editing anyway?'))) return;
+    }
     timelineEditing = !timelineEditing;
     return renderDrawerBody();
   }
@@ -4462,7 +4475,13 @@ function onClick(ev) {
     const [mapId, q, r, i] = (hexVertexEl.dataset.hexVertex || hexVertexEl.dataset.hexVertexPick).split('::');
     const qn = Number(q); const rn = Number(r); const vi = Number(i);
     const hex = getHex(store.get(), mapId, qn, rn);
-    if (!hex.threats[vi]) return;
+    // An empty corner, clicked with the Encounter tool armed, is the corner
+    // the encounter goes in.
+    if (!hex.threats[vi]) {
+      const tool = hexcrawlPlacingIcon;
+      if (!picking && tool && tool.layer === 'threat' && !isHexPlaceKey(tool.key)) return placeArmedEncounter(mapId, qn, rn, null, vi);
+      return;
+    }
     // A placed encounter icon always opens its Encounter, even while the
     // Encounter icon is armed for placing (direct request, 2026-12-25: it
     // used to ask to delete the link). One with no record, or a link to a
@@ -4524,13 +4543,13 @@ function onClick(ev) {
   }
   // The hex cell itself (checked after the more specific center/vertex
   // targets above) — an armed Geography icon paints it, an armed Encounter
-  // icon places itself at the next open corner; otherwise a plain click
+  // icon opens the picker for the corner nearest the click; otherwise a plain click
   // opens/updates the Hex Detail panel below the canvas.
   const hexSelectEl = hit('[data-hex-select]');
   if (hexSelectEl) {
     const [mapId, q, r] = hexSelectEl.dataset.hexSelect.split('::');
     const qn = Number(q); const rn = Number(r);
-    const armed = applyArmedHexTool(mapId, qn, rn, { onCentre: false });
+    const armed = applyArmedHexTool(mapId, qn, rn, { onCentre: false, point: { x: ev.clientX, y: ev.clientY } });
     if (armed !== NOT_ARMED) return armed;
     hexcrawlSelectedHex = { q: qn, r: rn };
     renderDrawerBody();
@@ -11861,8 +11880,14 @@ function onDrop(ev) {
     const stageId = beforeScene ? sceneStageId(doc, beforeScene) : String(target.dataset.dropStage || '').split('::')[2];
     if (!stageId || onScene === taleSceneId) return;
     if (sceneMoveBlocked(doc, taleSceneId, stageId) === 'has-steps') return toast(SCENE_STEPS_FIRST);
+    // A move that puts turn steps out of order asks first (direct request,
+    // 2026-12-27): reassign the steps, or go ahead anyway.
+    const issues = sceneMoveOrderIssues(doc, taleSceneId, stageId, onScene || '');
+    if (issues.length && !window.confirm(stepOrderWarning(issues))) return toast('Not moved: reassign the turn steps first');
+    const before = JSON.stringify((doc.scenes || []).map((x) => [x.id, x.number, x.stageOrder, x.stageId]));
     store.update((d) => withTurnStepListsOverlay(d, (c) => moveSceneInTale(c, taleSceneId, stageId, onScene || '')));
-    return toast(store.get() === doc ? MOVE_REFUSED : 'Moved');
+    const after = JSON.stringify((store.get().scenes || []).map((x) => [x.id, x.number, x.stageOrder, x.stageId]));
+    return toast(after === before ? MOVE_REFUSED : 'Moved; the scenes are renumbered');
   }
   const tlRef = ev.dataTransfer.getData(TIMELINE_DRAG_TYPE);
   if (tlRef) {
@@ -12224,13 +12249,31 @@ function updateHexcrawlWorldTransform() {
  *  link/create-a-Conflict entity picker a direct click on that (now
  *  filled, unlinked) corner would open, instead of leaving the GM to find
  *  and click the tiny corner dot as a separate step. */
-function placeArmedEncounter(mapId, qn, rn) {
+function placeArmedEncounter(mapId, qn, rn, point, corner = null) {
   const hex = getHex(store.get(), mapId, qn, rn);
-  const vi = nextOpenThreatVertex(hex);
+  // The corner nearest the click (direct request, 2026-12-27); a click with
+  // no position (the keyboard) takes the next open corner.
+  const near = corner !== null ? corner : point ? nearestHexCorner(mapId, qn, rn, point) : null;
+  const vi = near !== null ? near : nextOpenThreatVertex(hex);
   if (vi === null) return toast("This hex's 6 corners are all full");
   const key = hexcrawlPlacingIcon.key;
-  store.update((d) => setHexThreat(d, mapId, qn, rn, vi, key));
+  if (!hex.threats[vi]) store.update((d) => setHexThreat(d, mapId, qn, rn, vi, key));
   openCornerPicker(mapId, qn, rn, vi);
+}
+
+/** Which of a hex's 6 corner buttons is nearest a screen point, or null when
+ *  none is drawn (or the click has no position). */
+function nearestHexCorner(mapId, q, r, { x, y }) {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || (x === 0 && y === 0)) return null;
+  let best = null; let bestD = Infinity;
+  for (const el of root.querySelectorAll('[data-hex-vertex]')) {
+    const [m, vq, vr, i] = el.dataset.hexVertex.split('::');
+    if (m !== mapId || Number(vq) !== q || Number(vr) !== r) continue;
+    const b = el.getBoundingClientRect();
+    const d = (b.left + b.width / 2 - x) ** 2 + (b.top + b.height / 2 - y) ** 2;
+    if (d < bestD) { bestD = d; best = Number(i); }
+  }
+  return best;
 }
 
 /** The picker for one corner icon: a corner is an Encounter (direct
@@ -12239,11 +12282,11 @@ function placeArmedEncounter(mapId, qn, rn) {
 // What an armed Hexcrawl tool does to a clicked hex, the same on its centre
 // and anywhere else on it. An armed tool stays armed across many hexes, so a
 // GM can paint a whole biome without re-arming it; only Select or another
-// map clears it. An armed Encounter places itself at the next open corner,
-// except on the centre, where the click opens the centre's picker. Returns
+// map clears it. An armed Encounter opens the picker for the corner nearest
+// the click (an empty one gets an Unknown icon first), except on the centre, where the click opens the centre's picker. Returns
 // NOT_ARMED when nothing armed applies.
 const NOT_ARMED = Symbol('not armed');
-function applyArmedHexTool(mapId, q, r, { onCentre }) {
+function applyArmedHexTool(mapId, q, r, { onCentre, point }) {
   const tool = hexcrawlPlacingIcon;
   if (!tool) return NOT_ARMED;
   const clearOr = (k) => (k === '__clear' ? '' : k);
@@ -12256,7 +12299,7 @@ function applyArmedHexTool(mapId, q, r, { onCentre }) {
     case 'road': return placeRoadPoint(mapId, { q, r });
     case 'threat':
       if (isHexPlaceKey(tool.key)) return placeArmedLocation(mapId, q, r, tool.key);
-      return onCentre ? NOT_ARMED : placeArmedEncounter(mapId, q, r);
+      return onCentre ? NOT_ARMED : placeArmedEncounter(mapId, q, r, point);
     default: return NOT_ARMED;
   }
 }

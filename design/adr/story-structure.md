@@ -160,9 +160,17 @@ change in play belongs on the Encounter.
   its stage with "Make it a scene".
 - **Edit mode**: a scene's ⠿ drags it onto another scene (it goes before
   it) or onto a stage (it goes last). The stage's scenes then carry a
-  `stageOrder`. It can change stage only when it holds no turn steps; with
-  steps, a message says to move them first, which each step row's Move to…
-  list does (to any scene of the same Tale, `moveStepToScene`).
+  `stageOrder`, and the Tale's scenes a `taleSeq` (`sequenceTale`), so the
+  Tale's scenes are numbered in the order the Timeline shows them
+  (`numberScenes`, storyStructure.js). It can change stage only when it
+  holds no turn steps; with steps, a message says to move them first, which
+  each step row's Move to… list does (to any other scene of the stage,
+  active or not, `moveStepToScene`). There is no scene Move to…; the ⠿
+  moves scenes. A move that would play a turn step before an earlier one
+  (`sceneMoveOrderIssues`) asks first, suggesting the steps be reassigned,
+  and goes ahead if confirmed; Done asks the same of the whole Tale
+  (`taleStepOrderIssues`). A scene row's ＋ (add a turn step) and ✕ (delete)
+  sit at its right end.
 - **The steps are the scene's goals.** The Encounter's record lists its
   scene's turn steps under the Overview, each with a done box
   (`stepsDone`); its status can't be set to Complete until all are done.

@@ -18,7 +18,7 @@
 
 import { getEntity, createEntity } from './entities.js';
 import { isPlayEncounter, composerEncounterFields, saveComposerEncounter, encounterLocationIds, setEncounterStatus, loadEncounterIntoComposer } from './encounters.js';
-import { listTurnRecords, currentTurnRecord, startTurnRecord, sceneSteps, firstLine, stepOwner, campaignTurnFor, stepTitleAndDetails } from './storyStructure.js';
+import { listTurnRecords, currentTurnRecord, startTurnRecord, sceneSteps, firstLine, stepOwner, campaignTurnFor, stepTitleAndDetails, numberScenes } from './storyStructure.js';
 import { turnStepSequence, findTurnStep, activeSceneFor, narrateSteps, plainStepTitle } from './nextBeat.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
@@ -108,11 +108,7 @@ export function taleView(campaign, slot, turnId = '') {
 
 // --- one Encounter per scene ------------------------------------------------
 
-function renumber(c) {
-  const num = new Map();
-  (c.scenes || []).forEach((s, i) => { s.number = i + 1; num.set(s.id, i + 1); });
-  for (const e of (c.entities && c.entities.items) || []) if (isPlayEncounter(e) && e.sceneId && num.has(e.sceneId)) e.sceneNumber = num.get(e.sceneId);
-}
+function renumber(c) { numberScenes(c); }
 
 /** Every scene has exactly one Encounter. A scene with several is split:
  *  the oldest stays, each other one becomes its own scene right after it,
@@ -248,7 +244,59 @@ export function moveSceneInTale(campaign, sceneId, stageId, beforeId = '') {
   const at = beforeId ? list.findIndex((s) => s.id === beforeId) : -1;
   list.splice(at < 0 ? list.length : at, 0, scene);
   list.forEach((s, i) => { s.stageOrder = i; });
-  return next;
+  return sequenceTale(next, slot, tale.id);
+}
+
+/** Remembers the order Tale `turnId`'s scenes show in on the Timeline (each
+ *  scene's taleSeq: stage by stage, then the GM's order in each) and
+ *  renumbers the scenes to match. Changes `c` in place (pass a clone);
+ *  needs the overlaid document. */
+export function sequenceTale(c, slot, turnId) {
+  const view = taleView(c, slot, turnId);
+  view.stages.flatMap((st) => st.scenes).forEach((x, i) => { x.scene.taleSeq = i; });
+  numberScenes(c);
+  return c;
+}
+
+/** Where Tale `turnId`'s turn steps are played out of order: a scene,
+ *  read in the Timeline's order, playing a step that comes before one an
+ *  earlier scene plays. Each { sceneId, number, step, laterSceneId,
+ *  laterNumber, laterStep }, step titles as plain text. Needs the overlaid
+ *  document. */
+export function taleStepOrderIssues(campaign, slot, turnId = '') {
+  const seq = turnStepSequence(campaign, slot);
+  const pos = new Map(seq.map((x, i) => [x.step.id, i]));
+  const title = (id) => { const x = seq[pos.get(id)]; return x ? (plainStepTitle(stepTitleAndDetails(x.step.text).title || firstLine(x.step.text)) || 'Step') : 'Step'; };
+  const out = [];
+  let max = null;
+  for (const { scene } of taleView(campaign, slot, turnId).stages.flatMap((st) => st.scenes)) {
+    const mine = sceneSteps(scene).filter((id) => pos.has(id)).sort((a, b) => pos.get(a) - pos.get(b));
+    for (const id of mine) {
+      if (max && pos.get(id) < pos.get(max.stepId) && max.sceneId !== scene.id) {
+        out.push({ sceneId: scene.id, number: scene.number, step: title(id), laterSceneId: max.sceneId, laterNumber: max.number, laterStep: title(max.stepId) });
+      }
+    }
+    for (const id of mine) if (!max || pos.get(id) > pos.get(max.stepId)) max = { stepId: id, sceneId: scene.id, number: scene.number };
+  }
+  return out;
+}
+
+/** The step-order problems moving a scene (moveSceneInTale's arguments)
+ *  would add: [] when it adds none. Needs the overlaid document. */
+export function sceneMoveOrderIssues(campaign, sceneId, stageId, beforeId = '') {
+  const scene = (campaign.scenes || []).find((s) => s && s.id === sceneId);
+  const tale = turnOf(campaign, scene);
+  if (!tale) return [];
+  const slot = scene.storyRef.slot;
+  const key = (x) => `${x.sceneId}>${x.step}`;
+  const had = new Set(taleStepOrderIssues(campaign, slot, tale.id).map(key));
+  return taleStepOrderIssues(moveSceneInTale(campaign, sceneId, stageId, beforeId), slot, tale.id).filter((x) => !had.has(key(x)));
+}
+
+/** A step-order warning for the GM: what is out of order, and the way out. */
+export function stepOrderWarning(issues) {
+  const lines = issues.slice(0, 4).map((x) => `Scene ${x.number} plays "${x.step}", which comes before "${x.laterStep}" in Scene ${x.laterNumber}.`);
+  return `Turn steps would be out of order:\n${lines.join('\n')}${issues.length > 4 ? `\n…and ${issues.length - 4} more.` : ''}\n\nReassign the turn steps to other scenes first (each step's Move to… list). Go ahead anyway?`;
 }
 
 /** Moves turn step `stepId` from scene `fromId` to scene `toId` of the same
@@ -259,7 +307,7 @@ export function moveStepToScene(campaign, fromId, stepId, toId) {
   const from = (campaign.scenes || []).find((s) => s && s.id === fromId);
   const to = (campaign.scenes || []).find((s) => s && s.id === toId);
   const tale = turnOf(campaign, from);
-  if (!from || !to || fromId === toId || to.inactive || !tale || !inTale(to.storyRef, tale) || !sceneSteps(from).includes(stepId)) return campaign;
+  if (!from || !to || fromId === toId || !tale || !inTale(to.storyRef, tale) || !sceneSteps(from).includes(stepId)) return campaign;
   const next = clone(campaign);
   const f = next.scenes.find((s) => s.id === fromId);
   const t = next.scenes.find((s) => s.id === toId);
@@ -320,6 +368,8 @@ export function newSceneInStage(campaign, { slot, turnId, stageId, encounterId =
     next.entities.activeId = keepActive === undefined ? null : keepActive;
   }
   getEntity(next, encId).sceneNumber = number;
+  // Numbered where it shows: after the scenes before it on the Timeline.
+  sequenceTale(next, slot, tale.id);
   return { campaign: next, sceneId: scene.id, encounterId: encId };
 }
 
