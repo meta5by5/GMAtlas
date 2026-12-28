@@ -52,7 +52,8 @@ non-trivial change; this file only covers day-to-day mechanics.
   sign-in, multi-device sync, account-wide licensing, multiplayer tables,
   the admin panel and the portal surface, phased S0–S6.
 - **`design/WIKI-ROADMAP.md`** — the campaign wiki & journal (W0–W6;
-  W1–W6 built) and Google Drive (D1–D4; D1, connecting Drive, built), mapped
+  W1–W7 built; W7 is Public pages and Active Campaigns,
+  design/adr/public-wiki.md) and Google Drive (D1–D4; D1, connecting Drive, built), mapped
   onto the existing entities, mentions and maps.
 - **`design/Faction-baseline.md`** — the governing design for Factions:
   the Living Faction Engine SRS (a local-only PDF under the gitignored

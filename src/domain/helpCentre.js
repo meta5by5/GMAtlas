@@ -239,6 +239,10 @@ export function parsePortalRoute(hash) {
   // The campaign wiki's portal pages (design/WIKI-ROADMAP.md): the index,
   // one section of it (an entity type, or the red links), and one page per
   // entity id.
+  // Active Campaigns: every signed-in user's Public pages, by GM, then one
+  // campaign, then one of its pages (design/adr/public-wiki.md).
+  const active = /^#\/wiki\/active(?:\/([\w-]+)\/([\w-]+)(?:\/([\w-]+))?)?\/?$/.exec(text);
+  if (active) return { view: 'wiki-active', gmId: active[1] || '', campaignId: active[2] || '', pageId: active[3] || '' };
   const wikiSection = /^#\/wiki\/section\/([a-z-]+)\/?$/.exec(text);
   if (wikiSection) return { view: 'wiki', section: wikiSection[1] };
   const wiki = /^#\/wiki(?:\/([A-Za-z0-9_-]+))?\/?$/.exec(text);

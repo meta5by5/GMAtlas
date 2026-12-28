@@ -18450,3 +18450,41 @@ test('tales: Add to Scene gives the current step to the chosen Encounter and its
   assert.deepEqual(getEnt(n, 'e3').turnStepIds, ['c']);
   assert.equal(T.oneEncounterPerScene(n), n);
 });
+
+// --- Public wiki pages: Active Campaigns (design/adr/public-wiki.md) ---------
+import { publicWiki as wkPublicWiki, plainPageText as wkPlainText, sharedWithPlayers as wkShared, entityVisibility as wkVisOf } from '../src/domain/wiki.js';
+
+test('public wiki: Public is a third visibility that players also see; only Public pages are published, as plain text with no GM text', () => {
+  let { c, kade, reyes, hall } = wkCampaign();
+  c = updateEntity(c, reyes, {
+    overview: '<p>A tired captain who knows [[Kade]] and drinks at the [[Great Hall]].</p>\n:::gm\nSECRET-A: is the spy\n:::',
+    revealed: 'SECRET-B: owes the cartel',
+    aliases: ['SECRET-D'],
+  });
+  c = addRelationship(c, reyes, hall, 'SECRET-E note', 'linked');
+  c = addRelationship(c, reyes, kade, 'rival', 'rival_of');
+  c = wkSetVisibility(c, reyes, 'public');
+  c = wkSetVisibility(c, kade, 'players');
+  c = wkSetVisibility(c, hall, 'public');
+  assert.equal(wkVisOf(getEnt(c, reyes)), 'public');
+  assert.ok(wkShared(getEnt(c, reyes)) && wkShared('players') && !wkShared('gm'), 'players see Public pages');
+  assert.ok(wkPlayerSafe(c, reyes), 'in the players\' copy too');
+  assert.equal(wkPlayerSafe(c, kade, { audience: 'public' }), null, 'a Players page is not Public');
+  const pub = wkPublicWiki(c);
+  assert.deepEqual(pub.pages.map((p) => p.name), ['Captain Reyes', 'Great Hall']);
+  const r = pub.pages.find((p) => p.name === 'Captain Reyes');
+  assert.equal(r.overview, 'A tired captain who knows Kade and drinks at the Great Hall.', 'plain text: no markup, links as their names');
+  assert.deepEqual(r.related.map((x) => x.name), ['Great Hall'], 'only other Public pages, never a Players one');
+  assert.ok(!JSON.stringify(pub).includes('SECRET'), JSON.stringify(pub));
+  assert.equal(wkPlainText('@[the captain|Captain Reyes] met @Kade<br>a &amp; b'), 'the captain met Kade\na & b');
+  // the search filter: 'players' counts Public pages
+  assert.ok(searchPages(c, '', { visibility: 'players' }).some((x) => x.id === reyes));
+  assert.deepEqual(searchPages(c, '', { visibility: 'public' }).map((x) => x.id).sort(), [reyes, hall].sort());
+});
+
+test('public wiki: the Active Campaigns routes', () => {
+  assert.deepEqual(parsePortalRoute('#/wiki/active'), { view: 'wiki-active', gmId: '', campaignId: '', pageId: '' });
+  assert.deepEqual(parsePortalRoute('#/wiki/active/usr_1/camp_2'), { view: 'wiki-active', gmId: 'usr_1', campaignId: 'camp_2', pageId: '' });
+  assert.deepEqual(parsePortalRoute('#/wiki/active/usr_1/camp_2/ent_3'), { view: 'wiki-active', gmId: 'usr_1', campaignId: 'camp_2', pageId: 'ent_3' });
+  assert.deepEqual(parsePortalRoute('#/wiki/ent_9'), { view: 'wiki-page', id: 'ent_9' });
+});

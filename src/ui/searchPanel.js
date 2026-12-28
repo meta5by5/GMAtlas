@@ -20,7 +20,7 @@ export function renderSearchFilters(doc, filters = {}) {
   return `
     <select data-search-filter="type" aria-label="Kind of page">${opt('', 'Every kind', filters.type)}${ENTITY_TYPES.map((t) => opt(t, entityTypeLabel(t, genre), filters.type)).join('')}</select>
     <select data-search-filter="tag" aria-label="Tag">${opt('', 'Any tag', filters.tag)}${pageTags(doc).map((t) => opt(t, `#${t}`, filters.tag)).join('')}</select>
-    <select data-search-filter="visibility" aria-label="Who can see it">${opt('', 'GM and players', filters.visibility)}${opt('gm', 'GM only', filters.visibility)}${opt('players', 'Shared with players', filters.visibility)}</select>`;
+    <select data-search-filter="visibility" aria-label="Who can see it">${opt('', 'GM and players', filters.visibility)}${opt('gm', 'GM only', filters.visibility)}${opt('players', 'Shared with players', filters.visibility)}${opt('public', 'Public', filters.visibility)}</select>`;
 }
 
 export function renderSearchPanel(doc, query, loadedDocKeys, { filters = {}, recent = [] } = {}) {

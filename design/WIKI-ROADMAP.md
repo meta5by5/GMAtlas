@@ -118,6 +118,12 @@ output for GM text.
 (An earlier draft of this decision had `overview` and `revealed` the wrong
 way round. W2 follows the Entity Editor's labels.)
 
+**Public (W7, built 2026-12-27).** A third visibility, `'public'`: players
+see the page as for `'players'`, and every signed-in user can read its
+`playerSafe` copy for the `public` audience under the wiki's **Active
+Campaigns**, grouped by GM. That copy names and links only other Public
+pages. See design/adr/public-wiki.md.
+
 ### 3.7 Search stays client-side and zero-dependency
 D1's FTS5 can't help: synced text reaches the server sealed with the campaign
 key, so the server can't read it. MiniSearch would be the app's second
@@ -410,6 +416,14 @@ The original plan:
 - Recently viewed (an ephemeral UI list, not in the document).
 - A neighbourhood graph: `domain/graph.js` limited to one entity at depth 1
   or 2, shown on its page.
+
+### W7 — Public pages and Active Campaigns — built 2026-12-27
+A page can be GM only, Players or Public. The GM's signed-in device
+publishes the Public pages' player-safe plain-text copy (`publicWiki`) to
+the service, the one deliberate exception to end-to-end encryption. The
+wiki links to Active Campaigns (`#/wiki/active`): every campaign with
+Public pages, grouped by its GM, readable by any signed-in user.
+Decisions and limits are in design/adr/public-wiki.md.
 
 ### W6 — Markdown export — built 2026-12-10
 Built as written below. The pure logic is in `domain/wikiExport.js`; the

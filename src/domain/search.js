@@ -111,13 +111,15 @@ export function universalSearch(campaign, query, { limit = 40, loadedDocKeys = n
 // --- Pages: the quick switcher (design/WIKI-ROADMAP.md W5) -----------------
 
 const lower = (s) => String(s == null ? '' : s).toLowerCase();
-const visibilityOf = (e) => (e.visibility === 'players' ? 'players' : 'gm');
+const visibilityOf = (e) => (e.visibility === 'players' || e.visibility === 'public' ? e.visibility : 'gm');
+// 'players' matches every page players see: Players and Public.
+const visibilityMatches = (v, want) => (want === 'players' ? v === 'players' || v === 'public' : v === want);
 
 /** Every page (entity) matching `q`, best match first: the name exactly,
  *  then names that start with it, then names that contain it, then other
  *  names (aliases), then tags, then the page's text. `filters` narrows by
- *  `type`, `tag` (any case, with or without #) and `visibility` ('gm' or
- *  'players'). `playerSafe` skips other names and GM notes. Each row says
+ *  `type`, `tag` (any case, with or without #) and `visibility` ('gm',
+ *  'players', which counts Public pages too, or 'public'). `playerSafe` skips other names and GM notes. Each row says
  *  `why` it matched when it wasn't the name. */
 export function searchPages(campaign, q, filters = {}) {
   const query = lower(q).trim();
@@ -125,7 +127,7 @@ export function searchPages(campaign, q, filters = {}) {
   const rows = [];
   for (const e of listEntities(campaign)) {
     if (filters.type && e.type !== filters.type) continue;
-    if (filters.visibility && visibilityOf(e) !== filters.visibility) continue;
+    if (filters.visibility && !visibilityMatches(visibilityOf(e), filters.visibility)) continue;
     const tags = (e.tags || []).map((t) => String(t));
     if (tag && !tags.some((t) => lower(t).replace(/^#/, '') === tag)) continue;
     const name = lower(e.name);

@@ -137,6 +137,7 @@ migrations/0003_account_settings.sql  account_settings (one encrypted, versioned
 migrations/0004_admin.sql     feature_flags; audit_log indexes
 migrations/0005_rate_limits.sql  rate_events (per-client sign-in limits)
 migrations/0006_passkeys.sql  passkeys, webauthn_challenges
+migrations/0007_public_wiki.sql  public_campaigns (Public wiki pages, plain text; design/adr/public-wiki.md)
 src/passkeys.js, src/webauthn.js  passkey sign-in (WebCrypto + a small CBOR decoder)
 src/oauth.js                  Continue with Google / Discord (PKCE)
 src/admin.js                  /api/admin/*: users, entitlements, flags, audit (role-checked)
@@ -145,6 +146,7 @@ scripts/admin-role.js         set an admin role from the command line (first own
 src/worker.js                 entry: routes /api/*, everything else to the static app;
                               exports the CampaignRoom Durable Object
 src/sync.js                   vault, synced-campaign index, snapshots, socket tickets
+src/publicWiki.js             Public wiki pages: publish, list by GM, read (design/adr/public-wiki.md)
 src/room.js, src/roomCore.js  CampaignRoom: the per-campaign encrypted op log
 src/auth.js                   sign-in, refresh, sign-out, requireAuth
 src/account.js                /api/me, /api/devices

@@ -369,3 +369,8 @@
 .portal .portal-wiki-switch .portal-search { width: 100%; }
 .portal .portal-wiki-switch h2 { margin-top: var(--sp-2); }
 .portal .portal-switch-list { margin: 0; }
+
+/* Active Campaigns: a Public page's facts (design/adr/public-wiki.md). */
+.public-wiki-facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-1) var(--sp-3); margin: 0 0 var(--sp-3); }
+.public-wiki-facts dt { color: var(--text-dim); }
+.public-wiki-facts dd { margin: 0; }

@@ -32,6 +32,7 @@ import {
 } from './admin.js';
 
 import { passkeyRegisterOptions, passkeyRegister, passkeyLoginOptions, passkeyLogin, listPasskeys, deletePasskey } from './passkeys.js';
+import { publishCampaign, unpublishCampaign, listPublicCampaigns, getPublicCampaign } from './publicWiki.js';
 import { listProviders, oauthStart, oauthLink, oauthCallback, listIdentities, unlinkIdentity } from './oauth.js';
 
 // The Durable Object class must be exported from the Worker's entry module.
@@ -89,6 +90,11 @@ const ROUTES = [
   ['GET', /^\/api\/account\/settings$/, getAccountSettings, true],
   ['PUT', /^\/api\/account\/settings$/, putAccountSettings, true],
   ['POST', /^\/api\/sync\/ticket$/, issueTicket, true],
+  // Public wiki pages: Active Campaigns (src/publicWiki.js)
+  ['GET', /^\/api\/public\/campaigns$/, listPublicCampaigns, true],
+  ['PUT', /^\/api\/public\/campaigns\/([\w-]+)$/, publishCampaign, true],
+  ['DELETE', /^\/api\/public\/campaigns\/([\w-]+)$/, unpublishCampaign, true],
+  ['GET', /^\/api\/public\/campaigns\/([\w-]+)\/([\w-]+)$/, getPublicCampaign, true],
   // Admin v1 (src/admin.js; every handler checks the caller's role)
   ['GET', /^\/api\/admin\/me$/, adminMe, true],
   ['GET', /^\/api\/admin\/users$/, searchUsers, true],

@@ -8,6 +8,7 @@
 // rename rewrites every mention of the old name and keeps it as an alias
 // (decision 3.5).
 
+import { PUBLIC_WIKI_LIMITS } from '../data/publicWiki.js';
 import {
   getEntity, findByName, listEntities, parseMentions, getContainingLocation, getContainedLocations,
   RELATIONSHIP_TYPES, RELATIONSHIP_TYPE_LABEL, entityTypeLabel, groupLocationLinks, groupLocationList,
@@ -29,12 +30,24 @@ export const PLACE_KIND_LABEL = {
   dungeon: 'Dungeon', level: 'Level', room: 'Room', other: 'Other',
 };
 
-/** Who can see an entity's page. Everything is GM-only until set otherwise,
- *  which is what every campaign has today (roadmap decision 3.6). */
-export const VISIBILITY = ['gm', 'players'];
+/** Who can see an entity's page. Everything is GM-only until set otherwise
+ *  (roadmap decision 3.6). Players see a page set to Players or Public;
+ *  Public pages are also listed, player-safe, for every signed-in user
+ *  under the wiki's Active Campaigns (design/adr/public-wiki.md). */
+export const VISIBILITY = ['gm', 'players', 'public'];
 export function entityVisibility(entity) {
-  return entity && entity.visibility === 'players' ? 'players' : 'gm';
+  const v = entity && entity.visibility;
+  return v === 'players' || v === 'public' ? v : 'gm';
 }
+
+/** Whether players see a page: an entity, or a visibility value. */
+export function sharedWithPlayers(x) {
+  const v = typeof x === 'string' ? x : entityVisibility(x);
+  return v === 'players' || v === 'public';
+}
+
+// Whether a page is in the copy made for `audience` ('players' or 'public').
+const inAudience = (e, audience) => !!e && (audience === 'public' ? entityVisibility(e) === 'public' : sharedWithPlayers(e));
 
 // --- link syntax --------------------------------------------------------------
 
@@ -422,8 +435,8 @@ function shownText(inner, wiki) {
 /** `text` with every link to something a player can't open turned into its
  *  plain shown text: GM-only entities, documents, maps and red links. Links
  *  to pages shared with players stay links. */
-export function unlinkHidden(campaign, text) {
-  const shared = (name) => { const e = findByName(campaign, name); return !!e && entityVisibility(e) === 'players'; };
+export function unlinkHidden(campaign, text, audience = 'players') {
+  const shared = (name) => inAudience(findByName(campaign, name), audience);
   return String(text || '')
     .replace(/\[\[([^\[\]\n]+?)\]\]/g, (whole, inner) => {
       const bar = inner.indexOf('|');
@@ -446,11 +459,11 @@ const PLAYER_INFOBOX_KEYS = new Set(['placeKind', 'objectType', 'biome', 'develo
  *  sections, set ones only), and only those
  *  places, occupants and relations that are themselves shared. Relationship
  *  notes, `revealed`, GM notes, aliases and backlinks are never included. */
-export function playerSafe(campaign, id) {
+export function playerSafe(campaign, id, { audience = 'players' } = {}) {
   const e = getEntity(campaign, id);
-  if (!e || entityVisibility(e) !== 'players') return null;
+  if (!inAudience(e, audience)) return null;
   const page = pageFor(campaign, id, { index: new Map() });
-  const shared = (x) => { const o = getEntity(campaign, x.id); return !!o && entityVisibility(o) === 'players'; };
+  const shared = (x) => inAudience(getEntity(campaign, x.id), audience);
   const relations = page.relations
     .map((g) => ({ type: g.type, label: g.label, items: g.items.filter(shared).map((i) => ({ id: i.id, name: i.name, type: i.type })) }))
     .filter((g) => g.items.length);
@@ -460,7 +473,7 @@ export function playerSafe(campaign, id) {
     type: page.type,
     typeLabel: page.typeLabel,
     placeKind: page.placeKind,
-    overview: unlinkHidden(campaign, stripGmBlocks(e.overview || '')),
+    overview: unlinkHidden(campaign, stripGmBlocks(e.overview || ''), audience),
     infobox: page.infobox.filter((f) => PLAYER_INFOBOX_KEYS.has(f.key)),
     // The record, cut to the same whitelist; sections left with nothing go.
     record: recordSections(campaign, id)
@@ -687,4 +700,46 @@ export function wikiTopicGroups(campaign, rows) {
     sections.push({ type, label: entityTypeLabel(type, genre), count: list.length, topics });
   }
   return sections.sort((a, b) => a.label.localeCompare(b.label));
+}
+
+// --- Public pages: Active Campaigns (design/adr/public-wiki.md) ------------------
+
+/** Page text as plain words for a reader outside the campaign: markup goes,
+ *  and every link (wiki, mention or @name) becomes its shown text. */
+export function plainPageText(text) {
+  return String(text || '')
+    .replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|h\d)>/gi, '\n').replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+    .replace(/\[\[([^\[\]\n]+?)\]\]/g, (whole, inner) => shownText(inner, true))
+    .replace(/@\[([^\]]+)\]/g, (whole, inner) => shownText(inner, false))
+    .replace(/(^|[^\w@[\]])@([A-Za-z0-9_''-]+)/g, (whole, pre, name) => `${pre}${name}`)
+    .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+export { PUBLIC_WIKI_LIMITS };
+
+/** The campaign's Public pages as everyone signed in may read them: each
+ *  page's playerSafe copy for the 'public' audience (so it names and links
+ *  only other Public pages), as plain text. { title, genre, pages: [{ id,
+ *  name, typeLabel, overview, facts: [{label, value}], related: [{id, name}]
+ *  }] }, pages by name. No images, documents or GM text. */
+export function publicWiki(campaign) {
+  const L = PUBLIC_WIKI_LIMITS;
+  const items = ((campaign && campaign.entities && campaign.entities.items) || []).filter((e) => entityVisibility(e) === 'public');
+  const pages = items.map((e) => playerSafe(campaign, e.id, { audience: 'public' })).filter(Boolean).map((p) => {
+    const seen = new Set([p.id]);
+    const related = [...p.breadcrumb, ...p.children, ...p.here, ...p.relations.flatMap((g) => g.items)]
+      .filter((x) => x && x.id && !seen.has(x.id) && seen.add(x.id))
+      .slice(0, L.related).map((x) => ({ id: x.id, name: String(x.name || 'Unnamed').slice(0, 200) }));
+    return {
+      id: p.id,
+      name: String(p.name || 'Unnamed').slice(0, 200),
+      typeLabel: String(p.typeLabel || '').slice(0, 60),
+      overview: plainPageText(p.overview).slice(0, L.textChars),
+      facts: p.infobox.slice(0, L.facts).map((f) => ({ label: String(f.label || '').slice(0, 60), value: String(f.value || '').slice(0, 200) })),
+      related,
+    };
+  }).sort((a, b) => a.name.localeCompare(b.name)).slice(0, L.pages);
+  const meta = (campaign && campaign.meta) || {};
+  return { title: String(meta.title || 'Campaign').slice(0, 120), genre: String((campaign && campaign.settings && campaign.settings.genrePack) || ''), pages };
 }

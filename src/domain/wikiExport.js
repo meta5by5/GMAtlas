@@ -10,7 +10,7 @@
 // out of scope: JSON stays the lossless format.
 
 import { getEntity, listEntities, findByName, parseMentions, entityTypeLabel } from './entities.js';
-import { pageFor, playerSafe, recordSections, splitGmBlocks, entityVisibility, PLACE_KIND_LABEL } from './wiki.js';
+import { pageFor, playerSafe, recordSections, splitGmBlocks, entityVisibility, sharedWithPlayers, PLACE_KIND_LABEL } from './wiki.js';
 
 /** A file-safe name: "Old Bren's Mill" -> "old-brens-mill". */
 export function slugify(text) {
@@ -26,7 +26,7 @@ export function slugify(text) {
  *  players. */
 function exportedEntities(campaign, player) {
   return listEntities(campaign)
-    .filter((e) => !player || entityVisibility(e) === 'players')
+    .filter((e) => !player || sharedWithPlayers(e))
     .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
 }
 
@@ -198,7 +198,7 @@ export function pageMarkdown(campaign, id, { player = false, paths, exportedAt =
     ['place', page.placeKind ? PLACE_KIND_LABEL[page.placeKind] : ''],
     ['aliases', player ? [] : page.aliases],
     ['tags', player ? [] : (Array.isArray(e.tags) ? e.tags : [])],
-    ['visibility', player ? '' : (entityVisibility(e) === 'players' ? 'players' : 'gm')],
+    ['visibility', player ? '' : entityVisibility(e)],
     ['gmatlas_id', e.id],
     ['exported', exportedAt],
   ]);

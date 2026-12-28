@@ -313,4 +313,20 @@ commit and deploy
 
 #### Response
 
-_(no text reply)_
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 14. Prompt (21:15)
+
+Revise the wiki design to allow authenticated users to see campaign details listed as Public. Public needs to be added to GM Only and Players as a permission. The Wiki needs a homepage link to Active Campaigns with any shared Public content. It would have a list of available campaigns grouped by account owner ("GM").
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 15. Prompt (21:16)
+
+commit and deploy when done
+
+#### Response
+
+Running the final checks, then committing:

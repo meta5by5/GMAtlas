@@ -10,7 +10,7 @@ import { currentGlossary } from '../rulebookText.js';
 import { ENTITY_TYPES, entityTypeLabel } from '../../domain/entities.js';
 import {
   pageFor, playerSafe, recordSections, wikiIndex, wikiTopicGroups, unresolvedLinks, splitGmBlocks, wikiLinksToMentions,
-  PLACE_KINDS, PLACE_KIND_LABEL, entityVisibility,
+  PLACE_KINDS, PLACE_KIND_LABEL, entityVisibility, sharedWithPlayers,
 } from '../../domain/wiki.js';
 import { buildMentionEditorHTML } from '../mentionEditor.js';
 import { listEntities, getEntity } from '../../domain/entities.js';
@@ -57,7 +57,7 @@ export function plainSnippet(text, max = 160) {
 export function visibilitySwitch(e) {
   const v = entityVisibility(e);
   const btn = (value, icon, label, title) => `<button type="button" class="vis-switch-btn${v === value ? ' active' : ''}" data-entity-visibility="${esc(e.id)}::${value}" aria-pressed="${v === value}" title="${title}">${uiIcon(icon)} ${label}</button>`;
-  return `<span class="vis-switch" role="group" aria-label="Who can see this page">${btn('gm', 'lock', 'GM only', 'Only the GM sees this page')}${btn('players', 'eye', 'Players', 'Players can see this page (GM-only text stays hidden)')}</span>`;
+  return `<span class="vis-switch" role="group" aria-label="Who can see this page">${btn('gm', 'lock', 'GM only', 'Only the GM sees this page')}${btn('players', 'eye', 'Players', 'Players can see this page (GM-only text stays hidden)')}${btn('public', 'users', 'Public', 'Players can see this page, and every signed-in GMAtlas user can read its player-safe copy in the wiki&#39;s Active Campaigns. That copy is kept on the GMAtlas service without the campaign&#39;s encryption.')}</span>`;
 }
 
 function playerViewToggle(ui) {
@@ -254,7 +254,7 @@ function mapSpotsHtml(doc, e) {
 // pages show.
 function connectionsHtml(doc, e, ui, player) {
   const depth = ui.wikiGraphDepth === 2 ? 2 : 1;
-  const g = neighbourhood(doc, e.id, { depth, keep: player ? (x) => x && x.visibility === 'players' : () => true });
+  const g = neighbourhood(doc, e.id, { depth, keep: player ? (x) => !!x && sharedWithPlayers(x) : () => true });
   if (!g || g.nodes.length < 2) return '';
   const W = 520; const H = g.nodes.length > 10 ? 360 : 280;
   const pos = computeLayout(g, { width: W, height: H, pad: 36 });
@@ -438,7 +438,7 @@ export function wikiReadButton(e) {
 export function wikiPanel(doc, ui = {}) {
   const genre = doc.settings && doc.settings.genrePack;
   const player = !!ui.wikiPlayerView;
-  const rows = wikiIndex(doc, { search: ui.wikiSearch || '', type: ui.wikiType || '' }).filter((r) => !player || r.visibility === 'players');
+  const rows = wikiIndex(doc, { search: ui.wikiSearch || '', type: ui.wikiType || '' }).filter((r) => !player || sharedWithPlayers(r.visibility));
   // Each type lists its topics — tags, or Zone/System/Planet for Locations
   // (wikiTopicGroups) — closed until clicked. ui.wikiTopicsOpen remembers
   // the open ones ("type|topic") across redraws; a search opens them all.
@@ -447,7 +447,7 @@ export function wikiPanel(doc, ui = {}) {
   const rowHtml = (r) => `<li>
         <button type="button" class="wiki-link" data-wiki-open="${esc(r.id)}">${esc(r.name)}</button>
         ${r.placeKind ? `<span class="dim small">${esc(PLACE_KIND_LABEL[r.placeKind])}</span>` : ''}
-        ${!player && r.visibility === 'players' ? `<span class="wiki-badge wiki-badge-shared" title="Shared with players">${uiIcon('eye')}</span>` : ''}
+        ${!player && sharedWithPlayers(r.visibility) ? `<span class="wiki-badge wiki-badge-shared" title="${r.visibility === 'public' ? 'Public: shared with players and listed in Active Campaigns' : 'Shared with players'}">${uiIcon(r.visibility === 'public' ? 'users' : 'eye')}</span>` : ''}
         ${!player && r.linkCount ? `<span class="dim small" title="Places that link here">${uiIcon('undo-2')} ${r.linkCount}</span>` : ''}
       </li>`;
   const groupsHtml = wikiTopicGroups(doc, rows).map((sec) => `

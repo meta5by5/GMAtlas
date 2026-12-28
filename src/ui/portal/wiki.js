@@ -11,7 +11,7 @@
 import { uiIcon } from '../uiIcon.js';
 import { store } from '../../core/store.js';
 import { getEntity, createEntity, setActiveEntity, entityTypeLabel, ENTITY_TYPES } from '../../domain/entities.js';
-import { wikiIndex, wikiTopicGroups, unresolvedLinks, setEntityAliases, setEntityVisibility, setPlaceKind, PLACE_KIND_LABEL } from '../../domain/wiki.js';
+import { wikiIndex, wikiTopicGroups, unresolvedLinks, setEntityAliases, setEntityVisibility, setPlaceKind, PLACE_KIND_LABEL, sharedWithPlayers } from '../../domain/wiki.js';
 import { isModuleVisible } from '../../domain/rulesProfiles.js';
 import { wikiPageWithOutline, isRedLinkSpan, wikiExportButton } from '../drawers/wiki.js';
 import { downloadWiki, downloadWikiPage } from '../wikiDownload.js';
@@ -88,6 +88,7 @@ function offView(doc) {
   return `<div class="portal-article-wrap"><article class="portal-article">
     <h1>Wiki is off for ${esc(campaignTitle(doc))}</h1>
     <p>This campaign's Rules Profile has the Wiki plugin turned off. Turn it on in Settings › Modules › Visible plugins, or in Settings › Campaigns › Plugins.</p>
+    <p><a href="#/wiki/active">${uiIcon('users')} Active Campaigns</a>: the Public pages other GMs share.</p>
     <p><a href="#/">${uiIcon('arrow-left')} Back to campaign</a></p>
   </article></div>`;
 }
@@ -97,7 +98,7 @@ const RED = 'red-links';
 const validSection = (s) => ENTITY_TYPES.includes(s) || s === RED;
 
 function visibleRows(doc, search) {
-  return wikiIndex(doc, { search }).filter((r) => !state.playerView || r.visibility === 'players');
+  return wikiIndex(doc, { search }).filter((r) => !state.playerView || sharedWithPlayers(r.visibility));
 }
 
 function navHtml(doc, { section = '', outline = [] } = {}) {
@@ -115,6 +116,7 @@ function navHtml(doc, { section = '', outline = [] } = {}) {
     </div>
     <ul class="portal-wiki-sections">
       ${item('#/wiki', 'All pages', [...counts.values()].reduce((a, b) => a + b, 0), !section && !outline.length)}
+      <li><a href="#/wiki/active" data-wiki-active-link><span>${uiIcon('users')} Active Campaigns</span></a></li>
     </ul>
     <h2>Sections</h2>
     <ul class="portal-wiki-sections">
@@ -128,7 +130,7 @@ function navHtml(doc, { section = '', outline = [] } = {}) {
 // The quick switcher (W5): with text, the best-matching pages; without,
 // the pages viewed recently. Player View lists only shared pages.
 function switchRows(doc) {
-  const shown = (e) => !state.playerView || (e && e.visibility === 'players');
+  const shown = (e) => !state.playerView || (!!e && sharedWithPlayers(e));
   const q = state.jump.trim();
   if (!q) {
     return recentIds(doc.meta && doc.meta.id).filter((id) => id !== state.viewing).map((id) => getEntity(doc, id)).filter((e) => e && shown(e))
@@ -157,7 +159,7 @@ function listHtml(section = '') {
   // Systems and Planets — that open to show their pages (wikiTopicGroups).
   // Closed by default; a search opens them all so every match shows.
   const openAll = !!state.search.trim();
-  const rowHtml = (r) => `<li><a href="#/wiki/${esc(r.id)}">${esc(r.name)}</a>${r.placeKind ? ` <span class="portal-dim">${esc(PLACE_KIND_LABEL[r.placeKind])}</span>` : ''}${!state.playerView && r.visibility === 'players' ? ` <span class="portal-dim" title="Shared with players">${uiIcon('eye')}</span>` : ''}</li>`;
+  const rowHtml = (r) => `<li><a href="#/wiki/${esc(r.id)}">${esc(r.name)}</a>${r.placeKind ? ` <span class="portal-dim">${esc(PLACE_KIND_LABEL[r.placeKind])}</span>` : ''}${!state.playerView && sharedWithPlayers(r.visibility) ? ` <span class="portal-dim" title="${r.visibility === 'public' ? 'Public' : 'Shared with players'}">${uiIcon(r.visibility === 'public' ? 'users' : 'eye')}</span>` : ''}</li>`;
   const cards = wikiTopicGroups(doc, rows).map((sec) => `<section class="portal-card">
       <h2>${esc(sec.label)} <span class="portal-dim">${sec.count}</span></h2>
       ${sec.topics.map((t) => `<details class="portal-wiki-topic"${openAll ? ' open' : ''}>
@@ -209,6 +211,7 @@ function indexView(section) {
         <input class="portal-search" type="search" data-portal-wiki-search value="${esc(state.search)}" placeholder="Search pages, aliases, tags" aria-label="Search the wiki" autocomplete="off">
         ${playerToggle()}
         ${wikiExportButton(state.playerView, 'portal-btn')}
+        <a class="portal-btn" href="#/wiki/active" title="Campaigns with Public pages, by GM">${uiIcon('users')} Active Campaigns</a>
       </div>
     </section>
     ${redPickHtml(doc)}
@@ -226,7 +229,7 @@ function pageView(id) {
   if (state.editing === id && !state.playerView) return editView(doc, e);
   const ui = { wikiPlayerView: state.playerView, wikiRedLinkPick: state.redPick, wikiSettingsOpen: state.settingsOpen, wikiGraphDepth: state.graphDepth };
   const { html, outline } = wikiPageWithOutline(doc, e, ui);
-  const hidden = state.playerView && e.visibility !== 'players';
+  const hidden = state.playerView && !sharedWithPlayers(e);
   return withNav(doc, { section: hidden ? '' : e.type, outline }, `
     <nav class="portal-breadcrumb" aria-label="Breadcrumb"><a href="#/wiki">Wiki</a> › ${hidden ? '' : `<a href="#/wiki/section/${esc(e.type)}">${esc(sectionLabel(doc, e.type))}</a> › `}<span>${esc(hidden ? 'Hidden page' : e.name || 'Unnamed')}</span></nav>
     <div class="portal-wiki-page">${html}</div>`);
