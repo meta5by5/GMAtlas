@@ -55,15 +55,31 @@ export function placeParent(campaign, id) {
   return null;
 }
 
+// Each Location's parent Location, in one pass: placeParent for them all.
+function parentIndex(campaign) {
+  const byId = new Map(listEntities(campaign).map((e) => [e.id, e]));
+  const out = new Map();
+  for (const e of byId.values()) {
+    if (!isLocation(e)) continue;
+    const rel = (e.relationships || []).find((r) => r.type === 'located_at' && isLocation(byId.get(r.to)));
+    if (rel) out.set(e.id, byId.get(rel.to));
+  }
+  return out;
+}
+
 /** Every Location under `id`, at any depth. */
 function descendantIds(campaign, id) {
-  const all = listEntities(campaign).filter(isLocation);
+  const children = new Map();
+  for (const [child, parent] of parentIndex(campaign)) {
+    if (!children.has(parent.id)) children.set(parent.id, []);
+    children.get(parent.id).push(child);
+  }
   const out = new Set();
   const walk = (pid) => {
-    for (const e of all) {
-      if (out.has(e.id) || e.id === id) continue;
-      const p = placeParent(campaign, e.id);
-      if (p && p.id === pid) { out.add(e.id); walk(e.id); }
+    for (const c of children.get(pid) || []) {
+      if (out.has(c) || c === id) continue;
+      out.add(c);
+      walk(c);
     }
   };
   walk(id);
@@ -114,8 +130,9 @@ export function placeTree(campaign, locations) {
   const ids = new Set(list.map((e) => e.id));
   const kids = new Map();
   const roots = [];
+  const parents = parentIndex(campaign);
   for (const e of list) {
-    const p = placeParent(campaign, e.id);
+    const p = parents.get(e.id);
     if (p && ids.has(p.id)) {
       if (!kids.has(p.id)) kids.set(p.id, []);
       kids.get(p.id).push(e);

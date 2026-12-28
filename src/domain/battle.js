@@ -21,6 +21,7 @@ import { getEntity, updateEntity } from './entities.js';
 import { parseModifiers, sumModifiers, glossaryLookup } from './modifiers.js';
 import { hasCharacterTag } from './statblocks.js';
 import { addPartyFriend } from './party.js';
+import { findFiveLeaguesBackground } from '../data/fiveLeaguesCharacter.js';
 
 export const BATTLE_LISTS = { conditions: 'battleConditions', results: 'battleResults' };
 export const BATTLE_SIDES = [
@@ -107,6 +108,27 @@ export function setEntityTraits(campaign, entityId, traits) {
  *  one per background table it rolled on (Capabilities, Mentality, ...). */
 export function backgroundDetails(entity) {
   return ((entity && entity.backgroundDetails) || []).filter((d) => d && d.id);
+}
+
+/** A character's background, by name: a Five Leagues pick's label, else
+ *  the free-text background ('' for none). */
+export function backgroundLabel(entity) {
+  if (!entity) return '';
+  if (entity.fiveLeaguesBackground) return (findFiveLeaguesBackground(entity.fiveLeaguesBackground) || {}).label || '';
+  return String(entity.background || '');
+}
+
+/** The rulebook character tables for the entity's background: those
+ *  titled '<Background> background ...'. */
+export function backgroundTablesFor(entity, tables) {
+  const label = backgroundLabel(entity).toLowerCase();
+  if (!label) return [];
+  return (tables || []).filter((t) => t && t.category === 'character' && String(t.title || '').toLowerCase().startsWith(label + ' background'));
+}
+
+/** A table's title without its book prefix ('Frontier background: Skills' gives 'Skills'). */
+export function tableShortLabel(table) {
+  return String((table && table.title) || '').replace(/^.*?:\s*/, '');
 }
 
 export function setBackgroundDetail(campaign, entityId, { id = '', label = '', text = '', tableId = '', bookId = '' } = {}) {

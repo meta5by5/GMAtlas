@@ -10,6 +10,8 @@
 // a book's tables (domain/rulebookTables.js) into glossary entries, and
 // sumModifiers adds a list of them up for the dice roller.
 
+import { rowRange } from './rulebookTables.js';
+
 /** The stats a modifier can name, with the words each book uses for it.
  *  `roll` marks the ones the Combat Tracker adds to its dice. */
 export const MODIFIER_STATS = [
@@ -49,7 +51,7 @@ export const ROLL_STATS = MODIFIER_STATS.filter((s) => s.roll).map((s) => s.key)
 // Longest words first, so "combat skill" wins over "combat" and "colony
 // morale" over "morale".
 const WORD_INDEX = MODIFIER_STATS
-  .flatMap((s) => s.words.map((w) => ({ key: s.key, w })))
+  .flatMap((s) => s.words.map((w) => ({ key: s.key, w, re: new RegExp('^(?:' + w + ')$', 'i') })))
   .sort((a, b) => b.w.replace(/[^a-z ]/g, '').length - a.w.replace(/[^a-z ]/g, '').length);
 const WORDS_RE = WORD_INDEX.map((x) => x.w).join('|');
 const SIGN = '[+\\-−–]';
@@ -67,7 +69,7 @@ const INCREASE_RE = new RegExp(`\\b(${WORDS_RE})(?:\\s+and\\s+(${WORDS_RE}))?\\s
 
 function statFor(word) {
   const w = String(word || '').toLowerCase();
-  const hit = WORD_INDEX.find((x) => new RegExp(`^(?:${x.w})$`, 'i').test(w));
+  const hit = WORD_INDEX.find((x) => x.re.test(w));
   return hit ? hit.key : null;
 }
 
@@ -181,7 +183,7 @@ export function buildGlossary(tables, { book = '' } = {}) {
       out.push({
         id: `${t.id}#${i}`, term: rowTerm(r.text), text: r.text, mods,
         tableId: t.id, table: t.title, page: t.page, book, category,
-        range: r.min === r.max ? String(r.min) : `${r.min}-${r.max}`,
+        range: rowRange(r),
       });
     });
   }

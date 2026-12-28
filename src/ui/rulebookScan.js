@@ -57,7 +57,7 @@ export async function scanRulebookTerms(store, rulesetId) {
   } catch { /* the served copy is tried instead */ }
   let pdf;
   try {
-    pdf = await pdfjsLib.getDocument(url).promise;
+    pdf = await pdfjsLib.getDocument({ url, isEvalSupported: false }).promise;
   } catch (err) {
     if (revoke) URL.revokeObjectURL(url);
     return remember(rulebookTermsEntry(rulesetId, { docTitle: doc.title, failure: `Could not open ${doc.title}: load it in Settings › Licenses (${String((err && err.message) || err).slice(0, 120)})` }));
@@ -88,8 +88,6 @@ export function maybeScanRulebookTerms(store, notify = () => {}) {
     .catch((err) => notify(`Rulebook descriptions: ${String((err && err.message) || err)}`));
 }
 
-/** Forgets the session's "already tried" marks (after a manual rescan). */
-export function resetRulebookScanTries() { tried = new Set(); }
 
 // --- Rulebook tables (direct request, 2026-12-25) ---------------------------
 // Each book in play (data/rulebookTables.js) is read once: its roll tables
@@ -198,7 +196,7 @@ export async function scanRulebookTables(store, bookId) {
       const blob = await store.getDocBlob(d.file);
       if (blob) { url = URL.createObjectURL(blob); revoke = true; }
     } catch { /* the served copy is tried instead */ }
-    try { pdf = await pdfjsLib.getDocument(url).promise; doc = d; break; } catch (err) {
+    try { pdf = await pdfjsLib.getDocument({ url, isEvalSupported: false }).promise; doc = d; break; } catch (err) {
       lastErr = err;
       if (revoke) URL.revokeObjectURL(url);
       revoke = false;
@@ -216,6 +214,14 @@ export async function scanRulebookTables(store, bookId) {
 }
 
 let tablesTried = new Set();
+/** What reading book `b`'s tables came to, as one line for a toast. */
+export function rulebookTablesOutcome(b, rec) {
+  if (rec.failure) return `${b.short} tables: ${rec.failure}`;
+  return rec.source === 'licensed'
+    ? `${b.short}: ${rec.tables.length} tables unlocked from your copy, in the Oracles`
+    : `${b.short}: ${rec.tables.length} tables read into the Oracles`;
+}
+
 /** Reads, one at a time, each book in play that has not been read yet, once
  *  per session. `notify(msg)` reports each outcome. */
 export function maybeScanRulebookTables(store, notify = () => {}) {
@@ -231,9 +237,7 @@ export function maybeScanRulebookTables(store, notify = () => {}) {
         if (!rec) continue;
         // The same failure as last time is shown in Settings › Licenses, not again here.
         if (rec.failure && before && before.failure === rec.failure) continue;
-        notify(rec.failure ? `${b.short} tables: ${rec.failure}`
-          : rec.source === 'licensed' ? `${b.short}: ${rec.tables.length} tables unlocked from your copy, in the Oracles`
-          : `${b.short}: ${rec.tables.length} tables read into the Oracles`);
+        notify(rulebookTablesOutcome(b, rec));
       } catch (err) { notify(`${b.short} tables: ${String((err && err.message) || err)}`); }
     }
   })();

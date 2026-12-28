@@ -421,10 +421,11 @@ export function parseEncounterReply(reply) {
 export function campaignTimeline(campaign) {
   const scenes = (campaign && campaign.scenes) || [];
   const encounters = listEncounters(campaign);
+  const sceneIds = new Set(scenes.map((s) => s.id));
   const bySceneId = new Map();
   const loose = [];
   for (const e of encounters) {
-    if (e.sceneId && scenes.some((s) => s.id === e.sceneId)) {
+    if (e.sceneId && sceneIds.has(e.sceneId)) {
       if (!bySceneId.has(e.sceneId)) bySceneId.set(e.sceneId, []);
       bySceneId.get(e.sceneId).push(e);
     } else loose.push(e);
@@ -635,7 +636,8 @@ export const ENCOUNTER_STATES = [
   { id: 'complete', label: 'Complete', icon: 'circle-check', tip: 'Complete: concluded.' },
 ];
 
-const isPlayEncounter = (e) => !!e && e.type === 'conflict' && !e.campaignTurnId && !e.storyActId;
+/** An Encounter played in the story, not the record of a Campaign Turn or an Act. */
+export const isPlayEncounter = (e) => !!e && e.type === 'conflict' && !e.campaignTurnId && !e.storyActId;
 
 /** Sets Encounter `id`'s status ('active', 'inactive' or 'complete').
  *  Making it Active makes every other Active Encounter Inactive. The
@@ -695,11 +697,21 @@ export function sceneLocationsFromEncounters(campaign) {
   if (!scenes.length) return campaign;
   const live = currentScene(campaign);
   const heldId = campaign.context && campaign.context.encounter && campaign.context.encounter.id;
+  // Each scene's first Encounter (sceneEncounters(...)[0]), in one pass:
+  // this runs after every update. Patching a lead never changes which
+  // Encounter leads.
+  const leads = new Map();
+  for (const e of (campaign.entities && campaign.entities.items) || []) {
+    if (!e || e.type !== 'conflict' || !e.sceneId) continue;
+    const was = leads.get(e.sceneId);
+    if (!was || String(e.createdAt || '').localeCompare(String(was.createdAt || '')) < 0) leads.set(e.sceneId, e);
+  }
   let next = campaign;
   let newScenes = null;
   scenes.forEach((sc, i) => {
     if (!sc) return;
-    const lead = sceneEncounters(next, sc.id)[0];
+    const first = leads.get(sc.id);
+    const lead = first && getEntity(next, first.id);
     if (!lead) return;
     const isLive = live && sc.id === live.id;
     if (isLive && heldId !== lead.id) return;

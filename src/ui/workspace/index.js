@@ -43,7 +43,7 @@ import { attentionBadge } from '../attentionBadge.js';
 import { oracleLinkTagsFor } from '../../data/entityFieldOracleLinks.js';
 import { buildMentionEditorHTML, richToolbarHTML, richToolbarToggleHTML, toolbarCollapsed } from '../mentionEditor.js';
 import { renderFactionEvents } from '../drawers/factionEvents.js';
-import { CONFLICT_STATUS_OPTIONS, helpToggle, numStepper, generatorsSection } from '../drawers/index.js';
+import { CONFLICT_STATUS_OPTIONS, helpToggle, numStepper, generatorsSection, modBadges } from '../drawers/index.js';
 import { getColonyFields } from '../../domain/colony.js';
 import { getGalleryImage } from '../../domain/gallery.js';
 import { openForeshadowing } from '../../domain/foreshadowing.js';
@@ -61,9 +61,9 @@ import { TURN_STEP_ORACLE_LINKS, TURN_STEP_LOCATION_STEPS } from '../../data/tur
 import { tablesWithOverrides, oraclePathsWithAnyTag, excludeFactionOracleTables } from '../../domain/oracles.js';
 import { locationHierarchyTerms } from '../../data/genrePacks.js';
 import { ENCOUNTER_WIZARD_GUIDE } from '../../data/encounterWizardGuide.js';
-import { wizardOracleSuggestions, composerEncounterFields, composerFactionIds, ENCOUNTER_DETAIL_FIELDS } from '../../domain/encounters.js';
+import { isPlayEncounter, wizardOracleSuggestions, composerEncounterFields, composerFactionIds, ENCOUNTER_DETAIL_FIELDS } from '../../domain/encounters.js';
 import { battleRows, battleModifiers, BATTLE_SIDES, BATTLE_RESULT_KINDS } from '../../domain/battle.js';
-import { parseModifiers, formatModifier, sumModifiers, ROLL_STATS, MODIFIER_STAT_LABEL } from '../../domain/modifiers.js';
+import { parseModifiers, formatModifier, sumModifiers, ROLL_STATS } from '../../domain/modifiers.js';
 import { campaignRulebookTables } from '../../domain/rulebookLibrary.js';
 import { glossaryTip, currentRulebookTables } from '../rulebookText.js';
 import { encounterReadiness } from '../../domain/nextBeat.js';
@@ -891,7 +891,7 @@ function battleSectionsHtml(doc, ui) {
     const friendBtn = list === 'results' && r.kind === 'friend'
       ? '<button type="button" class="btn ghost sm" data-battle-friend="' + esc(encId) + '::' + esc(r.id) + '" title="Add to the Party\'s Friends">' + uiIcon('user-plus') + ' To Friends</button>' : '';
     return '<div class="battle-row">'
-      + '<div class="battle-row-head">' + pickSel + ' ' + glossaryTip(term(r.text)) + ' ' + mods.map((m) => '<span class="chip sm mod-badge">' + esc(formatModifier(m)) + '</span>').join(' ') + friendBtn
+      + '<div class="battle-row-head">' + pickSel + ' ' + glossaryTip(term(r.text)) + ' ' + modBadges(mods) + friendBtn
       + '<button type="button" class="icon-btn battle-row-remove" data-battle-remove="' + key + '" title="Remove" aria-label="Remove">' + uiIcon('x') + '</button></div>'
       + '<textarea class="thread-name-input oracle-field-textarea" rows="1" data-battle-text="' + key + '">' + esc(r.text) + '</textarea></div>';
   };
@@ -900,7 +900,7 @@ function battleSectionsHtml(doc, ui) {
   const mods = battleModifiers(doc, encId);
   const totals = (list) => {
     const s = sumModifiers(list);
-    const parts = ROLL_STATS.concat(['initiative', 'morale', 'injury']).filter((k) => s[k]).map((k) => (s[k] > 0 ? '+' : '') + s[k] + ' ' + MODIFIER_STAT_LABEL[k]);
+    const parts = ROLL_STATS.concat(['initiative', 'morale', 'injury']).filter((k) => s[k]).map((k) => formatModifier({ stat: k, value: s[k] }));
     return parts.length ? parts.join(', ') : 'none';
   };
   return `
@@ -1342,7 +1342,7 @@ function addToSceneHtml(doc, def, here) {
   const sc = scenes[scenes.length - 1];
   const inScene = sc && !sc.inactive ? `Scene ${sc.number}` : 'a new scene';
   const others = ((doc.entities && doc.entities.items) || [])
-    .filter((e) => e && e.type === 'conflict' && !e.campaignTurnId && !e.storyActId && !at.has(e.id));
+    .filter((e) => isPlayEncounter(e) && !at.has(e.id));
   if (!others.length) return '';
   const sceneOf = (e) => { const s = e.sceneId && scenes.find((x) => x.id === e.sceneId); return s ? ` (Scene ${s.number})` : ' (no scene)'; };
   return `<select class="workflow-add-to-scene" data-story-add-encounter="${esc(def.slot)}" aria-label="Add an Encounter to the scene at this step" title="Brings an Encounter into ${esc(inScene)} at this step">

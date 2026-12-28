@@ -143,6 +143,11 @@ export function tagTablesBySection(tables, sections) {
 }
 
 /** Roll a table: the row whose range holds the roll. `rng` for tests. */
+/** A table row's die range as written: "3" or "3-5". */
+export function rowRange(row) {
+  return row.min === row.max ? String(row.min) : row.min + '-' + row.max;
+}
+
 export function rollRulebookTable(table, { rng = Math.random } = {}) {
   if (!table || !Array.isArray(table.rows) || !table.rows.length) return null;
   const count = /^(\d)d/.exec(table.dice || '');

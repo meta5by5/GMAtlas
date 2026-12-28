@@ -79,10 +79,14 @@ export async function showPdf(host, src, { page = null } = {}) {
     return true;
   }
   closePdf();
-  const lib = await pdfLib();
-  if (!lib) return false;
+  // Recorded before the first await, so a render while PDF.js loads sees
+  // this document already opening and does not open it a second time.
   const token = {};
-  state = { host, url, token, lib, pdf: null, pages: [], zoom: 1, fitScale: 1, current: 1, requestedPage: page, query: '', matches: [], matchIndex: -1, texts: new Map(), ratios: new Map(), observer: null, searchTimer: null, searchRun: null };
+  state = { host, url, token, lib: null, pdf: null, pages: [], zoom: 1, fitScale: 1, current: 1, requestedPage: page, query: '', matches: [], matchIndex: -1, texts: new Map(), ratios: new Map(), observer: null, searchTimer: null, searchRun: null };
+  const lib = await pdfLib();
+  if (!state || state.token !== token) return false;
+  if (!lib) { closePdf(); return false; }
+  state.lib = lib;
   host.innerHTML = toolbarHtml();
   let pdf;
   try {
@@ -99,7 +103,8 @@ export async function showPdf(host, src, { page = null } = {}) {
   if (!state || state.token !== token) return true;
   state.baseSize = first.getViewport({ scale: 1 });
   layoutPages();
-  if (page) gotoPdfPage(page, { instant: true });
+  // A page asked for while it loaded wins over the first one.
+  if (state.requestedPage) gotoPdfPage(state.requestedPage, { instant: true });
   return true;
 }
 

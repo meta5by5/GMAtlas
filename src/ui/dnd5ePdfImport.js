@@ -44,7 +44,7 @@ export async function parseDnd5eCharacterSheetPdf(file) {
   const url = URL.createObjectURL(file);
   let fields = {};
   try {
-    const doc = await pdfjsLib.getDocument(url).promise;
+    const doc = await pdfjsLib.getDocument({ url, isEvalSupported: false }).promise;
     let sawAnyField = false;
     for (let p = 1; p <= doc.numPages; p++) {
       const page = await doc.getPage(p);

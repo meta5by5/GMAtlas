@@ -14,6 +14,7 @@
 import { getEntity } from './entities.js';
 import { setStatblockField, addStatblockWeapon } from './statblocks.js';
 import { findFiveLeaguesOrigin } from '../data/fiveLeaguesOrigins.js';
+import { matchTerms } from './termMatch.js';
 import { FIVE_LEAGUES_ENEMY_TRAITS, FIVE_LEAGUES_ABERRATION_TRAITS } from '../data/fiveLeaguesEnemyTraits.js';
 import { FIVE_LEAGUES_SKILLS, FIVE_LEAGUES_WEAPON_TRAITS, findFiveLeaguesArmorType, findFiveLeaguesWeapon, findFiveLeaguesWeaponTrait, findFiveLeaguesItem } from '../data/fiveLeaguesCharacter.js';
 
@@ -594,49 +595,8 @@ export function characterSkillNames(entity) {
 }
 
 // --- Weapon traits as typed ---------------------------------------------
-// A Weapon row's Traits text is typed by hand, so "parry", "Ltd Ammo",
-// "LA", "Bal." and "Fey St" should all find their rulebook trait. Each
-// comma-, semicolon-, slash- or line-separated entry is matched on its own, so a
-// trait name inside another word ("quickdraw") does not count.
 
-// A page reference or a gloss after the name ('Parry (p.42)', 'Counter
-// Attack: inflicts a Hit ...') is not part of the name.
-const traitWords = (s) => String(s || '').replace(/\([^)]*\)/g, ' ').split(':')[0].toLowerCase().replace(/[^a-z0-9\s-]/g, ' ').split(/[\s-]+/).filter(Boolean);
-
-// Are `short`'s letters in `word`, in order, starting with the same letter?
-// "ltd" fits "limited", "ammo" fits "ammunition".
-function abbreviates(short, word) {
-  if (!short || short[0] !== word[0]) return false;
-  let i = 0;
-  for (const ch of word) if (ch === short[i]) i += 1;
-  return i === short.length;
-}
-
-// How well an entry names a trait: 3 its full name, 2 its initials
-// ('la', 'ca'), 1 an abbreviation ('ltd ammo', 'bal', 'fey'), 0 not at all.
-function traitMatchRank(entry, label) {
-  const t = traitWords(entry);
-  const l = traitWords(label);
-  if (!t.length) return 0;
-  if (t.join(' ') === l.join(' ')) return 3;
-  if (t.length === 1 && l.length > 1 && t[0] === l.map((x) => x[0]).join('')) return 2;
-  if (t.length === l.length) return t.every((w, i) => (i === 0 ? w.length >= 2 || l.length > 1 : true) && abbreviates(w, l[i])) ? 1 : 0;
-  // One word for a multi-word trait: the start of its first word ('fey').
-  if (t.length === 1 && l.length > 1 && t[0].length >= 3 && l[0].startsWith(t[0])) return 1;
-  return 0;
-}
-
-/** The catalog Weapon Traits a row's Traits text names, in catalog order:
- *  any case, full name, initials or abbreviation. An entry that fits two
- *  traits equally well ("bl": Bulky or Balanced) names neither. */
+/** The catalog Weapon Traits a row's Traits text names (domain/termMatch.js). */
 export function matchFiveLeaguesWeaponTraits(text, traits = FIVE_LEAGUES_WEAPON_TRAITS) {
-  const found = new Set();
-  for (const entry of String(text || '').split(/[,;/|\n]+/)) {
-    // The best kind of match wins; two traits tied at it name neither.
-    const ranked = traits.map((t) => ({ t, r: traitMatchRank(entry, t.label) })).filter((x) => x.r);
-    const best = Math.max(0, ...ranked.map((x) => x.r));
-    const hits = ranked.filter((x) => x.r === best).map((x) => x.t);
-    if (hits.length === 1) found.add(hits[0].key);
-  }
-  return traits.filter((t) => found.has(t.key));
+  return matchTerms(text, traits);
 }

@@ -38,4 +38,167 @@ commit the changes and then run SAST and code cleanup best practices to streamli
 
 #### Response
 
-Committing the Combat Tracker change first:
+The security review is running in the background over the redesign commits (`3fddddf` through `01fcc94`). The code cleanup comes after it, so the two don't edit the same files. I'll report the security findings when the review finishes.
+
+### 4. Prompt (17:22)
+
+continue
+
+#### Response
+
+Four cleanup reviews (reuse, simplification, efficiency, altitude) are now running alongside the security review, all over the redesign commits. They only read code. When they finish I'll apply the fixes, run the tests and report.
+
+### 5. Prompt (17:23)
+
+<task-notification>
+<task-id>ab46ac5181c5ef17c</task-id>
+<tool-use-id>toolu_01CaD1kHBcTkhwNPBDyoZukF</tool-use-id>
+<output-file>C:\Users\bstep\AppData\Local\Temp\claude\d6c0c8ab8aa4cf8a\23d510f7-e2cc-4521-8239-c9f9c21314ce\tasks\ab46ac5181c5ef17c.output</output-file>
+<status>completed</status>
+<summary>Agent "SAST review of redesign commits" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>No high-confidence vulnerabilities found.
+
+What I checked in `git diff 3fddddf^..HEAD`:
+- **XSS:** I read every new template literal and string concatenation in `src/ui/drawers/index.js`, `src/ui/shell.js` (including `renderEntityPickerOverlay`), `src/ui/workspace/index.js`, `src/ui/copilotPanel.js`, `src/ui/drawers/wiki.js`, `src/ui/pdfViewer.js`, `src/ui/rulebookScan.js` and `src/ui/rulebookText.js`. Everything that comes from the campaign or a PDF goes through `esc()`/`escapeHtml()`, including entity, encounter and friend names, trait chips, background details, battle rows, glossary terms and text, table titles and rows, and failure messages. That covers both element content and `data-*` attributes. `glossaryTip` passes through `helpTip`, which strips tags and escapes `"`. The viewer's own `innerHTML` writes are only a fixed toolbar or `''`, and the hexcrawl road markup is fixed text. I found no new `javascript:` links, `window.open`, `postMessage` handlers or `eval`/`new Function`.
+- **Rulebook lock** (`src/domain/rulebookLock.js`, `scripts/build-rulebook-locks.mjs`): the tables are encrypted with AES-256-GCM under a random content key. That key is wrapped once per secret, each time under a key derived with HKDF-SHA256 using a fresh random salt and IV. No key ships in the bundle. Each secret is a SHA-256 of either the PDF's bytes or the text of one long table (at least 160 characters after normalizing), so it can't be guessed without the book. A lock's tag is a hash of its secret, not the secret itself. The PDFs are in the repo (Git LFS, added before this range), but the Pages workflow removes `assets/docs/` from the deployed site and checks that it is gone. The table script is loaded by `bookId` passed through `encodeURIComponent` from a fixed directory.
+- **Sync and data exposure:** open-document tabs and pages, `guide.activeId` and `journalTrash` are marked `local`, and so are `rulebookTerms`/`rulebookTables` in app config. Unlocked tables are kept only in `appConfig.rulebookTables`. The new `remoteOpsFor` drops any incoming op on a `local` or `overlay` path before applying it, and `withLocalPaths` keeps this device's own state. No document bytes or secrets were added to synced paths or committed files.
+- **PDF.js 3.11.174** (vulnerable to CVE-2024-4367 when eval is allowed): the new viewer calls `getDocument({ url, isEvalSupported: false })`. The new scans in `rulebookScan.js` (lines 60 and 201) leave eval at its default, but they only call `getTextContent` and never render pages, which is where that bug is triggered. I rated that below the confidence bar. Setting `isEvalSupported: false` there too would be a cheap fix.</result>
+<usage><subagent_tokens>88191</subagent_tokens><tool_uses>19</tool_uses><duration_ms>19267383</duration_ms></usage>
+</task-notification>
+
+#### Response
+
+Every PDF.js call now runs with eval off; `tocScan` passes a URL string as well. I'll apply the cleanup findings when the four reviews finish.
+
+### 6. Prompt (17:24)
+
+<task-notification>
+<task-id>a3d079daeddce7161</task-id>
+<tool-use-id>toolu_01Ce9AY6kabkZZbZVFzDFmJG</tool-use-id>
+<output-file>C:\Users\bstep\AppData\Local\Temp\claude\d6c0c8ab8aa4cf8a\23d510f7-e2cc-4521-8239-c9f9c21314ce\tasks\a3d079daeddce7161.output</output-file>
+<status>completed</status>
+<summary>Agent "Altitude review of redesign range" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>1. src/ui/shell.js:3661 — The Combat Tracker handler now decides which modifier stats count for which roll. Shots use `hit`+`combat`, melee uses `melee`+`combat`, overcoming uses `damage`, the target's saves use `armor`/`toughness`. That rules logic sits inline in `onClick`, written as hand-typed stat lists that are repeated in the `modNotes` calls for ranged and for melee. — Deeper fix: add one pure function in `domain/battle.js`, something like `rollAdjustments(attMods, defMods, 'ranged'|'melee')`, that returns `{attackerAdds, defenderAdds, armorAdj, toughAdj, overcomeAdj, notes}`. Drive it from a per-roll stat map in data. The handler would then only apply the result. — Cost of leaving it: the mapping has no tests, and the two copies of the stat lists (sums and notes) can drift apart. The roll card could then list a modifier that wasn't added to the dice, or leave out one that was.
+
+2. src/ui/shell.js:2650 and src/ui/drawers/index.js:1160 — The rule for which tables are a character's background tables is written twice. Both places work out `bgLabel` (Five Leagues background label, else `e.background`) and both filter with `category === 'character' &amp;&amp; title.startsWith(bgLabel + ' background')`. The shell copy also derives each detail's label with `title.replace(/^.*?:\s*/, '')`. — Deeper fix: add `backgroundTablesFor(entity, tables)` and `rollBackgroundTables(campaign, entityId, tables, rng)` to `domain/battle.js`, next to `setBackgroundDetail`, and have both the view and the click handler call them. — Cost of leaving it: the panel's table list and the "Roll all" button can disagree as soon as one copy is changed, and the title-matching rule can't be tested.
+
+3. src/domain/modifiers.js:15 and :127 — `MODIFIER_STATS` (each stat's word lists, including Credits, Gold Marks, Colony Integrity, Research/Build Points) and `CATEGORY_RULES` (the regexes that sort tables into categories) are ruleset vocabulary hard-coded in the domain layer. Two more lists like that are in `domain/battle.js:167` (which background stats count in combat) and `:174` (which Location fields count as battle conditions). — Deeper fix: move these tables to `src/data/modifierStats.js`. Put a `combat: true` or `group` flag on each stat and use it in place of the literal list at battle.js:167. The parser keeps building `WORD_INDEX` from whatever it is given. — Cost of leaving it: CLAUDE.md says content is data. Each new genre pack's currency or stat names would mean editing the domain parser, and the battle.js list will silently miss any new combat stat.
+
+4. src/domain/battle.js:217 — `figureCombatModifiers` tells a figure's own rows from side-wide rows by matching row text to `m.from`. That only works because `battleModifiers` happens to set `from: r.text`. — Deeper fix: have `battleModifiers` carry `sourceRef` (or the row id) on each modifier, and filter on `/^(trait|bg):/.test(m.sourceRef)`. — Cost of leaving it: two rows with the same text, or a reworded `from` label, will silently double-count or drop a modifier in the dice.
+
+5. src/domain/fiveLeagues.js:617/632 — The new matcher (`traitWords`/`abbreviates`/`traitMatchRank`) is a general fuzzy name matcher that handles any case, initials and abbreviations. It is named and placed as Five Leagues weapon-trait code. Meanwhile `modifiers.js:193` `glossaryLookup` and `battle.js` `entityTraits` still match trait names exactly or by prefix only. — Deeper fix: move the ranker into a ruleset-neutral helper (e.g. `domain/termMatch.js`, `matchTerms(text, [{key,label}])`) and keep `matchFiveLeaguesWeaponTraits` as a thin wrapper. `glossaryLookup` can then use the same helper later. — Cost of leaving it: "CA" now finds Counter Attack in the Combat Tracker checkbox but not in the Glossary or trait modifiers. Each later "match as typed" request will write another matcher.
+
+6. src/ui/shell.js:3091 — The `data-encounter-status` handler works out for its toast which Encounters get set aside, with its own predicate (`type === 'conflict' &amp;&amp; !campaignTurnId &amp;&amp; !storyActId &amp;&amp; status === 'active'`). That predicate copies `setEncounterStatus`'s `isPlayEncounter` logic in `domain/encounters.js:643`. — Deeper fix: give `setEncounterStatus` a companion function (or a returned `changed` map) that reports which ids it moved to inactive, and build the toast from that. — Cost of leaving it: if `isPlayEncounter` changes, the toast will name the wrong Encounters as set aside.
+
+7. src/ui/shell.js:13862, 13952–13953, 15493, 15583, 15818 — `resolveSlotContentId(x, store.getActiveProfile())` is called separately at each place a slot id is used: the span/class toggles, tab meta, title, head extra and body. — Deeper fix: resolve once per render into an `activeContentId`, and have the tab strip map each pinned id to its content id once. Pass that resolved id down, so `titleForDrawer`, `headExtraForDrawer` and the body never see slot ids. — Cost of leaving it: each new per-drawer feature has to remember to resolve, or it breaks only for slot tabs. The 2026-12-25 Hexcrawl head bug was exactly this, fixed at one call site.
+
+8. src/ui/shell.js:424 (and `titleWithUnanchor` just below it) — The Storyboard card titles rebuild their own head controls with `id === 'hexcrawl' ? hexcrawlHeadExtra(...) : mapMaximizeButtonHtml(...)` plus `mapSpanControlsHtml`, and the Timeline's control is added separately by `withExtra`. That copies what `headExtraForDrawer` (shell.js:15583) already decides. A related case: `entityPickerCreateType` (shell.js:14448) now has a growing `||` chain of pickers that can't create, and `'composer-faction'` was commented out of `ENTITY_PICKER_CREATE_TYPE` and then excluded again in that chain. — Deeper fix: have the Storyboard cards call `headExtraForDrawer(contentId, {maximized})`. Write the picker exclusions as `null` values in `ENTITY_PICKER_CREATE_TYPE`; the `hasOwnProperty` check already returns them. — Cost of leaving it: a control added to one map's head has to be added in three places, or it shows on the tab but not the card. Each new list-only picker has to be added both to the map and to the `||` chain.</result>
+<usage><subagent_tokens>85709</subagent_tokens><tool_uses>13</tool_uses><duration_ms>86424</duration_ms></usage>
+</task-notification>
+
+#### Response
+
+The altitude review is back with 8 findings. Three reviews are still running; I'll apply the deduplicated fixes once they're all in.
+
+### 7. Prompt (17:25)
+
+commit and deploy when done
+
+#### Response
+
+Will do. Once the three remaining reviews are in, I'll apply the fixes, run the tests, commit, push and deploy to dev. Those three are still running; I'll go ahead as soon as they finish.
+
+### 8. Prompt (17:25)
+
+<task-notification>
+<task-id>a92be702bf63d996d</task-id>
+<tool-use-id>toolu_01NNi3c5dRaftWdxHMdA7of5</tool-use-id>
+<output-file>C:\Users\bstep\AppData\Local\Temp\claude\d6c0c8ab8aa4cf8a\23d510f7-e2cc-4521-8239-c9f9c21314ce\tasks\a92be702bf63d996d.output</output-file>
+<status>completed</status>
+<summary>Agent "Simplification review of redesign range" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>1. **src/ui/shell.js:4425–4487**: the `[data-hex-center]` and `[data-hex-select]` branches run the same armed-tool chain twice (geography, body, turf, lake, road, threat). This diff added `road` and the place-key `threat` case to both copies. Simpler: one `applyArmedHexTool(mapId, q, r)` that returns true when it handled the click, called first by both branches. Cost: about 25 duplicated lines, and every new tool has to be added in two places.
+
+2. **src/ui/shell.js:4452–4455, 12075 (`openCornerPicker`), 12087 (`placeArmedLocation`)**: the same four steps (set `entityPicker`, `renderEntityPickerOverlay()`, find the query input, clear and focus it) are now written out three times. Simpler: one `openEntityPicker(spec)`, which makes `openCornerPicker` a single line. Cost: three copies of the focus logic that can drift apart.
+
+3. **src/ui/drawers/index.js:5770, 5808 and src/ui/shell.js:1461, 1463**: dead code. `COLONY_PANEL_TABS` no longer lists `warband`, so nothing reaches `warbandTabHtml`, the `warband:` key in `COLONY_PANEL_TAB_RENDERERS`, or the `warbandCampaignGuide` section keys. The `data-warband-*` handlers are still used by the Navigator and stay. Simpler: delete the function, the renderer key and both key entries. Cost: about 35 unreachable lines.
+
+4. **src/ui/drawers/index.js:6409–6420**: dead option. No caller passes `collapsible: true` to `contractsSection` any more (the only callers are at 5367 and 6463), so the `collapsible` branch, the `isPartySectionCollapsed(ui, 'contracts')` read and the comment at 6370–6398 are dead. Simpler: `contractsSection(doc, ui, { label = 'Contracts' } = {})` with the fixed header only. Cost: a dead parameter, plus a three-way `named || (collapsible ? … : …)` expression.
+
+5. **src/domain/nextBeat.js:198 `sceneLocation`**: nothing in `src/` calls it since drawers switched to `encounterLocationIds`/`encounterPlaceText`, yet this diff still edited it. Only the tests at `tests/domain.test.js` 17173–17755 use it. Simpler: delete it and those tests. Also dead in the same way:
+   - the `renameDungeonMap` import in `shell.js:103`;
+   - the `groupLocationList` import in `drawers/index.js:47`, plus the stale comment at 262;
+   - `resetRulebookScanTries` in `rulebookScan.js:92`, exported but never called;
+   - `addHexRoadSegment`, now used only by tests;
+   - `lookupTerm` in `rulebookText.js`, which only needs to be a local function.
+
+   Cost: dead exports and imports that look live.
+
+6. **src/ui/shell.js:2639 (`bgReroll`), 2681 (`rbRoll`), 9365 (`bgRollTable`), 9401 (`battleRollTable`)**: each one repeats `findRulebookTable(store.getAppConfig().rulebookTables, bookId, tableId)` then `rollRulebookTable(table)` with a missing-row guard. Two of them also repeat `table.title.replace(/^.*?:\s*/, '')`. Simpler: one helper `rollBookTable(bookId, tableId)` that returns `{ table, r }` (or null), plus `tableShortLabel(table)`. Cost: the lookup, roll and title-trimming written out four times.
+
+7. **src/ui/shell.js:2650 (`bgRollAll`) and src/ui/drawers/index.js:1158–1160 (`bgLabel`/`own_`)**: both derive the background label from `fiveLeaguesBackground`/`background`, then filter character tables with `startsWith(bgLabel + ' background')`. Simpler: a pure `backgroundTablesFor(entity, tables)` in `domain/battle.js`, used by both. Cost: the list the button shows and the list it rolls can drift apart.
+
+8. **src/ui/shell.js:9386–9391 and src/domain/battle.js:155–171**: two duplications.
+   - Three `onChange` branches for `[data-battle-text]`, `[data-battle-side]` and `[data-battle-kind]` differ only in the patch key. Simpler: loop over `['text', 'side', 'kind']`, or use one `data-battle-field="…::text"` attribute.
+   - In `suggestedBattleConditions`, the antagonist and protagonist trait loops are the same apart from the side and the fallback name. Simpler: a `traitRows(ids, side, fallbackName)` helper.
+
+   Cost: about 15 copy-paste lines.
+
+9. **src/domain/encounters.js:466 `isPlayEncounter`**: this predicate is not exported, yet `e.type === 'conflict' &amp;&amp; !e.campaignTurnId &amp;&amp; !e.storyActId` is written inline at `shell.js:2187`, `shell.js:3094`, `drawers/index.js:627` and `workspace/index.js:1345`. Simpler: export it and use it at all four. Cost: five copies of the rule for what counts as a played Encounter.
+
+10. **src/ui/shell.js:14448 plus the `ENTITY_PICKER_CREATE_TYPE` map**: `'composer-faction'` was taken out of the map and replaced by a comment that tells the history. A fifth `||` clause was then added to the null-type chain. Simpler: put `'composer-faction': null` in the map; the existing `hasOwnProperty` lookup already returns null. Cost: a longer guard line and a history comment for what is a one-entry change.
+
+11. **src/ui/shell.js:~14070–14096**: `if (ownPdf) { …frame hidden… } else { …pdfHost hidden… }` is followed by `if (ownPdf) { // drawn above } else if (activeSrc) {…}`. Simpler: move the `activeSrc` frame branch into the first `else`, which removes the empty block and the second test. Cost: a branch with an empty body and a duplicated condition.
+
+12. **Modifier-badge markup and PDF opening are each duplicated**:
+    - The badge string `'&lt;span class="chip sm mod-badge"&gt;' + esc(formatModifier(m)) + '&lt;/span&gt;'` appears at `drawers/index.js:1167` and `3232` and at `workspace/index.js:894`. Simpler: one exported `modBadges(mods)`.
+    - In `src/ui/rulebookScan.js`, `scanRulebookTerms` and `scanRulebookTables` each open a PDF the same way: stored blob to object URL, else the served file, then `getDocument`, revoking the URL on error. Simpler: one `openStoredPdf(store, doc)` that returns `{ pdf, release }`.
+
+    Cost: three copies of the badge markup, and about 20 duplicated lines of PDF opening and cleanup.</result>
+<usage><subagent_tokens>276907</subagent_tokens><tool_uses>18</tool_uses><duration_ms>148340</duration_ms></usage>
+</task-notification>
+
+#### Response
+
+Simplification review in (12 findings, overlapping altitude on background tables, `isPlayEncounter` and the picker map). Waiting on reuse and efficiency.
+
+### 9. Prompt (17:25)
+
+<task-notification>
+<task-id>ab848b405753d5b10</task-id>
+<tool-use-id>toolu_01BdHGnAjWr7aP4sjHUAU5w6</tool-use-id>
+<output-file>C:\Users\bstep\AppData\Local\Temp\claude\d6c0c8ab8aa4cf8a\23d510f7-e2cc-4521-8239-c9f9c21314ce\tasks\ab848b405753d5b10.output</output-file>
+<status>completed</status>
+<summary>Agent "Reuse review of redesign range" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>1. src/domain/hexcrawls.js:582-591: `hexLine` re-implements cube rounding inline. Use `cubeRoundToAxial(x, z)` from the same file (lines 767-778). It gives the same result, including folding −0 to 0 (`rx + 0` and `rx || 0` both do that). Cost: two copies of the rounding that can drift apart, about 4 lines.
+
+2. src/ui/workspace/index.js:901-905: the `totals` helper rebuilds the `"+1 To Hit"` text by hand from `s[k] &gt; 0 ? '+'…` and `MODIFIER_STAT_LABEL`. Use `ROLL_STATS…filter(k =&gt; s[k]).map(k =&gt; formatModifier({ stat: k, value: s[k] }))` (domain/modifiers.js). The output is the same. Cost: a second copy of the badge format that won't follow changes to `formatModifier`.
+
+3. src/ui/shell.js:3094 and src/ui/drawers/index.js:627: both spell out `e.type === 'conflict' &amp;&amp; !e.campaignTurnId &amp;&amp; !e.storyActId` by hand. That is the private `isPlayEncounter` at src/domain/encounters.js:638. Export it and call it here. Cost: three copies of the rule for which records count as Encounters, two of them in UI code.
+
+4. src/ui/drawers/index.js:717-720: `homeBaseLabel` re-derives "fantasy, or Ironsworn" with `isFantasyGenre(s.statRuleset === 'ironsworn' ? 'fantasy' : s.genrePack)`. Use `isSciFiPlaces(doc.settings) ? 'Homeworld' : 'Home base'` (data/locationGroups.js). That function already treats Ironsworn the same way, and workspace and shell use it for the same purpose. Cost: a third copy of the genre rule.
+
+5. src/domain/entities.js:74,79: the new `FANTASY_PACK_IDS = ['fantasy','dnd5e','shadowdark']` duplicates the list already in data/genrePacks.js and data/locationGroups.js. Use `isFantasyGenre(genrePackId)` from data/genrePacks.js. Cost: a fourth hard-coded copy of the pack list, so a new fantasy pack would need four edits.
+
+6. src/ui/shell.js:9617: `(store.get().entities.items || []).find((x) =&gt; x.id === to)` should be `getEntity(store.get(), to)`, which is already imported. Cost: a hand-written lookup next to the standard helper.
+
+7. src/ui/drawers/index.js:1158-1160 and src/ui/shell.js:2655-2656: the background label (`findFiveLeaguesBackground(...).label` or `e.background`) and the "tables whose title starts with `&lt;label&gt; background`" filter are written twice. Add one pure helper next to `backgroundDetails` in domain/battle.js, for example `backgroundTablesFor(entity, tables)`, and call it from both. Cost: the panel and the "Roll all" button can end up offering different tables.
+
+8. src/ui/rulebookScan.js:99-117: `outlineOf` re-implements how an outline entry finds its page, as `getDestination` then `getPageIndex(dest[0]) + 1`. That is already `resolveDestPage` in src/ui/tocScan.js:37, which also handles a plain page number in `dest[0]`; export it and call it. Cost: a second outline parser that is missing a fix the first one already has.
+
+9. src/ui/rulebookScan.js:52-58 and 196-207: "use the stored copy as an object URL, else the served file, then `getDocument`, revoking the URL on failure" is written twice in this file. It is also close to `resolveScanUrl` in tocScan.js:89. Use one local `openPdf(store, docs)` that returns `{ pdf, doc, url, revoke }` in both scans. Cost: about 15 duplicated lines, and the two error paths already differ.
+
+10. src/ui/shell.js:2689, src/ui/drawers/index.js:3202 and src/domain/modifiers.js:184: a table row's range (`min === max ? min : min-max`) is formatted three times. Export one `rowRange(row)` from domain/rulebookTables.js. Cost: three copies of a small rule.
+
+11. src/ui/drawers/index.js:1170 and src/ui/workspace/index.js:882: the same `&lt;option value="bookId::id"&gt;book · title&lt;/option&gt;` markup for rulebook tables is built twice. Add one `rulebookTableOptions(tables)` (exported from drawers/index.js, which workspace already imports from). Cost: the `bookId::id` value both handlers split on is defined in two places.
+
+12. src/ui/shell.js (`unlockRulebookFor`, about 1690): the "N tables unlocked/read into the Oracles" toast copies the message `maybeScanRulebookTables` builds in rulebookScan.js:233-235. Export that message builder, for example `rulebookTablesOutcome(book, rec)`, and use it in both. Cost: two copies of the user-facing text. This copy has also already lost its `${}` interpolation, so it shows the literal `{b.short}`.</result>
+<usage><subagent_tokens>179873</subagent_tokens><tool_uses>40</tool_uses><duration_ms>161228</duration_ms></usage>
+</task-notification>
+
+#### Response
+
+The hex click now goes through the shared armed-tool helper and opens Hex Detail, with no page errors. Committing and deploying:

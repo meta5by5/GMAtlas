@@ -17,6 +17,7 @@ import {
 import { economyTypesForModel } from '../data/economyTypes.js';
 import { LOCATION_GROUP_SCHEMES, locationGroupScheme } from '../data/locationGroups.js';
 import { SWN_XP_TABLE } from '../data/swnFactionData.js';
+import { isFantasyGenre } from '../data/genrePacks.js';
 import { entityTagSeedsFor, locationTagSeedsFor } from '../data/entityTagSeeds.js';
 import { CONFLICT_MAX_STAGE, CONFLICT_STATUSES, CONFLICT_SIDE_ROLES, CONFLICT_PRESSURES, CONFLICT_PRESSURE_MAX } from '../data/conflictLadder.js';
 import {
@@ -71,12 +72,11 @@ export const TYPE_LABEL = { npc: 'NPC', location: 'Location', faction: 'Faction'
  *  Every UI call site that renders TYPE_LABEL for on-screen text should use
  *  this instead; TYPE_LABEL itself stays the plain, non-genre-aware map for
  *  any internal (non-display) lookup. */
-const FANTASY_PACK_IDS = ['fantasy', 'dnd5e', 'shadowdark'];
 export function entityTypeLabel(type, genrePackId) {
   if (type === 'lifeform' && genrePackId === 'fantasy') return 'Bestiary';
   // A fantasy campaign's Conflict is a Quest, granted by a faction (direct
   // request, 2026-12-24).
-  if (type === 'faction-conflict' && FANTASY_PACK_IDS.includes(genrePackId)) return 'Quest';
+  if (type === 'faction-conflict' && isFantasyGenre(genrePackId)) return 'Quest';
   return TYPE_LABEL[type] || type;
 }
 

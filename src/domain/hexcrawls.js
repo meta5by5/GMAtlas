@@ -579,16 +579,12 @@ export function hexDistance(q1, r1, q2, r2) {
 export function hexLine(a, b) {
   const n = hexDistance(a.q, a.r, b.q, b.r);
   if (!n) return [{ q: a.q, r: a.r }];
-  const ax = a.q + 1e-6; const az = a.r + 1e-6; const ay = -ax - az;
-  const bx = b.q + 1e-6; const bz = b.r + 1e-6; const by = -bx - bz;
+  const ax = a.q + 1e-6; const az = a.r + 1e-6;
+  const bx = b.q + 1e-6; const bz = b.r + 1e-6;
   const out = [];
   for (let i = 0; i <= n; i++) {
     const t = i / n;
-    const x = ax + (bx - ax) * t; const y = ay + (by - ay) * t; const z = az + (bz - az) * t;
-    let rx = Math.round(x); let ry = Math.round(y); let rz = Math.round(z);
-    const dx = Math.abs(rx - x); const dy = Math.abs(ry - y); const dz = Math.abs(rz - z);
-    if (dx > dy && dx > dz) rx = -ry - rz; else if (dy > dz) ry = -rx - rz; else rz = -rx - ry;
-    out.push({ q: rx + 0, r: rz + 0 });
+    out.push(cubeRoundToAxial(ax + (bx - ax) * t, az + (bz - az) * t));
   }
   return out;
 }

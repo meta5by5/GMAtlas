@@ -25,11 +25,17 @@ import { mapPlacesFor } from '../../domain/mapPlaces.js';
 import { termText, currentGlossary, glossaryTip } from '../rulebookText.js';
 import { RULEBOOK_TERM_SETS } from '../../data/rulebookTerms.js';
 import { flatPlaceTree, placeKindOf, placeParent, parentChoices, PARENT_KINDS } from '../../domain/placeTree.js';
-import { ENCOUNTER_STATES, sceneEncounters, encounterLocationIds, encounterPlaceText, activeSceneEncounterId } from '../../domain/encounters.js';
+import { isPlayEncounter, ENCOUNTER_STATES, sceneEncounters, encounterLocationIds, encounterPlaceText, activeSceneEncounterId } from '../../domain/encounters.js';
 import { activeRulebooks, campaignRulebookTables, unlicensedRulebooks, rulebookTableStatus } from '../../domain/rulebookLibrary.js';
 import { quickApplyHtml } from '../copilotPanel.js';
 import { GLOSSARY_CATEGORIES, searchGlossary, formatModifier, parseModifiers } from '../../domain/modifiers.js';
-import { entityTraits, backgroundDetails, entityModifiers } from '../../domain/battle.js';
+import { rowRange } from '../../domain/rulebookTables.js';
+
+/** Each modifier as a badge chip. */
+export function modBadges(mods, sep = ' ') {
+  return (mods || []).map((m) => '<span class="chip sm mod-badge">' + esc(formatModifier(m)) + '</span>').join(sep);
+}
+import { backgroundLabel, backgroundTablesFor, entityTraits, backgroundDetails, entityModifiers } from '../../domain/battle.js';
 import { imagesAwaitingSource, imagesMissingNoSource } from '../../domain/imageTransfer.js';
 import { factionSettings } from '../../domain/factionTurn.js';
 import { factionLensGraph, factionHealthCheck } from '../../domain/factionLens.js';
@@ -44,7 +50,7 @@ import { lightState, lightRemaining, isLit, formatLight } from '../../domain/tor
 import {
   listEntities, filterEntities, getEntity, ENTITY_TYPES, TYPE_LABEL, entityTypeLabel, listTagVocabulary, listEntityTagVocabulary,
   RELATIONSHIP_TYPES, RELATIONSHIP_TYPE_LABEL, isRelationshipFlagged, computeFactionMaxHp,
-  getSystemForLocation, getStarForLocation, getHexZoneForLocation, weaponItems, groupLocationLinks, groupLocationList,
+  getSystemForLocation, getStarForLocation, getHexZoneForLocation, weaponItems, groupLocationLinks,
   listMovingFactions, LOCATION_OBJECT_TYPES, ENTITY_GROUP_KINDS, groupEntitiesByLinks, factionMemberships,
 } from '../../domain/entities.js';
 import { factionTurfColors, hexTurf } from '../../domain/territory.js';
@@ -258,8 +264,6 @@ export function entities(doc, ui) {
           ${e.relationships && e.relationships.length ? `<span class="entity-list-links" title="${e.relationships.length} link${e.relationships.length === 1 ? '' : 's'}">${uiIcon('link')}${e.relationships.length}</span>` : ''}
         </button>`;
   };
-  // Showing only Locations: grouped under Zone, System, Planet, then the
-  // ones linked to a Planet, then the rest (groupLocationList).
   // Group by a Faction, Location or Encounter (ui.entityGroupBy): each one
   // heads a group, its linked entities under it by type; the rest follow.
   const groupBy = ENTITY_GROUP_KINDS.some((k) => k.id === ui.entityGroupBy) ? ui.entityGroupBy : '';
@@ -543,7 +547,7 @@ function inspector(doc, e, ui) {
     rels = grouped + (grouped && restHtml ? `<div class="rel-group"><div class="rel-group-head dim small">Everything else</div>${restHtml}</div>` : restHtml);
     // Where it is on the maps (direct request, 2026-12-24): each map link is a
     // relationship row; removing it unlinks the place on that map.
-    const onMaps = mapPlacesFor(doc, e.id);
+    const onMaps = mapPlacesOnce(doc, e.id);
     if (onMaps.length) {
       const row = (p) => `<div class="rel-row rel-map-row">
           <button type="button" class="entity-chip" data-map-open="map:${esc(p.mapType)}:${esc(p.mapId)}${p.focus ? `:${esc(p.focus)}` : ''}" title="Show it on ${esc(p.mapName || 'the map')}">${uiIcon(p.mapType === 'hexcrawl' ? 'hexagon' : 'map')} ${esc(p.mapName || 'Map')}</button>
@@ -624,7 +628,7 @@ function inspector(doc, e, ui) {
         ? `<div class="inspector-photo-row">${entityPhotoHtml(doc, e, ui)}</div><div class="inspector-overview-below">${overviewHtml}</div>`
         : `<div class="inspector-photo-row">${entityPhotoHtml(doc, e, ui)}<div class="inspector-photo-fields">${overviewHtml}</div></div>`;
     })()}
-    ${e.type === 'conflict' && !e.campaignTurnId && !e.storyActId ? encounterStatusSwitch(e) : ''}
+    ${isPlayEncounter(e) ? encounterStatusSwitch(e) : ''}
     ${e.type === 'conflict' && ui.encounterFormHtml ? ui.encounterFormHtml(doc, e.id, ui) : ''}
     ${characterSheetSectionHtml(e, doc, ui)}
     ${inactiveStatblocksHtml(e, doc)}
@@ -715,8 +719,7 @@ function npcSection(e) {
 // A faction's home is its Home base in a fantasy campaign, its Homeworld
 // otherwise (direct request, 2026-12-24).
 function homeBaseLabel(doc) {
-  const s = (doc && doc.settings) || {};
-  return isFantasyGenre(s.statRuleset === 'ironsworn' ? 'fantasy' : s.genrePack) ? 'Home base' : 'Homeworld';
+  return isSciFiPlaces((doc && doc.settings) || {}) ? 'Homeworld' : 'Home base';
 }
 
 function factionSection(doc, e, ui) {
@@ -1155,16 +1158,16 @@ function npcBackgroundTraitsSection(doc, e, ui = {}) {
     const removable = own.includes(t.toLowerCase());
     return '<span class="chip sm">' + esc(t) + ' ' + glossaryTip(t) + (removable ? ' <button type="button" class="icon-btn" data-entity-trait-remove="' + id + '::' + esc(t) + '" title="Remove ' + esc(t) + '" aria-label="Remove ' + esc(t) + '">' + uiIcon('x') + '</button>' : '') + '</span>';
   }).join(' ');
-  const bgLabel = e.fiveLeaguesBackground ? ((findFiveLeaguesBackground(e.fiveLeaguesBackground) || {}).label || '') : String(e.background || '');
+  const bgLabel = backgroundLabel(e);
   const charTables = campaignRulebookTables(doc, ui.rulebookTables || {}).filter((t) => t.category === 'character');
-  const own_ = bgLabel ? charTables.filter((t) => t.title.toLowerCase().startsWith(bgLabel.toLowerCase() + ' background')) : [];
+  const own_ = backgroundTablesFor(e, charTables);
   const detailRow = (d) => {
     const dm = parseModifiers(d.text);
     return '<div class="oracle-field-row">'
       + '<span class="field-label-static">' + esc(d.label || 'Detail') + '</span>'
       + (d.tableId ? '<button type="button" class="icon-btn" data-bg-detail-roll="' + id + '::' + esc(d.id) + '" title="Roll ' + esc(d.label) + ' again" aria-label="Roll ' + esc(d.label) + ' again">' + uiIcon('dices') + '</button>' : '')
       + '<textarea class="thread-name-input oracle-field-textarea" rows="1" data-bg-detail-text="' + id + '::' + esc(d.id) + '">' + esc(d.text) + '</textarea>'
-      + dm.map((m) => '<span class="chip sm mod-badge">' + esc(formatModifier(m)) + '</span>').join('') + glossaryTip(d.text)
+      + modBadges(dm, '') + glossaryTip(d.text)
       + '<button type="button" class="icon-btn" data-bg-detail-remove="' + id + '::' + esc(d.id) + '" title="Remove" aria-label="Remove">' + uiIcon('x') + '</button></div>';
   };
   const tableOptions = (own_.length ? own_ : charTables).map((t) => '<option value="' + esc(t.bookId + '::' + t.id) + '">' + esc(t.book + ' · ' + t.title) + '</option>').join('');
@@ -1472,10 +1475,21 @@ function worldDemographicsSection(doc, e, ui = {}) {
 // Obstacles, Traps and the rest, one field each, filled from its tiles' rolls
 // (dungeonCrawls.js addDungeonContentToPlace) or typed here. Shown for a place
 // on a dungeon map, or one that already holds some.
+// mapPlacesFor walks every hex and tile of every map; a record asks for the
+// same place more than once a render, and a campaign document never changes
+// in place, so the answer is kept per document.
+const mapPlacesCache = new WeakMap();
+function mapPlacesOnce(doc, id) {
+  let byId = mapPlacesCache.get(doc);
+  if (!byId) { byId = new Map(); mapPlacesCache.set(doc, byId); }
+  if (!byId.has(id)) byId.set(id, mapPlacesFor(doc, id));
+  return byId.get(id);
+}
+
 function placeDungeonContentSection(doc, e) {
   if (e.type !== 'location') return '';
   const held = e.dungeonContent || {};
-  const onDungeon = mapPlacesFor(doc, e.id).some((p) => p.mapType === 'dungeoncrawl');
+  const onDungeon = mapPlacesOnce(doc, e.id).some((p) => p.mapType === 'dungeoncrawl');
   if (!onDungeon && !Object.keys(held).length) return '';
   const id = esc(e.id);
   return `<div class="faction-card">
@@ -3199,7 +3213,7 @@ function rulebookOracleSection(doc, ui, filter = '') {
     const key = `${t.bookId}::${t.id}`;
     const isOpen = open.has(key) || (q && tables.length <= 6);
     const rowsHtml = isOpen ? `<ol class="oracle-rb-rows">${t.rows.map((r, i) => {
-      const range = r.min === r.max ? String(r.min) : r.min + '-' + r.max;
+      const range = rowRange(r);
       const on = res && res.key === key && res.rowIndex === i;
       return '<li><button type="button" class="oracle-rb-row' + (on ? ' active' : '') + '" data-rb-table-pick="' + esc(key) + '::' + i + '" title="Choose this row"><span class="oracle-rb-range">' + esc(range) + '</span> ' + esc(r.text) + '</button></li>';
     }).join('')}</ol>` : '';
@@ -3229,7 +3243,7 @@ function rulebookGlossaryHtml(doc, ui) {
   const shown = list.slice(0, 200);
   const encId = activeSceneEncounterId(doc);
   const rows = shown.map((g) => `<div class="oracle-rb-glossary-row">
-      <div><b>${esc(g.term)}</b> ${g.mods.map((m) => '<span class="chip sm mod-badge">' + esc(formatModifier(m)) + '</span>').join(' ')}
+      <div><b>${esc(g.term)}</b> ${modBadges(g.mods)}
         ${encId ? '<button type="button" class="icon-btn" data-battle-condition-add-glossary="' + esc(g.id) + '" title="Add to the current Encounter\'s Battle Conditions" aria-label="Add to Battle Conditions">' + uiIcon('plus') + '</button>' : ''}</div>
       <div class="small">${esc(g.text)}</div>
       <div class="dim small">${esc([g.book, g.table, g.page ? 'p.' + g.page : ''].filter(Boolean).join(' · '))}</div>
@@ -5762,34 +5776,6 @@ function starshipTabHtml(doc, ui = {}) {
     ${currentStep && currentStep.step.showCrewTasks ? crewTaskBoxHtml(doc, ui) : ''}`}`;
 }
 
-// The Warband tab (Five Leagues from the Borderlands) — same Campaign
-// Turn counter + Turn Step widget shape as starshipTabHtml above, but with
-// NO thumbnail/entity-picker row: a warband is the whole roster (already
-// visible via Cast/Party), not one reference-by-id entity like the
-// Starship tab's single #starship-tagged ship.
-function warbandTabHtml(doc, ui = {}) {
-  const currentStep = getCurrentTurnStep(doc, 'warband');
-  const turn = Math.max(1, Number(doc.party && doc.party.warbandCampaignTurn) || 1);
-  const stepTextHtml = currentStep ? `
-    <div class="turn-step-text-row">
-      <div class="turn-step-text-body" data-turn-step-text-body>${buildMentionEditorHTML(doc, currentStep.step.text)}</div>
-      <button type="button" class="btn ghost sm" data-warband-turn-step-start title="Log this step to the Journal">${uiIcon('play')} Start</button>
-    </div>` : '';
-  const campaignGuideCollapsed = isPartySectionCollapsed(ui, 'warbandCampaignGuide', false);
-  return `
-    ${partySectionHeaderHtml('warbandCampaignGuide', 'Campaign Guide', campaignGuideCollapsed)}
-    ${campaignGuideCollapsed ? '' : `
-    <div class="colony-turn-row">
-      <label class="field-label">Campaign Turn
-        ${numStepper(`<input type="number" min="1" data-warband-campaign-turn value="${turn}">`)}
-      </label>
-      ${colonyTurnStepWidgetHtml(currentStep, 'warband')}
-    </div>
-    <hr class="field-divider">
-    ${stepTextHtml}
-    ${currentStep && currentStep.step.showCrewTasks ? crewTaskBoxHtml(doc, ui) : ''}`}`;
-}
-
 // The Campaign panel (direct follow-up request: "Rename the Colony panel
 // to Campaign and add two right-aligned links/buttons that enable separate
 // tabs of content... Colony and Starship") — same click-based internal
@@ -5805,7 +5791,7 @@ const COLONY_PANEL_TABS = [
   // The Warband tab is gone (direct request, 2026-12-25): the Navigator
   // walks the Five Leagues campaign turn.
 ];
-const COLONY_PANEL_TAB_RENDERERS = { colony: colonyTabHtml, starship: starshipTabHtml, warband: warbandTabHtml };
+const COLONY_PANEL_TAB_RENDERERS = { colony: colonyTabHtml, starship: starshipTabHtml };
 /** The Party panel's tabs (direct request, 2026-11-08): Party always, then
  *  each Turn-Step tab whose system a Turn-Step gameplay area resolves to. */
 function partyPanelTabs(doc) {
@@ -6395,7 +6381,7 @@ function cargoManifestSection(doc, ui, { collapsible = false } = {}) {
 // second parallel concept (Threads' own `kind: 'contract'` data shape is
 // completely unchanged, only this display label). Scoped to the Party
 // panel specifically, per the request's own wording — the Trade drawer's
-// own Contracts section (this same function, `collapsible: false`) always
+// own Contracts section (this same function) always
 // reads "Contracts" regardless of genre, since Trade's Merchant framing
 // (buy/sell markets, supply/demand) doesn't shift the same way.
 function contractsLabel(genrePackId) {
@@ -6406,23 +6392,18 @@ function contractsLabel(genrePackId) {
 // from the Navigator) and trade()'s own call site below share it — same function,
 // same markup, same already-generic (not container-scoped) data-trade-*/
 // data-thread-* handlers, just one more caller.
-export function contractsSection(doc, ui, { collapsible = false, label: named = '' } = {}) {
+export function contractsSection(doc, ui, { label = 'Contracts' } = {}) {
   const locations = listEntities(doc, ['location']);
   const npcs = listEntities(doc, ['npc']);
   const contracts = listContracts(doc);
-  const collapsed = collapsible && isPartySectionCollapsed(ui, 'contracts', true);
-  const label = named || (collapsible ? contractsLabel(doc.settings.genrePack) : 'Contracts');
   const headerActions = `<div class="trade-contract-head-actions">
         <button class="chip" data-trade-generate-contract title="Generate a new one, with its description, conflict and opportunity seeded from the current scene">${uiIcon('dices')} Generate</button>
         ${ui.tradeContractAddOpen ? '' : `<button class="chip" data-trade-contract-add-toggle>${uiIcon('plus')} ${esc(label.replace(/s$/, ''))}</button>`}
       </div>`;
-  const header = collapsible
-    ? partySectionHeaderHtml('contracts', label, collapsed, headerActions)
-    : `<div class="statblock-head" style="margin-top: var(--sp-4);">
+  const header = `<div class="statblock-head" style="margin-top: var(--sp-4);">
       <h4>${esc(label)}</h4>
       ${headerActions}
     </div>`;
-  if (collapsed) return header;
   return `${header}
     ${ui.tradeContractAddOpen ? contractAddForm(locations, npcs) : ''}
     <div class="trade-contract-list">

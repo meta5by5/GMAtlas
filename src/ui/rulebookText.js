@@ -40,7 +40,7 @@ export function currentGlossary() {
 }
 
 /** The glossary entry a typed term means, or null. */
-export function lookupTerm(text) { return glossaryLookup(currentGlossary(), text); }
+function lookupTerm(text) { return glossaryLookup(currentGlossary(), text); }
 
 /** A ⓘ tooltip for a term found in the glossary, else ''. */
 export function glossaryTip(text) {
