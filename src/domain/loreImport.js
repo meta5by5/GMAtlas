@@ -1,13 +1,13 @@
 // loreImport.js — Import Lore: a Markdown file becomes a Lore record's
-// Detail and one numbered Lore sub-page per section
+// Detail and one Lore sub-page per section
 // (design/adr/lore-import.md, direct request 2026-12-27).
 //
 // The file's sections are its top heading level (a lone first-level title
 // at the top names the import and doesn't count). Text before the first
-// section goes to the Lore record's Detail, followed by a numbered list
-// linking each sub-page. Each section becomes a Lore record named
-// "NN. Heading" (zero-padded, so a sorted list keeps the file's order, and
-// also kept as loreIndex), with the section's text as its Summary and the
+// section goes to the Lore record's Detail, followed by a list linking
+// each sub-page. Each section becomes a Lore record named as its heading,
+// with no number added (a numbered heading already carries its own; the
+// file's order is kept as loreIndex), with the section's text as its Summary and the
 // links in it listed in its Detail. Markdown is turned into the app's own
 // rich-text markup. Pictures are imported to the Gallery first (by the
 // view, which can read files), and their links become ![alt](gallery:id).
@@ -139,10 +139,9 @@ function linkItems(links) {
   return links.map((l) => (l.name ? `- @[${l.text !== l.name ? `${plainLabel(l.text)}|` : ''}${l.name}]` : `- [${plainLabel(l.text) || l.url}](${l.url})`));
 }
 
-const pad = (n, total) => String(n).padStart(String(total).length < 2 ? 2 : String(total).length, '0');
-
 /** Imports `parsed` (parseLoreMarkdown) under Lore record `parentId`:
- *  one Lore sub-page per section, numbered and linked to it (Contains /
+ *  one Lore sub-page per section, named as its heading (any number is
+ *  already in the heading's own text, so none is added) and linked to it (Contains /
  *  Part of, and listed in its Detail after the file's opening text). A
  *  name already taken gets the Lore record's name after it. Sub-pages
  *  share the record's visibility. `images` maps a picture's src to the
@@ -160,7 +159,7 @@ export function applyLoreImport(campaign, parentId, parsed, { images = {} } = {}
   const ids = [];
   const names = [];
   for (const s of sections) {
-    let name = `${pad(s.index, sections.length)}. ${plainLabel(s.heading) || `Section ${s.index}`}`;
+    let name = plainLabel(s.heading) || `Section ${s.index}`;
     if (taken.has(name.toLowerCase())) name = `${name} (${plainLabel(parent.name) || 'Lore'})`;
     taken.add(name.toLowerCase());
     const made = createEntity(next, { type: 'lore', name });
@@ -178,7 +177,7 @@ export function applyLoreImport(campaign, parentId, parsed, { images = {} } = {}
     names.push(name);
   }
   const intro = markdownToRich(parsed.intro || '', images);
-  const index = names.map((n, k) => `${k + 1}. @[${n}]`).join('\n');
+  const index = names.map((n) => `- @[${n}]`).join('\n');
   const detail = [String(getEntity(next, parentId).detail || '').trim(), intro, index].filter(Boolean).join('\n\n');
   next = updateEntity(next, parentId, { detail, ...(!parent.summary && parsed.title ? { summary: parsed.title } : {}) });
   next.entities.activeId = campaign.entities ? campaign.entities.activeId : next.entities.activeId;

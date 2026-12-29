@@ -248,6 +248,35 @@ export function rewriteLinks(text, oldName, newName) {
   return out;
 }
 
+/** `text` with every link to `name` turned back into plain words: a link's
+ *  shown text if it has one, else the name (a deleted record's links,
+ *  entityTrash.js). Matching ignores case. */
+export function unlinkText(text, name) {
+  const s = String(text || '');
+  const from = lower(name);
+  if (!from || (!s.includes('@') && !s.includes('[['))) return s;
+  let out = s.replace(/@\[([^\]]+)\]/g, (whole, inner) => {
+    const bar = inner.indexOf('|');
+    const label = bar < 0 ? null : inner.slice(0, bar);
+    const target = bar < 0 ? inner : inner.slice(bar + 1);
+    const m = target.match(/^(.*?)(\s*(?:#|p\.?)\s*\d+)$/i);
+    const base = m && m[1].trim() ? m[1] : target;
+    return lower(base) === from ? (label !== null ? label : base) : whole;
+  });
+  if (BARE_NAME.test(from)) out = out.replace(/(^|[^\w@[\]])@([A-Za-z0-9_''-]+)/g, (whole, pre, n) => (lower(n) === from ? `${pre}${n}` : whole));
+  return out.replace(/\[\[([^\[\]\n]+?)\]\]/g, (whole, inner) => {
+    const bar = inner.indexOf('|');
+    const target = bar < 0 ? inner : inner.slice(0, bar);
+    return lower(target) === from ? (bar < 0 ? target : inner.slice(bar + 1)) : whole;
+  });
+}
+
+/** Calls `visit(holder, key)` for every text that can hold a link (the same
+ *  places "Linked from" reads). */
+export function eachLinkText(campaign, visit) {
+  eachTextSource(campaign, (_src, holder, key) => visit(holder, key));
+}
+
 /** Rename an entity and every link to it, in one new campaign. The old name
  *  becomes an alias, so text written with it later still resolves. Links
  *  are only rewritten while the old name actually means this entity (not

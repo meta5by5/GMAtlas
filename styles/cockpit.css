@@ -2337,6 +2337,9 @@ button.doc-badge:hover { background: var(--accent-soft); }
 .photo-edit-btn:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 /* The chain link sits at 7 o'clock, the pencil at 5 (direct request, 2026-12-13). */
 .photo-link-badge { left: 25%; }
+/* The Gallery picture at 6 o'clock, between them (direct request, 2026-12-28). */
+.photo-gallery-badge { left: 50%; top: 100%; }
+.entity-gallery-picker { margin: var(--sp-2) 0; }
 .inspector-photo-empty-wrap { width: 100%; }
 .inspector-photo-empty-wrap .photo-edit-btn { top: 100%; }
 .inspector-photo-empty {
@@ -2350,6 +2353,15 @@ button.doc-badge:hover { background: var(--accent-soft); }
   background: none; font: inherit;
 }
 .inspector-photo-empty:hover { border-color: var(--accent); color: var(--accent); }
+/* An NPC's, Location's or Bestiary entry's placeholder picture (data/placeholders.js). */
+.inspector-photo-empty.has-placeholder { border-style: solid; border-radius: 50%; padding: 0; }
+.inspector-photo-empty.has-placeholder > .map-art { width: 78%; height: 78%; stroke-width: 2; }
+.gallery-tabs { display: flex; gap: var(--sp-1); margin-bottom: var(--sp-2); }
+.gallery-placeholder-head { display: flex; align-items: center; gap: var(--sp-2); }
+.gallery-placeholder-group { margin-top: var(--sp-3); }
+.gallery-placeholder-group .gallery-grid { margin-top: var(--sp-2); }
+.gallery-placeholder-card .gallery-thumb-circle-empty { width: 5rem; height: 5rem; border-radius: 50%; border: 1px solid var(--border); }
+.gallery-placeholder-card .gallery-thumb-circle-empty > .map-art { width: 78%; height: 78%; stroke-width: 2; }
 /* Starship tab's thumbnail (direct follow-up request) reuses .gallery-
    thumb-circle for the assigned entity's real photo; this modifier is the
    initial-letter fallback when that entity has no thumbnailId yet — same
@@ -4667,3 +4679,9 @@ html.popout-dungeoncrawl .dungeoncrawl-grid { max-width: min(100%, max(480px, ca
 .timeline-scene-head { display: flex; align-items: center; gap: var(--sp-1); }
 .timeline-scene-name { display: inline-flex; align-items: center; gap: var(--sp-1); flex: 1 1 auto; min-width: 0; flex-wrap: wrap; }
 .timeline-scene-actions { display: inline-flex; align-items: center; gap: var(--sp-1); margin-left: auto; flex: 0 0 auto; }
+
+/* The Entities panel's Select mode and Undo delete (direct request, 2026-12-28). */
+.entity-select-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin: var(--sp-1) 0; }
+.entity-select-bar.selecting { padding: var(--sp-1) var(--sp-2); border: 1px solid var(--accent); border-radius: var(--radius-sm); }
+.entity-select-box { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.1rem; height: 1.1rem; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.entity-select-row.sel .entity-select-box { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }

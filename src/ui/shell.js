@@ -63,7 +63,7 @@ import {
   FIVE_LEAGUES_RANGED_BANDS, findFiveLeaguesRangedBand, fiveLeaguesRangedOutcomes,
 } from '../domain/dice.js';
 import {
-  createEntity, applyNewNpcRoleStatblock, updateEntity, addEntityTag, removeEntityTag, removeEntity, filterEntities, setActiveEntity, addRelationship, removeRelationship,
+  createEntity, applyNewNpcRoleStatblock, updateEntity, addEntityTag, removeEntityTag, removeEntity, filterEntities, PARTY_FACTION_ID, setActiveEntity, addRelationship, removeRelationship,
   getEntity, addEntityStatblockGroup, removeEntityStatblockGroup, moveEntityStatblockGroup, setEntityStatblockField, addEntityStatblockField, removeEntityStatblockField,
   addEntityStatblockWeapon, fillEntityWeaponFromItem, updateEntityStatblockWeapon, removeEntityStatblockWeapon, setEntityStatblockGear,
   addEntityStatblockItem, updateEntityStatblockItem, removeEntityStatblockItem,
@@ -85,7 +85,7 @@ import { listTocSources, applyRememberedTocs, tocPromptNeeded, declineToc, TOC_P
 import { parseDnd5eCharacterSheetPdf } from './dnd5ePdfImport.js';
 import { buildZip, readZip } from './zip.js';
 import { loadAndMaybeResize, isVideoFile, loadVideo } from './imageResize.js';
-import { addGalleryImages, removeGalleryImage, addGalleryTag, removeGalleryTag, getGalleryImage } from '../domain/gallery.js';
+import { addGalleryImages, removeGalleryImage, addGalleryTag, removeGalleryTag, getGalleryImage, setEntityThumbnail } from '../domain/gallery.js';
 import {
   listBattlemaps, getBattlemap, getActiveBattlemap, createBattlemap, renameBattlemap, removeBattlemap,
   setActiveBattlemap, setBattlemapBackground, setBattlemapGrid, addBattlemapIcon, moveBattlemapIcon,
@@ -118,6 +118,7 @@ import { startSession, addEvent, setJournalEntryMeta, toggleSessionAttendee, cur
 import { rollPlaceDetail, editPlaceDetail, fillPlaceDetails, setSiteTheme, placeJournalText } from '../domain/placeDetails.js';
 import { setPlaceParent, isRealm } from '../domain/placeTree.js';
 import { deleteJournalEntry, undoJournalDelete } from '../domain/journalTrash.js';
+import { deleteEntities, undoEntityDelete } from '../domain/entityTrash.js';
 import { showPdf, closePdf, isPdfShown, canViewPdf, pdfAction, gotoPdfPage, pdfSearch, focusPdfSearch } from './pdfViewer.js';
 import { maybeScanRulebookTerms, scanRulebookTerms, maybeScanRulebookTables, scanRulebookTables, resetRulebookTableTries, rulebookDocsFor, rulebookTablesOutcome } from './rulebookScan.js';
 import { setRulebookTermResolver, setGlossaryResolver, currentGlossary } from './rulebookText.js';
@@ -859,6 +860,7 @@ const composerOfferDismissed = new Set();
 let journalEventDate = ''; // the quick event line's in-world date, kept between events (W4)
 let journalEditOpen = new Set(); // ephemeral — which journal entries are showing an editable mention-editor instead of their static rendered text
 let galleryFilter = ''; // ephemeral — Gallery drawer search box
+let galleryTab = 'images'; // ephemeral — the Gallery's Images or Placeholders tab
 let lastGalleryTap = { src: '', at: 0 }; // the last click on a Gallery image, for double-click/tap preview
 let galleryDetailsOpen = false; // ephemeral — the Gallery's search/tags/notes group, collapsed by default
 // Gallery's own "+ Upload" flow (as opposed to an entity's "+ Photo"): the
@@ -880,6 +882,11 @@ let battlemapPlacingIcon = null;
 // The Battlemap's "From Gallery" picker: open or not, its search text and
 // its tag filters (ephemeral).
 let battlemapGalleryPickOpen = false;
+// The entity whose thumbnail Gallery picker is open (its id), and the
+// picker's search and tag filters (direct request, 2026-12-28).
+let entityGalleryPick = null;
+let entityGallerySearch = '';
+let entityGalleryTags = new Set();
 let battlemapGallerySearch = '';
 let battlemapGalleryTags = new Set();
 // Pan/zoom camera (UX batch) — ephemeral, mirrors graphView's own shape/
@@ -1267,6 +1274,8 @@ let oracleFieldRoute = null;
 let expandedGuideNodes = new Set(); // ephemeral — which Guide tree nodes are expanded (docs/adr/0017)
 let guideRenameOpen = new Set(); // ephemeral — which Guide docs (tree row or the active title) are showing an inline rename input
 let entitySearch = ''; // ephemeral — Entities panel name/tag search
+let entitySelectMode = false; // ephemeral — the Entities panel's Select mode
+let entitySelected = new Set(); // ephemeral — the records picked in Select mode
 // Deliberate linking on the Entities list (design/adr/entity-link-gesture.md):
 // the one row armed as a drag source, by double-click or long-press. Every
 // other row only opens on click and lets a touch scroll the list.
@@ -4253,6 +4262,30 @@ function onClick(ev) {
   const bmCameraReset = hit('[data-battlemap-camera-reset]');
   if (bmCameraReset) { battlemapCamera = { scale: 1, x: 0, y: 0 }; updateBattlemapWorldTransform(); return; }
   // "From Gallery" background picker (direct request, 2026-12-07).
+  const entGalleryToggle = hit('[data-entity-gallery-pick-toggle]');
+  if (entGalleryToggle) {
+    const id = entGalleryToggle.dataset.entityGalleryPickToggle;
+    if (entityGalleryPick === id) entityGalleryPick = null;
+    else { entityGalleryPick = id; entityGallerySearch = ''; entityGalleryTags = new Set(); }
+    renderDrawerBody();
+    if (entityGalleryPick) restoreFocus('[data-entity-gallery-search]');
+    return;
+  }
+  if (hit('[data-entity-gallery-pick-close]')) { entityGalleryPick = null; return renderDrawerBody(); }
+  const entGalleryTag = hit('[data-entity-gallery-tag]');
+  if (entGalleryTag) {
+    const tag = entGalleryTag.dataset.entityGalleryTag;
+    entityGalleryTags = new Set(entityGalleryTags);
+    if (entityGalleryTags.has(tag)) entityGalleryTags.delete(tag); else entityGalleryTags.add(tag);
+    return renderDrawerBody();
+  }
+  const entGalleryPick = hit('[data-entity-gallery-pick]');
+  if (entGalleryPick) {
+    const [entityId, imageId] = entGalleryPick.dataset.entityGalleryPick.split('::');
+    entityGalleryPick = null;
+    store.update((d) => setEntityThumbnail(d, entityId, imageId));
+    return toast('Thumbnail set from the Gallery');
+  }
   if (hit('[data-battlemap-gallery-pick-toggle]')) {
     battlemapGalleryPickOpen = !battlemapGalleryPickOpen;
     renderDrawerBody();
@@ -5219,31 +5252,38 @@ function onClick(ev) {
   }
   const delEnt = hit('[data-entity-del]');
   if (delEnt) {
-    const deletedId = delEnt.dataset.entityDel;
-    // Direct request: confirm before deleting an entity — this used to
-    // fire on click alone, no confirmation at all, unlike every other
-    // genuinely destructive delete in this app (Battlemap/Gallery image/
-    // Guide doc/campaign restore), which all gate on window.confirm first.
-    const deletedEntity = getEntity(store.get(), deletedId);
-    if (!window.confirm(`Delete "${deletedEntity ? (deletedEntity.name || 'Unnamed') : 'this entity'}"? This cannot be undone.`)) return;
-    // removeEntity's own fallback (domain/entities.js) picks the first
-    // entity in the WHOLE campaign, since the pure domain layer has no
-    // idea Cast might currently be filtered to a type/tag/search — if it
-    // is, and that filtered list still has something left once the
-    // deleted entity is excluded, prefer that instead, so deleting the
-    // active NPC while Cast is filtered to "npc" doesn't silently jump
-    // the inspector to some unrelated Location.
-    const filteredNext = filterEntities(store.get(), { types: entityTypeFilter ? [entityTypeFilter] : null, search: entitySearch, tags: [...entityTagFilters] })
-      .find((e) => e.id !== deletedId);
-    store.update((d) => {
-      let next = removeEntity(d, deletedId);
-      if (filteredNext && getEntity(next, filteredNext.id)) next = setActiveEntity(next, filteredNext.id);
-      // Direct follow-up request: deleting a Party member also removes
-      // their Crew Roster row — cheap/idempotent no-op for any entity
-      // that wasn't a party member anyway.
-      return syncCrewRosterWithParty(next);
-    });
-    return toast('Entity removed');
+    const deletedEntity = getEntity(store.get(), delEnt.dataset.entityDel);
+    if (!window.confirm(`Delete "${deletedEntity ? (deletedEntity.name || 'Unnamed') : 'this entity'}"? Links to it become plain text; Undo delete in the Entities panel puts it back.`)) return;
+    return deleteEntityRecords([delEnt.dataset.entityDel]);
+  }
+  // The Entities panel's Select mode (direct request, 2026-12-28): pick
+  // several records, delete them together, Undo puts them all back.
+  if (hit('[data-entity-select-mode]')) { entitySelectMode = !entitySelectMode; entitySelected = new Set(); return renderDrawerBody(); }
+  const selRow = hit('[data-entity-select-row]');
+  if (selRow) {
+    const sid = selRow.dataset.entitySelectRow;
+    if (entitySelected.has(sid)) entitySelected.delete(sid); else entitySelected.add(sid);
+    return renderDrawerBody();
+  }
+  const selAll = hit('[data-entity-select-all]');
+  if (selAll) {
+    entitySelected = selAll.dataset.entitySelectAll === 'none' ? new Set()
+      : new Set(filterEntities(store.get(), { types: entityTypeFilter ? [entityTypeFilter] : null, search: entitySearch, tags: [...entityTagFilters] }).map((e) => e.id).filter((x) => x !== PARTY_FACTION_ID));
+    return renderDrawerBody();
+  }
+  if (hit('[data-entity-delete-selected]')) {
+    const doc = store.get();
+    const picked = [...entitySelected].map((x) => getEntity(doc, x)).filter((e) => e && e.id !== PARTY_FACTION_ID);
+    if (!picked.length) return;
+    const names = picked.slice(0, 8).map((e) => `"${e.name || 'Unnamed'}"`).join(', ') + (picked.length > 8 ? ` and ${picked.length - 8} more` : '');
+    if (!window.confirm(`Delete ${picked.length === 1 ? 'this record' : `these ${picked.length} records`}: ${names}? Links to them become plain text; Undo delete puts them back.`)) return;
+    entitySelected = new Set();
+    entitySelectMode = false;
+    return deleteEntityRecords(picked.map((e) => e.id));
+  }
+  if (hit('[data-entity-undo-delete]')) {
+    store.update((d) => syncCrewRosterWithParty(undoEntityDelete(d)));
+    return toast('Delete undone: the records and their links are back');
   }
   // WHO's "New NPC"/"New Faction" icons (direct follow-up request —
   // "start new Entity Editors with the appropriate type"): create a blank
@@ -6716,6 +6756,8 @@ function onClick(ev) {
     if (galleryTagFilters.has(tag)) galleryTagFilters.delete(tag); else galleryTagFilters.add(tag);
     return renderDrawerBody();
   }
+  const galleryTabBtn = hit('[data-gallery-tab]');
+  if (galleryTabBtn) { galleryTab = galleryTabBtn.dataset.galleryTab === 'placeholders' ? 'placeholders' : 'images'; return renderDrawerBody(); }
   if (hit('[data-gallery-tag-list-toggle]')) { galleryTagListOpen = !galleryTagListOpen; return renderDrawerBody(); }
   const galleryDelete = hit('[data-gallery-delete]');
   if (galleryDelete) {
@@ -7849,6 +7891,14 @@ function onClick(ev) {
     const current = store.listCampaigns().find((c) => c.id === id);
     return openInlinePrompt('campaign-rename', { label: 'Campaign title', value: current ? current.title : '', meta: { id }, anchorRect: campaignRenameBtn.getBoundingClientRect() });
   }
+  // Duplicate Campaign (direct request, 2026-12-28): the new campaign's name
+  // first, in the inline prompt; then a backup download and the copy.
+  const campaignDuplicateBtn = hit('[data-campaign-duplicate]');
+  if (campaignDuplicateBtn) {
+    const id = campaignDuplicateBtn.dataset.campaignDuplicate;
+    const current = store.listCampaigns().find((c) => c.id === id);
+    return openInlinePrompt('campaign-duplicate', { label: 'Name of the copy', value: current ? `${current.title} (copy)` : '', meta: { id }, anchorRect: campaignDuplicateBtn.getBoundingClientRect() });
+  }
   // Direct follow-up request: "Add the ability to delete a campaign and all
   // its data. Prompt to backup the data first." Only offered for a
   // non-active campaign (mirrors Switch's own visibility rule — deleting
@@ -8461,6 +8511,23 @@ function onKeydown(ev) {
 // performFieldRoll itself already no-ops on rollMethod:'none'.
 // Opens an entity's record in Entity Detail: every entity click anywhere
 // (an Entities row, a mention link, a relationship chip, a graph node, ...).
+// Deletes entity records through the trash (domain/entityTrash.js): links
+// to them become plain text, and Undo delete puts it all back. If the
+// Entities panel is filtered, the record it opens next is one it still
+// shows (removeEntity on its own picks the campaign's first record).
+function deleteEntityRecords(ids) {
+  const gone = new Set(ids);
+  const filteredNext = filterEntities(store.get(), { types: entityTypeFilter ? [entityTypeFilter] : null, search: entitySearch, tags: [...entityTagFilters] })
+    .find((e) => !gone.has(e.id));
+  store.update((d) => {
+    let next = deleteEntities(d, ids);
+    if (filteredNext && getEntity(next, filteredNext.id)) next = setActiveEntity(next, filteredNext.id);
+    // Deleting a Party member also removes their Crew Roster row.
+    return syncCrewRosterWithParty(next);
+  });
+  return toast(`${ids.length === 1 ? 'Record' : `${ids.length} records`} deleted. Undo delete in the Entities panel puts ${ids.length === 1 ? 'it' : 'them'} back`);
+}
+
 function openEntityRecord(openedId, { fromWiki = false, eventId = '' } = {}) {
   // A link followed from a wiki page or the Wiki panel opens its target
   // as a page too, so reading carries on as reading.
@@ -10795,6 +10862,7 @@ function onInput(ev) {
   const gaf = t.closest('[data-gallery-filter]');
   if (gaf) { galleryFilter = t.value; renderDrawerBody(); restoreFocus('[data-gallery-filter]'); return; }
 
+  if (t.closest('[data-entity-gallery-search]')) { entityGallerySearch = t.value; renderDrawerBody(); restoreFocus('[data-entity-gallery-search]'); return; }
   const bmgs = t.closest('[data-battlemap-gallery-search]');
   if (bmgs) { battlemapGallerySearch = t.value; renderDrawerBody(); restoreFocus('[data-battlemap-gallery-search]'); return; }
 
@@ -13512,6 +13580,15 @@ function commitInlinePrompt() {
     }
   } else if (kind === 'campaign-rename') {
     if (value) store.renameCampaign(meta.id, value).then(() => toast('Campaign renamed'));
+  } else if (kind === 'campaign-duplicate') {
+    const entry = store.listCampaigns().find((c) => c.id === meta.id);
+    if (entry) {
+      store.exportCampaignById(meta.id)
+        .then((json) => { if (json) download(`gmatlas-${entry.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-backup-${stamp()}.json`, json); })
+        .then(() => store.duplicateCampaign(meta.id, { title: value }))
+        .then((newId) => toast(newId ? `Backup downloaded; now in "${(store.listCampaigns().find((c) => c.id === newId) || {}).title || value}", a copy of "${entry.title}"` : 'Could not duplicate the campaign'))
+        .catch((err) => toast(`Could not duplicate: ${(err && err.message) || err}`));
+    }
   } else if (kind === 'profile-rename') {
     if (value) { store.renameProfile(meta.id, value); toast('Profile renamed'); }
   } else if (kind === 'turnsteplist-create') {
@@ -15910,7 +15987,7 @@ function buildDrawerUi() {
     encounterFormHtml, timelineKinds, timelineEntityId, timelineCollapsed, timelineBrief, timelineEditing, timelineByDate, timelineFiltersOpen, nextBeatOpen,
     oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleResult, oracleListTab, oracleRouteToNavigator: oracleRoutingActive(), oracleFieldRoute: oracleFieldRouteActive() ? oracleFieldRoute : null, navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docMissingListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView, graphSceneId, graphSelectedId, graphTypes,
     fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen, entityBioEditing, timelineAddStepFor, timelineTale,
-    entitySearch, entityTypeFilter, entityGroupBy, entityTagFilters, entityTagListOpen, entityFiltersOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),
+    entitySearch, entitySelectMode, entitySelected, entityTypeFilter, entityGroupBy, entityTagFilters, entityTagListOpen, entityFiltersOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),
     enhancementDraft, expandedEnhancements, basesOfInfluenceToggled, expandedConflictDepth, expandedSceneFields, collapsedToolbars, expandedPartyMembers, expandedPartyStatField, collapsedOverview, expandedRelationships, collapsedEntityTags, expandedContracts, tradeLocationTagFilter, mechanicsScanning, tocScanning, tocOfferOpen, tocLibrary: store.getAppConfig().tocLibrary || {}, rulebookTerms: store.getAppConfig().rulebookTerms || {}, rulebookTables: store.getAppConfig().rulebookTables || {}, rbOracleOpen, rbOracleTab, rbGlossaryQuery, rbGlossaryCategory, rbOracleResult, rbScanning, canScanToc: canScanToc(), lensPickerOpen, lensDraw, whyLensPickerOpen, whyLensDraw, suggestedOracleEntries, dismissedStoryOptionIds, selectedStoryOptionIds, expandedDashboardSections, expandedSceneNpcs, expandedLocationDetails, expandedFactionsNearby, collapsedActorGroups, inspirationDrafts, refDocBlobKeys, refDocBlobKeysLoaded, expandedWhatConflicts,
     factionsActive: isModuleVisible(store.getActiveProfile(), 'faction-events'),
     composerWizardStep, composerTab, composerWizardResults, composerWizardOffset, composerWizardTargets, composerWizardOffer: composerWizardOffer(), guideReorderMode, guideDocView, shadowdarkImportResult,
@@ -15920,8 +15997,8 @@ function buildDrawerUi() {
     partyTrackerAddOpen, partyTrackerDraftKind, partyTrackerDraftName, partyTrackersEditOpen, collapsedPartySections,
     tradeLocationId, tradeContractAddOpen,
     journalEditOpen, journalEventDate, graphFilter, graphLens, helpOpen, settingsMenuOpen, settingsTab, rulesetsSubTab, aboutOpen,
-    galleryFilter, galleryTagFilters, galleryTagListOpen, galleryDetailsOpen, galleryUploadDraft, linkFetchState, drive: driveUi(),
-    battlemapPlacingIcon, battlemapCamera, battlemapGalleryPickOpen, battlemapGallerySearch, battlemapGalleryTags,
+    galleryFilter, galleryTab, galleryTagFilters, galleryTagListOpen, galleryDetailsOpen, galleryUploadDraft, linkFetchState, drive: driveUi(),
+    battlemapPlacingIcon, battlemapCamera, battlemapGalleryPickOpen, battlemapGallerySearch, battlemapGalleryTags, entityGalleryPick, entityGallerySearch, entityGalleryTags,
     hexcrawlPlacingIcon, hexcrawlPaletteMenu, hexcrawlCamera, hexcrawlSelectedHex, hexcrawlRange, hexcrawlRiverStart, hexcrawlRoadStart,
     dungeonCrawlPending, dungeonCrawlSelected, dungeonCrawlDetailZoom, dungeonCrawlMergeMode, dungeonCrawlMergeSelection, dungeonCrawlArmedDressing, dungeonCrawlConvertEntrance,
     contentPackFlags, contentPackImporting, dataPackImporting, licenseDocLoading, canLoadReference: canLoadRulesetReference(),

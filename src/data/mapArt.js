@@ -38,6 +38,16 @@ export const MAP_ART = {
   delve: f('M6 43V15C6 4 42 4 42 15v28z') + l('M13 22h22M13 29h22M13 36h22M13 43h22') + l('M13 15v28M35 15v28'),
   'monster-lair': PAW,
   unexplored: f('M5 10l12-4 14 5 12-5v32l-12 4-14-5-12 5z') + l('M17 6v31M31 11v31') + l('M22 18l4 4M26 18l-4 4'),
+  // More kinds of place, for Location placeholders (data/placeholders.js).
+  village: HOUSE(4, 28) + HOUSE(28, 30) + l('M2 42h44'),
+  temple: f('M4 18L24 5l20 13z') + l('M4 18h40M8 22v16M16 22v16M32 22v16M40 22v16M4 42h40M6 38h36'),
+  tower: f('M16 44V14h16v30z') + f('M13 14l11-10 11 10z') + k('M21 44v-7c0-4 6-4 6 0v7z') + l('M22 22h4M22 29h4M8 44h32'),
+  port: l('M24 6v30M14 14h20M8 26c0 10 7 14 16 14s16-4 16-14') + ring(24, 6, 3) + l('M2 44q5-4 11 0t11 0 11 0 11 0'),
+  station: ring(24, 24, 7, 'f') + f('M3 21h14v6H3zM31 21h14v6H31z') + l('M24 17V5M24 31v12M19 5h10M19 43h10'),
+  derelict: f('M6 30L30 8l6 6-8 4 8 6-24 16z') + l('M30 8l12 12M20 36l-4 6M12 20l-6-4'),
+  beacon: l('M24 44V22M16 44h16M18 32h12') + dot(24, 18, 3.5) + l('M15 9a13 13 0 0 0 0 18M33 9a13 13 0 0 1 0 18M10 4a20 20 0 0 0 0 28M38 4a20 20 0 0 1 0 28'),
+  realm: ring(24, 24, 19, 'f') + l('M5 24h38M24 5c-8 10-8 28 0 38M24 5c8 10 8 28 0 38M9 13h30M9 35h30'),
+  hex: f('M24 4l18 10v20L24 44 6 34V14z') + dot(24, 24, 3),
   // Battlemap markers.
   door: f('M12 44V5h24v39z') + l('M7 44h34') + dot(31, 25, 2.2),
   cover: f('M24 4l17 6v13c0 11-7 17-17 21C14 40 7 34 7 23V10z') + l('M24 4v40M7 20h34'),

@@ -30,6 +30,7 @@ export const CAMPAIGN_SYNC_POLICY = {
   journal: 'gm',
   journalDraft: 'local',
   journalTrash: 'local', // undo for deleted entries (domain/journalTrash.js)
+  entityTrash: 'local', // undo for deleted entity records (domain/entityTrash.js)
   timeline: 'gm',
   threads: 'gm',
   foreshadowing: 'gm',

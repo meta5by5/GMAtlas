@@ -150,6 +150,19 @@ export function createCampaign(appConfig, { title, profileId }, now = new Date()
   return { appConfig: { ...appConfig, campaigns: [...appConfig.campaigns, entry] }, doc };
 }
 
+/** A copy of a campaign (direct request, 2026-12-28): everything in
+ *  `sourceDoc` under a new id and title, registered under the same Rules
+ *  Profile so it has the same settings. Synced copies start unsynced (sync
+ *  is on the list entry, not the document). The source is untouched. */
+export function duplicateCampaignDoc(appConfig, sourceDoc, { title, profileId }, now = new Date().toISOString()) {
+  const doc = JSON.parse(JSON.stringify(sourceDoc));
+  const id = defaultCampaign(now).meta.id;
+  const name = String(title || '').trim() || `${(sourceDoc.meta && sourceDoc.meta.title) || 'Campaign'} (copy)`;
+  doc.meta = { ...(doc.meta || {}), id, title: name, createdAt: now, updatedAt: now };
+  const entry = { id, title: name, profileId, createdAt: now, updatedAt: now, edited: true };
+  return { appConfig: { ...appConfig, campaigns: [...appConfig.campaigns, entry] }, doc };
+}
+
 export function renameCampaignEntry(appConfig, campaignId, title) {
   const now = new Date().toISOString();
   return {

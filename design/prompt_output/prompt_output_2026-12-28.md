@@ -146,4 +146,90 @@ commit and deploy
 
 #### Response
 
+The oracle change is committed as `b800564`, pushed to `main` and deployed; dev now serves 0.195.0. With it, rolling from a field's oracle link fills that field and every roll is copied.
+
+The `server` branch still hasn't had today's changes merged in. Tell me when you want that.
+
+### 10. Prompt (16:59)
+
+A menu option is needed for entity record thumbnails to select a graphic from the Gallery which then is pulled in as a thumbnail to the entity record.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 11. Prompt (17:08)
+
+A tab is needed on the Gallery for generic placeholder images that represent each location type (village, town, cave, etc), and profile sillouettes for NPCs of the race types in the rulebooks (for both genders). Also, a default monster placeholder image for all monsters (such as a clawed paw or footprint). These are tagged for the original ruleset and are added into the Gallery for all activated licenses in the campaign. Removign a ruleset, such as removing 5PFH Compendium:Bug Hunt from a 5PFH campaign, would also remove the related placeholder images. These should prepopulate an entity record with an appropriate placeholder image suitable for the entity type or range of NPC types available in the ruleset.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 12. Prompt (17:09)
+
+Have a "Duplicate Campaign" button in Settings. It would make a backup and restore into the new Campaign with all the same settings.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 13. Prompt (17:12)
+
+The Entity Panel search must search for the text string in all text fields of the entity records of the selected types.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 14. Prompt (17:23)
+
+Revise the Lore import to omit a numeric index prefix (assume it already exists in the text. Also add a record multiselect capability in Entities panel and a delete that prompts to delete the selected entry or entries. The delete should be reverseable through the recent changes remembered design.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 15. Prompt (17:23)
+
+Deleted entity records must automatically update the wiki and other links
+
+#### Response
+
+All of it is built and working in the browser, nothing is committed yet, and the 1173 tests pass. The batch includes the Gallery picker, Duplicate Campaign and full-text Entities search from before.
+
+**Placeholder pictures**
+- **Gallery tab.** The Gallery now has two tabs, Images and Placeholders. Placeholders lists the pictures grouped and tagged by book, with a search box.
+  - 29 kinds of place, from village and keep to station and derelict, plus one paw print for every monster. These are GMAtlas's own and always present.
+  - A man and a woman for each people a rulebook offers, while that book's license is in use: 5PFH Core, Bug Hunt (Krag, Skulker), 5LFB Core and Compendium, D&D 5e, Shadowdark and Traveller. A Bot is a single figure.
+- **Removing a ruleset removes its pictures.** They're drawn on the fly rather than stored, so taking Bug Hunt out of a 5PFH campaign makes the Krag and Skulker pictures disappear.
+- **Records with no picture show the one that fits.** This covers the record itself, list rows, scene thumbnails and the like. Clicking the placeholder still uploads a real photo.
+  - A Location matches by its kind of place, Hexcrawl type or tags.
+  - A Bestiary entry gets the paw.
+  - An NPC's people comes from its Five Leagues Origin, a Species/Ancestry/Race field, or a tag such as "K'Erin".
+- **Two gaps.** No record has a gender field, so the man or woman comes from a Gender field or a tag like "female"; failing those it's picked from the record's id and stays fixed. 5PFH has no species field either, so there the people has to come from a tag.
+
+**Lore import:** sub-pages are now named exactly as their headings, with no "01." added. The parent's list of sub-pages is a plain bulleted list.
+
+**Entities panel**
+- **Select and delete.** A Select button above the list switches to Select mode: click rows to pick them, or use Select all. Delete asks you to confirm and names the records.
+- **Undo.** Single and multiple deletes go through the same trash as the Journal's: the last five deletes are kept on this device. An Undo delete button puts back the newest one, whether that was one record or several.
+- **Links update on delete.** Relationships and Hexcrawl icons are removed. Every wiki link to a deleted record turns into plain words, in any record, Journal entry, scene or map note: "Knows @[Vex]" becomes "Knows Vex".
+- **Undo restores the links too.** The records come back with their relationships and wiki links. A text you've edited since the delete is left as you have it now.
+- **One limit.** References by id in places like scene cast lists aren't rewritten. They already skip a missing record, so nothing breaks.
+
+**To check**
+- Browser checks passed, with no console errors:
+  - the placeholder tab and fallbacks;
+  - selecting two records, deleting them, the links becoming plain text, and Undo bringing records and links back.
+- I didn't check that a deleted record stays deleted after a page reload.
+
+I added a short ADR, [placeholders-and-entity-trash.md](design/adr/placeholders-and-entity-trash.md), and updated the Lore import ADR and CLAUDE.md. Shall I commit and deploy everything to dev as 0.196.0?
+
+### 16. Prompt (17:57)
+
+commit and deploy
+
+#### Response
+
 _(no text reply)_

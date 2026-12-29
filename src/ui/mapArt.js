@@ -3,6 +3,8 @@
 
 import { MAP_ART, EMBLEMS } from '../data/mapArt.js';
 import { genreStyleFamily } from '../data/genrePacks.js';
+import { peopleArt } from '../data/placeholderArt.js';
+import { entityPlaceholder } from '../domain/placeholders.js';
 
 /** 'fantasy' or 'scifi', for a campaign. */
 export function artFamily(doc) {
@@ -22,11 +24,21 @@ export function mapArt(key, family = 'scifi') {
 /** What stands in for an entity with no picture. */
 export function typeArt(doc, type) { return mapArt(`type-${type}`, artFamily(doc)); }
 
-/** An entity's own drawing: a faction's emblem (its badge), or its kind's
- *  drawing for everything else. Used wherever an entity without a picture
- *  shows an icon. */
+/** A Gallery placeholder picture (domain/placeholders.js) as HTML: a
+ *  people's silhouette, or a kind of place's or the monster's drawing. */
+export function placeholderArt(doc, p) {
+  if (!p) return '';
+  if (p.kind !== 'npc') return mapArt(p.art, artFamily(doc));
+  return `<svg class="map-art placeholder-art" viewBox="0 0 48 48" aria-hidden="true" focusable="false" data-placeholder="${p.id}">${peopleArt(p.look, p.gender)}</svg>`;
+}
+
+/** An entity's own drawing: a faction's emblem (its badge), the placeholder
+ *  picture that fits it (an NPC's people, a Location's kind of place, the
+ *  monster), or its kind's drawing for everything else. Used wherever an
+ *  entity without a picture shows an icon. */
 export function entityArt(doc, e) {
-  return e && e.type === 'faction' ? emblemArt(doc, e.id) : typeArt(doc, e && e.type);
+  if (e && e.type === 'faction') return emblemArt(doc, e.id);
+  return placeholderArt(doc, entityPlaceholder(doc, e)) || typeArt(doc, e && e.type);
 }
 
 /** A faction's emblem: picked from its id, so it stays the same. */

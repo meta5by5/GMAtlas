@@ -18512,17 +18512,17 @@ test('lore import: a Markdown file becomes the Lore record\'s Detail and numbere
   c = wkSetVisibility(made.campaign, made.id, 'players');
   const out = applyLoreImport(c, made.id, p, { images: { 'images/seal.png': 'img_1' } });
   const subs = loreSubPages(out.campaign, made.id);
-  assert.deepEqual(subs.map((s) => [s.name, s.loreIndex]), [['01. Origins', 1], ['02. Rites', 2]]);
+  assert.deepEqual(subs.map((s) => [s.name, s.loreIndex]), [['Origins', 1], ['Rites', 2]]);
   assert.match(subs[0].summary, /gallery:img_1/);
   assert.equal(subs[0].detail, '- [the map](https://example.com/map)\n- @[Black Keep]');
   assert.equal(subs[1].visibility, 'players', 'sub-pages share the record\'s visibility');
   const parent = getEnt(out.campaign, made.id);
-  assert.equal(parent.detail, 'An order of fire priests.\n\n1. @[01. Origins]\n2. @[02. Rites]');
+  assert.equal(parent.detail, 'An order of fire priests.\n\n- @[Origins]\n- @[Rites]');
   assert.equal(parent.summary, 'The Ashen Hand');
   assert.ok((parent.relationships || []).some((r) => r.targetId === subs[0].id || r.id === subs[0].id || JSON.stringify(r).includes(subs[0].id)), 'linked to its sub-pages');
   // again: names taken get the record's name
   const again = applyLoreImport(out.campaign, made.id, p);
-  assert.ok(again.ids.map((id) => getEnt(again.campaign, id).name).includes('01. Origins (Ashen Hand)'));
+  assert.ok(again.ids.map((id) => getEnt(again.campaign, id).name).includes('Origins (Ashen Hand)'));
   assert.equal(applyLoreImport(c, 'nope', p).campaign, c);
 });
 
@@ -18653,4 +18653,113 @@ test('picking another row for a roll already added to a field changes it there, 
   c = R.reviseOracleResultInField(c, hq, 'Role: Pilot\nGoal: Escape', 'Role: Pilot\nGoal: Revenge', { separator: '; ' });
   assert.equal(E.getEntity(c, made.id).hq, 'Old mill; Role: Pilot; Goal: Revenge');
   assert.equal(R.reviseOracleResultInField(c, hq, 'Not there', 'X', { separator: '; ' }), c);
+});
+
+test('Duplicate Campaign copies the whole document under a new id and title, under the same Rules Profile', async () => {
+  const RP = await import('../src/domain/rulesProfiles.js');
+  const src = defaultCampaign();
+  src.meta.title = 'Borderlands';
+  src.entities.items.push({ id: 'n1', type: 'npc', name: 'Vex', tags: [], relationships: [] });
+  src.journal = [{ id: 'j1', text: 'Day one' }];
+  const cfg = { campaigns: [{ id: src.meta.id, title: 'Borderlands', profileId: 'p1', sync: { remoteId: 'r' } }], profiles: [{ id: 'p1' }] };
+  const before = JSON.stringify(src);
+  const { appConfig, doc } = RP.duplicateCampaignDoc(cfg, src, { title: 'Borderlands B', profileId: 'p1' }, '2026-12-28T00:00:00.000Z');
+  assert.notEqual(doc.meta.id, src.meta.id);
+  assert.equal(doc.meta.title, 'Borderlands B');
+  assert.equal(doc.entities.items.find((e) => e.id === 'n1').name, 'Vex');
+  assert.equal(doc.journal[0].text, 'Day one');
+  assert.equal(JSON.stringify(src), before, 'the source is untouched');
+  const entry = appConfig.campaigns.find((c) => c.id === doc.meta.id);
+  assert.equal(entry.profileId, 'p1', 'same settings');
+  assert.equal(entry.sync, undefined, 'a copy starts unsynced');
+  assert.equal(RP.duplicateCampaignDoc(cfg, src, { profileId: 'p1' }).doc.meta.title, 'Borderlands (copy)');
+});
+
+test('the Entities panel search finds text in any field of the records of the selected types', async () => {
+  const E = await import('../src/domain/entities.js');
+  const c = defaultCampaign();
+  c.entities.items.push(
+    { id: 'a', type: 'npc', name: 'Vex', tags: ['pilot'], overview: 'Owes the @[Red Hand] a debt', revealed: 'Secretly a spy', relationships: [], statblocks: [{ fields: [{ key: 'Background', value: 'Dock worker' }], weapons: [{ name: 'Hand Cannon', traits: 'Heavy' }] }] },
+    { id: 'b', type: 'location', name: 'Port Arn', tags: [], overview: 'A dock town', relationships: [], thumbnailId: 'img_spy' },
+    { id: 'c', type: 'faction', name: 'Red Hand', tags: [], agenda: 'Seize the docks', relationships: [] },
+  );
+  const ids = (q, types) => E.filterEntities(c, { search: q, types }).map((e) => e.id).sort();
+  assert.deepEqual(ids('secretly'), ['a'], 'the Secret');
+  assert.deepEqual(ids('dock worker'), ['a'], 'a statblock field');
+  assert.deepEqual(ids('cannon'), ['a'], 'a weapon');
+  assert.deepEqual(ids('seize'), ['c'], 'a faction field');
+  assert.deepEqual(ids('dock'), ['a', 'b', 'c']);
+  assert.deepEqual(ids('dock', ['location']), ['b'], 'only the selected types');
+  assert.deepEqual(ids('img_spy'), [], 'ids are not text');
+  assert.deepEqual(ids('pilot'), ['a'], 'tags still count');
+});
+
+test('placeholder pictures: each license in use brings its peoples, removing a ruleset removes them, and an entity gets the one that fits', async () => {
+  const { listPlaceholders, entityPlaceholder, entityGender } = await import('../src/domain/placeholders.js');
+  const { peopleArt } = await import('../src/data/placeholderArt.js');
+  const withBugHunt = { settings: { statRuleset: '5pfh', licenses: { fivepfh: true, 'fivepfh-compendium': true }, rulesProviderChoices: { bestiary: 'fivepfh-compendium' } } };
+  const without = { settings: { ...withBugHunt.settings, rulesProviderChoices: {} } };
+  const ids = (c) => listPlaceholders(c).map((p) => p.id);
+  assert.ok(ids(withBugHunt).includes('ph:npc:fivepfh-compendium:krag:f'), 'Bug Hunt in use: its peoples');
+  assert.ok(ids(withBugHunt).includes('ph:npc:fivepfh:kerin:m'));
+  assert.ok(ids(withBugHunt).includes('ph:npc:fivepfh:bot'), 'a Bot is one figure');
+  assert.ok(!ids(without).some((id) => id.startsWith('ph:npc:fivepfh-compendium:')), 'Bug Hunt removed: its pictures go');
+  assert.ok(!ids(without).some((id) => id.startsWith('ph:npc:dnd5e:')), 'an unused book has none');
+  assert.ok(ids(without).includes('ph:npc:core:human:m') && ids(without).includes('ph:location:village') && ids(without).includes('ph:monster'));
+  const krag = listPlaceholders(withBugHunt).find((p) => p.id === 'ph:npc:fivepfh-compendium:krag:m');
+  assert.ok(krag.tags.includes('Five Parsecs from Home: Compendium (incl. Bug Hunt)'), 'tagged with its book');
+
+  const npc = (extra) => ({ id: 'n1', type: 'npc', name: 'X', tags: [], ...extra });
+  assert.equal(entityPlaceholder(withBugHunt, npc({ tags: ["K'Erin", 'female'] })).id, 'ph:npc:fivepfh:kerin:f');
+  assert.equal(entityPlaceholder(without, npc({ tags: ['krag', 'male'] })).id, 'ph:npc:fivepfh:human:m', 'a people not in use falls back to the book\'s human');
+  const fl = { settings: { statRuleset: 'fiveleagues', licenses: { fiveleagues: true } } };
+  assert.equal(entityPlaceholder(fl, npc({ fiveLeaguesOrigin: 'preen', tags: ['woman'] })).id, 'ph:npc:fiveleagues:preen:f');
+  const dnd = { settings: { statRuleset: 'dnd5e', genrePack: 'dnd5e' } };
+  assert.equal(entityPlaceholder(dnd, npc({ statblocks: [{ fields: [{ key: 'Species', value: 'Half-Orc (Rogue)' }, { key: 'Gender', value: 'Male' }] }] })).id, 'ph:npc:dnd5e:halforc:m');
+  assert.equal(entityGender(npc({ id: 'same' })), entityGender(npc({ id: 'same' })), 'no gender given: the same every time');
+
+  assert.equal(entityPlaceholder(without, { type: 'location', placeKind: 'keep' }).id, 'ph:location:keep');
+  assert.equal(entityPlaceholder(without, { type: 'location', tags: ['Cave'] }).id, 'ph:location:cave');
+  assert.equal(entityPlaceholder(without, { type: 'location', locationTypeIcon: 'delve' }).id, 'ph:location:dungeon');
+  assert.equal(entityPlaceholder(without, { type: 'location' }).id, 'ph:location:site');
+  assert.equal(entityPlaceholder(without, { type: 'lifeform' }).id, 'ph:monster');
+  assert.equal(entityPlaceholder(without, { type: 'item' }), null);
+  for (const p of listPlaceholders(withBugHunt).filter((x) => x.kind === 'npc')) assert.ok(peopleArt(p.look, p.gender).includes('<path'), p.id);
+});
+
+test('deleting entity records: links to them become plain text, several go as one delete, and Undo puts records and links back', async () => {
+  const { deleteEntities, undoEntityDelete, lastEntityDelete, ENTITY_TRASH_SIZE } = await import('../src/domain/entityTrash.js');
+  const { unlinkText } = await import('../src/domain/wiki.js');
+  assert.equal(unlinkText('Meet @[Vex] and @[the pilot|Vex], [[Vex]], [[Vex|her]], @Vex, @[Vexa].', 'vex'), 'Meet Vex and the pilot, Vex, her, Vex, @[Vexa].');
+  let c = defaultCampaign();
+  const a = createEntity(c, { type: 'npc', name: 'Vex' }); c = a.campaign;
+  const b = createEntity(c, { type: 'location', name: 'Dock' }); c = b.campaign;
+  const k = createEntity(c, { type: 'npc', name: 'Kor' }); c = k.campaign;
+  c = updateEntity(c, b.id, { overview: 'Run by @[Vex]; @[Kor] drinks here.' });
+  c = addRelationship(c, b.id, a.id, '', 'contains');
+  c = { ...c, journal: [{ id: 'j1', text: 'Spoke to [[Vex|the pilot]].', createdAt: '2026-12-28' }] };
+  const before = JSON.stringify(c.entities.items);
+  let d = deleteEntities(c, [a.id, k.id]);
+  const dock = () => d.entities.items.find((e) => e.id === b.id);
+  assert.ok(!d.entities.items.some((e) => e.id === a.id || e.id === k.id));
+  assert.equal(dock().overview, 'Run by Vex; Kor drinks here.', 'wiki links become plain words');
+  assert.equal(d.journal[0].text, 'Spoke to the pilot.');
+  assert.ok(!(dock().relationships || []).some((r) => r.to === a.id), 'relationships to it go');
+  assert.equal(d.entityTrash.length, 1, 'several records are one delete');
+  assert.deepEqual(lastEntityDelete(d), ['Vex', 'Kor']);
+  d = undoEntityDelete(d);
+  assert.equal(JSON.stringify(d.entities.items), before, 'records, links and order are back');
+  assert.equal(d.journal[0].text, 'Spoke to [[Vex|the pilot]].');
+  assert.equal(d.entityTrash.length, 0);
+  // A text edited after the delete keeps its new words on Undo.
+  d = deleteEntities(c, [a.id]);
+  d = updateEntity(d, b.id, { overview: 'Rewritten.' });
+  d = undoEntityDelete(d);
+  assert.equal(d.entities.items.find((e) => e.id === b.id).overview, 'Rewritten.');
+  assert.ok(d.entities.items.some((e) => e.id === a.id));
+  // The trash keeps the last five deletes; the party faction is never deleted.
+  let t = c;
+  for (let i = 0; i < 7; i++) { const m = createEntity(t, { type: 'item', name: `I${i}` }); t = deleteEntities(m.campaign, [m.id]); }
+  assert.equal(t.entityTrash.length, ENTITY_TRASH_SIZE);
+  assert.equal(deleteEntities(c, ['party']), c);
 });

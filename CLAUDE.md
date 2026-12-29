@@ -169,11 +169,13 @@ src/
                    shadowdark-ruleset.md); wiki.js is the campaign wiki's
                    links/backlinks/rename/playerSafe and wikiExport.js its Markdown
                    export (design/WIKI-ROADMAP.md); loreImport.js is Import Lore, a
-                   Markdown file as a Lore record's numbered sub-pages
+                   Markdown file as a Lore record's sub-pages
                    (design/adr/lore-import.md); search.js/
                    activities.js/contentPack.js/titleCase.js are cross-cutting;
                    inlineBlobs.js/syncOps.js/licensing.js are sync groundwork
-                   (design/adr/sync-groundwork.md); imageTransfer.js moves images
+                   (design/adr/sync-groundwork.md); placeholders.js the Gallery's placeholder pictures and entityTrash.js deleting
+                   records with Undo (design/adr/placeholders-and-entity-trash.md);
+                   imageTransfer.js moves images
                    between campaigns and devices (design/adr/image-transfer.md);
                    googleDrive.js is Google Drive's rules (design/adr/google-drive.md);
                    helpCentre.js backs Help.

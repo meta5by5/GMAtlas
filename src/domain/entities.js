@@ -219,16 +219,36 @@ export function ensurePartyFaction(campaign) {
  *  filtered view instead of jumping to the first entity in the whole
  *  campaign) can ask the same question without duplicating the filter
  *  logic or reaching into ephemeral UI state itself. `tags` are matched
- *  case-insensitively, ALL required (not any); `search` matches name,
- *  type label, raw type id, or any tag. */
+ *  case-insensitively, ALL required (not any); `search` matches the type
+ *  label, raw type id, or any text in the record (entitySearchText). */
 export function filterEntities(campaign, { types, search = '', tags = [] } = {}) {
   const q = String(search || '').trim().toLowerCase();
   const requiredTags = tags.map((t) => String(t || '').trim().toLowerCase()).filter(Boolean);
   return listEntities(campaign, types && types.length ? types : null).filter((e) => {
     if (requiredTags.length && !requiredTags.every((t) => (e.tags || []).some((et) => et.toLowerCase() === t))) return false;
     if (!q) return true;
-    return [e.name, entityTypeLabel(e.type, campaign.settings.genrePack), e.type, ...(e.tags || [])].join(' ').toLowerCase().includes(q);
+    return `${entityTypeLabel(e.type, campaign.settings.genrePack)} ${e.type} ${entitySearchText(e)}`.toLowerCase().includes(q);
   });
+}
+
+// Keys that hold ids, dates or picture data rather than words.
+const NOT_TEXT_KEY = /^(id|type|kind|ruleset|templateId|blobKey|mimeType|dataUrl|thumbDataUrl|originalDataUrl|createdAt|updatedAt)$|(Id|Ids|At)$/;
+
+/** Every piece of text in an entity record, for the Entities panel's search
+ *  (direct request, 2026-12-28): its name, aliases, tags, Overview, Secret,
+ *  every text field, statblock fields and weapons, and anything nested,
+ *  joined by new lines. Ids, dates and picture data are left out. */
+export function entitySearchText(entity) {
+  const out = [];
+  const walk = (v, depth) => {
+    if (v == null || depth > 6) return;
+    if (typeof v === 'string') { if (v.trim() && !/^data:/.test(v)) out.push(v); return; }
+    if (typeof v === 'number') { out.push(String(v)); return; }
+    if (Array.isArray(v)) { for (const x of v) walk(x, depth + 1); return; }
+    if (typeof v === 'object') for (const [k, x] of Object.entries(v)) if (!NOT_TEXT_KEY.test(k)) walk(x, depth + 1);
+  };
+  walk(entity, 0);
+  return out.join('\n');
 }
 
 export function getEntity(campaign, id) {

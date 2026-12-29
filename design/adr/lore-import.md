@@ -10,7 +10,7 @@ The owner asked for three things:
 - That field should be renamed **Secret / hidden (GM)**, and nobody but the
   GM should ever see it.
 - An **Import Lore** button, left of Wiki page, should turn a Markdown file
-  into the record's Detail plus one linked, numbered Lore sub-page per
+  into the record's Detail plus one linked Lore sub-page per
   section. Pictures go to the Gallery, and their links are updated to point
   there.
 
@@ -31,11 +31,12 @@ The owner asked for three things:
   - Text before the first section goes to the record's Detail.
   - A heading inside a fenced code block doesn't count.
 - **Sub-pages.** `applyLoreImport` makes one Lore record per section.
-  - Each is named "NN. Heading", zero-padded so any name-sorted list keeps
-    the file's order, and also carries `loreIndex` and `loreParentId`.
+  - Each is named as its heading, with no number added: a numbered heading
+    already carries its own (direct request, 2026-12-28). It carries
+    `loreIndex` (the file's order) and `loreParentId`.
   - Its Summary is the section's text, and its Detail lists the section's
     links (web links and `[[wiki]]` links).
-  - The parent's Detail ends with a numbered list of mentions of the
+  - The parent's Detail ends with a bulleted list of mentions of the
     sub-pages, and each sub-page is linked to the parent with Contains.
   - Sub-pages share the parent's visibility.
   - A name already in use gets the parent's name after it, because

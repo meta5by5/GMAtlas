@@ -3,7 +3,8 @@
 // interactions are handled by the shell's delegated event handlers.
 
 import { uiIcon, iconText } from '../uiIcon.js';
-import { mapArt, hasMapArt, typeArt, artFamily, entityArt } from '../mapArt.js';
+import { mapArt, hasMapArt, typeArt, artFamily, entityArt, placeholderArt } from '../mapArt.js';
+import { listPlaceholders, groupPlaceholders, entityPlaceholder } from '../../domain/placeholders.js';
 import { recordLabel, recordStatus, recordThumb } from '../recordLabel.js';
 import { helpTip } from '../helpTip.js';
 import {
@@ -47,13 +48,14 @@ import { CONFLICT_STAGES, CONFLICT_STATUSES, CONFLICT_STAKES, CONFLICT_RESOLUTIO
 import { plainSnippet, wikiPanel, wikiPage, wikiReadButton, visibilitySwitch } from './wiki.js';
 import { PLACE_KINDS, PLACE_KIND_LABEL } from '../../domain/wiki.js';
 import { loreSubPages } from '../../domain/loreImport.js';
+import { lastEntityDelete } from '../../domain/entityTrash.js';
 import { placeDetailFields, placeTheme, themeLabel, siteThemeChoices } from '../../domain/placeDetails.js';
 import { lightState, lightRemaining, isLit, formatLight } from '../../domain/torchTimer.js';
 import {
   listEntities, filterEntities, getEntity, ENTITY_TYPES, TYPE_LABEL, entityTypeLabel, listTagVocabulary, listEntityTagVocabulary,
   RELATIONSHIP_TYPES, RELATIONSHIP_TYPE_LABEL, isRelationshipFlagged, computeFactionMaxHp,
   getSystemForLocation, getStarForLocation, getHexZoneForLocation, weaponItems, groupLocationLinks,
-  listMovingFactions, LOCATION_OBJECT_TYPES, ENTITY_GROUP_KINDS, groupEntitiesByLinks, factionMemberships,
+  listMovingFactions, LOCATION_OBJECT_TYPES, ENTITY_GROUP_KINDS, groupEntitiesByLinks, factionMemberships, PARTY_FACTION_ID,
 } from '../../domain/entities.js';
 import { factionTurfColors, hexTurf } from '../../domain/territory.js';
 import { sortStatblockGroups, getStatblockTemplates, isNumberTextfield } from '../../domain/statblocks.js';
@@ -251,9 +253,25 @@ export function entities(doc, ui) {
   // highlights it. Until then a touch scrolls the list and a click opens.
   const armedId = ui.entityLinkArmedId || '';
   const armed = armedId ? getEntity(doc, armedId) : null;
+  // Select mode (direct request, 2026-12-28): a click picks a row instead
+  // of opening it, and the bar above the list deletes the picked records.
+  const selecting = !!ui.entitySelectMode;
+  const picked = ui.entitySelected || new Set();
   const rowHtml = (e) => {
     const isArmed = armed && armed.id === e.id;
     const line = plainSnippet(plainText(e.overview), 90);
+    if (selecting) {
+      const on = picked.has(e.id);
+      return `
+        <button type="button" class="entity-list-row entity-select-row${on ? ' sel' : ''}" data-entity-select-row="${esc(e.id)}" aria-pressed="${on}" title="${on ? 'Selected: click to leave out' : 'Click to select'}">
+          <span class="entity-select-box" aria-hidden="true">${on ? uiIcon('check') : ''}</span>
+          ${recordThumb(doc, e)}
+          <span class="entity-list-text">
+            <span class="entity-list-head"><span class="entity-list-name">${esc(e.name) || '<em>Unnamed</em>'}</span> <span class="class-label entity-type-tag">${esc(recordLabel(doc, e))}</span></span>
+            ${line ? `<span class="entity-list-line">${esc(line)}</span>` : ''}
+          </span>
+        </button>`;
+    }
     return `
         <button class="entity-list-row ${active && active.id === e.id ? 'sel' : ''}${isArmed ? ' link-armed' : ''}" data-entity-list-row="${esc(e.id)}"${isArmed ? ` draggable="true" data-drag-entity="${esc(e.id)}"` : ''} data-drop-entity="${esc(e.id)}" data-open-entity="${esc(e.id)}" title="${isArmed ? 'Drag onto another entity to link, or onto the Journal or a field to mention · double-click to cancel' : 'Click to open · double-click or long-press to link'}">
           ${isArmed ? '<span class="entity-drag-handle" aria-hidden="true">⠿</span>' : ''}
@@ -293,7 +311,7 @@ export function entities(doc, ui) {
   // glass (ui.entityFiltersOpen) until the GM asks for them.
   return `
     ${ui.entityFiltersOpen ? `<div class="entity-filter-group">
-      <input class="drawer-search" data-entity-search value="${esc(ui.entitySearch || '')}" placeholder="Search Entities by name or tag…">
+      <input class="drawer-search" data-entity-search value="${esc(ui.entitySearch || '')}" placeholder="Search Entities: any text in their records…">
       <div class="entity-type-filter-row">${typeChips}</div>
       ${entityTagFilterRow(doc, ui, typeFilter, search)}
       <label class="entity-group-by"><span class="dim small">Group by</span>
@@ -303,12 +321,34 @@ export function entities(doc, ui) {
         </select></label>
     </div>` : ''}
     ${catalogPickerBlock(ui)}
+    ${entitySelectBar(doc, items, ui)}
     ${armed ? `<div class="entity-link-banner" role="status">${uiIcon('link')} Linking <b>${esc(armed.name || 'Unnamed')}</b>: drag it onto another entity to link them, or onto the Journal or a field to mention it. <button type="button" class="btn ghost sm" data-entity-link-cancel>Cancel</button></div>`
       : helpTip('Double-click or long-press an entity to link it, then drag.')}
     <div class="entity-list">
       ${items.length ? listBody
         : (allItems.length ? '<p class="empty-state">No entities match that search or filter.</p>' : '<p class="empty-state">No entities yet. Add one above, or type @Name in a note or situation to create one automatically.</p>')}
     </div>`;
+}
+
+// The bar above the Entities list: Select (pick several records, then
+// delete them together) and Undo delete, which puts the last delete back
+// with its links (domain/entityTrash.js, the last five deletes).
+function entitySelectBar(doc, items, ui) {
+  const undo = (doc.entityTrash || []).length;
+  const names = lastEntityDelete(doc);
+  const undoBtn = undo ? `<button type="button" class="btn ghost sm" data-entity-undo-delete title="Put back ${esc(names.join(', '))} and the links to ${names.length === 1 ? 'it' : 'them'} (the last ${undo} deletes can be undone)">${uiIcon('undo-2')} Undo delete <span class="dim small">${undo}</span></button>` : '';
+  if (!ui.entitySelectMode) return `<div class="entity-select-bar"><button type="button" class="btn ghost sm" data-entity-select-mode title="Pick several records, to delete them together">${uiIcon('circle-check')} Select</button>${undoBtn}</div>`;
+  const picked = ui.entitySelected || new Set();
+  const shown = items.filter((e) => e.id !== PARTY_FACTION_ID);
+  const n = shown.filter((e) => picked.has(e.id)).length;
+  const all = shown.length > 0 && n === shown.length;
+  return `<div class="entity-select-bar selecting" role="toolbar" aria-label="Selected records">
+    <span class="small">${n} selected</span>
+    <button type="button" class="btn ghost sm" data-entity-select-all="${all ? 'none' : 'all'}">${all ? 'Select none' : `Select all ${shown.length}`}</button>
+    <button type="button" class="btn danger sm" data-entity-delete-selected ${n ? '' : 'disabled'} title="Delete the selected records; Undo delete puts them back">${uiIcon('trash-2')} Delete</button>
+    <button type="button" class="btn ghost sm" data-entity-select-mode title="Stop selecting">Done</button>
+    ${undoBtn}
+  </div>`;
 }
 
 // Cumulative tag sub-filter (ADR 0012) — mirrors the Documents drawer's
@@ -626,10 +666,11 @@ function inspector(doc, e, ui) {
           ${overviewOpen ? `<div class="rich-field">${richToolbarHTML(ovKey, ovToolbarCollapsed, { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-entity-field="overview" data-placeholder="What the party knows.">${buildMentionEditorHTML(doc, e.overview)}</div></div>` : ''}
         </div>`;
       const bio = entityBioHtml(e, doc, ui);
-      if (bio) return `<div class="inspector-photo-row">${entityPhotoHtml(doc, e, ui)}${bio}</div><div class="inspector-overview-below">${overviewHtml}</div>`;
+      const picker = entityGalleryPickerHtml(doc, e, ui);
+      if (bio) return `<div class="inspector-photo-row">${entityPhotoHtml(doc, e, ui)}${bio}</div>${picker}<div class="inspector-overview-below">${overviewHtml}</div>`;
       return ovBelow
-        ? `<div class="inspector-photo-row">${entityPhotoHtml(doc, e, ui)}</div><div class="inspector-overview-below">${overviewHtml}</div>`
-        : `<div class="inspector-photo-row">${entityPhotoHtml(doc, e, ui)}<div class="inspector-photo-fields">${overviewHtml}</div></div>`;
+        ? `<div class="inspector-photo-row">${entityPhotoHtml(doc, e, ui)}</div>${picker}<div class="inspector-overview-below">${overviewHtml}</div>`
+        : `<div class="inspector-photo-row">${entityPhotoHtml(doc, e, ui)}<div class="inspector-photo-fields">${overviewHtml}</div></div>${picker}`;
     })()}
     ${isPlayEncounter(e) ? encounterStepGoalsHtml(doc, e) : ''}
     ${isPlayEncounter(e) ? encounterStatusSwitch(e) : ''}
@@ -1681,7 +1722,32 @@ function enhancementsSection(e, ui) {
 // which is downloaded to the Gallery when the site allows.
 function entityPhotoBadges(e) {
   return `<label class="icon-btn photo-edit-btn file-btn" title="Upload a photo" aria-label="Upload a photo">${uiIcon('pencil')}<input type="file" accept="image/*" data-entity-photo-upload="${esc(e.id)}" hidden></label>
-        <button type="button" class="icon-btn photo-edit-btn photo-link-badge" data-entity-photo-link="${esc(e.id)}" title="Photo from a link (https, or a Google Drive share link): downloaded to the Gallery" aria-label="Photo from a link">${uiIcon('link')}</button>`;
+        <button type="button" class="icon-btn photo-edit-btn photo-link-badge" data-entity-photo-link="${esc(e.id)}" title="Photo from a link (https, or a Google Drive share link): downloaded to the Gallery" aria-label="Photo from a link">${uiIcon('link')}</button>
+        <button type="button" class="icon-btn photo-edit-btn photo-gallery-badge" data-entity-gallery-pick-toggle="${esc(e.id)}" title="Choose a picture from the Gallery" aria-label="Choose a picture from the Gallery">${uiIcon('image')}</button>`;
+}
+
+// The Gallery picker a thumbnail's Gallery badge opens (direct request,
+// 2026-12-28): search and tag filters, as the Battlemap's; picking a picture
+// makes it the thumbnail (gallery.js setEntityThumbnail). Videos and
+// full-size originals are left out, since a thumbnail is a picture's small copy.
+function entityGalleryPickerHtml(doc, e, ui) {
+  if (ui.entityGalleryPick !== e.id) return '';
+  const tags = ui.entityGalleryTags || new Set();
+  const pickable = listGalleryImages(doc, { search: ui.entityGallerySearch || '', tags: [...tags] }).filter((img) => img.kind === 'thumbnail' && !isGalleryVideo(img));
+  const chips = listGalleryTagVocabulary(doc).map((tg) => `<button type="button" class="chip sm ${tags.has(tg) ? 'active' : ''}" data-entity-gallery-tag="${esc(tg)}">#${esc(tg)}</button>`).join('');
+  return `<div class="catalog-picker battlemap-gallery-picker entity-gallery-picker">
+      <div class="catalog-picker-head">
+        <input class="drawer-search" data-entity-gallery-search value="${esc(ui.entityGallerySearch || '')}" placeholder="Search the Gallery by title or tag…">
+        <button type="button" class="icon-btn" data-entity-gallery-pick-close title="Close" aria-label="Close">${uiIcon('x')}</button>
+      </div>
+      ${chips ? `<div class="entity-tag-filter-row">${chips}</div>` : ''}
+      <div class="battlemap-gallery-grid">
+        ${pickable.length ? pickable.map((img) => `<button type="button" class="battlemap-gallery-item ${e.thumbnailId === img.id ? 'sel' : ''}" data-entity-gallery-pick="${esc(e.id)}::${esc(img.id)}" title="Use ${esc(img.title || 'this picture')} as the thumbnail">
+          <img src="${esc(imageSrc(img))}" alt="" loading="lazy">
+          <span class="battlemap-gallery-title">${esc(img.title || 'Untitled')}</span>
+        </button>`).join('') : `<p class="ws-placeholder">${listGalleryImages(doc).length ? 'No Gallery pictures match.' : 'The Gallery is empty: upload a picture there, or use the upload badge here.'}</p>`}
+      </div>
+    </div>`;
 }
 
 // An Encounter's status, set here (direct request, 2026-12-20): Active,
@@ -1733,10 +1799,12 @@ function entityPhotoHtml(doc, e, ui = {}) {
   // Unassigned still reserves the same reduced column width (.inspector-photo
   // CSS) as the assigned state above, via a dashed placeholder box —
   // previously this was just a small floating button with no reserved
-  // space, which made the layout jump once a photo was added.
+  // space, which made the layout jump once a photo was added. An NPC,
+  // Location or Bestiary entry shows its placeholder picture there instead.
+  const placeholder = entityPlaceholder(doc, e);
   return `<div class="inspector-photo">
     <div class="inspector-photo-edit-overlay inspector-photo-empty-wrap">
-      <label class="inspector-photo-empty file-btn" title="Upload a photo">${uiIcon('image')}<input type="file" accept="image/*" data-entity-photo-upload="${esc(e.id)}" hidden></label>
+      <label class="inspector-photo-empty file-btn${placeholder ? ' has-placeholder' : ''}" title="${placeholder ? `Placeholder: ${esc(placeholder.label)} (${esc(placeholder.source)}). Upload a photo` : 'Upload a photo'}">${placeholder ? entityArt(doc, e) : uiIcon('image')}<input type="file" accept="image/*" data-entity-photo-upload="${esc(e.id)}" hidden></label>
       ${entityPhotoBadges(e)}
     </div>
     ${ui.drive && ui.drive.ready && ui.drive.originOk ? `<button type="button" class="btn ghost sm photo-link-btn" data-drive-pick="${esc(e.id)}" title="Choose a photo from your Google Drive; your other devices signed in to the same Google account fetch the same file" aria-label="Photo from Google Drive">${uiIcon('cloud')}</button>` : ''}
@@ -3636,6 +3704,7 @@ function campaignsSection(doc, ui) {
         ${campaigns.map((c) => `<option value="${esc(c.id)}" ${configured && c.id === configured.id ? 'selected' : ''}>${esc(c.title)}${c.active ? ' (active)' : ''}</option>`).join('')}
       </select>
       ${configured ? `<button type="button" class="icon-btn" data-campaign-rename="${esc(configured.id)}" title="Rename &quot;${esc(configured.title)}&quot;">${uiIcon('pencil')}</button>` : ''}
+      ${configured ? `<button type="button" class="btn ghost sm" data-campaign-duplicate="${esc(configured.id)}" title="Downloads a backup of &quot;${esc(configured.title)}&quot;, then makes a new campaign from it with everything in it and the same settings (Rules Profile), and switches to it">${uiIcon('copy')} Duplicate Campaign</button>` : ''}
       ${configured && !configured.active && campaigns.length > 1 ? `<button type="button" class="icon-btn danger" data-campaign-delete="${esc(configured.id)}" title="Downloads a backup, then deletes this campaign and all its data">${uiIcon('x')}</button>` : ''}
     </div>
     ${configured && !configured.active && activeCampaign ? `<p class="dim small">Configuring "${esc(configured.title)}" — "${esc(activeCampaign.title)}" stays the active campaign. Switch from the campaign name in the header.</p>` : ''}`;
@@ -7015,7 +7084,36 @@ function imagesAwaitingHtml(doc, ui) {
   </div>`;
 }
 
+// The Gallery's two tabs: its own pictures, and the placeholder pictures
+// (domain/placeholders.js) for the licenses in use here, grouped by book.
+function galleryTabs(active) {
+  const tab = (id, label) => `<button type="button" class="chip sm ${active === id ? 'active' : ''}" data-gallery-tab="${id}" aria-pressed="${active === id}">${label}</button>`;
+  return `<div class="gallery-tabs" role="group" aria-label="Gallery">${tab('images', 'Images')}${tab('placeholders', 'Placeholders')}</div>`;
+}
+
+function galleryPlaceholders(doc, ui) {
+  const q = String(ui.galleryFilter || '').trim().toLowerCase();
+  const list = listPlaceholders(doc).filter((p) => !q || p.tags.join(' ').toLowerCase().includes(q) || p.label.toLowerCase().includes(q));
+  const groups = groupPlaceholders(list);
+  return `${galleryTabs('placeholders')}
+    <div class="gallery-placeholder-head">
+      <input class="drawer-search" data-gallery-filter value="${esc(ui.galleryFilter || '')}" placeholder="Search placeholders…">
+      ${helpTip('A Location, NPC or Bestiary entry with no picture shows the one that fits it: its kind of place, its people (as a man or woman), or the monster. Each rulebook\'s peoples are here while its license is in use in this campaign.')}
+    </div>
+    ${groups.length ? groups.map((g) => `<div class="gallery-placeholder-group">
+      <span class="field-label-static">${esc(g.source)}</span>
+      <div class="gallery-grid">${g.items.map((p) => `<div class="gallery-card gallery-placeholder-card" title="${esc(p.label)}">
+        <span class="gallery-thumb-circle gallery-thumb-circle-empty">${placeholderArt(doc, p)}</span>
+        <div class="gallery-card-meta">
+          <span class="small">${esc(p.label)}</span>
+          <div class="tag-chips">${p.tags.slice(1).map((t) => `<span class="tag-chip tag-chip-locked">${esc(t)}</span>`).join('')}</div>
+        </div>
+      </div>`).join('')}</div>
+    </div>`).join('') : '<p class="ws-placeholder">No placeholders match.</p>'}`;
+}
+
 function gallery(doc, ui = {}) {
+  if (ui.galleryTab === 'placeholders') return galleryPlaceholders(doc, ui);
   const search = ui.galleryFilter || '';
   const activeTags = ui.galleryTagFilters || new Set();
   const tagListOpen = !!ui.galleryTagListOpen;
@@ -7083,6 +7181,7 @@ function gallery(doc, ui = {}) {
     </div>` : ''}` : ''}
   </div>`;
   return `
+    ${galleryTabs('images')}
     ${uploadForm}
     <datalist id="gallery-tag-list">${allTags.map((t) => `<option value="${esc(t)}">`).join('')}</datalist>
     ${details}

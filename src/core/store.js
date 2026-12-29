@@ -37,7 +37,7 @@ import { defaultCampaign, defaultAppConfig } from './schema.js';
 import {
   importCampaign, migrateDocument, migrateFromLegacyKeys, readLegacyKeys, wrapLegacyCampaignIntoAppConfig, LEGACY_KEYS,
 } from './migrate.js';
-import { createCampaign, renameCampaignEntry, setActiveCampaign, createRulesProfile, reassignCampaignProfile, backfillDefaultCrewTasks, grandfatherCampaignPanelActivation, migrateLicensesFromActivations, migrateLicensesV2, backfillDnd5eStoryboardProfile, backfillFiveLeaguesStoryboardProfile, backfillGenrePackRename, upgradeFivePfhProfile, renameFiveLeaguesProfile } from '../domain/rulesProfiles.js';
+import { createCampaign, duplicateCampaignDoc, renameCampaignEntry, setActiveCampaign, createRulesProfile, reassignCampaignProfile, backfillDefaultCrewTasks, grandfatherCampaignPanelActivation, migrateLicensesFromActivations, migrateLicensesV2, backfillDnd5eStoryboardProfile, backfillFiveLeaguesStoryboardProfile, backfillGenrePackRename, upgradeFivePfhProfile, renameFiveLeaguesProfile } from '../domain/rulesProfiles.js';
 import { createTurnStepList, hoistLegacyProfileTurnSteps, backfillTurnStepListInventory, fixPlanetfallBranching } from '../domain/turnStepLists.js';
 import { ensureRulesetGuideDefault } from '../domain/rulesetGuide.js';
 import { ensurePartyFaction } from '../domain/entities.js';
@@ -705,6 +705,31 @@ function createStore() {
     backupMeta = { exists: false, bytes: 0 };
     notify();
     return get();
+  }
+
+  /** A copy of campaign `campaignId` (direct request, 2026-12-28): its
+   *  whole document under a new id and `title`, under the same Rules
+   *  Profile, then switched to. Stored pictures and documents are shared by
+   *  content key, so the copy points at the same ones (deleting a campaign
+   *  never deletes them). Resolves to the new campaign's id, or null. */
+  async function duplicateCampaign(campaignId, { title } = {}) {
+    const entry = appConfig.campaigns.find((c) => c.id === campaignId);
+    if (!entry) return null;
+    const database = await db();
+    let source = docs.get(campaignId);
+    if (!source) {
+      const raw = await idbGet(database, campaignDocKey(campaignId));
+      if (!raw) return null;
+      source = migrateDocument(raw);
+    }
+    const made = duplicateCampaignDoc(appConfig, source, { title, profileId: entry.profileId });
+    const id = made.doc.meta.id;
+    docs.set(id, made.doc);
+    appConfig = made.appConfig;
+    await idbPut(database, campaignDocKey(id), made.doc);
+    await idbPut(database, APP_CONFIG_KEY, appConfig);
+    await switchCampaign(id);
+    return id;
   }
 
   /** Switch the active campaign, lazily loading its document if this is the
@@ -1492,7 +1517,7 @@ function createStore() {
     supportsFileBinding, bindFile, saveBoundFile,
     storageInfo, restoreBackup,
     putDocBlob, putContentBlob, contentKeyFor, getDocBlob, deleteDocBlob, listDocBlobKeys, blobDataUrl, fillImageBytes,
-    listCampaigns, switchCampaign, renameCampaign, setCampaignProfile, deleteCampaign, exportCampaignById,
+    listCampaigns, switchCampaign, renameCampaign, setCampaignProfile, deleteCampaign, exportCampaignById, duplicateCampaign,
     loadCampaign, peekCampaign, updateCampaign,
     listProfiles, getActiveProfile, getAppConfig, createProfile, updateProfile, renameProfile,
     addTurnStepList, updateAppConfig, setCertificate,
