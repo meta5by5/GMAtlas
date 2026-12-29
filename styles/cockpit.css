@@ -1041,6 +1041,7 @@ input.drawer-title-name { border-color: var(--border); background: var(--bg-inse
 .actor-thumb-badge:hover { color: var(--accent); border-color: var(--accent); }
 .actor-thumb-badge-expand { left: -0.6rem; }
 .actor-thumb-badge-remove { right: -0.6rem; }
+.party-asset-move-badge { left: -0.6rem; }
 .npc-scene-group.drop-hover { border-radius: var(--radius-sm); }
 .npc-scene-card-detail { width: 100%; }
 /* WHO's five thumbnail groups' collapse toggle (direct follow-up request:
@@ -2843,9 +2844,13 @@ button.graph-legend-item.is-on { text-decoration: underline; text-underline-offs
 .five-leagues-item-notes-cell { text-align: center; }
 .five-leagues-item-notes-toggle.has-notes { color: var(--accent-strong); }
 .five-leagues-item-notes-row textarea { width: 100%; box-sizing: border-box; }
-.five-leagues-spell-list { display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-2); max-height: 16rem; overflow-y: auto; }
-.five-leagues-spell-row { display: flex; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-md); cursor: pointer; }
-.five-leagues-spell-name { font-weight: 600; min-width: 6rem; }
+.five-leagues-spell-list { display: flex; flex-direction: column; gap: var(--sp-2); margin: var(--sp-2) 0; }
+.five-leagues-spell-row { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--sp-2); font-size: var(--fs-md); }
+.five-leagues-spell-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-2); }
+.five-leagues-spell-name { font-weight: 600; }
+.five-leagues-spell-remove { margin-left: auto; }
+.five-leagues-spell-effect { margin: var(--sp-1) 0 0; }
+.five-leagues-spell-add { margin-top: var(--sp-1); max-width: 100%; }
 /* Direct follow-up request: "Move the text '(+2 on a relevant Proficiency
    Test, p.52)' to a tooltip" — a plain hover tooltip (short text, unlike
    the expand/collapse panel below). */

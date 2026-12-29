@@ -248,6 +248,29 @@ export function rollDicePool(pool, { rng = Math.random, dice = {} } = {}) {
  * `dice` override posture as every other roll (the 3D dice module's own
  * real result standing in for rollDie(100, rng)).
  */
+/** The dice-box roll list for `notations` ('3d100', '1d6', ...) with every
+ *  percentile pair its own group in its own color, when the roll throws
+ *  more than one pair: `colors` in order, the first for the first pair.
+ *  `owners[i]` is the index in `notations` that roll group i came from,
+ *  so the results can be put back together in the caller's order. With
+ *  one pair or none, the notations come back as they are. */
+export function percentileSetRolls(notations, colors = []) {
+  const list = Array.isArray(notations) ? notations : [];
+  const pct = (n) => { const m = String(n).trim().match(/^(\d*)d(100|%)$/i); return m ? Number(m[1] || 1) : 0; };
+  const pairs = list.reduce((sum, n) => sum + pct(n), 0);
+  if (pairs < 2 || !colors.length) return { rolls: list.slice(), owners: list.map((_, i) => i) };
+  const rolls = []; const owners = []; let k = 0;
+  list.forEach((n, i) => {
+    const qty = pct(n);
+    if (!qty) { rolls.push(n); owners.push(i); return; }
+    for (let j = 0; j < qty; j++, k++) {
+      rolls.push({ qty: 1, sides: 'd100', modifier: 0, themeColor: colors[k % colors.length] });
+      owners.push(i);
+    }
+  });
+  return { rolls, owners };
+}
+
 export function rollD100({ rng = Math.random, dice = {} } = {}) {
   return { value: dice.value ?? rollDie(100, rng) };
 }

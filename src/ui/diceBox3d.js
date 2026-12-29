@@ -20,6 +20,9 @@
 // `dice`/`index` overrides — never a second, independent domain-layer
 // roll trying to match an animation after the fact.
 
+import { percentileSetRolls } from '../domain/dice.js';
+import { DICE_3D_SET_COLORS } from '../data/dice3dThemes.js';
+
 let loadPromise = null;
 let containerEl = null;
 // Tracks which theme/color are actually applied on the live box, so
@@ -143,9 +146,18 @@ export async function roll3d(notations, { theme = 'default', themeColor } = {}) 
     // documented public method) is what actually returns the grouped shape
     // — call it AFTER awaiting box.roll() (still needed, just to know when
     // the physics have settled), not use roll()'s own resolved value.
-    await box.roll(notations);
+    // Several pairs of percentile dice in one roll: each pair is its own
+    // group in its own color (the GM's color first), put back together
+    // per notation afterwards.
+    const palette = [themeColor, ...DICE_3D_SET_COLORS.filter((c) => c !== themeColor)].filter(Boolean);
+    const { rolls, owners } = percentileSetRolls(notations, palette);
+    await box.roll(rolls);
     const groups = box.getRollResults();
-    const values = groups.map((g) => (g.rolls || []).map((r) => r.value));
+    const values = notations.map(() => []);
+    groups.forEach((g, i) => {
+      const owner = owners[i] ?? i;
+      if (values[owner]) values[owner].push(...(g.rolls || []).map((r) => r.value));
+    });
     // Leave the settled dice visible for a beat before hiding — the whole
     // point of the animation is seeing where they land, not just that they
     // moved.

@@ -307,6 +307,20 @@ export function toggleEntityFiveLeaguesSpell(campaign, entityId, spellKey) {
   return next;
 }
 
+/** Add (known true) or remove a spell from the entity's Known Spells, in
+ *  the order they were learned. Adding one already known, or an unknown
+ *  spell key, changes nothing. */
+export function setEntityFiveLeaguesSpellKnown(campaign, entityId, spellKey, known) {
+  const next = clone(campaign);
+  const e = getEntity(next, entityId);
+  if (!e || !spellKey) return next;
+  if (known && Array.isArray(e.fiveLeaguesSpells) && e.fiveLeaguesSpells.includes(spellKey)) return next;
+  const list = Array.isArray(e.fiveLeaguesSpells) ? e.fiveLeaguesSpells.filter((k) => k !== spellKey) : [];
+  if (known) list.push(spellKey);
+  e.fiveLeaguesSpells = list;
+  return next;
+}
+
 /** "+3"/"-1"/"+0" — the real rulebook's own sign convention for an
  *  Overcome Armor/Toughness bonus (p.43: "A Hit or attack is always
  *  written as +x / +y"). Exported for the Bestiary 'fiveleagues-lifeform'

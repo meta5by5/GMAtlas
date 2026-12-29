@@ -43,3 +43,9 @@ export const DICE_3D_COLOR_PRESETS = [
   { label: 'Charcoal', hex: '#2b2b2b' },
   { label: 'White', hex: '#f5f5f5' },
 ];
+
+// When one roll throws more than one pair of percentile dice (3d100, or a
+// pool with several d100s), each pair after the first gets the next of
+// these, so the pairs, and so their results, can be told apart. The first
+// pair keeps the GM's own dice color. Strong, well-separated hues.
+export const DICE_3D_SET_COLORS = ['#c62828', '#1565c0', '#2e7d32', '#f9a825', '#6a1b9a', '#ef6c00', '#00838f', '#ad1457'];

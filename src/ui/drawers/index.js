@@ -2910,21 +2910,28 @@ function itemsTableHtml(opts, ui) {
 
 // Spells (pp.45-50) — hidden entirely unless Character Type is 'mystic'
 // (p.45: "A Mystic is a spell-casting character"), the literal "hidden if
-// a spell casting class is not selected" from the request. A known spell's
-// own real Incantation/Target/Duration shows inline; its full Effect text
-// is the row's tooltip so the list stays scannable.
+// a spell casting class is not selected" from the request. A dropdown of
+// the spells not yet known adds one; each known spell is a row with its
+// Incantation/Target/Duration and its full Effect text, and a remove button.
 function fiveLeaguesSpellsSectionHtml(e) {
   if ((e.fiveLeaguesCharacterType || '') !== 'mystic') return '';
   const known = Array.isArray(e.fiveLeaguesSpells) ? e.fiveLeaguesSpells : [];
-  const rows = FIVE_LEAGUES_SPELLS.map((s) => `
-    <label class="five-leagues-spell-row" title="${esc(s.effect)}">
-      <input type="checkbox" data-entity-five-leagues-spell="${esc(e.id)}::${esc(s.key)}" ${known.includes(s.key) ? 'checked' : ''}>
-      <span class="five-leagues-spell-name">${esc(s.label)}${s.simple ? ' *' : ''}</span>
-      <span class="dim small">Incant. ${esc(s.incantation)} · ${esc(s.target)} · ${esc(s.duration)}</span>
-    </label>`).join('');
+  const spells = known.map((k) => FIVE_LEAGUES_SPELLS.find((s) => s.key === k)).filter(Boolean);
+  const rows = spells.map((s) => `
+    <div class="five-leagues-spell-row">
+      <div class="five-leagues-spell-head">
+        <span class="five-leagues-spell-name">${esc(s.label)}${s.simple ? ' *' : ''}</span>
+        <span class="dim small">Incantation ${esc(s.incantation)} · Target: ${esc(s.target)} · Duration: ${esc(s.duration)}</span>
+        <button type="button" class="btn btn-ghost btn-icon five-leagues-spell-remove" data-entity-five-leagues-spell-remove="${esc(e.id)}::${esc(s.key)}" title="Forget ${esc(s.label)}" aria-label="Forget ${esc(s.label)}">${uiIcon('x')}</button>
+      </div>
+      <p class="five-leagues-spell-effect">${esc(s.effect)}</p>
+    </div>`).join('');
+  const options = FIVE_LEAGUES_SPELLS.filter((s) => !known.includes(s.key))
+    .map((s) => `<option value="${esc(s.key)}">${esc(s.label)}${s.simple ? ' *' : ''} (${esc(s.incantation)})</option>`).join('');
   return `<div class="five-leagues-spells">
-    <p class="field-label">Known Spells <span class="dim small">(Mystics only, p.45-50 · * = Simple, no Strand cost on a success)</span></p>
-    <div class="five-leagues-spell-list">${rows}</div>
+    <p class="field-label">Known Spells ${helpTip('Mystics only, p.45-50. * = Simple: no Strand cost on a success. The number is the Incantation roll needed.')}</p>
+    ${rows ? `<div class="five-leagues-spell-list">${rows}</div>` : '<p class="dim small">No spells known yet.</p>'}
+    ${options ? `<select class="five-leagues-spell-add" data-entity-five-leagues-spell-add="${esc(e.id)}" aria-label="Add a known spell"><option value="">+ Add a spell…</option>${options}</select>` : ''}
   </div>`;
 }
 
@@ -5299,9 +5306,10 @@ function partyMemberThumb(doc, e) {
 // wrap/-circle/-photo/-name/-badge shape as partyMemberThumb/WHO's own
 // Actor thumbnails, just with a remove badge instead of an expand one
 // (nothing to expand — a Shared Asset isn't a scene actor).
-function sharedAssetVehicleThumb(doc, entityId) {
+function sharedAssetVehicleThumb(doc, entityId, names, storage = false) {
   const a = getEntity(doc, entityId);
   if (!a) return '';
+  const to = storage ? names.shared : names.storage;
   const img = a.thumbnailId ? getGalleryImage(doc, a.thumbnailId) : null;
   const photo = img
     ? `<img class="actor-thumb-photo" src="${esc(imageSrc(img))}" alt="">`
@@ -5309,7 +5317,8 @@ function sharedAssetVehicleThumb(doc, entityId) {
   return `<div class="actor-thumb-wrap">
     <div class="actor-thumb-circle">
       <button type="button" class="actor-thumb" data-open-entity="${esc(entityId)}" title="${esc(a.name || 'Unnamed')}">${photo}</button>
-      <button type="button" class="actor-thumb-badge actor-thumb-badge-remove" data-party-shared-asset-entity-remove="${esc(entityId)}" title="Remove from Shared Assets">${uiIcon('x')}</button>
+      <button type="button" class="actor-thumb-badge actor-thumb-badge-remove" data-party-shared-asset-entity-remove="${esc(entityId)}" title="Remove from ${esc(storage ? names.storage : names.shared)}" aria-label="Remove">${uiIcon('x')}</button>
+      <button type="button" class="actor-thumb-badge party-asset-move-badge" data-party-shared-asset-entity-move="${esc(entityId)}::${storage ? 'shared' : 'storage'}" title="Move to ${esc(to)}" aria-label="Move to ${esc(to)}">${uiIcon('arrow-up-down')}</button>
     </div>
     <span class="actor-thumb-name">${esc(a.name || 'Unnamed')}</span>
   </div>`;
@@ -5516,13 +5525,7 @@ function party(doc, ui = {}) {
   const trackerRows = (numberTrackers.length || questsCounter ? `<div class="character-sheet-resources party-tracker-numbers">${numberTrackers.map(partyTrackerNumberField).join('')}${questsCounter}</div>` : '')
     + trackers.filter((t) => trackersEditOpen || !numberTracker(t)).map((t) => partyTrackerRow(t, trackersEditOpen)).join('');
   const party_ = doc.party || {};
-  const sharedAssetChips = (party_.sharedAssets || []).map((a, i) => `
-    <span class="chip sm">${esc(a)} <button type="button" class="icon-btn" data-party-shared-asset-remove="${i}" title="Remove">${uiIcon('x')}</button></span>`).join('');
-  // Real Asset entities (vehicles, from the "+Vehicle" picker) — distinct
-  // from the free-text chips below, these render as real photo thumbnails
-  // (direct follow-up request: "needs to be a thumbnail like other NPC
-  // entity thumbnails") and open the Entity Editor.
-  const sharedAssetVehicleThumbs = (party_.sharedAssetIds || []).map((id) => sharedAssetVehicleThumb(doc, id)).join('');
+  const assetNames = partyAssetListNames(doc);
   // Direct follow-up request: "Hide the cargo manifest unless there is a
   // vehicle under shared assets" — sharedAssetIds is entity-type-agnostic
   // (vehicles/items/assets all land in the same list, see commitEntityPickerPick's
@@ -5544,6 +5547,7 @@ function party(doc, ui = {}) {
   // to tag #character, or create one already tagged Character).
   const trackersCollapsed = isPartySectionCollapsed(ui, 'trackers', true);
   const sharedAssetsCollapsed = isPartySectionCollapsed(ui, 'sharedAssets', true);
+  const storageAssetsCollapsed = isPartySectionCollapsed(ui, 'storageAssets', true);
   const sharedGearCollapsed = isPartySectionCollapsed(ui, 'sharedGear', true);
   // Direct request (2026-11-08): the Campaign panel's Colony / Starship /
   // Warband tabs moved here. "Party" (everything below) is the first tab on
@@ -5572,13 +5576,35 @@ function party(doc, ui = {}) {
     ${partyFriendsSection(doc, ui)}
     ${partySectionHeaderHtml('sharedGear', 'Shared Items', sharedGearCollapsed)}
     ${sharedGearCollapsed ? '' : partySharedItemsHtml(doc, party_, ui)}
-    ${partySectionHeaderHtml('sharedAssets', 'Shared Assets', sharedAssetsCollapsed, `<button class="icon-btn" data-entity-picker-open="party-shared-asset" title="Add a shared asset" aria-label="Add a shared asset">${uiIcon('plus')}</button>`)}
-    ${sharedAssetsCollapsed ? '' : `
-    ${sharedAssetVehicleThumbs ? `<div class="actor-thumb-row">${sharedAssetVehicleThumbs}</div>` : ''}
-    <div class="entity-chips">${sharedAssetChips || (sharedAssetVehicleThumbs ? '' : '<span class="dim small">None yet.</span>')}</div>
-    <div class="entity-add-row"><input class="doc-tag-input" data-party-shared-asset-input placeholder="Add a shared asset…"></div>`}
+    ${partySectionHeaderHtml('sharedAssets', assetNames.shared, sharedAssetsCollapsed, `<button class="icon-btn" data-entity-picker-open="party-shared-asset" title="Add to ${esc(assetNames.shared)}" aria-label="Add to ${esc(assetNames.shared)}">${uiIcon('plus')}</button>`)}
+    ${sharedAssetsCollapsed ? '' : partyAssetListHtml(doc, party_, assetNames, false)}
+    ${partySectionHeaderHtml('storageAssets', assetNames.storage, storageAssetsCollapsed, `<button class="icon-btn" data-entity-picker-open="party-storage-asset" title="Add to ${esc(assetNames.storage)}" aria-label="Add to ${esc(assetNames.storage)}">${uiIcon('plus')}</button>`)}
+    ${storageAssetsCollapsed ? '' : partyAssetListHtml(doc, party_, assetNames, true)}
     ${hasSharedVehicle ? cargoManifestSection(doc, ui, { collapsible: true }) : ''}
     ${partyRelationshipsSectionHtml(doc, ui)}`;
+}
+
+// Shared Assets and Shared Assets in Storage: what the party carries and
+// what it keeps elsewhere, each a row of linked entity thumbnails (opening
+// the Entity Editor) and typed chips, every one movable to the other list.
+// Five Leagues calls them Backpack and Stash.
+function partyAssetListNames(doc) {
+  return isGameSystemActivated(doc, 'fiveleagues')
+    ? { shared: 'Backpack', storage: 'Stash' }
+    : { shared: 'Shared Assets', storage: 'Shared Assets in Storage' };
+}
+
+function partyAssetListHtml(doc, party_, names, storage) {
+  const ids = (storage ? party_.storageAssetIds : party_.sharedAssetIds) || [];
+  const texts = (storage ? party_.storageAssets : party_.sharedAssets) || [];
+  const to = storage ? names.shared : names.storage;
+  const flag = storage ? '::storage' : '';
+  const thumbs = ids.map((id) => sharedAssetVehicleThumb(doc, id, names, storage)).join('');
+  const chips = texts.map((a, i) => `
+    <span class="chip sm">${esc(a)} <button type="button" class="icon-btn" data-party-shared-asset-move="${i}${flag}" title="Move to ${esc(to)}" aria-label="Move to ${esc(to)}">${uiIcon('arrow-up-down')}</button><button type="button" class="icon-btn" data-party-shared-asset-remove="${i}${flag}" title="Remove" aria-label="Remove">${uiIcon('x')}</button></span>`).join('');
+  return `${thumbs ? `<div class="actor-thumb-row">${thumbs}</div>` : ''}
+    <div class="entity-chips">${chips || (thumbs ? '' : '<span class="dim small">None yet.</span>')}</div>
+    <div class="entity-add-row"><input class="doc-tag-input" data-party-shared-asset-input="${storage ? 'storage' : ''}" placeholder="Add to ${esc(storage ? names.storage : names.shared)}…"></div>`;
 }
 
 // The Party's Shared Items (direct request, 2026-12-28): the same Items

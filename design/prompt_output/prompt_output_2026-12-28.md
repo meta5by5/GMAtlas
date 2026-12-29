@@ -396,4 +396,73 @@ commit and deploy
 
 #### Response
 
+Version 0.199.0 is live on dev at https://dev.gmatlas.online, committed as `4d68937` and pushed to `main`. The first deploy left dev serving 0.198.0; a second deploy fixed it.
+
+The Armor stat now holds the melee rating. A shield adds "/N" for its ranged rating, for example "3/4", and only when the two differ.
+
+To fix the Armor of any character given a shield while 0.198.0 was live, re-pick its body armor or tick the shield off and on.
+
+Production is unchanged.
+
+### 26. Prompt (19:40)
+
+Change the 'Known Spells' to a dropdown selection that builds a list of known spells showing the spell name with full description
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 27. Prompt (19:43)
+
+When rolling multiple sets of 3D % dice, use different colors for each pair of dice to distinguish outcomes.
+
+#### Response
+
+Both changes are built, but the coloured 3D dice still need a look in a real browser before you trust them. The automated tests pass (1179, none failing), and the browser test of Known Spells ran without errors.
+
+**Known Spells (5LFB Mystics)**
+- The checkbox list of all 34 spells is now a "+ Add a spell…" dropdown. It only lists spells the character doesn't know yet, marks Simple spells with *, and shows the Incantation number.
+- Each known spell is a row, in the order learned. It shows the name, Incantation, Target and Duration, the full Effect text, and an ✕ button to remove it.
+- The note about Mystics only and Simple spells moved into an ⓘ tooltip.
+- Existing characters keep their spells.
+- Tested in a browser: adding Barrier and removing Heal saved correctly, and the dropdown updated each time.
+- The code is in [drawers/index.js](src/ui/drawers/index.js) and [fiveLeagues.js](src/domain/fiveLeagues.js).
+
+**Coloured percentile dice**
+- When one roll throws more than one pair of % dice (3d100 in the custom roller, or several d100s in a dice pool), each pair is now its own colour. The first pair uses your dice colour from Settings; the others get red, blue, green, gold, purple and so on.
+- Results still come back in the same order, so the result card and the log are unchanged.
+- A single d100 roll looks exactly as before.
+- The splitting rule has its own test, and the dice code is in [diceBox3d.js](src/ui/diceBox3d.js).
+- Two things to know:
+  - The test browser here can't show the animation, so nobody has seen the coloured pairs yet. To check, run `npm run serve` and roll 3d100.
+  - The Wooden and Dice of Rolling themes have fixed textures and ignore colour, so on those the pairs will still all look alike.
+
+Shall I commit and deploy to dev as 0.200.0?
+
+### 28. Prompt (19:46)
+
+Maintain a separate "Shared Assets in Storage" that works the same as 'Shared Assets'. Allow a 'move between Shared and Storage' option for both lists. For 5LFB, the Shared Assets can be called 'Backpack' and 'Shared Assets in Storage' can be called 'Stash'
+
+#### Response
+
+The Party panel now has a second list, **Shared Assets in Storage**, that works the same as Shared Assets, and anything can be moved between the two. In Five Leagues games the lists are called **Backpack** and **Stash**. Tests pass (1180, including a new one), and a browser test of the Party panel ran with no errors.
+
+- **The new list:** it has its own ＋ to link Vehicle, Item and Asset records, its own box for typing an entry, and its own collapsible header. It starts collapsed, like the other Party sections.
+- **Moving:** each typed entry has a ⇅ button, and each linked record's thumbnail has a ⇅ badge on the left. Both say where the item will go, e.g. "Move to Shared Assets". A record can only be in one list at a time, so linking it to one list takes it out of the other.
+- **Existing campaigns:** what's already in Shared Assets stays there; Storage starts empty.
+- **What I tested:** adding "Tent" to Storage, then moving a typed "Rope" and a linked "Cart" record into it. Both moved correctly, and the move-back buttons then appeared.
+- **Not shown in Storage:** the Cargo Manifest still only appears when a vehicle is in Shared Assets, not when it's in Storage.
+
+The Backpack and Stash names weren't checked in the browser test; they use the same Five Leagues check the Shared Items table already relies on. In Five Leagues, Shared Items has a Location column with Backpack and Stash too, so those names now appear in two places on the Party panel. If that's confusing, I can drop the Location column there or rename the sections.
+
+The main changes are in [party.js](src/domain/party.js) and [drawers/index.js](src/ui/drawers/index.js).
+
+Shall I commit and deploy to dev as 0.200.0? It would include the Known Spells dropdown and the coloured percentile dice too.
+
+### 29. Prompt (20:02)
+
+commit and deploy
+
+#### Response
+
 _(no text reply)_

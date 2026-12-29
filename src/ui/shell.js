@@ -161,7 +161,7 @@ import {
   listReferenceDocuments, listCampaignReferenceDocuments, renameRefDocument, addRefDocumentTag, removeRefDocumentTag, hideRefDocument, listDocuments,
   sanitizeExternalLinkUrl, mergeRefOverrides, referencedBlobKeys, classifyImportedFile, missingDocuments,
 } from '../domain/documents.js';
-import { ensurePartyMemberships, addPartyTracker, updatePartyTracker, stepPartyTracker, removePartyTracker, setPartyTrackerValue, setGaugeTrackerValue, ensurePartyStarforgedTrackers, ensurePartyFiveLeaguesTrackers, syncModuleTrackers, setPartySharedGear, addPartyItem, updatePartyItem, removePartyItem, addPartySharedAsset, removePartySharedAsset, addPartySharedAssetEntity, removePartySharedAssetEntity, reconcilePartySharedAssetVehicleTag, listPartyMembers, addPartyRelationship, removePartyRelationship, updatePartyRelationshipLabel, updatePartyRelationshipType, updatePartyRelationshipStrength, setPartyStarship, clearPartyStarship, addPartyFriend, updatePartyFriend, removePartyFriend } from '../domain/party.js';
+import { ensurePartyMemberships, addPartyTracker, updatePartyTracker, stepPartyTracker, removePartyTracker, setPartyTrackerValue, setGaugeTrackerValue, ensurePartyStarforgedTrackers, ensurePartyFiveLeaguesTrackers, syncModuleTrackers, setPartySharedGear, addPartyItem, updatePartyItem, removePartyItem, addPartySharedAsset, removePartySharedAsset, movePartySharedAsset, addPartySharedAssetEntity, removePartySharedAssetEntity, movePartySharedAssetEntity, reconcilePartySharedAssetVehicleTag, listPartyMembers, addPartyRelationship, removePartyRelationship, updatePartyRelationshipLabel, updatePartyRelationshipType, updatePartyRelationshipStrength, setPartyStarship, clearPartyStarship, addPartyFriend, updatePartyFriend, removePartyFriend } from '../domain/party.js';
 import { setColonyField, getColonyFields, addCrewRow, updateCrewRow, removeCrewRow, listCrewRows, updateColonyEncounter, detachColonyEncounterEntity, listColonyEncounters, advanceCampaignTurnWithAccrual, formatTurnAdvanceNote, incrementCampaignMilestones, decrementCampaignMilestones, syncCrewRosterWithParty, createGeneratedLifeform, listLifeformEncounters } from '../domain/colony.js';
 import { resolveLifeformEncounterSlot } from '../domain/lifeforms.js';
 import {
@@ -210,7 +210,7 @@ import {
   setEntityFiveLeaguesOrigin, getFiveLeaguesStat,
   setEntityFiveLeaguesCharacterType, setEntityFiveLeaguesBackground, toggleEntityFiveLeaguesSkill,
   setEntityFiveLeaguesArmorBody, setEntityFiveLeaguesArmorFlag, toggleEntityFiveLeaguesArmorImprovement,
-  toggleEntityFiveLeaguesSpell, addFiveLeaguesWeaponFromCatalog, addFiveLeaguesItemFromCatalog,
+  setEntityFiveLeaguesSpellKnown, addFiveLeaguesWeaponFromCatalog, addFiveLeaguesItemFromCatalog,
   entityHasFiveLeaguesCounterAttack, entityHasFiveLeaguesParry,
   setEntityFiveLeaguesActiveWeapon,
   formatFiveLeaguesOvercome, getFiveLeaguesAttackProfile, findFiveLeaguesGroupIndex,
@@ -1518,6 +1518,7 @@ const PARTY_SECTION_KEYS = [
   { key: 'trackers', defaultCollapsed: true },
   { key: 'sharedGear', defaultCollapsed: true },
   { key: 'sharedAssets', defaultCollapsed: true },
+  { key: 'storageAssets', defaultCollapsed: true },
   { key: 'cargoManifest', defaultCollapsed: true },
 ];
 // Same XOR-against-a-default read drawers/index.js's own
@@ -5536,6 +5537,11 @@ function onClick(ev) {
     return store.update((d) => addEntityStatblockItem(d, active, gi));
   }
   if (hit('[data-party-item-add]')) return store.update((d) => addPartyItem(d, {}));
+  const spellRemove = hit('[data-entity-five-leagues-spell-remove]');
+  if (spellRemove) {
+    const [entityId, spellKey] = spellRemove.dataset.entityFiveLeaguesSpellRemove.split('::');
+    return store.update((d) => setEntityFiveLeaguesSpellKnown(d, entityId, spellKey, false));
+  }
   const partyItemRemove = hit('[data-party-item-remove]');
   if (partyItemRemove) return store.update((d) => removePartyItem(d, Number(partyItemRemove.dataset.partyItemRemove)));
   const sbItemRemove = hit('[data-statblock-item-remove]');
@@ -6097,7 +6103,20 @@ function onClick(ev) {
     return toast('NPC added to Party');
   }
   const sharedAssetDel = hit('[data-party-shared-asset-remove]');
-  if (sharedAssetDel) return store.update((d) => removePartySharedAsset(d, Number(sharedAssetDel.dataset.partySharedAssetRemove)));
+  if (sharedAssetDel) {
+    const [i, where] = sharedAssetDel.dataset.partySharedAssetRemove.split('::');
+    return store.update((d) => removePartySharedAsset(d, Number(i), { storage: where === 'storage' }));
+  }
+  const sharedAssetMove = hit('[data-party-shared-asset-move]');
+  if (sharedAssetMove) {
+    const [i, where] = sharedAssetMove.dataset.partySharedAssetMove.split('::');
+    return store.update((d) => movePartySharedAsset(d, Number(i), where === 'storage'));
+  }
+  const sharedAssetEntityMove = hit('[data-party-shared-asset-entity-move]');
+  if (sharedAssetEntityMove) {
+    const [id, to] = sharedAssetEntityMove.dataset.partySharedAssetEntityMove.split('::');
+    return store.update((d) => movePartySharedAssetEntity(d, id, to === 'storage'));
+  }
   const sharedAssetEntityDel = hit('[data-party-shared-asset-entity-remove]');
   if (sharedAssetEntityDel) return store.update((d) => removePartySharedAssetEntity(d, sharedAssetEntityDel.dataset.partySharedAssetEntityRemove));
   // Party's own Starship section (direct follow-up request).
@@ -7548,8 +7567,8 @@ function onClick(ev) {
       // branch); picking a kind there swaps entityPicker to the
       // corresponding party-vehicle/party-item/party-asset mode below,
       // completely unchanged from how those 3 buttons used to work.
-      : raw === 'party-shared-asset'
-        ? { entityType: 'party-shared-asset', mode: 'party-shared-asset', scope: null, query: '' }
+      : raw === 'party-shared-asset' || raw === 'party-storage-asset'
+        ? { entityType: 'party-shared-asset', mode: 'party-shared-asset', scope: null, query: '', storage: raw === 'party-storage-asset' }
       : raw === 'party-vehicle'
         ? { entityType: 'party-vehicle', mode: 'party-vehicle', scope: null, query: '' }
         : raw === 'party-item'
@@ -7616,7 +7635,7 @@ function onClick(ev) {
   const partySharedAssetKind = hit('[data-party-shared-asset-kind]');
   if (partySharedAssetKind) {
     const kind = partySharedAssetKind.dataset.partySharedAssetKind;
-    entityPicker = { entityType: `party-${kind}`, mode: `party-${kind}`, scope: null, query: '' };
+    entityPicker = { entityType: `party-${kind}`, mode: `party-${kind}`, scope: null, query: '', storage: !!(entityPicker && entityPicker.storage) };
     return renderEntityPickerOverlay();
   }
   // Lifeform Encounters picker's own "Create New Lifeform" row (direct
@@ -9263,7 +9282,8 @@ function onChange(ev) {
   if (partySharedAssetInput) {
     const value = t.value.trim();
     t.value = '';
-    if (value) return store.update((d) => addPartySharedAsset(d, value));
+    const storage = partySharedAssetInput.dataset.partySharedAssetInput === 'storage';
+    if (value) return store.update((d) => addPartySharedAsset(d, value, { storage }));
     return;
   }
 
@@ -9375,10 +9395,11 @@ function onChange(ev) {
     const [entityId, key] = armorImprovement.dataset.entityFiveLeaguesArmorImprovement.split('::');
     return store.update((d) => toggleEntityFiveLeaguesArmorImprovement(d, entityId, key));
   }
-  const spellCheckbox = t.closest('[data-entity-five-leagues-spell]');
-  if (spellCheckbox) {
-    const [entityId, spellKey] = spellCheckbox.dataset.entityFiveLeaguesSpell.split('::');
-    return store.update((d) => toggleEntityFiveLeaguesSpell(d, entityId, spellKey));
+  const spellAdd = t.closest('[data-entity-five-leagues-spell-add]');
+  if (spellAdd) {
+    if (!spellAdd.value) return;
+    const entityId = spellAdd.dataset.entityFiveLeaguesSpellAdd;
+    return store.update((d) => setEntityFiveLeaguesSpellKnown(d, entityId, spellAdd.value, true));
   }
   // Direct follow-up request: "the weapon selection is important...
   // Display in the statblock box in the combat tracker the active weapon
@@ -14707,7 +14728,7 @@ function commitEntityPickerPick(picker, id) {
     // were already entity-type-agnostic (just a plain id reference), the
     // only thing that made this "vehicles only" before was the picker's
     // own candidate filter (renderEntityPickerOverlay, below).
-    return store.update((d) => addPartySharedAssetEntity(d, id));
+    return store.update((d) => addPartySharedAssetEntity(d, id, { storage: !!picker.storage }));
   }
   if (picker.entityType === 'party-starship') {
     // Reached from BOTH Party's own "+ Select Starship" button AND the
@@ -14922,13 +14943,13 @@ function renderEntityPickerOverlay() {
     // Party's Shared Assets "+Vehicle" — Asset entities tagged #vehicle
     // (the same tag Vehicle Statblock's own add-choice, drawers/index.js,
     // already keys off), excluding ones already linked.
-    const excludeIds = new Set((doc.party && doc.party.sharedAssetIds) || []);
+    const excludeIds = new Set([...((doc.party && doc.party.sharedAssetIds) || []), ...((doc.party && doc.party.storageAssetIds) || [])]);
     candidates = listEntities(doc, ['asset']).filter((a) => (a.tags || []).includes('vehicle') && !excludeIds.has(a.id));
     emptyMessage = 'No #vehicle Asset entities yet — add one in Entities (type Asset, tag #vehicle) first.';
   } else if (entityPicker.entityType === 'party-item') {
     // Party's Shared Assets "+Item" (direct follow-up request) — every
     // Item entity not already linked.
-    const excludeIds = new Set((doc.party && doc.party.sharedAssetIds) || []);
+    const excludeIds = new Set([...((doc.party && doc.party.sharedAssetIds) || []), ...((doc.party && doc.party.storageAssetIds) || [])]);
     candidates = listEntities(doc, ['item']).filter((it) => !excludeIds.has(it.id));
     emptyMessage = 'No Item entities yet — add one in Entities first.';
   } else if (entityPicker.entityType === 'party-asset') {
@@ -14936,7 +14957,7 @@ function renderEntityPickerOverlay() {
     // Asset entity NOT already reachable via "+Vehicle" above (its own
     // #vehicle-tagged subset), so the two buttons' candidate pools never
     // overlap; excludes ones already linked, same as every sibling button.
-    const excludeIds = new Set((doc.party && doc.party.sharedAssetIds) || []);
+    const excludeIds = new Set([...((doc.party && doc.party.sharedAssetIds) || []), ...((doc.party && doc.party.storageAssetIds) || [])]);
     candidates = listEntities(doc, ['asset']).filter((a) => !(a.tags || []).includes('vehicle') && !excludeIds.has(a.id));
     emptyMessage = 'No non-vehicle Asset entities yet — add one in Entities first.';
   } else if (entityPicker.entityType === 'party-starship') {

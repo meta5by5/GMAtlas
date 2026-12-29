@@ -2644,7 +2644,7 @@ test('formatFlatRollCopyText matches the dice roll window\'s layout for a flat c
 });
 
 // --- Traveller roll (2d6 + value vs target) --------------------------------
-import { rollTraveller, formatTravellerRollText, formatTravellerRollCopyText, rollCustomDice, parseDiceNotation, formatCustomDiceRollText, formatCustomDiceRollCopyText, rollDicePool, formatDicePoolRollText, formatDicePoolRollCopyText, rollD100 } from '../src/domain/dice.js';
+import { rollTraveller, formatTravellerRollText, formatTravellerRollCopyText, rollCustomDice, parseDiceNotation, formatCustomDiceRollText, formatCustomDiceRollCopyText, rollDicePool, formatDicePoolRollText, formatDicePoolRollCopyText, rollD100, percentileSetRolls } from '../src/domain/dice.js';
 
 test('rollTraveller succeeds/fails against a target (default 8) and is deterministic under a seeded rng', () => {
   const a = rollTraveller(1, { rng: makeRng(5) });
@@ -2796,6 +2796,17 @@ test('formatCustomDiceRollText/formatCustomDiceRollCopyText render the notation,
   assert.equal(lines[1], `\tTotal: ${r.total}`);
 });
 
+test('percentileSetRolls gives each pair of percentile dice its own colored group, but leaves a single pair alone', () => {
+  const colors = ['#a', '#b', '#c'];
+  assert.deepEqual(percentileSetRolls(['1d100', '1d6'], colors), { rolls: ['1d100', '1d6'], owners: [0, 1] });
+  const r = percentileSetRolls(['1d6', '2d100', 'd%'], colors);
+  assert.deepEqual(r.owners, [0, 1, 1, 2]);
+  assert.equal(r.rolls[0], '1d6');
+  assert.deepEqual(r.rolls.slice(1).map((x) => x.themeColor), ['#a', '#b', '#c']);
+  assert.ok(r.rolls.slice(1).every((x) => x.qty === 1 && x.sides === 'd100'));
+  assert.equal(percentileSetRolls(['4d100'], ['#a', '#b']).rolls[2].themeColor, '#a', 'colors repeat past the end of the list');
+});
+
 test('rollD100 rolls 1-100, deterministic under a seeded rng, and a `dice.value` override stands in for rng() (used by Colony\'s Lifeform Encounters header roll instead of the old bespoke inline Math.random)', () => {
   const a = rollD100({ rng: makeRng(5) });
   const b = rollD100({ rng: makeRng(5) });
@@ -2864,7 +2875,7 @@ test('formatDicePoolRollText/formatDicePoolRollCopyText render each die\'s own r
 });
 
 // --- party (Party tab: #character roster + free trackers) ------------------
-import { listPartyMembers, addPartyTracker, updatePartyTracker, stepPartyTracker, setPartyTrackerValue, removePartyTracker, listPartyTrackers, listPartyTrackersForRuleset, setPartySharedGear, addPartySharedAsset, removePartySharedAsset, addPartySharedAssetEntity, removePartySharedAssetEntity, reconcilePartySharedAssetVehicleTag, setGaugeTrackerValue, gaugeWindow, ensurePartyStarforgedTrackers, ensurePartyFiveLeaguesTrackers, listPartyHeadlineTracks, addPartyRelationship, removePartyRelationship, updatePartyRelationshipLabel, updatePartyRelationshipType, updatePartyRelationshipStrength, setPartyStarship, clearPartyStarship } from '../src/domain/party.js';
+import { listPartyMembers, addPartyTracker, updatePartyTracker, stepPartyTracker, setPartyTrackerValue, removePartyTracker, listPartyTrackers, listPartyTrackersForRuleset, setPartySharedGear, addPartySharedAsset, removePartySharedAsset, movePartySharedAsset, addPartySharedAssetEntity, removePartySharedAssetEntity, movePartySharedAssetEntity, reconcilePartySharedAssetVehicleTag, setGaugeTrackerValue, gaugeWindow, ensurePartyStarforgedTrackers, ensurePartyFiveLeaguesTrackers, listPartyHeadlineTracks, addPartyRelationship, removePartyRelationship, updatePartyRelationshipLabel, updatePartyRelationshipType, updatePartyRelationshipStrength, setPartyStarship, clearPartyStarship } from '../src/domain/party.js';
 
 test('listPartyMembers returns only npc entities tagged #character', () => {
   let camp = defaultCampaign();
@@ -3152,6 +3163,25 @@ test('setPartySharedGear overwrites the party-wide gear note wholesale; a fresh 
   assert.equal(camp.party.sharedGear, 'A shared toolkit and a medkit.');
   camp = setPartySharedGear(camp, 'Just the medkit now.');
   assert.equal(camp.party.sharedGear, 'Just the medkit now.');
+});
+
+test('Shared Assets in Storage: add, remove, and move typed and linked assets between the two lists', () => {
+  let camp = defaultCampaign();
+  camp = addPartySharedAsset(camp, 'Rope');
+  camp = addPartySharedAsset(camp, 'Tent', { storage: true });
+  assert.deepEqual([camp.party.sharedAssets, camp.party.storageAssets], [['Rope'], ['Tent']]);
+  camp = movePartySharedAsset(camp, 0, false);
+  assert.deepEqual([camp.party.sharedAssets, camp.party.storageAssets], [[], ['Tent', 'Rope']]);
+  camp = removePartySharedAsset(camp, 0, { storage: true });
+  assert.deepEqual(camp.party.storageAssets, ['Rope']);
+  camp = addPartySharedAssetEntity(camp, 'e1');
+  camp = movePartySharedAssetEntity(camp, 'e1', true);
+  assert.deepEqual([camp.party.sharedAssetIds, camp.party.storageAssetIds], [[], ['e1']]);
+  camp = addPartySharedAssetEntity(camp, 'e1');
+  assert.deepEqual([camp.party.sharedAssetIds, camp.party.storageAssetIds], [['e1'], []], 'an entity is in one list at a time');
+  camp = addPartySharedAssetEntity(camp, 'e2', { storage: true });
+  camp = removePartySharedAssetEntity(camp, 'e2');
+  assert.deepEqual(camp.party.storageAssetIds, []);
 });
 
 test('addPartySharedAsset appends free text (no-op on blank); removePartySharedAsset drops one by index', () => {
@@ -11372,7 +11402,7 @@ import { FIVE_LEAGUES_SPELLS, findFiveLeaguesSpell } from '../src/data/fiveLeagu
 import {
   setEntityFiveLeaguesCharacterType, setEntityFiveLeaguesBackground, toggleEntityFiveLeaguesSkill,
   setEntityFiveLeaguesArmorBody, setEntityFiveLeaguesArmorFlag, toggleEntityFiveLeaguesArmorImprovement,
-  toggleEntityFiveLeaguesSpell, applyFiveLeaguesWeaponCatalogPick, addFiveLeaguesWeaponFromCatalog, addFiveLeaguesItemFromCatalog,
+  toggleEntityFiveLeaguesSpell, setEntityFiveLeaguesSpellKnown, applyFiveLeaguesWeaponCatalogPick, addFiveLeaguesWeaponFromCatalog, addFiveLeaguesItemFromCatalog,
 } from '../src/domain/fiveLeagues.js';
 import { addEntityStatblockItem, updateEntityStatblockItem, removeEntityStatblockItem } from '../src/domain/entities.js';
 
@@ -11658,6 +11688,16 @@ test('toggleEntityFiveLeaguesSpell toggles a known spell on/off, independent of 
   camp = toggleEntityFiveLeaguesSpell(camp, id, 'barrier');
   assert.deepEqual(findByName(camp, name).fiveLeaguesSpells, ['heal', 'barrier']);
   camp = toggleEntityFiveLeaguesSpell(camp, id, 'heal');
+  assert.deepEqual(findByName(camp, name).fiveLeaguesSpells, ['barrier']);
+});
+
+test('setEntityFiveLeaguesSpellKnown adds a spell once, in the order learned, and removes it', () => {
+  let { camp, id, name } = makeFiveLeaguesTestEntity();
+  camp = setEntityFiveLeaguesSpellKnown(camp, id, 'heal', true);
+  camp = setEntityFiveLeaguesSpellKnown(camp, id, 'barrier', true);
+  camp = setEntityFiveLeaguesSpellKnown(camp, id, 'heal', true);
+  assert.deepEqual(findByName(camp, name).fiveLeaguesSpells, ['heal', 'barrier']);
+  camp = setEntityFiveLeaguesSpellKnown(camp, id, 'heal', false);
   assert.deepEqual(findByName(camp, name).fiveLeaguesSpells, ['barrier']);
 });
 

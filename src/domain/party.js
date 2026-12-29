@@ -24,6 +24,10 @@ function ensure(campaign) {
   if (!Array.isArray(campaign.party.sharedItems)) campaign.party.sharedItems = [];
   if (!Array.isArray(campaign.party.sharedAssets)) campaign.party.sharedAssets = [];
   if (!Array.isArray(campaign.party.sharedAssetIds)) campaign.party.sharedAssetIds = [];
+  // Shared Assets in Storage (Five Leagues' Stash): the same two lists,
+  // for what the party owns but isn't carrying.
+  if (!Array.isArray(campaign.party.storageAssets)) campaign.party.storageAssets = [];
+  if (!Array.isArray(campaign.party.storageAssetIds)) campaign.party.storageAssetIds = [];
   // Relationships (direct follow-up request: "add a Relationships section
   // similar to how used on Entity Editor. This treats the Party as an
   // entity for the mapping purposes") — one-directional, Party-side-only
@@ -380,22 +384,51 @@ export function removePartyItem(campaign, index) {
 /** Append a free-text Shared Asset. Mirrors addPartyTracker's shape
  *  (party-level, not entity-level — see entities.js's addFactionAsset
  *  for the entity-scoped equivalent this deliberately does NOT reuse). */
-export function addPartySharedAsset(campaign, text) {
+// Which pair of lists: Shared Assets, or Shared Assets in Storage
+// ({ storage: true }).
+const textList = (storage) => (storage ? 'storageAssets' : 'sharedAssets');
+const idList = (storage) => (storage ? 'storageAssetIds' : 'sharedAssetIds');
+
+export function addPartySharedAsset(campaign, text, { storage = false } = {}) {
   const next = clone(campaign);
   const party = ensure(next);
   const clean = String(text || '').trim();
   if (!clean) return next;
-  party.sharedAssets.push(clean);
+  party[textList(storage)].push(clean);
   return next;
 }
 
-/** Remove one Shared Asset by index. */
-export function removePartySharedAsset(campaign, index) {
+/** Remove one Shared Asset (or one in Storage) by index. */
+export function removePartySharedAsset(campaign, index, { storage = false } = {}) {
   const next = clone(campaign);
   const party = ensure(next);
+  const list = party[textList(storage)];
   const i = Number(index);
-  if (!Number.isInteger(i) || i < 0 || i >= party.sharedAssets.length) return next;
-  party.sharedAssets.splice(i, 1);
+  if (!Number.isInteger(i) || i < 0 || i >= list.length) return next;
+  list.splice(i, 1);
+  return next;
+}
+
+/** Move a typed Shared Asset between Shared Assets and Storage: `index`
+ *  in the list it is in now (`fromStorage`), to the end of the other. */
+export function movePartySharedAsset(campaign, index, fromStorage) {
+  const next = clone(campaign);
+  const party = ensure(next);
+  const from = party[textList(fromStorage)];
+  const i = Number(index);
+  if (!Number.isInteger(i) || i < 0 || i >= from.length) return next;
+  const [text] = from.splice(i, 1);
+  party[textList(!fromStorage)].push(text);
+  return next;
+}
+
+/** Move a linked entity between Shared Assets and Storage. */
+export function movePartySharedAssetEntity(campaign, entityId, toStorage) {
+  const next = clone(campaign);
+  const party = ensure(next);
+  if (!party[idList(!toStorage)].includes(entityId)) return next;
+  party[idList(!toStorage)] = party[idList(!toStorage)].filter((id) => id !== entityId);
+  if (!party[idList(toStorage)].includes(entityId)) party[idList(toStorage)].push(entityId);
   return next;
 }
 
@@ -407,17 +440,23 @@ export function removePartySharedAsset(campaign, index) {
  *  it, since existing campaigns' sharedAssets entries are plain typed
  *  strings with no entity behind them (migration rule 5 — never reinterpret
  *  an existing field's meaning). */
-export function addPartySharedAssetEntity(campaign, entityId) {
+// An entity is in one of the two lists at a time: adding it to one takes
+// it out of the other.
+export function addPartySharedAssetEntity(campaign, entityId, { storage = false } = {}) {
   const next = clone(campaign);
   const party = ensure(next);
-  if (entityId && !party.sharedAssetIds.includes(entityId)) party.sharedAssetIds.push(entityId);
+  if (!entityId) return next;
+  party[idList(!storage)] = party[idList(!storage)].filter((id) => id !== entityId);
+  if (!party[idList(storage)].includes(entityId)) party[idList(storage)].push(entityId);
   return next;
 }
 
+/** Unlink an entity from Shared Assets and from Storage. */
 export function removePartySharedAssetEntity(campaign, entityId) {
   const next = clone(campaign);
   const party = ensure(next);
   party.sharedAssetIds = party.sharedAssetIds.filter((id) => id !== entityId);
+  party.storageAssetIds = party.storageAssetIds.filter((id) => id !== entityId);
   return next;
 }
 
@@ -435,7 +474,7 @@ export function removePartySharedAssetEntity(campaign, entityId) {
  *  separately re-diff sharedAssetIds itself. */
 export function reconcilePartySharedAssetVehicleTag(campaign, entityId) {
   const party = campaign.party || {};
-  const linked = (party.sharedAssetIds || []).includes(entityId);
+  const linked = [...(party.sharedAssetIds || []), ...(party.storageAssetIds || [])].includes(entityId);
   if (!linked) return { campaign, removed: false };
   const entity = getEntity(campaign, entityId);
   const isVehicle = !!(entity && (entity.tags || []).includes('vehicle'));
