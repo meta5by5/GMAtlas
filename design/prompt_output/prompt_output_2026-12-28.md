@@ -591,4 +591,24 @@ commit and deploy
 
 #### Response
 
-_(no text reply)_
+These changes are committed as `01420aa`, pushed to `main`, and on dev, which now serves 0.201.0. The first deploy left dev on 0.200.0; a second deploy fixed it, the same as in the last release.
+
+This release includes:
+- **Hexcrawl:**
+  - Drag and pinch should move the map you're looking at again. I could only reproduce the fault with a hidden second copy of the map, so if it still misbehaves for you, tell me which panel the map is in.
+  - A Random button puts the armed tool on a suitable hex in view.
+  - A Location icon's tooltip now shows its name, e.g. "Millbrook (Town)".
+- **Five Leagues:** the Hexcrawl Locations menu has Hamlet and Village and no City. "Kind of place" has Hamlet and Village in every campaign, and leaves out City in Five Leagues.
+- **Location's "Inside" field:** the ⓘ sits beside the label, and "+ Create new location" makes a place to put this one in and opens it to name.
+- **Party:** Shared Items no longer has a Location column.
+- **Advisor:** its text is in italics.
+
+Production (gmatlas.online) is still on 0.168.0, which is why it still has the old menu order and shows the Advisor to everyone.
+
+### 39. Prompt (20:37)
+
+push to prod
+
+#### Response
+
+The release script requires a clean tree at origin/main. I'll commit and push the updated prompt log, set aside the one other local change for the duration of the release, then run it.
