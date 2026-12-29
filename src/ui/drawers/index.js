@@ -55,7 +55,7 @@ import {
   listEntities, filterEntities, getEntity, ENTITY_TYPES, TYPE_LABEL, entityTypeLabel, listTagVocabulary, listEntityTagVocabulary,
   RELATIONSHIP_TYPES, RELATIONSHIP_TYPE_LABEL, isRelationshipFlagged, computeFactionMaxHp,
   getSystemForLocation, getStarForLocation, getHexZoneForLocation, weaponItems, groupLocationLinks,
-  listMovingFactions, LOCATION_OBJECT_TYPES, ENTITY_GROUP_KINDS, groupEntitiesByLinks, factionMemberships, PARTY_FACTION_ID,
+  listMovingFactions, LOCATION_OBJECT_TYPES, ENTITY_GROUP_KINDS, groupEntitiesByLinks, factionMemberships, PARTY_FACTION_ID, tagsOfEntities,
 } from '../../domain/entities.js';
 import { factionTurfColors, hexTurf } from '../../domain/territory.js';
 import { sortStatblockGroups, getStatblockTemplates, isNumberTextfield } from '../../domain/statblocks.js';
@@ -119,7 +119,7 @@ import {
   FIVE_LEAGUES_GEAR_LOCATIONS, FIVE_LEAGUES_ITEM_CATALOG,
 } from '../../data/fiveLeaguesCharacter.js';
 import { FIVE_LEAGUES_SPELLS } from '../../data/fiveLeaguesSpells.js';
-import { listFiveLeaguesSelfWeapons, parseFiveLeaguesWeaponDamage, characterSkillNames } from '../../domain/fiveLeagues.js';
+import { listFiveLeaguesSelfWeapons, parseFiveLeaguesWeaponDamage, characterSkillNames, originAttributesText } from '../../domain/fiveLeagues.js';
 import { findFiveLeaguesEnemyTrait } from '../../data/fiveLeaguesEnemyTraits.js';
 import { findLocationTypeIcon } from '../../data/locationTypeIcons.js';
 import { getSector, listTouchedSectors, adjacentSectors, deriveSectorIcon, generateMissionHooks, gridSizeOf, countInvestigationSites, MAX_INVESTIGATION_SITES, worldTrackerAttentionItems } from '../../domain/worldTracker.js';
@@ -348,6 +348,22 @@ function entitySelectBar(doc, items, ui) {
     <button type="button" class="btn danger sm" data-entity-delete-selected ${n ? '' : 'disabled'} title="Delete the selected records; Undo delete puts them back">${uiIcon('trash-2')} Delete</button>
     <button type="button" class="btn ghost sm" data-entity-select-mode title="Stop selecting">Done</button>
     ${undoBtn}
+    ${n ? entityBulkTagRow(doc, shown.filter((e) => picked.has(e.id)).map((e) => e.id)) : ''}
+  </div>`;
+}
+
+// Tags for every selected record at once: type one to add it to all of
+// them, or remove one they carry from all of them (each chip says how many
+// of the selected carry it).
+function entityBulkTagRow(doc, ids) {
+  const carried = tagsOfEntities(doc, ids);
+  const vocab = [...new Set(listEntities(doc).flatMap((e) => e.tags || []))].sort((a, b) => a.localeCompare(b));
+  return `<div class="entity-bulk-tags">
+    <span class="field-label-static">Tags</span>
+    <input class="entity-bulk-tag-input" data-entity-bulk-tag list="entity-bulk-tag-list" placeholder="Tag to add…" aria-label="Tag to add to the selected records">
+    <datalist id="entity-bulk-tag-list">${vocab.map((t) => `<option value="${esc(t)}">`).join('')}</datalist>
+    <button type="button" class="btn ghost sm" data-entity-bulk-tag-add title="Add this tag to every selected record">${uiIcon('plus')} Add to ${ids.length}</button>
+    ${carried.map((c) => `<span class="tag-chip">${esc(c.tag)} <span class="dim small">${c.count}/${ids.length}</span><button type="button" class="icon-btn" data-entity-bulk-tag-remove="${esc(c.tag)}" title="Remove ${esc(c.tag)} from every selected record" aria-label="Remove ${esc(c.tag)} from the selected records">${uiIcon('x')}</button></span>`).join('')}
   </div>`;
 }
 
@@ -1236,7 +1252,14 @@ function npcBackgroundTraitsSection(doc, e, ui = {}) {
       + '<button type="button" class="icon-btn" data-bg-detail-remove="' + id + '::' + esc(d.id) + '" title="Remove" aria-label="Remove">' + uiIcon('x') + '</button></div>';
   };
   const tableOptions = (own_.length ? own_ : charTables).map((t) => '<option value="' + esc(t.bookId + '::' + t.id) + '">' + esc(t.book + ' · ' + t.title) + '</option>').join('');
+  // Origin & Other Attributes (direct request, 2026-12-28): the Origin's
+  // rulebook description, written in when an Origin is picked, and room
+  // for the GM's own notes on the character's other attributes.
+  const originText = originAttributesText(e);
   return `<div class="faction-card">${partySectionHeaderHtml(key, title, false)}
+    <label class="field-label">Origin &amp; Other Attributes ${helpTip('Picking a Five Leagues Origin writes its description here: its Backgrounds, skill expertise and traits. Edit it freely, or add other attributes; a description you have changed is kept when the Origin changes.')}
+      <textarea class="oracle-field-textarea origin-attributes" rows="${Math.min(8, Math.max(2, originText.split('\n').length))}" data-entity-field="originAttributes" placeholder="Origin, species, and other attributes…">${esc(originText)}</textarea>
+    </label>
     <h5 class="entity-group-sub-head">Background${bgLabel ? ': ' + esc(bgLabel) : ''} ${helpTip('One line per background table this character rolled on. Roll them from the rulebook once its tables are read (Settings › Licenses), or type them. Their modifiers count in every fight.')}</h5>
     ${details.map(detailRow).join('') || '<p class="dim small">No background details yet.</p>'}
     <div class="entity-add-row">

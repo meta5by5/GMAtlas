@@ -726,7 +726,7 @@ export function wikiTopicGroups(campaign, rows) {
         if (!tags.length) { untagged.push(r); continue; }
         for (const t of tags) {
           const key = t.toLowerCase();
-          if (!tagged.has(key)) tagged.set(key, { id: `tag:${key}`, label: `#${t}`, items: [] });
+          if (!tagged.has(key)) tagged.set(key, { id: `tag:${key}`, label: t, items: [] });
           tagged.get(key).items.push(r);
         }
       }

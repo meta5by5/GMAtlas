@@ -232,4 +232,64 @@ commit and deploy
 
 #### Response
 
+Version 0.196.0 is committed as `5e54a36`, pushed to `main`, and live on dev: https://dev.gmatlas.online now serves it.
+
+This release includes:
+- **Placeholder pictures:** the Gallery's Placeholders tab, and each record without a picture shows the one that fits it.
+- **Entities panel:** Select mode, deleting several records at once, and Undo delete for the last five deletes.
+- **Links on delete:** deleting a record turns wiki links to it into plain text, and Undo brings them back.
+- **Lore import:** sub-pages no longer get a number added to their names.
+- **Earlier in this batch:**
+  - the Gallery badge for choosing an entity's thumbnail;
+  - Duplicate Campaign in Settings;
+  - the Entities search across every text field.
+
+Two limits still stand:
+- An NPC's man or woman picture comes from a Gender field or a tag; without either it's picked from the record's id.
+- For 5PFH, an NPC's people can only come from a tag, because 5PFH has no species field.
+
+Production is unchanged.
+
+### 17. Prompt (18:23)
+
+Revise entity multi-select to add/remove a tag to all selected. Do not display the '#' for entries in the Wiki unless the full hashtag reference is needed or useful for filters.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 18. Prompt (18:31)
+
+NPC/PC Origin descriptions must be added to a new text field 'Origin & Other Attributes' under the 'Background & Traits' section (but above the Background generator entries). The origin description was added to the Gear listing but appear to be not generated in current version.
+
+#### Response
+
+All three changes are built and working in the browser, but not committed yet; the 1175 tests pass.
+
+**Tags for selected Entities**
+- With records selected, the selection bar now has a Tags row:
+  - Type a tag and press Enter, or click **Add to N**, to put it on every selected record. A leading "#" is dropped.
+  - Each tag the selected records already carry shows as a chip with a count (e.g. "crew 1/2"). Its ✕ removes that tag from all of them.
+- The records stay selected, so you can add or remove several tags in a row.
+
+**No "#" in the Wiki**
+- The Wiki index's tag groups now read "crew" instead of "#crew", in both the in-app Wiki and the portal wiki. That was the only place the Wiki showed a "#".
+- The tag filter chips in the Entities and Documents panels keep their "#", since there it marks a filter.
+
+**Origin & Other Attributes**
+- **New field:** Background & traits now opens with this text box, above the Background entries.
+- **Filled from the Origin:** picking a Five Leagues Origin writes its description there: its Backgrounds, skill expertise, and each trait on its own line.
+- **Changing the Origin:** the field switches to the new Origin's description. Text you've written yourself is kept.
+- **Existing characters:** NPCs and PCs that already have an Origin show its description until you edit the field.
+- **Not 5LFB:** for other rulesets the field starts blank, as a place for your own notes.
+- **Gear:** I couldn't find any code, current or earlier, that put the Origin text into Gear. So nothing was taken out of Gear; the description now lives in this field. If you've seen it in Gear on a particular record or screen, tell me where and I'll look there.
+
+Shall I commit and deploy to dev?
+
+### 19. Prompt (18:35)
+
+commit and deploy
+
+#### Response
+
 _(no text reply)_

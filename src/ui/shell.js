@@ -63,7 +63,7 @@ import {
   FIVE_LEAGUES_RANGED_BANDS, findFiveLeaguesRangedBand, fiveLeaguesRangedOutcomes,
 } from '../domain/dice.js';
 import {
-  createEntity, applyNewNpcRoleStatblock, updateEntity, addEntityTag, removeEntityTag, removeEntity, filterEntities, PARTY_FACTION_ID, setActiveEntity, addRelationship, removeRelationship,
+  createEntity, applyNewNpcRoleStatblock, updateEntity, addEntityTag, removeEntityTag, removeEntity, filterEntities, PARTY_FACTION_ID, tagEntities, setActiveEntity, addRelationship, removeRelationship,
   getEntity, addEntityStatblockGroup, removeEntityStatblockGroup, moveEntityStatblockGroup, setEntityStatblockField, addEntityStatblockField, removeEntityStatblockField,
   addEntityStatblockWeapon, fillEntityWeaponFromItem, updateEntityStatblockWeapon, removeEntityStatblockWeapon, setEntityStatblockGear,
   addEntityStatblockItem, updateEntityStatblockItem, removeEntityStatblockItem,
@@ -5281,6 +5281,12 @@ function onClick(ev) {
     entitySelectMode = false;
     return deleteEntityRecords(picked.map((e) => e.id));
   }
+  if (hit('[data-entity-bulk-tag-add]')) {
+    const input = target.closest('.entity-bulk-tags').querySelector('[data-entity-bulk-tag]');
+    return bulkTagSelected(input ? input.value : '', true);
+  }
+  const bulkTagRemove = hit('[data-entity-bulk-tag-remove]');
+  if (bulkTagRemove) return bulkTagSelected(bulkTagRemove.dataset.entityBulkTagRemove, false);
   if (hit('[data-entity-undo-delete]')) {
     store.update((d) => syncCrewRosterWithParty(undoEntityDelete(d)));
     return toast('Delete undone: the records and their links are back');
@@ -8320,6 +8326,11 @@ function onKeydown(ev) {
   if (handleKey(ev, { closeTab: closeDrawerTab, anchorTab: toggleAnchorPanel })) { ev.preventDefault(); return; }
   // The PDF viewer (ui/pdfViewer.js): Enter / Shift+Enter in its search box
   // step through the matches; Ctrl/Cmd+F while a PDF is shown searches it.
+  if (ev.key === 'Enter' && ev.target.matches && ev.target.matches('[data-entity-bulk-tag]')) {
+    ev.preventDefault();
+    bulkTagSelected(ev.target.value, true);
+    return;
+  }
   if (ev.key === 'Enter' && ev.target.matches && ev.target.matches('[data-pdf-search]')) {
     ev.preventDefault();
     return pdfAction(ev.shiftKey ? 'find-prev' : 'find-next');
@@ -8515,6 +8526,16 @@ function onKeydown(ev) {
 // to them become plain text, and Undo delete puts it all back. If the
 // Entities panel is filtered, the record it opens next is one it still
 // shows (removeEntity on its own picks the campaign's first record).
+// Adds or removes a tag on every record picked in the Entities panel's
+// Select mode (entities.js tagEntities). The selection stays.
+function bulkTagSelected(tag, add) {
+  const clean = String(tag || '').trim().replace(/^#+/, '').trim();
+  const ids = [...entitySelected].filter((x) => x !== PARTY_FACTION_ID && getEntity(store.get(), x));
+  if (!clean || !ids.length) return toast(clean ? 'Select some records first' : 'Type a tag to add');
+  store.update((d) => tagEntities(d, ids, clean, add));
+  return toast(`${add ? 'Added' : 'Removed'} "${clean}" ${add ? 'to' : 'from'} ${ids.length} record${ids.length === 1 ? '' : 's'}`);
+}
+
 function deleteEntityRecords(ids) {
   const gone = new Set(ids);
   const filteredNext = filterEntities(store.get(), { types: entityTypeFilter ? [entityTypeFilter] : null, search: entitySearch, tags: [...entityTagFilters] })

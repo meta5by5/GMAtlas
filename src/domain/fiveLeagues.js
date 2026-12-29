@@ -102,6 +102,26 @@ export function getFiveLeaguesStat(entity, key) {
   return Number(entity.statblocks[egi].fields[fi].value) || 0;
 }
 
+/** An Origin's rulebook description as plain text, for a character's
+ *  Origin & Other Attributes field (direct request, 2026-12-28): the
+ *  Origin, its Backgrounds, skill expertise, and each trait on its own line. */
+export function fiveLeaguesOriginDescription(origin) {
+  if (!origin) return '';
+  const lines = [`Origin: ${origin.label}`];
+  if (origin.background) lines.push(`Background: ${origin.background}`);
+  if (origin.skillExpertise) lines.push(`Skill expertise: +1 [${origin.skillExpertise}] Proficiency Tests`);
+  for (const t of origin.traits || []) lines.push(`${t.name}: ${t.text}`);
+  return lines.join('\n');
+}
+
+/** What an entity's Origin & Other Attributes field shows: what is stored,
+ *  or, never set yet, its Five Leagues Origin's description. */
+export function originAttributesText(entity) {
+  if (!entity) return '';
+  if (typeof entity.originAttributes === 'string') return entity.originAttributes;
+  return entity.fiveLeaguesOrigin ? fiveLeaguesOriginDescription(findFiveLeaguesOrigin(entity.fiveLeaguesOrigin)) : '';
+}
+
 /** Sets (or, given a falsy originKey, clears) an entity's own Character
  *  Origin, and applies the one piece of this that resolves to a plain
  *  number already on the 5LFB template's own Luck/Will tracks: Human's
@@ -119,6 +139,11 @@ export function setEntityFiveLeaguesOrigin(campaign, entityId, originKey) {
   const e = getEntity(next, entityId);
   if (!e) return next;
   const key = originKey || null;
+  // The Origin & Other Attributes text follows the Origin, unless the GM
+  // has written their own (anything but the old Origin's description).
+  const stored = typeof e.originAttributes === 'string' ? e.originAttributes : '';
+  const oldDesc = e.fiveLeaguesOrigin ? fiveLeaguesOriginDescription(findFiveLeaguesOrigin(e.fiveLeaguesOrigin)) : '';
+  if (!stored.trim() || stored === oldDesc) e.originAttributes = key ? fiveLeaguesOriginDescription(findFiveLeaguesOrigin(key)) : '';
   e.fiveLeaguesOrigin = key;
   const origin = key ? findFiveLeaguesOrigin(key) : null;
   const willMax = (origin && origin.willMaxOverride != null) ? origin.willMaxOverride : FIVE_LEAGUES_DEFAULT_TRACK_MAX;

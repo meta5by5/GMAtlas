@@ -4685,3 +4685,5 @@ html.popout-dungeoncrawl .dungeoncrawl-grid { max-width: min(100%, max(480px, ca
 .entity-select-bar.selecting { padding: var(--sp-1) var(--sp-2); border: 1px solid var(--accent); border-radius: var(--radius-sm); }
 .entity-select-box { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.1rem; height: 1.1rem; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .entity-select-row.sel .entity-select-box { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.entity-bulk-tags { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); }
+.entity-bulk-tag-input { flex: 1 1 8rem; min-width: 6rem; }

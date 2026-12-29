@@ -957,6 +957,30 @@ export function addEntityTag(campaign, id, tag) {
   return next;
 }
 
+/** Adds (`add` true) or removes tag `tag` on every record in `ids` (the
+ *  Entities panel's Select mode, direct request 2026-12-28). A leading '#'
+ *  is not part of the tag. */
+export function tagEntities(campaign, ids, tag, add) {
+  const clean = String(tag || '').trim().replace(/^#+/, '').trim();
+  if (!clean) return campaign;
+  return [...new Set(ids || [])].reduce((c, id) => (add ? addEntityTag(c, id, clean) : removeEntityTag(c, id, clean)), campaign);
+}
+
+/** The tags the records in `ids` carry, each with how many carry it,
+ *  sorted by name: `[{ tag, count }]`. First-seen casing wins. */
+export function tagsOfEntities(campaign, ids) {
+  const seen = new Map();
+  for (const id of new Set(ids || [])) {
+    const e = getEntity(campaign, id);
+    for (const t of (e && e.tags) || []) {
+      const k = String(t).toLowerCase();
+      if (!seen.has(k)) seen.set(k, { tag: t, count: 0 });
+      seen.get(k).count += 1;
+    }
+  }
+  return [...seen.values()].sort((a, b) => a.tag.localeCompare(b.tag));
+}
+
 export function removeEntityTag(campaign, id, tag) {
   const next = clone(campaign);
   const e = getEntity(next, id);

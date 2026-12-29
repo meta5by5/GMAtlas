@@ -1221,7 +1221,7 @@ test('opening a document tab at a page anchors the resolved src with #page=N', (
 });
 
 // --- entities + auto-linking (Phase 3A) -----------------------------------
-import { createEntity, updateEntity, removeEntity, addRelationship, removeRelationship, findByName, parseMentions, linkMentions, listEntities, filterEntities, addEntityTag, removeEntityTag, listTagVocabulary, entityTypeLabel, TYPE_LABEL, ENTITY_TYPES } from '../src/domain/entities.js';
+import { createEntity, updateEntity, removeEntity, addRelationship, removeRelationship, findByName, parseMentions, linkMentions, listEntities, filterEntities, addEntityTag, removeEntityTag, tagEntities, tagsOfEntities, listTagVocabulary, entityTypeLabel, TYPE_LABEL, ENTITY_TYPES } from '../src/domain/entities.js';
 import { addNote, editContextText, editNote, addContextEntity, removeContextEntity, updateSceneField, setJournalDraft, submitJournalDraft } from '../src/domain/session.js';
 
 test('setJournalDraft saves the compose box text without mutating, and is a no-op when unchanged', () => {
@@ -16739,7 +16739,7 @@ test('Wiki front page: one section per type, grouped by tag (No tag last); locat
   mk('npc', 'Ana', ['crew', 'pilot']); mk('npc', 'Bo', ['crew']); mk('npc', 'Cy', []); mk('location', 'Tau IV', ['planet']);
   const secs = wikiTopicGroups(c, wikiIndexT(c));
   const npc = secs.find((s) => s.type === 'npc');
-  assert.deepEqual(npc.topics.map((t) => t.label), ['#crew', '#pilot', 'No tag']);
+  assert.deepEqual(npc.topics.map((t) => t.label), ['crew', 'pilot', 'No tag']);
   assert.deepEqual(npc.topics[0].items.map((r) => r.name), ['Ana', 'Bo']);
   assert.equal(npc.count, 3);
   const loc = secs.find((s) => s.type === 'location');
@@ -18762,4 +18762,31 @@ test('deleting entity records: links to them become plain text, several go as on
   for (let i = 0; i < 7; i++) { const m = createEntity(t, { type: 'item', name: `I${i}` }); t = deleteEntities(m.campaign, [m.id]); }
   assert.equal(t.entityTrash.length, ENTITY_TRASH_SIZE);
   assert.equal(deleteEntities(c, ['party']), c);
+});
+
+test('Select mode tags: add a tag to every selected record, remove one from all of them, and count who carries each', () => {
+  let c = defaultCampaign();
+  const a = createEntity(c, { type: 'npc', name: 'A' }); c = a.campaign;
+  const b = createEntity(c, { type: 'npc', name: 'B' }); c = b.campaign;
+  c = addEntityTag(c, a.id, 'Crew');
+  c = tagEntities(c, [a.id, b.id], '#pilot', true);
+  assert.deepEqual(tagsOfEntities(c, [a.id, b.id]), [{ tag: 'Crew', count: 1 }, { tag: 'pilot', count: 2 }], 'a leading # is not part of the tag');
+  c = tagEntities(c, [a.id, b.id], 'crew', false);
+  assert.deepEqual(tagsOfEntities(c, [a.id, b.id]), [{ tag: 'pilot', count: 2 }], 'removing ignores case');
+  assert.equal(tagEntities(c, [a.id], '  ', true), c);
+});
+
+test('Origin & Other Attributes: picking an Origin writes its description, a new Origin replaces it, and the GM\'s own text is kept', async () => {
+  const FL = await import('../src/domain/fiveLeagues.js');
+  let { camp, id } = makeFiveLeaguesTestEntity();
+  const get = () => camp.entities.items.find((e) => e.id === id);
+  camp = FL.setEntityFiveLeaguesOrigin(camp, id, 'human');
+  assert.match(get().originAttributes, /^Origin: Human\nBackground: .+\nSkill expertise: \+1 \[Speech\] Proficiency Tests\nDriven: /);
+  camp = FL.setEntityFiveLeaguesOrigin(camp, id, 'preen');
+  assert.match(get().originAttributes, /^Origin: Preen/, 'the old description follows the new Origin');
+  camp = updateEntity(camp, id, { originAttributes: 'Raised by monks.' });
+  camp = FL.setEntityFiveLeaguesOrigin(camp, id, 'halfling');
+  assert.equal(get().originAttributes, 'Raised by monks.', 'own text is kept');
+  assert.match(FL.originAttributesText({ fiveLeaguesOrigin: 'feral' }), /^Origin: Feral/, 'never set: shows the Origin\'s description');
+  assert.equal(FL.originAttributesText({}), '');
 });
