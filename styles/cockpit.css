@@ -3316,6 +3316,7 @@ button.graph-legend-item.is-on { text-decoration: underline; text-underline-offs
 .combat-tracker-panel.drop-hover { outline: 2px dashed var(--accent-strong); outline-offset: -2px; }
 .combat-tracker-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-2); }
 .combat-tracker-head h3 { margin: 0; font-size: var(--fs-md); }
+.combat-tracker-lock { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--text-dim); cursor: pointer; }
 .combat-tracker-list { display: flex; flex-direction: column; gap: var(--sp-2); }
 .combat-tracker-row { display: flex; align-items: flex-start; gap: var(--sp-2); padding: 0.2rem; border-radius: var(--radius-sm); cursor: pointer; }
 .combat-tracker-row.drop-hover { outline: 2px dashed var(--accent-strong); outline-offset: 2px; border-radius: var(--radius-sm); }

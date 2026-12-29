@@ -203,7 +203,7 @@ import { universalSearch } from '../domain/search.js';
 import { positionCardHtml, composerBodyHtml, navigatorBodyHtml } from './workspace/index.js';
 import { renderCopilot } from './copilotPanel.js';
 import { renderDrawer, formatBytes, helpToggle, partyMemberCard, isProtectedEntityTag, fiveLeaguesActiveWeaponSelectHtml, hexcrawlHeadExtra } from './drawers/index.js';
-import { listCombatTrackerEntries, addCombatTrackerEntity, removeCombatTrackerEntry, moveCombatTrackerEntry, clearCombatTracker, getCombatTrackerActiveEntryId, setCombatTrackerActiveEntry, addAllPartyMembersToCombatTracker } from '../domain/combatTracker.js';
+import { listCombatTrackerEntries, addCombatTrackerEntity, removeCombatTrackerEntry, moveCombatTrackerEntry, clearCombatTracker, getCombatTrackerActiveEntryId, setCombatTrackerActiveEntry, addAllPartyMembersToCombatTracker, isCombatTrackerLocked, setCombatTrackerLocked } from '../domain/combatTracker.js';
 import { hasCharacterTag, itemQty } from '../domain/statblocks.js';
 import { findFiveLeaguesItem } from '../data/fiveLeaguesCharacter.js';
 import {
@@ -3663,12 +3663,14 @@ function onClick(ev) {
   if (hit('[data-combat-tracker-open-btn]')) return openCombatTracker();
   if (hit('[data-combat-tracker-close]')) return closeCombatTracker();
   if (hit('[data-combat-tracker-clear]')) {
+    if (isCombatTrackerLocked(store.get())) return;
     combatAttackerEntryId = null; combatDefenderEntryId = null;
     combatOptions = defaultCombatOptions();
     return store.update((d) => clearCombatTracker(d));
   }
   const combatTrackerRemove = hit('[data-combat-tracker-remove]');
   if (combatTrackerRemove) {
+    if (isCombatTrackerLocked(store.get())) return;
     const removedId = combatTrackerRemove.dataset.combatTrackerRemove;
     if (removedId === combatAttackerEntryId) {
       combatAttackerEntryId = null; combatDefenderEntryId = null;
@@ -9450,6 +9452,9 @@ function onChange(ev) {
   if (shooterMovedToggle) {
     combatOptions = { ...combatOptions, shooterMoved: t.checked };
     return renderCombatTrackerPanel();
+  }
+  if (t.closest('[data-combat-tracker-lock]')) {
+    return store.update((d) => setCombatTrackerLocked(d, t.checked));
   }
   const enemyRangedToggle = t.closest('[data-combat-tracker-enemy-ranged-toggle]');
   if (enemyRangedToggle) {
@@ -15549,6 +15554,7 @@ function renderCombatTrackerPanel() {
   const ui = buildDrawerUi();
   const entries = listCombatTrackerEntries(doc);
   const activeEntryId = getCombatTrackerActiveEntryId(doc);
+  const locked = isCombatTrackerLocked(doc);
   // Direct follow-up request: "change the 'Challenge' button to 'attack'
   // in combat tracker (while keeping the swords icon), select the
   // attacker NPC first which is highlighted in red and then select the
@@ -15614,7 +15620,7 @@ function renderCombatTrackerPanel() {
           ${partyMemberCard(entity, doc, ui, { compact: true, hideRemove: true })}
           ${isFiveLeagues && findFiveLeaguesGroupIndex(entity) !== -1 ? fiveLeaguesActiveWeaponSelectHtml(entity, entry.id) : ''}
         </div>
-        <button type="button" class="icon-btn" data-combat-tracker-remove="${escapeHtml(entry.id)}" title="Remove from tracker">${uiIcon('x')}</button>
+        <button type="button" class="icon-btn" data-combat-tracker-remove="${escapeHtml(entry.id)}" ${locked ? 'disabled' : ''} title="${locked ? 'Locked: untick Lock to remove' : 'Remove from tracker'}">${uiIcon('x')}</button>
       </div>`;
   }).join('');
   // Direct follow-up request: "Factor in armor and all other combat
@@ -15699,7 +15705,8 @@ function renderCombatTrackerPanel() {
       <span class="entity-chip-row">
         <button type="button" class="icon-btn" data-entity-picker-open="combat-tracker" title="Add a Character, NPC, or Lifeform">${uiIcon('plus')}</button>
         ${isFiveLeagues ? `<button type="button" class="btn ghost sm" data-combat-tracker-attack ${canAttack ? '' : 'disabled'} title="${escapeHtml(attackTitle)}">${uiIcon('swords')} Attack</button>` : ''}
-        <button type="button" class="btn ghost sm" data-combat-tracker-clear ${entries.length ? '' : 'disabled'}>Clear</button>
+        <label class="combat-tracker-lock" title="Lock the tracker so no one is removed during combat"><input type="checkbox" data-combat-tracker-lock ${locked ? 'checked' : ''}> Lock</label>
+        <button type="button" class="btn ghost sm" data-combat-tracker-clear ${entries.length && !locked ? '' : 'disabled'}>Clear</button>
         <button type="button" class="icon-btn" data-combat-tracker-close aria-label="Close">${uiIcon('x')}</button>
       </span>
     </div>

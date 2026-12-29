@@ -50,7 +50,20 @@ export function addCombatTrackerEntity(campaign, entityId) {
   return next;
 }
 
+/** Is the tracker locked? A locked tracker keeps its rows: removing one,
+ *  or clearing them all, does nothing until it is unlocked. */
+export function isCombatTrackerLocked(campaign) {
+  return !!(campaign.combatTracker && campaign.combatTracker.locked);
+}
+
+export function setCombatTrackerLocked(campaign, locked) {
+  const next = clone(campaign);
+  ensure(next).locked = !!locked;
+  return next;
+}
+
 export function removeCombatTrackerEntry(campaign, entryId) {
+  if (isCombatTrackerLocked(campaign)) return campaign;
   const next = clone(campaign);
   const tracker = ensure(next);
   tracker.entries = tracker.entries.filter((e) => e.id !== entryId);
@@ -92,6 +105,7 @@ export function addAllPartyMembersToCombatTracker(campaign) {
 }
 
 export function clearCombatTracker(campaign) {
+  if (isCombatTrackerLocked(campaign)) return campaign;
   const next = clone(campaign);
   const tracker = ensure(next);
   tracker.entries = [];

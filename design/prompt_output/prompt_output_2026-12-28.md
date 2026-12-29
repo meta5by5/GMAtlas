@@ -745,4 +745,44 @@ commit and deploy
 
 #### Response
 
-All 1185 tests pass. Next I'll bump buildInfo, then commit and deploy.
+I committed everything as `a1efa60` (0.202.0), pushed it to `main` and deployed it to dev, which now serves 0.202.0. All 1185 tests pass.
+
+**Combat Tracker:**
+- Each NPC or PC now has a single X, the one on the far right. The Party panel's remove X no longer appears in tracker rows.
+- When the character has a weapon, the row shows its name instead of the dropdown. That's the weapon picked for it, or else the first weapon it carries.
+- The dropdown only appears when the record has no weapon at all.
+- Because there's no dropdown when a weapon exists, a character with a weapon can no longer be set to Unarmed from the tracker. Two existing tests expected "nothing picked means Unarmed", so I updated them to the new default.
+- Bestiary records still show no weapon control. They use their own Damage field, as before.
+
+I didn't check the Combat Tracker change in a browser: the test setup can't turn on Five Leagues because it needs a license. The tests cover the weapon fallback, and the row layout change is small. The percentile dice fix is also tested only in code; I couldn't see the 3D dice roll here.
+
+The same release includes the earlier changes since 0.201.0:
+- Backpack and Stash shown as item rows
+- the shield's "3/4" Armor kept on one line
+- the weapon description moved to an ⓘ tooltip
+- the percentile dice fix
+- the Background "+ Add custom detail" option
+
+### 48. Prompt (22:02)
+
+Add a 'Lock' checkbox to the combat tracker that disables the delete 'X' so they don't get removed during combat.
+
+#### Response
+
+I added a Lock checkbox to the Combat Tracker header, between Attack and Clear. While it's ticked, every row's X is greyed out, and its tooltip says "Locked: untick Lock to remove". You can still add combatants, reorder them and attack.
+
+- **Clear is locked too.** Clear would remove everyone at once, so I disabled it as well while Lock is on.
+- **The lock is saved with the campaign.** It stays on after a reload and only turns off when you untick it.
+- **It's enforced in the code that removes rows**, not just by greying out the buttons, so nothing can remove a combatant while it's locked.
+
+All 1186 tests pass, including a new one for the lock. In a headless browser with two combatants, ticking Lock disabled both X's and Clear, a forced click on an X removed nothing, and after unticking, an X removed its row. The page showed no errors. I haven't seen the header layout in a screenshot, because the campaign picker covered the page; a size check suggests the Lock checkbox fits on the header's one line.
+
+Nothing is committed or deployed yet. Say "commit and deploy" when you want it on dev.
+
+### 49. Prompt (22:05)
+
+commit and deploy
+
+#### Response
+
+_(no text reply)_

@@ -11261,7 +11261,7 @@ test('advanceCampaignTurnWithAccrual also resets crewTaskProgress.doneMemberIds 
 });
 
 // --- combat tracker (direct request) ---------------------------------------
-import { listCombatTrackerEntries, addCombatTrackerEntity, removeCombatTrackerEntry, moveCombatTrackerEntry, clearCombatTracker, getCombatTrackerActiveEntryId, setCombatTrackerActiveEntry, addAllPartyMembersToCombatTracker } from '../src/domain/combatTracker.js';
+import { listCombatTrackerEntries, addCombatTrackerEntity, removeCombatTrackerEntry, moveCombatTrackerEntry, clearCombatTracker, getCombatTrackerActiveEntryId, setCombatTrackerActiveEntry, addAllPartyMembersToCombatTracker, isCombatTrackerLocked, setCombatTrackerLocked } from '../src/domain/combatTracker.js';
 
 test('addCombatTrackerEntity appends a new row and dedups by entityId', () => {
   let camp = defaultCampaign();
@@ -11315,6 +11315,24 @@ test('clearCombatTracker empties the list in one action', () => {
   camp = addCombatTrackerEntity(camp, 'ent_b');
   camp = clearCombatTracker(camp);
   assert.deepEqual(listCombatTrackerEntries(camp), []);
+});
+
+test('a locked Combat Tracker keeps its rows: removing one or clearing does nothing until unlocked', () => {
+  let camp = defaultCampaign();
+  camp = addCombatTrackerEntity(camp, 'ent_a');
+  camp = addCombatTrackerEntity(camp, 'ent_b');
+  assert.equal(isCombatTrackerLocked(camp), false);
+  camp = setCombatTrackerLocked(camp, true);
+  assert.equal(isCombatTrackerLocked(camp), true);
+  const rowId = listCombatTrackerEntries(camp)[0].id;
+  camp = removeCombatTrackerEntry(camp, rowId);
+  camp = clearCombatTracker(camp);
+  assert.equal(listCombatTrackerEntries(camp).length, 2);
+  camp = addCombatTrackerEntity(camp, 'ent_c');
+  assert.equal(listCombatTrackerEntries(camp).length, 3, 'adding still works while locked');
+  camp = setCombatTrackerLocked(camp, false);
+  camp = removeCombatTrackerEntry(camp, rowId);
+  assert.equal(listCombatTrackerEntries(camp).length, 2);
 });
 
 test('setCombatTrackerActiveEntry marks a row active, clicking the same one again toggles it off, only one active at a time', () => {
