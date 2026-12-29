@@ -5,7 +5,7 @@
 // getContainingLocation), the same link the rest of the app already reads.
 // Pure and DOM-free.
 
-import { getEntity, addRelationship, removeRelationship, listEntities } from './entities.js';
+import { getEntity, addRelationship, removeRelationship, listEntities, createEntity } from './entities.js';
 import { basePlaceKind } from '../data/hexcrawlIcons.js';
 
 /** The tags that make a Location a realm without a place kind. */
@@ -175,4 +175,23 @@ export function realmForLocation(campaign, id) {
 /** Whether any Location in the campaign is a realm. */
 export function anyRealm(campaign) {
   return listEntities(campaign).some(isRealm);
+}
+
+/** "Create new location" from a Location's Inside list (direct request,
+ *  2026-12-28): a new, unnamed Location of the first kind this one can sit
+ *  inside (a site's is a region), with this one put inside it. Returns
+ *  {campaign, id}; the caller opens it for naming, as the Entities
+ *  panel's + does. */
+export function createParentPlace(campaign, childId) {
+  const child = getEntity(campaign, childId);
+  if (!isLocation(child)) return { campaign, id: null };
+  const want = PARENT_KINDS[basePlaceKind(placeKindOf(child))] || [];
+  const created = createEntity(campaign, { type: 'location' });
+  let next = created.campaign;
+  if (want[0]) {
+    const p = getEntity(next, created.id);
+    if (p) p.placeKind = want[0];
+  }
+  next = setPlaceParent(next, childId, created.id);
+  return { campaign: next, id: created.id };
 }

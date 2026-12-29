@@ -78,8 +78,15 @@ export const HEXCRAWL_THREAT_ICONS = [
   // locations" — settlement-scale points of interest, same posture as
   // Ruins just above (a specific thing a party finds/visits in a hex, not
   // the hex's own whole-cell terrain).
+  // A Five Leagues hamlet (direct request, 2026-12-28): offered only when
+  // that game is on (`ruleset`, hexLocationIconsFor below); every campaign's
+  // Kind of place list has it.
+  { key: 'hamlet', label: 'Hamlet', glyph: '🛖', ruleset: 'fiveleagues' },
+  // Five Leagues has villages but no cities (direct request, 2026-12-28):
+  // `notIn` hides a type while that game is on.
+  { key: 'village', label: 'Village', glyph: '🏡', ruleset: 'fiveleagues' },
   { key: 'town', label: 'Town', glyph: '🏘️' },
-  { key: 'city', label: 'City', glyph: '🏙️' },
+  { key: 'city', label: 'City', glyph: '🏙️', notIn: 'fiveleagues' },
   { key: 'keep', label: 'Keep', glyph: '🏰' },
   // A dungeon in the hex: Hex Detail's "Put a dungeon here" fills one when
   // the hex's center is taken, linked to the dungeon's page (vertexPlaces).
@@ -118,6 +125,19 @@ export const MAP_PLACE_KINDS = HEXCRAWL_THREAT_ICONS.map((i) => i.key);
  *  sections: a map type is a site, except Dungeon, which is a dungeon. */
 export function basePlaceKind(kind) {
   return kind && kind !== 'dungeon' && MAP_PLACE_KINDS.includes(kind) ? 'site' : (kind || '');
+}
+
+/** The Locations-menu types this campaign offers: a type with a
+ *  `ruleset` only when `isActive(ruleset)` says that game is on, and one
+ *  with `notIn` only when that game is off. */
+export function hexLocationIconsFor(isActive) {
+  return HEXCRAWL_THREAT_ICONS.filter((i) => (!i.ruleset || isActive(i.ruleset)) && !(i.notIn && isActive(i.notIn)));
+}
+
+/** Map place kinds this campaign doesn't use (City in Five Leagues), left
+ *  out of the Kind of place list unless a Location already has one. */
+export function placeKindsNotOffered(isActive) {
+  return new Set(HEXCRAWL_THREAT_ICONS.filter((i) => i.notIn && isActive(i.notIn)).map((i) => i.key));
 }
 
 export function findHexcrawlThreat(key) {

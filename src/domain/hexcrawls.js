@@ -775,3 +775,46 @@ function cubeRoundToAxial(q, r) {
   // integers, where -0 and 0 should read identically.
   return { q: rx || 0, r: rz || 0 };
 }
+
+// --- Random placement (direct request, 2026-12-28) ------------------------
+// The Hexcrawl's Random button puts whatever tool is armed on a random hex
+// in view, one that suits it: a place or encounter on land, a settlement not
+// on a volcano, a Location only where the hex has none, an encounter only
+// where a corner is open, paint only where the hex isn't that already.
+
+const WET = ['water', 'ocean'];
+const SETTLEMENTS = ['hamlet', 'town', 'city'];
+
+/** A random hex from `cells` ([{q, r}], the hexes in view) that suits
+ *  `tool` ({layer, key}, the armed Hexcrawl tool), or null when none does
+ *  or the tool can't be placed on one hex (a river or road). A hex with
+ *  terrain painted is picked before a blank one for a place, an encounter
+ *  or a lake; paint goes on blank hexes first. */
+export function randomHexFor(campaign, mapId, tool, cells, rng = Math.random) {
+  if (!tool || !getHexMap(campaign, mapId) || !Array.isArray(cells)) return null;
+  const hexes = cells.map((c) => getHex(campaign, mapId, c.q, c.r));
+  const land = (h) => !WET.includes(h.geography);
+  const isClear = tool.key === '__clear';
+  let fits;
+  let prefer = (h) => !!h.geography;
+  switch (tool.layer) {
+    case 'geography':
+      fits = (h) => h.geography !== tool.key;
+      prefer = (h) => !h.geography;
+      break;
+    case 'threat':
+      if (tool.key === 'unknown') fits = (h) => land(h) && h.threats.some((t) => !t);
+      else fits = (h) => land(h) && !h.locationEntityId && !(SETTLEMENTS.includes(tool.key) && h.geography === 'volcanic');
+      break;
+    case 'lake': fits = (h) => land(h) && !h.lake; break;
+    case 'turf': fits = (h) => (isClear ? !!h.turfFactionId : h.turfFactionId !== tool.key); prefer = () => true; break;
+    case 'body': fits = (h) => (isClear ? !!h.body : !h.body); prefer = () => true; break;
+    default: return null;
+  }
+  const ok = hexes.filter(fits);
+  const best = ok.filter(prefer);
+  const pool = best.length ? best : ok;
+  if (!pool.length) return null;
+  const h = pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];
+  return { q: h.q, r: h.r };
+}

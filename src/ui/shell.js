@@ -94,7 +94,7 @@ import {
 import {
   listHexMaps, getHexMap, getActiveHexMap, getHex, createHexMap, renameHexMap, deleteHexMap, setActiveHexMap,
   setHexGeography, setHexLocation, clearHexLocation, setHexThreat, clearHexThreat, setHexNotes, setHexTurf,
-  axialToPixel, pixelToAxial, HEX_SIZE, nextOpenThreatVertex,
+  axialToPixel, pixelToAxial, HEX_SIZE, nextOpenThreatVertex, randomHexFor,
   addHexRiverSegment, clearHexRivers, removeHexRiverSegment, setHexLake, edgeNeighbor,
   addHexRoad, clearHexRoads, removeHexRoadSegment,
   setHexVertexConflict, clearHexVertexConflict, setHexVertexPlace, moveHexCorner,
@@ -116,7 +116,7 @@ import { DUNGEON_TILE_GRID_SIZE } from '../data/dungeonCrawlDressing.js';
 import { DUNGEON_THEMES } from '../data/dungeonThemes.js';
 import { startSession, addEvent, setJournalEntryMeta, toggleSessionAttendee, currentSessionNumber } from '../domain/journal.js';
 import { rollPlaceDetail, editPlaceDetail, fillPlaceDetails, setSiteTheme, placeJournalText } from '../domain/placeDetails.js';
-import { setPlaceParent, isRealm } from '../domain/placeTree.js';
+import { setPlaceParent, isRealm, createParentPlace } from '../domain/placeTree.js';
 import { deleteJournalEntry, undoJournalDelete } from '../domain/journalTrash.js';
 import { deleteEntities, undoEntityDelete } from '../domain/entityTrash.js';
 import { showPdf, closePdf, isPdfShown, canViewPdf, pdfAction, gotoPdfPage, pdfSearch, focusPdfSearch } from './pdfViewer.js';
@@ -390,7 +390,7 @@ function renderPositionContent(contentId, doc, ui) {
   if (contentId === 'dashboard') return composerBodyHtml(doc, ui);
   if (contentId === 'narrative') return navigatorBodyHtml(doc, ui);
   // The Advisor is for admins only, in any position (direct request, 2026-12-25).
-  if (contentId === 'copilot') return isAdminUser() ? renderCopilot(doc, ui) : '';
+  if (contentId === 'copilot') return isAdminUser() ? `<div class="copilot-body">${renderCopilot(doc, ui)}</div>` : '';
   if (contentId === 'faction-events') {
     return renderFactionsPanel(doc, factionsPanelUi());
   }
@@ -4557,11 +4557,25 @@ function onClick(ev) {
     hexcrawlCamera = { scale: 1, x: 0, y: 0 }; hexcrawlSelectedHex = null; hexcrawlPlacingIcon = null; hexcrawlRiverStart = null; hexcrawlRoadStart = null;
     return store.update((d) => setActiveHexMap(d, hexSelect.dataset.hexcrawlSelect));
   }
+  // Random (direct request, 2026-12-28): the armed tool goes on a random hex
+  // in view that suits it (randomHexFor), exactly as a click there would.
+  const hexRandom = hit('[data-hexcrawl-random]');
+  if (hexRandom) {
+    const mapId = hexRandom.dataset.hexcrawlRandom;
+    const tool = hexcrawlPlacingIcon;
+    if (!tool) return toast('Pick something to place first');
+    const spot = randomHexFor(store.get(), mapId, tool, hexCellsInView(hexRandom));
+    if (!spot) return toast(['river', 'road'].includes(tool.layer) ? 'Rivers and roads are drawn by hand' : 'No hex in view suits it');
+    hexcrawlSelectedHex = { q: spot.q, r: spot.r };
+    const done = applyArmedHexTool(mapId, spot.q, spot.r, { onCentre: false, point: null });
+    if (done === NOT_ARMED) return;
+    return done;
+  }
   const hexCameraReset = hit('[data-hexcrawl-camera-reset]');
   if (hexCameraReset) { hexcrawlCamera = { scale: 1, x: 0, y: 0 }; updateHexcrawlWorldTransform(); scheduleHexcrawlRangeCheck(); return; }
   const hexCameraZoom = hit('[data-hexcrawl-camera-zoom]');
   if (hexCameraZoom) {
-    const viewport = root.querySelector('.hexcrawl-viewport');
+    const viewport = hexCameraZoom.closest('.hexcrawl-panel, .mc-drawer, .workspace-card, aside')?.querySelector('.hexcrawl-viewport') || visibleHexcrawlViewport();
     if (viewport) {
       const rect = viewport.getBoundingClientRect();
       zoomHexcrawlCamera(rect.width / 2, rect.height / 2, hexCameraZoom.dataset.hexcrawlCameraZoom === 'in' ? 1.3 : 1 / 1.3);
@@ -9607,7 +9621,19 @@ function onChange(ev) {
   const rbCat = t.closest('[data-rb-glossary-category]');
   if (rbCat) { rbGlossaryCategory = t.value; return renderDrawerBody(); }
   const placeParentSel = t.closest('[data-place-parent]');
-  if (placeParentSel) return store.update((d) => setPlaceParent(d, placeParentSel.dataset.placeParent, t.value));
+  if (placeParentSel) {
+    const childId = placeParentSel.dataset.placeParent;
+    if (t.value !== '__new') return store.update((d) => setPlaceParent(d, childId, t.value));
+    // "Create new location" (direct request, 2026-12-28): as the Entities
+    // panel's + does, a new Location opens with its name field focused; this
+    // one is already inside it, so its Inside list shows it once it's named.
+    let newId = null;
+    store.update((d) => { const r = createParentPlace(d, childId); newId = r.id; return r.campaign; });
+    if (!newId) return;
+    openDrawerTab('entity-detail');
+    focusInspectorNameNextRender = true;
+    return store.update((d) => setActiveEntity(d, newId));
+  }
   const placeDc = t.closest('[data-place-dungeon-content]');
   if (placeDc) {
     const [locId, kind] = placeDc.dataset.placeDungeonContent.split('::');
@@ -12357,12 +12383,19 @@ function zoomBattlemapCamera(screenX, screenY, factor) {
 // axialToPixel), never a 0-1 fraction of a fixed box — a hexcrawl has no
 // fixed box, it's meant to scroll past any extent.
 
+// The hex map can be drawn twice at once (a hidden Storyboard slot and the
+// drawer tab showing the same panel), so every copy follows the camera,
+// not just the first one in the page, which may be the hidden one.
 function updateHexcrawlWorldTransform() {
-  const world = root.querySelector('.hexcrawl-world');
-  if (!world) return;
-  world.style.transform = `translate(${hexcrawlCamera.x}px, ${hexcrawlCamera.y}px) scale(${hexcrawlCamera.scale})`;
-  const level = root.querySelector('[data-hexcrawl-zoom-level]');
-  if (level) level.textContent = Math.round(hexcrawlCamera.scale * 100) + '%';
+  const tf = `translate(${hexcrawlCamera.x}px, ${hexcrawlCamera.y}px) scale(${hexcrawlCamera.scale})`;
+  root.querySelectorAll('.hexcrawl-world').forEach((world) => { world.style.transform = tf; });
+  const pct = Math.round(hexcrawlCamera.scale * 100) + '%';
+  root.querySelectorAll('[data-hexcrawl-zoom-level]').forEach((level) => { level.textContent = pct; });
+}
+// The hex map the GM can actually see, for the zoom buttons and the range
+// check (the first copy in the page may be a hidden one).
+function visibleHexcrawlViewport() {
+  return [...root.querySelectorAll('.hexcrawl-viewport')].find((v) => v.getClientRects().length && v.getBoundingClientRect().width) || null;
 }
 
 /** Direct follow-up request: "The user adds encounters by clicking the
@@ -12622,6 +12655,29 @@ function zoomHexcrawlCamera(screenX, screenY, factor) {
  *  Battlemap's screenToWorldFraction, since this world has no fixed
  *  box) — the one conversion point click-to-select and the range-check
  *  below both route through. */
+/** The hexes whose centres are in view on the hex map next to `fromEl`
+ *  (or the one the GM can see). */
+function hexCellsInView(fromEl) {
+  const viewport = (fromEl && fromEl.closest('.mc-drawer, .workspace-card, aside')?.querySelector('.hexcrawl-viewport')) || visibleHexcrawlViewport();
+  if (!viewport) return [];
+  const rect = viewport.getBoundingClientRect();
+  if (!rect.width || !rect.height || !Number.isFinite(hexcrawlCamera.scale) || hexcrawlCamera.scale <= 0) return [];
+  const a = screenToHexcrawlWorldPixel(rect, rect.left, rect.top);
+  const b = screenToHexcrawlWorldPixel(rect, rect.right, rect.bottom);
+  const corners = [[a.x, a.y], [b.x, a.y], [a.x, b.y], [b.x, b.y]].map(([x, y]) => pixelToAxial(x, y, HEX_SIZE));
+  const qs = corners.map((c) => c.q); const rs = corners.map((c) => c.r);
+  const pad = HEX_SIZE * 0.6;
+  const cells = [];
+  for (let q = Math.min(...qs) - 1; q <= Math.max(...qs) + 1; q++) {
+    for (let r = Math.min(...rs) - 1; r <= Math.max(...rs) + 1; r++) {
+      const p = axialToPixel(q, r, HEX_SIZE);
+      if (p.x >= a.x + pad && p.x <= b.x - pad && p.y >= a.y + pad && p.y <= b.y - pad) cells.push({ q, r });
+      if (cells.length > 4000) return cells;
+    }
+  }
+  return cells;
+}
+
 function screenToHexcrawlWorldPixel(rect, clientX, clientY) {
   const sx = clientX - rect.left; const sy = clientY - rect.top;
   return { x: (sx - hexcrawlCamera.x) / hexcrawlCamera.scale, y: (sy - hexcrawlCamera.y) / hexcrawlCamera.scale };
@@ -12663,7 +12719,7 @@ function scheduleHexcrawlRangeCheck() {
 function ensureHexcrawlRangeCoversViewport() {
   if (hexcrawlPan || hexcrawlPinch) return; // runs again when the drag ends
   try {
-    const viewport = root.querySelector('.hexcrawl-viewport');
+    const viewport = visibleHexcrawlViewport();
     if (!viewport) return;
     const rect = viewport.getBoundingClientRect();
     if (!rect.width || !rect.height) return;

@@ -98,7 +98,7 @@ import { BATTLEMAP_ICONS, findBattlemapIcon } from '../../data/battlemapIcons.js
 import { listHexMaps, getActiveHexMap, getHex, axialToPixel, hexVertexPoints, HEX_SIZE, ENCOUNTER_VERTEX_ORDER, hexEdgeMidpoints, edgeNeighbor, hexMapMode, hexMapHasLocation, hexBodyArt } from '../../domain/hexcrawls.js';
 import { STARCHART_BODIES } from '../../data/starchartArt.js';
 import { isSciFiPlaces } from '../../data/locationGroups.js';
-import { HEXCRAWL_GEOGRAPHY_ICONS, findHexcrawlGeography, HEXCRAWL_THREAT_ICONS, findHexcrawlThreat, HEXCRAWL_STARCHART_GEOGRAPHY_ICONS, HEXCRAWL_STARCHART_THREAT_ICONS, SURFACE_VARIANTS, MAP_PLACE_KINDS, basePlaceKind } from '../../data/hexcrawlIcons.js';
+import { HEXCRAWL_GEOGRAPHY_ICONS, findHexcrawlGeography, HEXCRAWL_THREAT_ICONS, findHexcrawlThreat, HEXCRAWL_STARCHART_GEOGRAPHY_ICONS, HEXCRAWL_STARCHART_THREAT_ICONS, SURFACE_VARIANTS, MAP_PLACE_KINDS, basePlaceKind, hexLocationIconsFor, placeKindsNotOffered } from '../../data/hexcrawlIcons.js';
 import {
   listDungeonMaps, getActiveDungeonMap, dungeonMapName, getDungeonTile, computeDungeonAppendCells, computeMergeRectangle, dungeonNeedsEntrance,
   listDungeonFloors, floorLabel, DUNGEON_GRID_SIZE, canRollDungeonContent, dungeonContentDots, dungeonContentPresentOn, isDungeonContentPresent,
@@ -1294,7 +1294,7 @@ function placeDetailsSection(doc, e, ui = {}) {
   const kindSelect = `<label class="field-label">Kind of place
       <select data-wiki-place-kind="${id}">
         <option value="" ${!e.placeKind ? 'selected' : ''}>—</option>
-        ${PLACE_KINDS.map((k) => `<option value="${k}" ${e.placeKind === k ? 'selected' : ''}>${esc(PLACE_KIND_LABEL[k])}</option>`).join('')}
+        ${PLACE_KINDS.filter((k) => k === e.placeKind || !placeKindsNotOffered((r) => isGameSystemActivated(doc, r)).has(k)).map((k) => `<option value="${k}" ${e.placeKind === k ? 'selected' : ''}>${esc(PLACE_KIND_LABEL[k])}</option>`).join('')}
       </select></label>`;
   // The place it is inside (direct request, 2026-12-24): a site lists
   // regions, a region lists realms, a room lists floors and levels (placeTree.js).
@@ -1303,13 +1303,16 @@ function placeDetailsSection(doc, e, ui = {}) {
   const choices = kindNow === 'realm' ? [] : parentChoices(doc, e.id);
   const wantKinds = PARENT_KINDS[kindNow];
   const parentLabel = wantKinds && wantKinds.length ? wantKinds.map((k) => PLACE_KIND_LABEL[k]).join(' or ') : 'Inside';
-  const parentSelect = kindNow === 'realm' ? '' : `<label class="field-label">${esc(parentLabel)} ${helpTip('The place this one is inside. It is kept as its Located at link, and the Entities list shows Locations as a tree by it.')}
+  // The label's text and its ⓘ share one line (.field-label stacks its
+  // children). The last option creates a new place to put this one in.
+  const parentSelect = kindNow === 'realm' ? '' : `<label class="field-label"><span class="field-label-line">${esc(parentLabel)} ${helpTip('The place this one is inside. It is kept as its Located at link, and the Entities list shows Locations as a tree by it. Create new location makes one and opens it to name.')}</span>
       <select data-place-parent="${id}">
         <option value="">— none —</option>
         ${(parent && !choices.some((c) => c.id === parent.id) ? [parent, ...choices] : choices).map((c) => `<option value="${esc(c.id)}" ${parent && parent.id === c.id ? 'selected' : ''}>${esc(c.name || 'Unnamed')}${placeKindOf(c) ? ` (${esc(PLACE_KIND_LABEL[placeKindOf(c)] || placeKindOf(c))})` : ''}</option>`).join('')}
+        <option value="__new">+ Create new location</option>
       </select></label>`;
   const themeRow = fields.some((f) => f.key === 'siteTheme')
-    ? `<label class="field-label">Theme ${helpTip('The theme decides what this place is like: its floors, rooms, senses, encounters, treasure and story hooks. A dungeon map linked to this place uses the same theme.')}
+    ? `<label class="field-label"><span class="field-label-line">Theme ${helpTip('The theme decides what this place is like: its floors, rooms, senses, encounters, treasure and story hooks. A dungeon map linked to this place uses the same theme.')}</span>
         <select data-place-theme="${id}">
           <option value="">— none —</option>
           ${siteThemeChoices().map((t) => `<option value="${esc(t.key)}" ${theme.key === t.key ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}
@@ -5608,9 +5611,9 @@ function partyAssetListHtml(doc, party_, names, storage) {
 }
 
 // The Party's Shared Items (direct request, 2026-12-28): the same Items
-// table as a character sheet's, for what the party holds together. The
-// Location column (Backpack / Stash) and the Items catalog are Five
-// Leagues'. Text written in the old free-text Shared Gear stays, as these
+// table as a character sheet's, for what the party holds together, with
+// no Location column (Backpack and Stash are the Shared Assets lists). The
+// Items catalog is Five Leagues'. Text written in the old free-text Shared Gear stays, as these
 // rows' notes, below the table.
 function partySharedItemsHtml(doc, party_, ui) {
   const fiveLeagues = isGameSystemActivated(doc, 'fiveleagues');
@@ -5622,8 +5625,7 @@ function partySharedItemsHtml(doc, party_, ui) {
     notesKey: (ii) => `party::${ii}`,
     catalogAdd: 'data-party-item-catalog-add',
     customAdd: 'data-party-item-add',
-    locations: fiveLeagues ? FIVE_LEAGUES_GEAR_LOCATIONS.filter((l) => l.key !== 'self') : null,
-    defaultLocation: 'backpack',
+    locations: null,
     catalog: fiveLeagues,
   }, ui);
   const key = 'party:sharedGear';
@@ -7808,7 +7810,7 @@ function hexcrawlPalette(uiState, doc, map = null) {
   // jump routes (a road's mechanics) instead of rivers, lakes and roads.
   const chart = hexMapMode(map) === 'starchart';
   const geoIcons = chart ? HEXCRAWL_STARCHART_GEOGRAPHY_ICONS.map((i) => ({ ...i, img: i.iconArt[0] })) : HEXCRAWL_GEOGRAPHY_ICONS.map((i) => ({ ...i, art: true }));
-  const threatIcons = chart ? HEXCRAWL_STARCHART_THREAT_ICONS.map((i) => ({ ...i, img: `poi-${i.key}.svg` })) : HEXCRAWL_THREAT_ICONS.map((i) => ({ ...i, art: true }));
+  const threatIcons = chart ? HEXCRAWL_STARCHART_THREAT_ICONS.map((i) => ({ ...i, img: `poi-${i.key}.svg` })) : hexLocationIconsFor((r) => !doc || isGameSystemActivated(doc, r)).map((i) => ({ ...i, art: true }));
   const bodyItems = [{ key: '__clear', glyph: uiIcon('eraser'), label: 'Remove star or world' }, ...STARCHART_BODIES.map((b) => ({ key: b.key, label: b.label, group: b.group, img: b.art[0] }))];
   const bodyKey = armed && armed.layer === 'body' ? armed.key : null;
   const overlayItems = chart ? [{ key: 'road', glyph: uiIcon('wand-sparkles'), label: 'Jump route' }] : HEXCRAWL_OVERLAY_ITEMS;
@@ -7827,6 +7829,11 @@ function hexcrawlPalette(uiState, doc, map = null) {
     ${hexcrawlMenuButton(ui, { kind: 'threat', icon: uiIcon('map-pin'), label: 'Locations', title: 'Pick a kind of Location, then click a hex: it becomes the hex’s Location, at its centre. Name a new one or pick one you have. Encounters go in the corners, from the Encounter button.', items: threatIcons, armedKey: threatKey })}
     <button type="button" class="hexcrawl-menu-btn ${quickEncounterArmed ? 'active' : ''}" data-hexcrawl-arm-quick-encounter aria-pressed="${quickEncounterArmed}" aria-label="Encounter" title="Encounter${quickEncounterArmed ? ' — armed (click again to stop)' : ''}. Click a hex near one of its corners to put an encounter there and pick or create its Encounter; set its actual type later from the Encounter entity it links to.">${uiIcon('swords')}</button>
     ${turfItems.length ? hexcrawlMenuButton(ui, { kind: 'turf', icon: uiIcon('flag'), label: 'Turf', title: 'Pick a faction, then click hexes to paint its turf; Clear turf removes it. A hex with a Location also shows who holds that place, from Factions.', items: turfItems, armedKey: turfKey }) : ''}
+    ${map ? (() => {
+      const canRandom = !!armed && !['river', 'road'].includes(armed.layer);
+      const why = !armed ? 'Pick something to place first, from Geography, Locations or Encounter.' : canRandom ? 'Put what is armed on a random hex in view that suits it.' : 'Rivers and roads are drawn by hand.';
+      return `<button type="button" class="hexcrawl-menu-btn" data-hexcrawl-random="${esc(map.id)}" ${canRandom ? '' : 'disabled'} aria-label="Place at random" title="Random: ${esc(why)}">${uiIcon('dices')}</button>`;
+    })() : ''}
     ${hexcrawlMenuButton(ui, { kind: 'overlay', icon: uiIcon('route'), label: 'Overlays', title: chart ? 'Jump route: click one border, then another, to draw a segment; it connects to a hex\'s own Location; clicking a line prompts to remove it.' : 'River: click one border, then another, to draw a segment; clicking a line prompts to remove it. Lake: click a hex to add one (remove it from Hex Detail). Road: like River, but connects to a hex\'s own Location.', items: overlayItems, armedKey: overlayKey })}`;
 }
 
@@ -7871,8 +7878,8 @@ function hexcrawlGrid(doc, mapId, ui) {
         : loc
         ? `<button type="button" class="hex-center hex-center-filled" data-hex-center="${esc(mapId)}::${q}::${r}" title="${esc(loc.name || 'Unnamed')}">
             ${locThumb ? `<img class="hex-center-img" src="${esc(imageSrc(locThumb))}" alt="">`
-              : locTypeIcon ? `<span class="hex-center-type-icon" title="${esc(locTypeIcon.label)}">${markHtml(doc, locTypeIcon)}</span>`
-              : placedKind ? `<span class="hex-center-type-icon" title="${esc(placedKind.label)}">${markHtml(doc, placedKind)}</span>`
+              : locTypeIcon ? `<span class="hex-center-type-icon" title="${esc(loc.name || 'Unnamed')} (${esc(locTypeIcon.label)})">${markHtml(doc, locTypeIcon)}</span>`
+              : placedKind ? `<span class="hex-center-type-icon" title="${esc(loc.name || 'Unnamed')} (${esc(placedKind.label)})">${markHtml(doc, placedKind)}</span>`
               : `<span class="hex-center-fallback">${esc((loc.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>`}
           </button>`
         // The empty center's ＋ shows only while ⚔️ Encounter is armed (direct

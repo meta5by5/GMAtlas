@@ -6633,7 +6633,7 @@ import {
   setHexNotes, axialToPixel, hexVertexPoints, pixelToAxial, HEX_SIZE, nextOpenThreatVertex, ENCOUNTER_VERTEX_ORDER,
   addHexRiverSegment, clearHexRivers, removeHexRiverSegment, setHexLake, hexEdgeMidpoints, edgeNeighbor, EDGE_NEIGHBOR_OFFSETS,
   addHexRoadSegment, clearHexRoads, removeHexRoadSegment, addHexRoad, roadPathSegments, hexLine, sharedEdge,
-  setHexVertexConflict, clearHexVertexConflict, setHexVertexPlace, moveHexCorner,
+  setHexVertexConflict, clearHexVertexConflict, setHexVertexPlace, moveHexCorner, randomHexFor,
 } from '../src/domain/hexcrawls.js';
 
 test('a fresh campaign has no hex maps; createHexMap adds one, names it, and makes it active', () => {
@@ -8024,7 +8024,7 @@ test('incrementCampaignMilestones/decrementCampaignMilestones clamp to the fixed
 // --- Content Packs (ad-hoc Entities/Guide/Journal transfer between campaigns) --
 import { exportContentPack, importContentPack } from '../src/domain/contentPack.js';
 import { CONTENT_PACKS_MANIFEST } from '../src/data/contentPacksManifest.js';
-import { HEXCRAWL_GEOGRAPHY_ICONS } from '../src/data/hexcrawlIcons.js';
+import { HEXCRAWL_GEOGRAPHY_ICONS, hexLocationIconsFor } from '../src/data/hexcrawlIcons.js';
 
 test('exportContentPack only includes sections whose flag is true, strips thumbnailId from entities', () => {
   let camp = defaultCampaign();
@@ -18875,4 +18875,47 @@ test('item quantities and the Party\'s Shared Items: a new row is 1, a blank or 
   assert.equal(c.party.sharedItems[0].qty, 4);
   c = P.removePartyItem(c, 0);
   assert.deepEqual(c.party.sharedItems, []);
+});
+
+test('Hexcrawl Locations offer Hamlet only when Five Leagues is on, with its own map drawing', async () => {
+  const keys = (on) => hexLocationIconsFor((r) => on.includes(r)).map((i) => i.key);
+  assert.ok(keys(['fiveleagues']).includes('hamlet'));
+  assert.ok(!keys([]).includes('hamlet'));
+  assert.ok(keys([]).includes('town'), 'every other type stays');
+  assert.ok(keys(['fiveleagues']).includes('village') && !keys([]).includes('village'), 'Village is Five Leagues only');
+  assert.ok(!keys(['fiveleagues']).includes('city') && keys([]).includes('city'), 'Five Leagues has no City');
+  const { MAP_ART } = await import('../src/data/mapArt.js');
+  assert.ok(MAP_ART.hamlet);
+});
+
+test('randomHexFor picks a hex in view that suits the armed tool, or null', () => {
+  let { campaign: c, id } = createHexMap(defaultCampaign(), 'M');
+  const cells = [{ q: 0, r: 0 }, { q: 1, r: 0 }, { q: 2, r: 0 }];
+  c = setHexGeography(c, id, 0, 0, 'water');
+  c = setHexGeography(c, id, 1, 0, 'plains');
+  c = setHexGeography(c, id, 2, 0, 'volcanic');
+  const at = (tool, rng = () => 0.99) => randomHexFor(c, id, tool, cells, rng);
+  assert.deepEqual(at({ layer: 'threat', key: 'town' }), { q: 1, r: 0 }, 'a town goes on land, not water or a volcano');
+  assert.deepEqual(at({ layer: 'threat', key: 'lair' }, () => 0), { q: 1, r: 0 });
+  assert.deepEqual(at({ layer: 'threat', key: 'lair' }), { q: 2, r: 0 }, 'a lair can be on a volcano');
+  assert.deepEqual(at({ layer: 'geography', key: 'plains' }, () => 0), { q: 0, r: 0 }, 'paint skips a hex that is already that');
+  c = setHexLocation(c, id, 1, 0, 'loc1');
+  assert.equal(at({ layer: 'threat', key: 'town' }), null, 'no land hex without a Location is left for a town');
+  assert.equal(at({ layer: 'river' }), null);
+  for (let v = 0; v < 6; v++) c = setHexThreat(c, id, 1, 0, v, 'lair');
+  assert.deepEqual(at({ layer: 'threat', key: 'unknown' }), { q: 2, r: 0 }, 'an encounter needs an open corner');
+});
+
+test('createParentPlace makes a new Location of the kind that holds this one, with this one inside it', async () => {
+  const PT = await import('../src/domain/placeTree.js');
+  let c = defaultCampaign();
+  const made = createEntity(c, { type: 'location', name: 'Mill' }); c = made.campaign;
+  c = (await import('../src/domain/wiki.js')).setPlaceKind(c, made.id, 'site');
+  const r = PT.createParentPlace(c, made.id);
+  const parent = r.campaign.entities.items.find((e) => e.id === r.id);
+  assert.equal(parent.type, 'location');
+  assert.equal(parent.placeKind, 'region', 'a site sits in a region');
+  assert.equal(PT.placeParent(r.campaign, made.id).id, r.id);
+  assert.ok(PT.parentChoices(r.campaign, made.id).some((x) => x.id === r.id), 'it is one of the Inside choices');
+  assert.equal(PT.createParentPlace(c, 'nope').id, null);
 });

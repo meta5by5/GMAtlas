@@ -465,4 +465,130 @@ commit and deploy
 
 #### Response
 
+The changes are committed as `a1165e5`, pushed to `main`, and live on dev: dev.gmatlas.online now serves 0.200.0.
+
+The first deploy failed with an error from Cloudflare's deploy tool, which I didn't track down. Running it a second time worked.
+
+This release includes:
+- **Party:** Shared Assets in Storage, with move buttons between the two lists. Five Leagues games call them Backpack and Stash.
+- **Known Spells (5LFB):** a dropdown to add spells, with each known spell's full description shown.
+- **3D dice:** each pair of percentile dice in one roll gets its own colour. Nobody has seen this in a real browser yet; rolling 3d100 on dev would confirm it.
+
+### 30. Prompt (20:06)
+
+Remove the Location column from Shared Items for 5LFB. Move the Battlemap icon in right menu to be below Hexcrawl. Only show Advisor to Admin user and make its text italics.
+
+#### Response
+
+Of the three changes, only two needed code: Battlemap was already below Hexcrawl on dev. Tests pass (1180). A browser check of the Party panel (not a 5LFB campaign) loaded with no errors. It didn't sign in as an admin or open the Advisor, so neither change has been looked at on screen.
+
+- **Shared Items, Location column removed:** Shared Items no longer has the Location column in Five Leagues games, so it has the same columns as every other game. Backpack and Stash are now just the two Shared Assets lists. Rows that already had a location keep it; it's just not shown.
+- **Battlemap below Hexcrawl:** dev already has this order (Hexcrawl, then Battlemap, then Dungeon Crawl), and has since 2026-12-25. Production (gmatlas.online) is still on 0.168.0, which has the old order. If that's where you saw it, it will change with the next production release. I won't deploy to production unless you ask.
+- **Advisor for admins only, in italics:** dev already showed the Advisor only to signed-in admin accounts, so nothing changed there. Its text is now italic wherever it appears: the side column, the drawer tab, or a Storyboard slot. Production also still shows it to everyone, for the same reason as above.
+
+Shall I commit and deploy to dev as 0.201.0?
+
+### 31. Prompt (20:09)
+
+The pinch-zoom and click-drag movement in hexcrawl stopped working. It inconsistently responds to a non-standard approach where a drag line followed by a click on a hex will move that hex to the end of the drag line which is non-intuitive and confusing.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 32. Prompt (20:11)
+
+Add a Hamlet option with appropriate icon to the Hexmap locations for 5lfb campaigns.
+
+#### Response
+
+I found a likely cause of the broken Hexcrawl drag and pinch and fixed it. Hamlet is added as a Hexcrawl location type for 5LFB campaigns. Nothing is committed yet. Tests pass (1181).
+
+**Hexcrawl drag and pinch**
+- **Likely cause:** the code that moves the map only updated the first copy of the map on the page. The map can be drawn twice at once, for example when Hexcrawl fills a Storyboard slot and is also open as a drawer tab. If the first copy was the hidden one, your drag moved that, and the map you could see only caught up on the next redraw. That would explain the map jumping when you clicked a hex after dragging.
+- **Fix:** every copy of the map now follows the drag, pinch and zoom. The zoom buttons and the check that draws more hexes as you pan now use the copy you can see.
+- **Test:** I put a hidden second copy ahead of the visible one. Without the fix, a mouse drag and a two-finger pinch left the visible map unmoved; with the fix, both moved it.
+- **Not confirmed in your setup:** I couldn't reproduce it with your exact layout. On a fresh map with only one copy, drag and pinch already worked. Do you have Hexcrawl in a Storyboard slot? If it still misbehaves after this, tell me which panel the map is in and whether you're on mouse or touch.
+
+**Hamlet**
+- Hexcrawl's Locations menu now has a Hamlet type, listed before Town. Its icon is a small drawing: a cottage with chimney smoke and a shed.
+- It only appears when Five Leagues is on, both in the Locations menu and in a Location's "Kind of place" list. A Location already set to Hamlet keeps it.
+- Only the other half was seen in the browser: a campaign without Five Leagues showed no Hamlet, with no errors. Turning Five Leagues on in a test campaign needs a licence, so its showing up there is covered by the automated test only.
+
+Also waiting in this batch from your last request: no Location column on Shared Items for 5LFB, and the Advisor's text in italics. Battlemap and the Advisor were already set up the way you asked on dev.
+
+Shall I commit and deploy to dev as 0.201.0?
+
+### 33. Prompt (20:16)
+
+Add a 'random' placement button to hexcrawl that places the active object in a random, but appropriate location. Tooltips for the City and Town icons in Hexmap just state what they are (City, Town) but should show the name of the location.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 34. Prompt (20:17)
+
+Also add Hamlet to the list of Kind of Place dropdown in Location entity template.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 35. Prompt (20:18)
+
+Move the tooltip for 'Inside' on Location to be right side of the label and not the next row.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 36. Prompt (20:20)
+
+For the 'Inside' dropdown, add as the last option 'Create new location' which will duplicate the functionality of creating a location from the Entities panel. When this new location is saved, have the value be updated and selected in the 'Inside' dropdown.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 37. Prompt (20:23)
+
+In the same way as 'Hamlet', do the same to add Village and remove City for 5lfb.
+
+#### Response
+
+All of this round is built and passing, but not committed yet. Tests pass (1183), and the browser checks showed no page errors.
+
+**Hexcrawl**
+- **Random button (dice icon in the toolbar):** it puts whatever tool is armed on a random hex in view that suits it, just as clicking that hex would.
+  - Terrain paint goes on a blank hex first and skips hexes that already have it.
+  - A Location type goes on land with no Location yet, and settlements avoid volcanoes. It then opens the usual picker to name it or choose one.
+  - An encounter goes on land with an open corner. A lake goes on land with no lake.
+  - Turf and stars work too. The button is greyed out with nothing armed, and for rivers and roads, since those are drawn by hand.
+  - In the browser, three clicks with Forest armed painted three hexes, and Town opened the Location picker.
+- **Tooltips:** a hex's Location icon now shows its name and type, e.g. "Millbrook (Town)", instead of just "Town". Checked in the browser.
+
+**Five Leagues place types**
+- In Five Leagues campaigns, the Hexcrawl Locations menu now offers Hamlet and Village, and no longer offers City. Other campaigns keep City and don't get the two new types.
+- In "Kind of place", every campaign now gets Hamlet and Village. Before, I had limited Hamlet to Five Leagues; I took that off because you asked for it in that list.
+- Five Leagues campaigns don't see City in "Kind of place", unless a Location is already set to City; it keeps that.
+- The browser checks used a campaign without Five Leagues, because turning it on in a test campaign needs a licence. What Five Leagues campaigns see is covered by the automated tests only.
+
+**Location's "Inside" field**
+- Its ⓘ now sits on the same line as the label. Theme had the same problem, so it's fixed there too.
+- The last option is "+ Create new location". It creates a new Location that this one sits inside and opens it with the name field focused, as the Entities panel's + does.
+  - The new Location gets the right kind to hold this one: a site goes inside a Region.
+  - Once you name it, "Inside" shows it selected. In the browser test it read "Greenvale (Region)".
+  - If you back out without naming it, the new Location stays in your Entities list as an unnamed record.
+
+Still waiting from earlier: the Hexcrawl drag and pinch fix, no Location column on Shared Items, and the Advisor in italics.
+
+Shall I commit and deploy to dev as 0.201.0?
+
+### 38. Prompt (20:36)
+
+commit and deploy
+
+#### Response
+
 _(no text reply)_

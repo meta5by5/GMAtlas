@@ -889,6 +889,8 @@ input.drawer-title-name { border-color: var(--border); background: var(--bg-inse
    separate flex children, so alignment doesn't depend on which child
    happens to be first in the DOM. */
 .field-label-text { text-transform: none; letter-spacing: normal; }
+/* A label's text with its ⓘ beside it, inside a stacked .field-label. */
+.field-label-line { display: inline-flex; align-items: center; gap: var(--sp-1); }
 .field-label-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; }
 .field-label-actions .icon-btn { margin-left: 0; }
 .field-label-hint { text-transform: none; letter-spacing: normal; opacity: 0.8; }
@@ -4705,3 +4707,6 @@ html.popout-dungeoncrawl .dungeoncrawl-grid { max-width: min(100%, max(480px, ca
 .party-shared-notes { margin-top: var(--sp-2); }
 /* A shield's ranged Armor beside the melee rating, "3/4" (direct request, 2026-12-28). */
 .attr-val-ranged { font-variant-numeric: tabular-nums; color: var(--text-dim); margin-left: -0.15em; }
+
+/* The Advisor (admin only) reads in italics, set apart from the GM's own panels. */
+.copilot-body { font-style: italic; }
