@@ -53,7 +53,7 @@ import { getNpcSceneState } from '../../domain/scenes.js';
 import { getCurrentTurnStep } from '../../domain/turnSteps.js';
 import {
   storyMode, activeTurnWorkflows, currentAct, listActs, actGuidance, nextActTemplate, storyTimeline,
-  encountersAtStep, upcomingTurnSteps, campaignTurnFor, firstLine, currentTurnRecord, stepOwner, stepTitleAndDetails,
+  encountersAtStep, upcomingTurnSteps, campaignTurnFor, firstLine, currentTurnRecord, stepOwner,
 } from '../../domain/storyStructure.js';
 import { sceneEncounter, stepEncounterChoices } from '../../domain/tales.js';
 import { isGameSystemActivated, isTurnStepSystemActive, providerLabel } from '../../data/rulesConstitution.js';
@@ -67,7 +67,7 @@ import { battleRows, battleModifiers, BATTLE_SIDES, BATTLE_RESULT_KINDS } from '
 import { parseModifiers, formatModifier, sumModifiers, ROLL_STATS } from '../../domain/modifiers.js';
 import { campaignRulebookTables } from '../../domain/rulebookLibrary.js';
 import { glossaryTip, currentRulebookTables } from '../rulebookText.js';
-import { encounterReadiness, nextFreeStep, findTurnStep, plainStepTitle } from '../../domain/nextBeat.js';
+import { encounterReadiness } from '../../domain/nextBeat.js';
 
 const esc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -1138,11 +1138,18 @@ export function composerBodyHtml(doc, ui) {
 export function navigatorBodyHtml(doc, ui) {
   const group = (id, title, html) => `<section class="nav-group" aria-labelledby="nav-group-${id}"><h3 class="nav-group-title" id="nav-group-${id}">${title}</h3>${html}</section>`;
   const trackers = dashboardTrackersBlock(doc);
+  // A turn game reads top to bottom (direct request, 2026-12-28): the
+  // Campaign Turn, the scene being played and its summary, the Encounters
+  // at this step, what needs you, then the step and what comes after it,
+  // and the Campaign design guide.
+  const turns = storyMode(doc) === 'turns';
   return `
     ${group('now', 'What is happening', `${navigatorStoryCard(doc, ui)}
-    ${narrativeComposerBlock(doc, ui)}`)}
+    ${narrativeComposerBlock(doc, ui)}
+    ${turns ? navigatorEncountersBlock(doc) : ''}`)}
     ${group('needs', 'What needs you', navigatorNeedsBlock(doc))}
     ${group('next', "What's next", `${navigatorWorkflowBlock(doc, ui)}
+    ${turns ? `<div class="story-guide-link">${CAMPAIGN_GUIDE_LINK}</div>` : ''}
     ${navigatorFactionsCard(doc, ui)}
     ${generatorsSection(ui, doc)}`)}
     ${trackers.trim() ? group('trackers', 'Trackers', trackers) : ''}
@@ -1275,15 +1282,25 @@ function helpfulOraclesHtml(doc, stepId) {
 // template with each act's purpose and guiding questions); Campaign Turns
 // and Turn Steps for 5PFH, Five Leagues and Planetfall, whose workflow card
 // below carries the detail.
+const CAMPAIGN_GUIDE_LINK = `<a class="link-btn small" href="#/help/campaign-design" title="Campaign structure, three acts and other table techniques">${uiIcon('book-open')} Campaign design guide</a>`;
+
 function navigatorStoryCard(doc, ui) {
   const mode = storyMode(doc);
   const helpKey = 'nav:story';
-  const guideLink = `<a class="link-btn small" href="#/help/campaign-design" title="Campaign structure, three acts and other table techniques">${uiIcon('book-open')} Campaign design guide</a>`;
+  const guideLink = CAMPAIGN_GUIDE_LINK;
   let body;
   if (mode === 'turns') {
     const flows = activeTurnWorkflows(doc);
     body = `${flows.map((w, i) => {
-      return `<div class="story-now"><b>${esc(w.label)} · ${esc(w.turnLabel)} ${esc(String(campaignTurnFor(doc, w.slot)))}</b>${flows.length > 1 && i === 0 ? ' <span class="chip sm">default</span>' : ''}</div>`;
+      // The Campaign Turn number, with ✎ to change it (the same field the
+      // workflow card had: one value, edited in one place).
+      const def = WORKFLOW_SLOTS.find((d) => d.slot === w.slot);
+      const editing = !!def && ui && ui.storyTurnEdit === w.slot;
+      const edit = def ? `<button type="button" class="icon-btn" data-story-turn-edit="${editing ? '' : esc(w.slot)}" title="${editing ? 'Done' : 'Change the Campaign Turn number'}" aria-label="${editing ? 'Done changing the Campaign Turn number' : 'Change the Campaign Turn number'}">${uiIcon(editing ? 'check' : 'pencil')}</button>` : '';
+      const number = editing
+        ? numStepper(`<input type="number" min="1" ${def.turnAttr} value="${esc(Math.max(1, Number(def.turnValue(doc)) || 1))}" aria-label="${esc(w.label)} Campaign Turn">`)
+        : '';
+      return `<div class="story-now"><b>${esc(w.label)} · ${esc(w.turnLabel)} ${editing ? '' : esc(String(campaignTurnFor(doc, w.slot)))}</b>${number}${edit}${flows.length > 1 && i === 0 ? ' <span class="chip sm">default</span>' : ''}</div>`;
     }).join('')}
       ${helpTip(`This game tells its story in Campaign Turns and Turn Steps, so they stand in for Acts and Scenes. Every Encounter you save is tied to the step it's played at${flows.length > 1 ? ` (the ${esc(flows[0].label)} step unless you use another workflow's own ＋ New Encounter)` : ''}, and the Timeline shows each turn step by step.`)}`;
   } else {
@@ -1324,27 +1341,18 @@ function navigatorStoryCard(doc, ui) {
       <button type="button" class="btn ghost sm" data-continue-story title="Roll a new scene from the oracles; it belongs to the ${mode === 'turns' ? 'current turn step' : 'current act'}">${uiIcon('play')} New scene</button>
     </div>
     ${helpTip(`A scene belongs to the ${mode === 'turns' ? 'turn step' : 'act'} it was started in. An Encounter you save joins the scene being played${mode === 'turns' ? ' and the current step' : ''}.`)}`;
-  // A turn game reads top to bottom (direct request, 2026-12-28): the
-  // Campaign Turn, the scene being played, its summary, the next turn step
-  // no scene plays yet, then the guide.
+  // A turn game's card (direct request, 2026-12-28): the Campaign Turn,
+  // the scene being played and its summary; the rest of the story follows
+  // below it (navigatorBodyHtml).
   const turns = mode === 'turns';
   const summaryRow = turns && sc && String(sc.summary || '').trim() ? `<p class="story-scene-summary small">${esc(sc.summary)}</p>` : '';
-  const nextStepRow = !turns ? '' : activeTurnWorkflows(doc).map((w) => {
-    const step = nextFreeStep(doc, w.slot);
-    const f = step ? findTurnStep(doc, w.slot, step.id) : null;
-    const flows = activeTurnWorkflows(doc).length;
-    return `<div class="story-next-step small"><span class="dim">Next turn step${flows > 1 ? ` (${esc(w.label)})` : ''}:</span> ${f
-      ? `<b>${esc(plainStepTitle(stepTitleAndDetails(f.step.text).title || f.step.text) || 'Step')}</b> <span class="dim">${esc(f.group.label || w.stepLabel)} ${f.index + 1}/${f.total}</span>`
-      : '<span class="dim">none left this turn</span>'}</div>`;
-  }).join('');
   return `<div class="threads story-card">
     <div class="threads-head"><h3>Story</h3>${helpToggle(helpKey)}</div>
     ${wsHelpBody(helpKey, "How this campaign's story is told. Games with a turn workflow (5PFH, Five Leagues, Planetfall) use their Campaign Turns and Turn Steps; every other game uses Acts and Scenes, starting with an Opening played in media res. New scenes and Encounters are tied to the act or step being played, and the Timeline is grouped the same way, so it reads as the story so far.", ui)}
     ${body}
     ${sceneRow}
     ${summaryRow}
-    ${nextStepRow}
-    <div class="story-guide-link">${guideLink}</div>
+    ${turns ? '' : `<div class="story-guide-link">${guideLink}</div>`}
   </div>`;
 }
 
@@ -1365,26 +1373,39 @@ function addToSceneHtml(doc, def, here, stepId) {
 
 // The step card's link between play and the step: Encounters played at
 // this step, a new one for it, and the steps coming up.
-function workflowStoryHtml(doc, def, current, turnValue) {
-  // Every workflow in use ties play to its own steps (5PFH's Starship and
-  // Planetfall's Colony equally, when both are on).
+/** The Encounters at the current step of each workflow the story is told
+ *  in, under the Scene Summary (a turn game). */
+function navigatorEncountersBlock(doc) {
+  // In the Story header's order (the default workflow first).
+  const defs = activeTurnWorkflows(doc).map((w) => WORKFLOW_SLOTS.find((def) => def.slot === w.slot)).filter((def) => def && isTurnStepSystemActive(doc, def.system) && getCurrentTurnStep(doc, def.slot));
+  return defs.map((def) => workflowEncountersHtml(doc, def, getCurrentTurnStep(doc, def.slot), def.turnValue(doc), defs.length > 1)).join('');
+}
+
+function workflowEncountersHtml(doc, def, current, turnValue, named = false) {
   const main = storyMode(doc) === 'turns' && activeTurnWorkflows(doc).some((w) => w.slot === def.slot);
+  if (!main) return '';
   const rec = currentTurnRecord(doc, def.slot);
-  const stamped = main ? encountersAtStep(doc, { slot: def.slot, turn: Number(turnValue) || 1, stepId: current.step.id, turnId: rec && rec.number === Math.max(1, Number(turnValue) || 1) ? rec.id : '' }) : [];
-  // The Encounter of the scene playing this step, and any stamped with it.
-  const owner = main ? stepOwner(doc, { slot: def.slot, turn: Math.max(1, Number(turnValue) || 1) }, current.step.id) : null;
+  const stamped = encountersAtStep(doc, { slot: def.slot, turn: Number(turnValue) || 1, stepId: current.step.id, turnId: rec && rec.number === Math.max(1, Number(turnValue) || 1) ? rec.id : '' });
+  const owner = stepOwner(doc, { slot: def.slot, turn: Math.max(1, Number(turnValue) || 1) }, current.step.id);
   const lead = owner ? sceneEncounter(doc, owner.id) : null;
   const here = lead ? [lead, ...stamped.filter((e) => e.id !== lead.id)] : stamped;
-  const up = upcomingTurnSteps(doc, def.slot, 3);
-  return `
-    ${main ? `<div class="workflow-encounters">
-      <div class="field-label-static small">Encounters at this step</div>
+  return `<div class="workflow-encounters">
+      <div class="field-label-static small">Encounters at this step${named ? ` (${esc(def.label)})` : ''}</div>
       ${here.length ? `<div class="entity-chips">${here.map((e) => `<button type="button" class="entity-chip" data-open-entity="${esc(e.id)}">${uiIcon('diamond')} ${esc(e.name || 'Unnamed')}</button>`).join('')}</div>` : '<span class="dim small">None yet.</span>'}
       <button type="button" class="btn ghost sm" data-story-new-encounter="${esc(def.slot)}" title="Starts a new Encounter in the Composer; saved, it is tied to this ${esc(def.label)} step">${uiIcon('plus')} New Encounter for this step</button>
       ${addToSceneHtml(doc, def, here, current.step.id)}
-    </div>` : ''}
-    ${up.length ? `<div class="workflow-upcoming"><div class="field-label-static small">Up next</div>
-      <ol class="small">${up.map((s) => `<li><button type="button" class="icon-btn" data-nav-step-pick="${esc(def.slot)}::${esc(s.id)}" title="Play this step now: in the active scene or a new one" aria-label="Play this step now">${uiIcon('play')}</button> <b>${esc(s.groupLabel)} ${s.index + 1}/${s.total}</b> <span class="workflow-upcoming-text">${buildMentionEditorHTML(doc, s.fullText || s.text)}</span></li>`).join('')}</ol></div>` : '<div class="dim small">Last step of this Campaign Turn: ▸ starts the next turn.</div>'}`;
+    </div>`;
+}
+
+function workflowUpNextHtml(doc, def) {
+  const up = upcomingTurnSteps(doc, def.slot, 3);
+  return up.length ? `<div class="workflow-upcoming"><div class="field-label-static small">Up next</div>
+      <ol class="small">${up.map((s) => `<li><button type="button" class="icon-btn" data-nav-step-pick="${esc(def.slot)}::${esc(s.id)}" title="Play this step now: in the active scene or a new one" aria-label="Play this step now">${uiIcon('play')}</button> <b>${esc(s.groupLabel)} ${s.index + 1}/${s.total}</b> <span class="workflow-upcoming-text">${buildMentionEditorHTML(doc, s.fullText || s.text)}</span></li>`).join('')}</ol></div>` : '<div class="dim small">Last step of this Campaign Turn: ▸ starts the next turn.</div>';
+}
+
+function workflowStoryHtml(doc, def, current, turnValue) {
+  return `${workflowEncountersHtml(doc, def, current, turnValue)}
+    ${workflowUpNextHtml(doc, def)}`;
 }
 
 function navigatorWorkflowStepCard(doc, ui, def) {
@@ -1405,12 +1426,13 @@ function navigatorWorkflowStepCard(doc, ui, def) {
         : `<button type="button" class="chip sm" data-turnstep-map-pick="${esc(def.slot)}::${esc(stepId)}">${uiIcon('map')} Pick or create a map</button>`}
     </div>` : '';
   const turnValue = def.turnValue(doc);
+  const inStory = storyMode(doc) === 'turns' && activeTurnWorkflows(doc).some((w) => w.slot === def.slot);
   return `
     <div class="workflow-step-card">
       <div class="colony-turn-row">
-        <label class="field-label">Campaign Turn
+        ${inStory ? '' : `<label class="field-label">Campaign Turn
           ${numStepper(`<input type="number" min="1" ${def.turnAttr} value="${esc(Math.max(1, Number(turnValue) || 1))}">`)}
-        </label>
+        </label>`}
         <label class="field-label">${esc(def.label)} Turn Step
           <span class="turn-step-nav">
             <button type="button" class="icon-btn" ${prevAttr} title="Previous Step" ${current.hasPrev ? '' : 'disabled'}>${uiIcon('chevron-left')}</button>
@@ -1437,12 +1459,13 @@ function navigatorWorkflowStepCard(doc, ui, def) {
         <div class="turn-step-text-body">${buildMentionEditorHTML(doc, current.step.text)}</div>
         ${oracleBtn}
       </div>
-      ${workflowStoryHtml(doc, def, current, turnValue)}
+      ${inStory ? '' : workflowStoryHtml(doc, def, current, turnValue)}
       ${helpfulOraclesHtml(doc, stepId)}
       ${isFactionTurnStep(current.step) && factionSettings(doc).trigger.kind === 'auto' && listEntities(doc, ['faction']).length ? `<div class="fx-nav-step">${factionSettings(doc).frozen ? `<span class="dim small">${uiIcon('snowflake')} All factions are frozen (Settings › Factions).</span>` : previewRun(doc) ? `<button type="button" class="btn primary sm" data-fx-open-turn>${uiIcon('play')} Open turn preview</button>` : `<button type="button" class="btn primary sm" data-fx-turn-start>${uiIcon('play')} Run Faction Turn</button>`} <span class="dim small">The other powers move at this step.</span></div>` : ''}
       ${ENEMY_STEPS.includes(stepId) ? enemyProjectHtml(doc) : ''}
       ${mapRow}
       <button type="button" class="btn ghost sm" ${def.start}>${uiIcon('plus')} Add to Journal</button>
+      ${inStory ? workflowUpNextHtml(doc, def) : ''}
     </div>`;
 }
 

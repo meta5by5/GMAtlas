@@ -4754,6 +4754,7 @@ html.popout-dungeoncrawl .dungeoncrawl-grid { max-width: min(100%, max(480px, ca
 
 /* The Advisor (admin only) reads in italics, set apart from the GM's own panels. */
 .copilot-body { font-style: italic; }
-/* The Navigator Story card's scene summary and next turn step (turn games). */
 .story-scene-summary { margin: var(--sp-1) 0; }
-.story-next-step { margin: var(--sp-1) 0 var(--sp-2); }
+.story-now .num-stepper { display: inline-flex; vertical-align: middle; margin: 0 var(--sp-1); }
+.story-now .num-stepper input { width: 4em; }
+.story-now .icon-btn { vertical-align: middle; }

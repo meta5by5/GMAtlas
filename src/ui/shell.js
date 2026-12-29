@@ -855,6 +855,7 @@ let wikiSearch = '';
 let wikiTopicsOpen = new Set(); // ephemeral — Wiki panel topic groups the GM has opened ("type|topic")
 let wikiType = '';
 let wikiTimelineOn = false;
+let storyTurnEdit = ''; // the Navigator Story card's Campaign Turn being changed (a workflow slot)
 let partyMembersBrief = false; // the Party panel lists members by picture and name only // the Wiki panel shows the campaign Timeline instead of its pages
 // The Guide drop target under a drag, and since when: hovering one entry for
 // GUIDE_NEST_MS turns a "move above it" drop into "put it inside".
@@ -5155,6 +5156,8 @@ function onClick(ev) {
   }
   const wikiEdit = hit('[data-wiki-edit]');
   if (wikiEdit) { wikiReadIds.delete(wikiEdit.dataset.wikiEdit); wikiRedLinkPick = null; return render(); }
+  const storyTurnEditBtn = hit('[data-story-turn-edit]');
+  if (storyTurnEditBtn) { storyTurnEdit = storyTurnEditBtn.dataset.storyTurnEdit; return render(); }
   if (hit('[data-party-members-brief]')) { partyMembersBrief = !partyMembersBrief; return renderDrawerBody(); }
   if (hit('[data-wiki-timeline]')) { wikiTimelineOn = !wikiTimelineOn; return renderDrawerBody(); }
   if (hit('[data-wiki-player-view]')) { wikiPlayerView = !wikiPlayerView; wikiRedLinkPick = null; return renderDrawerBody(); }
@@ -16186,7 +16189,7 @@ function buildDrawerUi() {
     enhancementDraft, expandedEnhancements, basesOfInfluenceToggled, expandedConflictDepth, expandedSceneFields, collapsedToolbars, expandedPartyMembers, expandedPartyStatField, collapsedOverview, expandedRelationships, collapsedEntityTags, expandedContracts, tradeLocationTagFilter, mechanicsScanning, tocScanning, tocOfferOpen, tocLibrary: store.getAppConfig().tocLibrary || {}, rulebookTerms: store.getAppConfig().rulebookTerms || {}, rulebookTables: store.getAppConfig().rulebookTables || {}, rbOracleOpen, rbOracleTab, rbGlossaryQuery, rbGlossaryCategory, rbOracleResult, rbScanning, canScanToc: canScanToc(), lensPickerOpen, lensDraw, whyLensPickerOpen, whyLensDraw, suggestedOracleEntries, dismissedStoryOptionIds, selectedStoryOptionIds, expandedDashboardSections, expandedSceneNpcs, expandedLocationDetails, expandedFactionsNearby, collapsedActorGroups, inspirationDrafts, refDocBlobKeys, refDocBlobKeysLoaded, expandedWhatConflicts,
     factionsActive: isModuleVisible(store.getActiveProfile(), 'faction-events'),
     composerWizardStep, composerTab, composerWizardResults, composerWizardOffset, composerWizardTargets, composerWizardOffer: composerWizardOffer(), guideReorderMode, guideDocView, shadowdarkImportResult,
-    wikiReadIds, wikiPlayerView, wikiRedLinkPick, wikiSettingsOpen, wikiGraphDepth, wikiSearch, wikiType, wikiTopicsOpen, wikiTimeline: wikiTimelineOn, partyMembersBrief, weaponPick,
+    wikiReadIds, wikiPlayerView, wikiRedLinkPick, wikiSettingsOpen, wikiGraphDepth, wikiSearch, wikiType, wikiTopicsOpen, wikiTimeline: wikiTimelineOn, partyMembersBrief, storyTurnEdit, weaponPick,
     advisorOracleResults, advisorDrafts, advisorConsequenceDraw, sceneSummaryOverride,
     expandedGuideNodes, guideRenameOpen,
     partyTrackerAddOpen, partyTrackerDraftKind, partyTrackerDraftName, partyTrackersEditOpen, collapsedPartySections,

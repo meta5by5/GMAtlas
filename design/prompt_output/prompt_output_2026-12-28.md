@@ -937,4 +937,39 @@ Rearrange the Story section on Navigator to show the campaign turn number, then 
 
 #### Response
 
-All in order. The user asked to commit and deploy, so first I'm recording the new browser-storage key: a short ADR and the one line in CLAUDE.md that lists what store.js writes.
+All three changes are committed as `98b9147` (0.206.0), pushed to `main` and deployed. Dev showed the old version after the first deploy, so I deployed again, and it now serves 0.206.0. All 1191 tests pass.
+
+**Refresh and wiki links:** the app doesn't ask anyone to sign in, so I took the "login page" to mean the campaign picker shown on every launch.
+- **Refresh:** once you've picked a campaign, a refresh reopens that campaign with the same panels open, skipping the picker.
+- **Back from the wiki:** "Back to campaign" from a wiki opened in its own tab now lands on the same campaign and panels, not the picker.
+- **Wiki links:** a wiki link in a browser that's been in the campaign before opens the wiki directly. In any other browser it goes to the campaign picker first, and after you pick a campaign you land in the campaign, not on the linked wiki page.
+- **Signing out:** signing out of the account makes the next visit start at the picker again.
+- **What's stored:** the campaign and its open panels are kept in this browser only and never synced. That adds a second browser-storage key, so I wrote a short decision record ([design/adr/resume-session.md](design/adr/resume-session.md)) and updated CLAUDE.md and the Design Constitution.
+- **Checked** in a headless browser: refresh, a wiki link in the same browser, back to the campaign, and a wiki link with no saved record.
+
+**Party Members, names only:** the header has a "Names only" link that shows each member as just their picture and name, with no stats and 1px padding above and below. Clicking a name opens the record, and "Show stats" switches back. Three members took 78px instead of 174px.
+
+**Navigator Story card:** in turn games it now reads, top to bottom:
+1. the Campaign Turn number;
+2. the scene being played;
+3. that scene's summary;
+4. the next turn step no scene is playing yet;
+5. the Campaign design guide link.
+
+When both Starship and Colony are running, each gets its own turn line and its own next step. Games played in Acts and Scenes keep their old layout.
+
+### 62. Prompt (23:35)
+
+Rearrange the Story section content as shown without changing appearance on Navigator to show the campaign turn number header (with an edit button to edit the campaign turn #), then scene being played, The scene summary, the encounters at this step, the "What Needs You" decisions needed then "What's Next" showing the campaign turn step and description and then the "Up next", then the link to campaign design guide.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 63. Prompt (23:35)
+
+commit and deploy
+
+#### Response
+
+Committing and deploying:
