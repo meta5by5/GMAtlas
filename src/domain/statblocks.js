@@ -558,8 +558,16 @@ export function addStatblockItem(entity, groupIndex) {
   const g = entity && entity.statblocks && entity.statblocks[groupIndex];
   if (!g) return entity;
   if (!Array.isArray(g.items)) g.items = [];
-  g.items.push({ name: '', location: 'self', notes: '' });
+  g.items.push({ name: '', qty: 1, location: 'self', notes: '' });
   return entity;
+}
+
+/** An item row's quantity (direct request, 2026-12-28): a whole number,
+ *  0 or more; a row from before quantities existed, or left blank, is 1. */
+export function itemQty(value) {
+  if (value === undefined || value === null || String(value).trim() === '') return 1;
+  const n = Math.floor(Number(value));
+  return Number.isFinite(n) ? Math.max(0, n) : 1;
 }
 
 export function updateStatblockItem(entity, groupIndex, itemIndex, patch) {

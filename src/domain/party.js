@@ -13,6 +13,7 @@ import {
   STARFORGED_MOMENTUM_MIN, STARFORGED_MOMENTUM_MAX, STARFORGED_MOMENTUM_RESET, STARFORGED_SUPPLY_MAX,
 } from '../data/rulesets.js';
 import { isGameSystemActivated } from '../data/rulesConstitution.js';
+import { itemQty } from './statblocks.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 
@@ -20,6 +21,7 @@ function ensure(campaign) {
   if (!campaign.party || typeof campaign.party !== 'object') campaign.party = { trackers: [] };
   if (!Array.isArray(campaign.party.trackers)) campaign.party.trackers = [];
   if (campaign.party.sharedGear === undefined) campaign.party.sharedGear = '';
+  if (!Array.isArray(campaign.party.sharedItems)) campaign.party.sharedItems = [];
   if (!Array.isArray(campaign.party.sharedAssets)) campaign.party.sharedAssets = [];
   if (!Array.isArray(campaign.party.sharedAssetIds)) campaign.party.sharedAssetIds = [];
   // Relationships (direct follow-up request: "add a Relationships section
@@ -342,6 +344,36 @@ export function setPartySharedGear(campaign, text) {
   const next = clone(campaign);
   const party = ensure(next);
   party.sharedGear = String(text || '');
+  return next;
+}
+
+/** Shared Items (direct request, 2026-12-28): the party's own item rows,
+ *  the same shape as a character sheet's Items ({ name, qty, location,
+ *  notes }). The old free-text Shared Gear stays, shown as its notes. */
+export function addPartyItem(campaign, item = {}) {
+  const next = clone(campaign);
+  ensure(next).sharedItems.push({
+    name: String(item.name || ''),
+    qty: itemQty(item.qty),
+    location: String(item.location || 'backpack'),
+    notes: String(item.notes || ''),
+  });
+  return next;
+}
+
+export function updatePartyItem(campaign, index, patch = {}) {
+  const next = clone(campaign);
+  const row = ensure(next).sharedItems[index];
+  if (!row) return next;
+  Object.assign(row, patch);
+  if ('qty' in patch) row.qty = itemQty(patch.qty);
+  return next;
+}
+
+export function removePartyItem(campaign, index) {
+  const next = clone(campaign);
+  const list = ensure(next).sharedItems;
+  if (index >= 0 && index < list.length) list.splice(index, 1);
   return next;
 }
 

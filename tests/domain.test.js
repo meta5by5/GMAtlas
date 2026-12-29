@@ -11626,7 +11626,7 @@ test('setEntityFiveLeaguesBackground is a plain setter independent of toggleEnti
   assert.deepEqual(findByName(camp, name).fiveLeaguesSkills, ['scouting'], 'toggling again removes it');
 });
 
-test('setEntityFiveLeaguesArmorBody syncs the Character Sheet\'s own numeric Armor stat field (p.62), and Shield/Helmet/improvements stay reference-only booleans/list', () => {
+test('setEntityFiveLeaguesArmorBody syncs the Character Sheet\'s own numeric Armor stat field (p.62), a Shield adds +1 to it, and Helmet/improvements stay reference-only', () => {
   let { camp, id, gi, name } = makeFiveLeaguesTestEntity();
   camp = setEntityFiveLeaguesArmorBody(camp, id, 'full');
   let e = findByName(camp, name);
@@ -11644,7 +11644,7 @@ test('setEntityFiveLeaguesArmorBody syncs the Character Sheet\'s own numeric Arm
   e = findByName(camp, name);
   assert.equal(e.fiveLeaguesArmor.shield, true);
   assert.equal(e.fiveLeaguesArmor.helmet, true);
-  assert.equal(getFiveLeaguesStat(e, 'Armor'), 0, 'Shield/Helmet never get folded into the flat Armor stat');
+  assert.equal(getFiveLeaguesStat(e, 'Armor'), 1, 'a Shield adds +1 to the Armor stat; a Helmet adds nothing');
 
   camp = toggleEntityFiveLeaguesArmorImprovement(camp, id, 'fine');
   assert.deepEqual(findByName(camp, name).fiveLeaguesArmor.improvements, ['fine']);
@@ -18789,4 +18789,49 @@ test('Origin & Other Attributes: picking an Origin writes its description, a new
   assert.equal(get().originAttributes, 'Raised by monks.', 'own text is kept');
   assert.match(FL.originAttributesText({ fiveLeaguesOrigin: 'feral' }), /^Origin: Feral/, 'never set: shows the Origin\'s description');
   assert.equal(FL.originAttributesText({}), '');
+});
+
+test('5LFB gear: a shield adds +1 Armor, body armor names its movement, catalog weapons and items carry their descriptions, and Gear in play lists every modifier', async () => {
+  const FL = await import('../src/domain/fiveLeagues.js');
+  let { camp, id, gi, name } = makeFiveLeaguesTestEntity();
+  const ent = () => findByName(camp, name);
+  const armorStat = () => ent().statblocks[gi].fields.find((f) => f.key === 'Armor').value;
+  camp = FL.setEntityFiveLeaguesArmorBody(camp, id, 'full');
+  assert.equal(armorStat(), 3);
+  camp = FL.setEntityFiveLeaguesArmorFlag(camp, id, 'shield', true);
+  assert.equal(armorStat(), 4, 'a shield adds +1');
+  camp = FL.setEntityFiveLeaguesArmorBody(camp, id, 'light');
+  assert.equal(armorStat(), 2, 'light armor 1 + shield');
+  camp = FL.setEntityFiveLeaguesArmorFlag(camp, id, 'shield', false);
+  assert.equal(armorStat(), 1);
+  camp = FL.setEntityFiveLeaguesArmorBody(camp, id, 'full');
+  camp = FL.setEntityFiveLeaguesArmorFlag(camp, id, 'shield', true);
+  camp = FL.addFiveLeaguesWeaponFromCatalog(camp, id, gi, 'longbow');
+  assert.match(ent().statblocks[gi].weapons[0].notes, /powerful bow/, 'a catalog weapon brings its description');
+  camp = FL.addFiveLeaguesItemFromCatalog(camp, id, gi, 'icon');
+  const mods = FL.fiveLeaguesGearModifiers(ent());
+  const text = mods.map((m) => `${m.source}: ${m.text}`);
+  assert.ok(text.includes('Armor: Armor 4 (Full Armor 3, Shield +1)'));
+  assert.ok(text.includes('Full Armor: Movement -0"/-2"'));
+  assert.ok(mods.some((m) => m.warn && /Bulky/.test(m.text) && /Longbow/.test(m.text)), 'a Bulky weapon rules out the shield');
+  assert.ok(text.includes('Longbow: Overcome Armor / Toughness +0 / +0'));
+  assert.ok(text.includes('Icon: +1 to [Devotion] tests'));
+  assert.equal(FL.fiveLeaguesCatalogDescription('item', 'thief tools'), 'Grants a +1 bonus to all [Expertise] tests, cumulative with a skill bonus.');
+  assert.equal(FL.fiveLeaguesCatalogDescription('weapon', 'Nope'), '');
+});
+
+test('item quantities and the Party\'s Shared Items: a new row is 1, a blank or old row reads 1, and party rows add, edit and remove', async () => {
+  const { itemQty } = await import('../src/domain/statblocks.js');
+  const P = await import('../src/domain/party.js');
+  const FL = await import('../src/domain/fiveLeagues.js');
+  assert.equal(itemQty(undefined), 1); assert.equal(itemQty(''), 1); assert.equal(itemQty('3'), 3); assert.equal(itemQty('-2'), 0); assert.equal(itemQty('2.7'), 2); assert.equal(itemQty('x'), 1);
+  let { camp, id, gi, name } = makeFiveLeaguesTestEntity();
+  camp = FL.addFiveLeaguesItemFromCatalog(camp, id, gi, 'torch');
+  assert.equal(findByName(camp, name).statblocks[gi].items[0].qty, 1);
+  let c = P.addPartyItem(defaultCampaign(), { name: 'Rope', notes: 'Long' });
+  assert.deepEqual(c.party.sharedItems, [{ name: 'Rope', qty: 1, location: 'backpack', notes: 'Long' }]);
+  c = P.updatePartyItem(c, 0, { qty: '4' });
+  assert.equal(c.party.sharedItems[0].qty, 4);
+  c = P.removePartyItem(c, 0);
+  assert.deepEqual(c.party.sharedItems, []);
 });

@@ -4687,3 +4687,14 @@ html.popout-dungeoncrawl .dungeoncrawl-grid { max-width: min(100%, max(480px, ca
 .entity-select-row.sel .entity-select-box { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .entity-bulk-tags { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); }
 .entity-bulk-tag-input { flex: 1 1 8rem; min-width: 6rem; }
+
+/* 5LFB sheet: a weapon's description, an item's rule, and Gear in play (direct request, 2026-12-28). */
+.statblock-weapon-notes { width: 100%; box-sizing: border-box; margin-top: var(--sp-1); }
+.five-leagues-item-desc { padding-top: 0; }
+.five-leagues-gear-in-play { margin-top: var(--sp-3); }
+.five-leagues-gear-in-play ul { margin: var(--sp-1) 0 0; padding-left: var(--sp-4); }
+.five-leagues-gear-in-play li.warn { color: var(--warn); }
+/* Items tables' Qty column (direct request, 2026-12-28). */
+.item-qty-cell { width: 3.6rem; }
+.item-qty-input { width: 100%; box-sizing: border-box; }
+.party-shared-notes { margin-top: var(--sp-2); }

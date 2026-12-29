@@ -58,7 +58,7 @@ import {
   listMovingFactions, LOCATION_OBJECT_TYPES, ENTITY_GROUP_KINDS, groupEntitiesByLinks, factionMemberships, PARTY_FACTION_ID, tagsOfEntities,
 } from '../../domain/entities.js';
 import { factionTurfColors, hexTurf } from '../../domain/territory.js';
-import { sortStatblockGroups, getStatblockTemplates, isNumberTextfield } from '../../domain/statblocks.js';
+import { sortStatblockGroups, getStatblockTemplates, isNumberTextfield, itemQty } from '../../domain/statblocks.js';
 import { listTemplates } from '../../domain/statblockTemplates.js';
 import { buildGraph, computeLayout, labelsAbove, relationshipGraph, graphOfTypes } from '../../domain/graph.js';
 import { imageSrc, hasLocalBlob } from '../imageSrc.js';
@@ -119,7 +119,7 @@ import {
   FIVE_LEAGUES_GEAR_LOCATIONS, FIVE_LEAGUES_ITEM_CATALOG,
 } from '../../data/fiveLeaguesCharacter.js';
 import { FIVE_LEAGUES_SPELLS } from '../../data/fiveLeaguesSpells.js';
-import { listFiveLeaguesSelfWeapons, parseFiveLeaguesWeaponDamage, characterSkillNames, originAttributesText } from '../../domain/fiveLeagues.js';
+import { listFiveLeaguesSelfWeapons, parseFiveLeaguesWeaponDamage, characterSkillNames, originAttributesText, fiveLeaguesGearModifiers, fiveLeaguesCatalogDescription } from '../../domain/fiveLeagues.js';
 import { findFiveLeaguesEnemyTrait } from '../../data/fiveLeaguesEnemyTraits.js';
 import { findLocationTypeIcon } from '../../data/locationTypeIcons.js';
 import { getSector, listTouchedSectors, adjacentSectors, deriveSectorIcon, generateMissionHooks, gridSizeOf, countInvestigationSites, MAX_INVESTIGATION_SITES, worldTrackerAttentionItems } from '../../domain/worldTracker.js';
@@ -2532,6 +2532,7 @@ function characterSheetWeaponsAndGearHtml(group, gi, doc, ui = {}) {
           <select data-statblock-weapon-field="${gi}::${wi}::location" title="Carried in">${FIVE_LEAGUES_GEAR_LOCATIONS.map((l) => `<option value="${esc(l.key)}" ${(w.location || 'self') === l.key ? 'selected' : ''}>${esc(l.label)}</option>`).join('')}</select>
           <button type="button" class="icon-btn statblock-weapon-remove-btn" data-statblock-weapon-remove="${gi}::${wi}" title="Remove weapon">${uiIcon('trash-2')}</button>
         </div>
+        <input type="text" class="statblock-weapon-notes" data-statblock-weapon-field="${gi}::${wi}::notes" value="${esc(w.notes || fiveLeaguesCatalogDescription('weapon', w.name))}" placeholder="Description" aria-label="Description">
       </div>`).join('');
     // Direct follow-up request: "remove the 'category' weapon picker and
     // use that selection approach as part of the '+ Weapon' button... the
@@ -2607,6 +2608,7 @@ function fiveLeaguesCharacterSheetExtrasHtml(e, group, gi, doc, ui) {
     ${fiveLeaguesSkillsSectionHtml(e)}
     ${fiveLeaguesArmorSectionHtml(e)}
     ${fiveLeaguesItemsSectionHtml(group, gi, e, ui)}
+    ${fiveLeaguesGearInPlayHtml(e)}
     ${fiveLeaguesSpellsSectionHtml(e)}`;
 }
 
@@ -2776,11 +2778,10 @@ function fiveLeaguesSkillsSectionHtml(e) {
   </div>`;
 }
 
-// Body Armor (p.62) — the <select> drives the Character Sheet's own
-// numeric Armor stat field directly (domain/fiveLeagues.js's
-// setEntityFiveLeaguesArmorBody); Shield/Helmet are reference-only
-// booleans (their real benefit is situational — see that same function's
-// doc comment); Fine/Fey Steel are optional Improved Armor traits.
+// Body Armor (p.62) — the <select> and the Shield checkbox drive the
+// Character Sheet's own numeric Armor stat field (body armor's rating, +1
+// with a shield; domain/fiveLeagues.js fiveLeaguesArmorRating); the Helmet
+// is reference-only; Fine/Fey Steel are optional Improved Armor traits.
 function fiveLeaguesArmorSectionHtml(e) {
   const armor = e.fiveLeaguesArmor || {};
   const currentBody = armor.bodyType || '';
@@ -2801,7 +2802,7 @@ function fiveLeaguesArmorSectionHtml(e) {
     </label>
     ${bodyInfo && bodyInfo.note ? `<p class="dim small">${esc(bodyInfo.note)}</p>` : ''}
     <div class="five-leagues-chip-list">
-      <label class="five-leagues-chip" title="Characters with a shield receive +1 to Armor against ranged attacks, and may Parry against melee strikes — situational, so not folded into the Armor stat above.">
+      <label class="five-leagues-chip" title="A shield adds +1 to the Armor rating, and its bearer may Parry melee strikes. It cannot be used with a Bulky weapon.">
         <input type="checkbox" data-entity-five-leagues-armor-flag="${esc(e.id)}::shield" ${armor.shield ? 'checked' : ''}> Shield
       </label>
       <label class="five-leagues-chip" title="If a character wearing a helmet rolls a double on the post-game Injury Table, they are knocked out instead of suffering the Injury — the helmet is Damaged either way.">
@@ -2809,6 +2810,18 @@ function fiveLeaguesArmorSectionHtml(e) {
       </label>
       ${improvementChips}
     </div>
+  </div>`;
+}
+
+// Gear in play (direct request, 2026-12-28): every gameplay modifier the
+// character's armor, shield, weapons and items carry, in one list on the
+// sheet (domain/fiveLeagues.js fiveLeaguesGearModifiers).
+function fiveLeaguesGearInPlayHtml(e) {
+  const mods = fiveLeaguesGearModifiers(e);
+  if (!mods.length) return '';
+  return `<div class="five-leagues-gear-in-play">
+    <h4>Gear in play ${helpTip('What this character\'s armor, shield, weapons and items change in play (pp.60-66). An item counts when its name matches the Items catalog.')}</h4>
+    <ul class="small">${mods.map((m) => `<li${m.warn ? ' class="warn"' : ''}><b>${esc(m.source)}</b>: ${esc(m.text)}</li>`).join('')}</ul>
   </div>`;
 }
 
@@ -2832,37 +2845,62 @@ function fiveLeaguesArmorSectionHtml(e) {
 // second <tr> (colspan across every column) holds the real textarea only
 // while that row's toggle is open.
 function fiveLeaguesItemsSectionHtml(group, gi, e, ui) {
-  const items = group.items || [];
+  return itemsTableHtml({
+    items: group.items || [],
+    title: 'Items',
+    note: '(Backpack holds 8, shared across the whole warband; Stash is unlimited, kept at a settlement — p.59)',
+    field: (ii, k) => `data-statblock-item-field="${gi}::${ii}::${k}"`,
+    remove: (ii) => `data-statblock-item-remove="${gi}::${ii}"`,
+    notesKey: (ii) => `${e.id}::${gi}::${ii}`,
+    catalogAdd: `data-fiveleagues-item-catalog-add="${gi}"`,
+    customAdd: `data-statblock-item-add="${gi}"`,
+    locations: FIVE_LEAGUES_GEAR_LOCATIONS,
+    defaultLocation: 'self',
+    catalog: true,
+  }, ui);
+}
+
+// One Items table, for a character sheet's Items and the Party's Shared
+// Items (direct request, 2026-12-28): Item, Qty (default 1), Location,
+// Notes and remove, a catalog picker and a Custom Item button. `opts`
+// names each control's data-* attribute, so each caller keeps its own
+// handlers. A row with no notes of its own shows its catalog item's
+// description (pp.63-65), so an item added by name still reads its rule.
+function itemsTableHtml(opts, ui) {
+  const { items, field, remove, notesKey, locations, defaultLocation } = opts;
   const openNotes = (ui && ui.fiveLeaguesItemNotesOpen) || new Set();
+  const cols = 4 + (locations ? 1 : 0);
   const rows = items.map((it, ii) => {
-    const notesKey = `${e.id}::${gi}::${ii}`;
-    const isOpen = openNotes.has(notesKey);
-    const hasNotes = !!(it.notes && String(it.notes).trim());
-    const notesRow = isOpen ? `
+    const key = notesKey(ii);
+    const notes = String(it.notes || '').trim() ? it.notes : fiveLeaguesCatalogDescription('item', it.name);
+    const hasNotes = !!String(notes || '').trim();
+    const notesRow = openNotes.has(key) ? `
     <tr class="five-leagues-item-notes-row">
-      <td colspan="4"><textarea rows="2" data-statblock-item-field="${gi}::${ii}::notes" placeholder="Notes…">${esc(it.notes)}</textarea></td>
-    </tr>` : '';
+      <td colspan="${cols}"><textarea rows="2" ${field(ii, 'notes')} placeholder="Notes…">${esc(notes)}</textarea></td>
+    </tr>` : hasNotes ? `
+    <tr class="five-leagues-item-notes-row"><td colspan="${cols}" class="dim small five-leagues-item-desc">${esc(notes)}</td></tr>` : '';
     return `
     <tr>
-      <td><input type="text" data-statblock-item-field="${gi}::${ii}::name" value="${esc(it.name)}" placeholder="Item"></td>
-      <td><select data-statblock-item-field="${gi}::${ii}::location">${FIVE_LEAGUES_GEAR_LOCATIONS.map((l) => `<option value="${esc(l.key)}" ${(it.location || 'self') === l.key ? 'selected' : ''}>${esc(l.label)}</option>`).join('')}</select></td>
-      <td class="five-leagues-item-notes-cell"><button type="button" class="icon-btn five-leagues-item-notes-toggle ${hasNotes ? 'has-notes' : ''}" data-fiveleagues-item-notes-toggle="${esc(notesKey)}" title="${hasNotes ? esc(it.notes) : 'Notes'}">${uiIcon('notebook-pen')}</button></td>
-      <td class="statblock-weapon-remove-cell"><button type="button" class="icon-btn statblock-weapon-remove-btn" data-statblock-item-remove="${gi}::${ii}" title="Remove item">${uiIcon('trash-2')}</button></td>
+      <td><input type="text" ${field(ii, 'name')} value="${esc(it.name)}" placeholder="Item"></td>
+      <td class="item-qty-cell"><input type="number" min="0" step="1" inputmode="numeric" class="item-qty-input" ${field(ii, 'qty')} value="${itemQty(it.qty)}" aria-label="Quantity"></td>
+      ${locations ? `<td><select ${field(ii, 'location')}>${locations.map((l) => `<option value="${esc(l.key)}" ${(it.location || defaultLocation) === l.key ? 'selected' : ''}>${esc(l.label)}</option>`).join('')}</select></td>` : ''}
+      <td class="five-leagues-item-notes-cell"><button type="button" class="icon-btn five-leagues-item-notes-toggle ${hasNotes ? 'has-notes' : ''}" data-fiveleagues-item-notes-toggle="${esc(key)}" title="Edit the notes" aria-label="Edit the notes">${uiIcon('notebook-pen')}</button></td>
+      <td class="statblock-weapon-remove-cell"><button type="button" class="icon-btn statblock-weapon-remove-btn" ${remove(ii)} title="Remove item" aria-label="Remove item">${uiIcon('trash-2')}</button></td>
     </tr>${notesRow}`;
   }).join('');
-  const catalogOptions = FIVE_LEAGUES_ITEM_CATALOG.map((it) => `<option value="${esc(it.key)}">${esc(it.label)}</option>`).join('');
+  const catalogOptions = opts.catalog ? FIVE_LEAGUES_ITEM_CATALOG.map((it) => `<option value="${esc(it.key)}">${esc(it.label)}</option>`).join('') : '';
   return `<div class="statblock-weapons five-leagues-items">
-    <h4>Items <span class="dim small">(Backpack holds 8, shared across the whole warband; Stash is unlimited, kept at a settlement — p.59)</span></h4>
-    <table class="statblock-weapon-table">
-      <thead><tr><th class="statblock-weapon-col-name">Item</th><th>Location</th><th>Notes</th><th></th></tr></thead>
+    ${opts.title ? `<h4>${esc(opts.title)}${opts.note ? ` <span class="dim small">${esc(opts.note)}</span>` : ''}</h4>` : ''}
+    ${items.length ? `<table class="statblock-weapon-table">
+      <thead><tr><th class="statblock-weapon-col-name">Item</th><th>Qty</th>${locations ? '<th>Location</th>' : ''}<th>Notes</th><th></th></tr></thead>
       <tbody>${rows}</tbody>
-    </table>
+    </table>` : '<p class="dim small">No items yet.</p>'}
     <div class="five-leagues-item-add-row">
-      <select data-fiveleagues-item-catalog-add="${gi}" title="Add from Items catalog…">
+      ${catalogOptions ? `<select ${opts.catalogAdd} title="Add from Items catalog…">
         <option value="">+ Add from Items catalog…</option>
         ${catalogOptions}
-      </select>
-      <button type="button" class="btn ghost sm" data-statblock-item-add="${gi}">${uiIcon('plus')} Custom Item</button>
+      </select>` : ''}
+      <button type="button" class="btn ghost sm" ${opts.customAdd}>${uiIcon('plus')} Custom Item</button>
     </div>
   </div>`;
 }
@@ -5471,7 +5509,6 @@ function party(doc, ui = {}) {
   const trackerRows = (numberTrackers.length || questsCounter ? `<div class="character-sheet-resources party-tracker-numbers">${numberTrackers.map(partyTrackerNumberField).join('')}${questsCounter}</div>` : '')
     + trackers.filter((t) => trackersEditOpen || !numberTracker(t)).map((t) => partyTrackerRow(t, trackersEditOpen)).join('');
   const party_ = doc.party || {};
-  const sharedGearKey = 'party:sharedGear';
   const sharedAssetChips = (party_.sharedAssets || []).map((a, i) => `
     <span class="chip sm">${esc(a)} <button type="button" class="icon-btn" data-party-shared-asset-remove="${i}" title="Remove">${uiIcon('x')}</button></span>`).join('');
   // Real Asset entities (vehicles, from the "+Vehicle" picker) — distinct
@@ -5526,8 +5563,8 @@ function party(doc, ui = {}) {
       ${trackerRows || '<p class="ws-placeholder">No trackers yet — add one for credits, supply, or any shared resource.</p>'}
     </div>`}
     ${partyFriendsSection(doc, ui)}
-    ${partySectionHeaderHtml('sharedGear', 'Shared Gear', sharedGearCollapsed, richToolbarToggleHTML(sharedGearKey, toolbarCollapsed(doc, ui, sharedGearKey)))}
-    ${sharedGearCollapsed ? '' : `<div class="rich-field">${richToolbarHTML(sharedGearKey, toolbarCollapsed(doc, ui, sharedGearKey), { includeToggle: false })}<div class="mention-editor" contenteditable="true" data-party-field="sharedGear" data-placeholder="A shared toolkit, the ship's medkit, anything not tied to one character…">${buildMentionEditorHTML(doc, party_.sharedGear)}</div></div>`}
+    ${partySectionHeaderHtml('sharedGear', 'Shared Items', sharedGearCollapsed)}
+    ${sharedGearCollapsed ? '' : partySharedItemsHtml(doc, party_, ui)}
     ${partySectionHeaderHtml('sharedAssets', 'Shared Assets', sharedAssetsCollapsed, `<button class="icon-btn" data-entity-picker-open="party-shared-asset" title="Add a shared asset" aria-label="Add a shared asset">${uiIcon('plus')}</button>`)}
     ${sharedAssetsCollapsed ? '' : `
     ${sharedAssetVehicleThumbs ? `<div class="actor-thumb-row">${sharedAssetVehicleThumbs}</div>` : ''}
@@ -5535,6 +5572,31 @@ function party(doc, ui = {}) {
     <div class="entity-add-row"><input class="doc-tag-input" data-party-shared-asset-input placeholder="Add a shared asset…"></div>`}
     ${hasSharedVehicle ? cargoManifestSection(doc, ui, { collapsible: true }) : ''}
     ${partyRelationshipsSectionHtml(doc, ui)}`;
+}
+
+// The Party's Shared Items (direct request, 2026-12-28): the same Items
+// table as a character sheet's, for what the party holds together. The
+// Location column (Backpack / Stash) and the Items catalog are Five
+// Leagues'. Text written in the old free-text Shared Gear stays, as these
+// rows' notes, below the table.
+function partySharedItemsHtml(doc, party_, ui) {
+  const fiveLeagues = isGameSystemActivated(doc, 'fiveleagues');
+  const table = itemsTableHtml({
+    items: party_.sharedItems || [],
+    title: '',
+    field: (ii, k) => `data-party-item-field="${ii}::${k}"`,
+    remove: (ii) => `data-party-item-remove="${ii}"`,
+    notesKey: (ii) => `party::${ii}`,
+    catalogAdd: 'data-party-item-catalog-add',
+    customAdd: 'data-party-item-add',
+    locations: fiveLeagues ? FIVE_LEAGUES_GEAR_LOCATIONS.filter((l) => l.key !== 'self') : null,
+    defaultLocation: 'backpack',
+    catalog: fiveLeagues,
+  }, ui);
+  const key = 'party:sharedGear';
+  const oldText = String(party_.sharedGear || '').replace(/<[^>]*>/g, '').trim();
+  const notes = oldText ? `<div class="rich-field party-shared-notes"><span class="field-label-static">Notes</span>${richToolbarHTML(key, toolbarCollapsed(doc, ui, key))}<div class="mention-editor" contenteditable="true" data-party-field="sharedGear" data-placeholder="Notes on the shared items…">${buildMentionEditorHTML(doc, party_.sharedGear)}</div></div>` : '';
+  return table + notes;
 }
 
 // --- Colony: 5PFH Planetfall turn sheet + crew roster + lifeform filter ----

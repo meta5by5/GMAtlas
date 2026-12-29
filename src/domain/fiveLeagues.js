@@ -16,7 +16,7 @@ import { setStatblockField, addStatblockWeapon } from './statblocks.js';
 import { findFiveLeaguesOrigin } from '../data/fiveLeaguesOrigins.js';
 import { matchTerms } from './termMatch.js';
 import { FIVE_LEAGUES_ENEMY_TRAITS, FIVE_LEAGUES_ABERRATION_TRAITS } from '../data/fiveLeaguesEnemyTraits.js';
-import { FIVE_LEAGUES_SKILLS, FIVE_LEAGUES_WEAPON_TRAITS, findFiveLeaguesArmorType, findFiveLeaguesWeapon, findFiveLeaguesWeaponTrait, findFiveLeaguesItem } from '../data/fiveLeaguesCharacter.js';
+import { FIVE_LEAGUES_SKILLS, FIVE_LEAGUES_WEAPON_TRAITS, FIVE_LEAGUES_WEAPON_CATALOG, FIVE_LEAGUES_ITEM_CATALOG, FIVE_LEAGUES_ARMOR_TRAITS, findFiveLeaguesArmorType, findFiveLeaguesWeapon, findFiveLeaguesWeaponTrait, findFiveLeaguesItem } from '../data/fiveLeaguesCharacter.js';
 
 function clone(c) { try { return structuredClone(c); } catch { return JSON.parse(JSON.stringify(c)); } }
 
@@ -244,23 +244,36 @@ export function setEntityFiveLeaguesArmorBody(campaign, entityId, bodyTypeKey) {
   const armor = ensureFiveLeaguesArmor(e);
   const key = bodyTypeKey || null;
   armor.bodyType = key;
-  const armorType = key ? findFiveLeaguesArmorType(key) : null;
-  const gi = findFiveLeaguesGroupIndex(e);
-  if (gi === -1) return next;
-  const group = e.statblocks[gi];
-  const armorIdx = findFieldIndex(group, 'Armor');
-  if (armorIdx !== -1) setStatblockField(e, gi, armorIdx, { value: armorType ? armorType.armor : 0 });
+  syncFiveLeaguesArmorStat(e);
   return next;
 }
 
-/** Shield/Helmet (p.62) — reference-only booleans, not folded into the
- *  Armor stat (see setEntityFiveLeaguesArmorBody's own comment). */
+/** A character's Armor rating: its body armor's, +1 with a shield (direct
+ *  request, 2026-12-28). */
+export function fiveLeaguesArmorRating(entity) {
+  const armor = (entity && entity.fiveLeaguesArmor) || {};
+  const body = armor.bodyType ? findFiveLeaguesArmorType(armor.bodyType) : null;
+  return (body ? body.armor : 0) + (armor.shield ? 1 : 0);
+}
+
+// The sheet's Armor stat follows the body armor and the shield.
+function syncFiveLeaguesArmorStat(e) {
+  const gi = findFiveLeaguesGroupIndex(e);
+  if (gi === -1) return;
+  const armorIdx = findFieldIndex(e.statblocks[gi], 'Armor');
+  if (armorIdx !== -1) setStatblockField(e, gi, armorIdx, { value: fiveLeaguesArmorRating(e) });
+}
+
+/** Shield/Helmet (p.62). A shield adds +1 to the Armor stat (direct
+ *  request, 2026-12-28); a helmet stays reference-only (its benefit is a
+ *  post-game Injury swap). */
 export function setEntityFiveLeaguesArmorFlag(campaign, entityId, flag, value) {
   const next = clone(campaign);
   const e = getEntity(next, entityId);
   if (!e) return next;
   const armor = ensureFiveLeaguesArmor(e);
   if (flag === 'shield' || flag === 'helmet') armor[flag] = !!value;
+  if (flag === 'shield') syncFiveLeaguesArmorStat(e);
   return next;
 }
 
@@ -322,6 +335,7 @@ function fiveLeaguesWeaponFieldsFromCatalog(catalogKey) {
     shots: w.traits.includes('limitedAmmunition') ? 'Limited' : '—',
     damage: `${formatFiveLeaguesOvercome(w.overcomeArmor)} / ${formatFiveLeaguesOvercome(w.overcomeToughness)}`,
     traits: w.traits.map((k) => (findFiveLeaguesWeaponTrait(k) || {}).label).filter(Boolean).join(', '),
+    notes: w.note || '',
     location: 'self',
   };
 }
@@ -382,6 +396,7 @@ export function addFiveLeaguesItemFromCatalog(campaign, entityId, groupIndex, ca
   const item = findFiveLeaguesItem(catalogKey);
   g.items.push({
     name: item ? item.label : '',
+    qty: 1,
     location: 'self',
     notes: item ? item.text : '',
   });
@@ -624,4 +639,63 @@ export function characterSkillNames(entity) {
 /** The catalog Weapon Traits a row's Traits text names (domain/termMatch.js). */
 export function matchFiveLeaguesWeaponTraits(text, traits = FIVE_LEAGUES_WEAPON_TRAITS) {
   return matchTerms(text, traits);
+}
+
+// --- Gear in play --------------------------------------------------------
+// Direct request, 2026-12-28: the equipment pages (pp.60-66) as they apply
+// to a character: each catalog item and weapon's description, and every
+// gameplay modifier its armor, shield, weapons and items carry, gathered
+// for the character sheet.
+
+const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+
+/** The rulebook description for a weapon or item row named `name`
+ *  (`kind` 'weapon' or 'item'), or ''. */
+export function fiveLeaguesCatalogDescription(kind, name) {
+  const list = kind === 'weapon' ? FIVE_LEAGUES_WEAPON_CATALOG : FIVE_LEAGUES_ITEM_CATALOG;
+  const hit = list.find((x) => sameName(x.label, name));
+  return hit ? (kind === 'weapon' ? hit.note : hit.text) || '' : '';
+}
+
+// The book writes no change as -0".
+const inches = (n) => `${n > 0 ? '+' : '-'}${Math.abs(n)}"`;
+
+/** The gameplay modifiers a character's gear carries, as
+ *  `[{ source, text }]`: Armor (body armor + shield), movement, a shield
+ *  ruled out by a Bulky weapon, each weapon's profile and traits, and each
+ *  item's effect. */
+export function fiveLeaguesGearModifiers(entity) {
+  const out = [];
+  if (!entity) return out;
+  const armor = (entity.fiveLeaguesArmor && typeof entity.fiveLeaguesArmor === 'object') ? entity.fiveLeaguesArmor : {};
+  const body = armor.bodyType ? findFiveLeaguesArmorType(armor.bodyType) : null;
+  const gi = findFiveLeaguesGroupIndex(entity);
+  const group = gi === -1 ? null : entity.statblocks[gi];
+  const weapons = (group && Array.isArray(group.weapons)) ? group.weapons : [];
+  const items = (group && Array.isArray(group.items)) ? group.items : [];
+  const bulky = weapons.filter((w) => (w.location || 'self') === 'self' && matchFiveLeaguesWeaponTraits(w.traits).some((t) => t.key === 'bulky'));
+  if (body || armor.shield) {
+    const parts = [body ? `${body.label} ${body.armor}` : '', armor.shield ? 'Shield +1' : ''].filter(Boolean);
+    out.push({ source: 'Armor', text: `Armor ${fiveLeaguesArmorRating(entity)} (${parts.join(', ')})` });
+  }
+  if (body && Array.isArray(body.move)) out.push({ source: body.label, text: `Movement ${inches(body.move[0])}/${inches(body.move[1])}` });
+  if (body && body.noDash) out.push({ source: body.label, text: 'Cannot Dash; enemies get no bonus to Overcome Armor' });
+  if (armor.shield) {
+    out.push({ source: 'Shield', text: 'May Parry melee strikes' });
+    if (bulky.length) out.push({ source: 'Shield', text: `Cannot be used with a Bulky weapon (${bulky.map((w) => w.name || 'weapon').join(', ')})`, warn: true });
+  }
+  for (const k of Array.isArray(armor.improvements) ? armor.improvements : []) {
+    const t = FIVE_LEAGUES_ARMOR_TRAITS.find((x) => x.key === k);
+    if (t) out.push({ source: `Armor: ${t.label}`, text: t.text });
+  }
+  for (const w of weapons) {
+    const name = String(w.name || '').trim() || 'Weapon';
+    if (String(w.damage || '').trim()) out.push({ source: name, text: `Overcome Armor / Toughness ${String(w.damage).trim()}` });
+    for (const t of matchFiveLeaguesWeaponTraits(w.traits)) out.push({ source: `${name}: ${t.label}`, text: t.text });
+  }
+  for (const it of items) {
+    const hit = FIVE_LEAGUES_ITEM_CATALOG.find((x) => sameName(x.label, it.name));
+    if (hit && hit.mod) out.push({ source: hit.label, text: hit.mod });
+  }
+  return out;
 }

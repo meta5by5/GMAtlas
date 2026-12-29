@@ -161,7 +161,7 @@ import {
   listReferenceDocuments, listCampaignReferenceDocuments, renameRefDocument, addRefDocumentTag, removeRefDocumentTag, hideRefDocument, listDocuments,
   sanitizeExternalLinkUrl, mergeRefOverrides, referencedBlobKeys, classifyImportedFile, missingDocuments,
 } from '../domain/documents.js';
-import { ensurePartyMemberships, addPartyTracker, updatePartyTracker, stepPartyTracker, removePartyTracker, setPartyTrackerValue, setGaugeTrackerValue, ensurePartyStarforgedTrackers, ensurePartyFiveLeaguesTrackers, syncModuleTrackers, setPartySharedGear, addPartySharedAsset, removePartySharedAsset, addPartySharedAssetEntity, removePartySharedAssetEntity, reconcilePartySharedAssetVehicleTag, listPartyMembers, addPartyRelationship, removePartyRelationship, updatePartyRelationshipLabel, updatePartyRelationshipType, updatePartyRelationshipStrength, setPartyStarship, clearPartyStarship, addPartyFriend, updatePartyFriend, removePartyFriend } from '../domain/party.js';
+import { ensurePartyMemberships, addPartyTracker, updatePartyTracker, stepPartyTracker, removePartyTracker, setPartyTrackerValue, setGaugeTrackerValue, ensurePartyStarforgedTrackers, ensurePartyFiveLeaguesTrackers, syncModuleTrackers, setPartySharedGear, addPartyItem, updatePartyItem, removePartyItem, addPartySharedAsset, removePartySharedAsset, addPartySharedAssetEntity, removePartySharedAssetEntity, reconcilePartySharedAssetVehicleTag, listPartyMembers, addPartyRelationship, removePartyRelationship, updatePartyRelationshipLabel, updatePartyRelationshipType, updatePartyRelationshipStrength, setPartyStarship, clearPartyStarship, addPartyFriend, updatePartyFriend, removePartyFriend } from '../domain/party.js';
 import { setColonyField, getColonyFields, addCrewRow, updateCrewRow, removeCrewRow, listCrewRows, updateColonyEncounter, detachColonyEncounterEntity, listColonyEncounters, advanceCampaignTurnWithAccrual, formatTurnAdvanceNote, incrementCampaignMilestones, decrementCampaignMilestones, syncCrewRosterWithParty, createGeneratedLifeform, listLifeformEncounters } from '../domain/colony.js';
 import { resolveLifeformEncounterSlot } from '../domain/lifeforms.js';
 import {
@@ -204,7 +204,8 @@ import { positionCardHtml, composerBodyHtml, navigatorBodyHtml } from './workspa
 import { renderCopilot } from './copilotPanel.js';
 import { renderDrawer, formatBytes, helpToggle, partyMemberCard, isProtectedEntityTag, fiveLeaguesActiveWeaponSelectHtml, hexcrawlHeadExtra } from './drawers/index.js';
 import { listCombatTrackerEntries, addCombatTrackerEntity, removeCombatTrackerEntry, moveCombatTrackerEntry, clearCombatTracker, getCombatTrackerActiveEntryId, setCombatTrackerActiveEntry, addAllPartyMembersToCombatTracker } from '../domain/combatTracker.js';
-import { hasCharacterTag } from '../domain/statblocks.js';
+import { hasCharacterTag, itemQty } from '../domain/statblocks.js';
+import { findFiveLeaguesItem } from '../data/fiveLeaguesCharacter.js';
 import {
   setEntityFiveLeaguesOrigin, getFiveLeaguesStat,
   setEntityFiveLeaguesCharacterType, setEntityFiveLeaguesBackground, toggleEntityFiveLeaguesSkill,
@@ -5534,6 +5535,9 @@ function onClick(ev) {
     const active = store.get().entities.activeId;
     return store.update((d) => addEntityStatblockItem(d, active, gi));
   }
+  if (hit('[data-party-item-add]')) return store.update((d) => addPartyItem(d, {}));
+  const partyItemRemove = hit('[data-party-item-remove]');
+  if (partyItemRemove) return store.update((d) => removePartyItem(d, Number(partyItemRemove.dataset.partyItemRemove)));
   const sbItemRemove = hit('[data-statblock-item-remove]');
   if (sbItemRemove) {
     const [gi, ii] = sbItemRemove.dataset.statblockItemRemove.split('::').map(Number);
@@ -9472,7 +9476,19 @@ function onChange(ev) {
   if (itemField) {
     const [gi, ii, key] = itemField.dataset.statblockItemField.split('::');
     const active = store.get().entities.activeId;
-    return store.update((d) => updateEntityStatblockItem(d, active, Number(gi), Number(ii), { [key]: t.value }));
+    return store.update((d) => updateEntityStatblockItem(d, active, Number(gi), Number(ii), { [key]: key === 'qty' ? itemQty(t.value) : t.value }));
+  }
+  // The Party's Shared Items (direct request, 2026-12-28): the same table.
+  const partyItemField = t.closest('[data-party-item-field]');
+  if (partyItemField) {
+    const [ii, key] = partyItemField.dataset.partyItemField.split('::');
+    return store.update((d) => updatePartyItem(d, Number(ii), { [key]: t.value }));
+  }
+  const partyItemCatalog = t.closest('[data-party-item-catalog-add]');
+  if (partyItemCatalog) {
+    const item = t.value ? findFiveLeaguesItem(t.value) : null;
+    if (item) return store.update((d) => addPartyItem(d, { name: item.label, notes: item.text, location: 'backpack' }));
+    return;
   }
   // Weapon/Item catalog quick-ADD pickers — selecting an option creates a
   // brand new row already filled from the catalog (no separate "Add"

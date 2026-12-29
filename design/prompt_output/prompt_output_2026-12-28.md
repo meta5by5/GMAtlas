@@ -292,4 +292,71 @@ commit and deploy
 
 #### Response
 
+Version 0.197.0 is committed as `45e9137`, pushed to `main`, and live on dev: https://dev.gmatlas.online now serves it.
+
+It includes:
+- **Tagging selected Entities:** add a tag to every selected record, or remove one from all of them.
+- **Wiki:** tag topics no longer show a "#".
+- **Origin & Other Attributes:** a new field that fills in from the character's Five Leagues Origin.
+
+Production is unchanged.
+
+### 20. Prompt (19:02)
+
+In 5pfh, a shield checked checkbox adds +1 to armor rating. Full armor reduces movement by 0"/-2". Read all the equipment details on p.60-66 and add the descriptions to the inventory item when added to a NPC entity. If modifiers affecting gameplay are part of the  inventory, weapon or armor, add that to the character sheet.
+
+#### Response
+
+I'll start by finding the 5PFH rulebook on disk and how its character sheet handles armor, shields and gear today.
+
+### 21. Prompt (19:02)
+
+In 5lfb, a shield checked checkbox adds +1 to armor rating. Full armor reduces movement by 0"/-2". Read all the equipment details on p.60-66 and add the descriptions to the inventory item when added to a NPC entity. If modifiers affecting gameplay are part of the  inventory, weapon or armor, add that to the character sheet.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 22. Prompt (19:21)
+
+add a Qty field defaulting to 1 to the Items section in NPC entities. Redesign the Shared Items to use the same format as Items in NPC entity template.
+
+#### Response
+
+Done and checked in the browser, not committed yet. All 1177 tests pass.
+
+**5LFB armor and shield**
+- Ticking **Shield** now adds +1 to the sheet's Armor rating. Full Armor plus a shield is Armor 4.
+- Body armor shows its movement cost: Partial is −0"/−1", Full is −0"/−2", and Knight Armor can't Dash.
+
+**Descriptions on weapons and items**
+- The rulebook's equipment pages (60–66) were already in the app's data. That data now reaches the character sheet.
+- A weapon picked from the catalog gets its description, in a new Description line on its card. Existing weapons show it too when their name matches the catalog.
+- Items picked from the catalog already got their rule text. It now shows under each row instead of being hidden behind the notes icon.
+- An item typed in by name shows its catalog text when the name matches.
+
+**Gear in play**
+- The sheet has a new **Gear in play** list after Items. It gathers every gameplay modifier from the character's gear:
+  - the Armor rating and where it comes from;
+  - movement;
+  - the shield's Parry;
+  - each weapon's Overcome Armor/Toughness and trait effects;
+  - each item's effect, such as Icon's "+1 to [Devotion] tests" or Ironshield root's "+1 Toughness".
+- A conflict shows as a warning: for example, a shield with a Bulky weapon such as a crossbow, since the rules say it can't be used.
+- **Your call:** the app's earlier note on p.62 said the shield's +1 Armor applies against ranged attacks only. I've applied it to the Armor rating at all times, as you described; tell me if it should be ranged-only.
+
+**Qty and Shared Items**
+- Items tables have a **Qty** column. New rows start at 1, and existing rows read as 1.
+- The Party panel's Shared Gear is now **Shared Items**, built the same way as a character's Items: Item, Qty, Notes, add from catalog, Custom Item.
+- For Five Leagues campaigns it also has the Location column (Backpack or Stash) and the Items catalog.
+- Text already written in the old Shared Gear box stays, as Notes under the table.
+
+Shall I commit and deploy to dev?
+
+### 23. Prompt (19:24)
+
+commit and deploy
+
+#### Response
+
 _(no text reply)_
