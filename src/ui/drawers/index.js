@@ -119,7 +119,7 @@ import {
   FIVE_LEAGUES_GEAR_LOCATIONS, FIVE_LEAGUES_ITEM_CATALOG,
 } from '../../data/fiveLeaguesCharacter.js';
 import { FIVE_LEAGUES_SPELLS } from '../../data/fiveLeaguesSpells.js';
-import { listFiveLeaguesSelfWeapons, parseFiveLeaguesWeaponDamage, characterSkillNames, originAttributesText, fiveLeaguesGearModifiers, fiveLeaguesCatalogDescription } from '../../domain/fiveLeagues.js';
+import { listFiveLeaguesSelfWeapons, parseFiveLeaguesWeaponDamage, characterSkillNames, originAttributesText, fiveLeaguesGearModifiers, fiveLeaguesCatalogDescription, fiveLeaguesArmorRating } from '../../domain/fiveLeagues.js';
 import { findFiveLeaguesEnemyTrait } from '../../data/fiveLeaguesEnemyTraits.js';
 import { findLocationTypeIcon } from '../../data/locationTypeIcons.js';
 import { getSector, listTouchedSectors, adjacentSectors, deriveSectorIcon, generateMissionHooks, gridSizeOf, countInvestigationSites, MAX_INVESTIGATION_SITES, worldTrackerAttentionItems } from '../../domain/worldTracker.js';
@@ -2351,6 +2351,9 @@ function characterSheetGroupBlock(e, group, gi, doc, ui = {}, opts = {}) {
   // characterSheetSectionHtml actually renders.
   const characterSheetCount = (e.statblocks || []).filter((g) => g.kind === 'character' && !g.archived).length;
   const ruleset = findRuleset(group.ruleset);
+  // Five Leagues: the Armor stat shows "melee/ranged" when a shield makes
+  // the ranged rating differ (attrRow).
+  const rangedArmor = group.ruleset === 'fiveleagues' ? fiveLeaguesArmorRating(e, { ranged: true }) : null;
   const indexed = group.fields.map((f, fi) => ({ f, fi }));
   // D&D 5e-style (direct request) — group.sections (set by makeStatblock
   // when the ruleset's own characterTemplate declares `sections`, see
@@ -2369,14 +2372,14 @@ function characterSheetGroupBlock(e, group, gi, doc, ui = {}, opts = {}) {
         const sectionCollapsed = isPartySectionCollapsed(ui, sectionKey, false);
         return `
           ${partySectionHeaderHtml(sectionKey, sec.label, sectionCollapsed)}
-          ${sectionCollapsed ? '' : `<div class="character-sheet-resources">${fields.map(({ f, fi }) => statblockFieldRow(f, gi, fi, { ...opts, compact: true, ruleset: group.ruleset })).join('')}</div>`}`;
+          ${sectionCollapsed ? '' : `<div class="character-sheet-resources">${fields.map(({ f, fi }) => statblockFieldRow(f, gi, fi, { ...opts, compact: true, ruleset: group.ruleset, rangedArmor })).join('')}</div>`}`;
       }).join('') + (group.ruleset === 'dnd5e' ? characterSheetAttacksHtml(group, gi) : '')
     : (() => {
         const stats = indexed.filter(({ f }) => f.group === 'stat');
         const resources = indexed.filter(({ f }) => f.group !== 'stat');
         return `
-          ${stats.length ? `<div class="character-sheet-stats">${stats.map(({ f, fi }) => statblockFieldRow(f, gi, fi, { ...opts, compact: true, ruleset: group.ruleset })).join('')}</div>` : ''}
-          ${resources.length ? `<div class="character-sheet-resources">${resources.map(({ f, fi }) => statblockFieldRow(f, gi, fi, { ...opts, compact: true, ruleset: group.ruleset })).join('')}</div>` : ''}
+          ${stats.length ? `<div class="character-sheet-stats">${stats.map(({ f, fi }) => statblockFieldRow(f, gi, fi, { ...opts, compact: true, ruleset: group.ruleset, rangedArmor })).join('')}</div>` : ''}
+          ${resources.length ? `<div class="character-sheet-resources">${resources.map(({ f, fi }) => statblockFieldRow(f, gi, fi, { ...opts, compact: true, ruleset: group.ruleset, rangedArmor })).join('')}</div>` : ''}
           ${['5pfh', 'fiveleagues'].includes(group.ruleset) ? characterSheetWeaponsAndGearHtml(group, gi, doc, ui) : ''}
           ${group.ruleset === 'fiveleagues' ? fiveLeaguesCharacterSheetExtrasHtml(e, group, gi, doc, ui) : ''}`;
       })();
@@ -2778,10 +2781,10 @@ function fiveLeaguesSkillsSectionHtml(e) {
   </div>`;
 }
 
-// Body Armor (p.62) — the <select> and the Shield checkbox drive the
-// Character Sheet's own numeric Armor stat field (body armor's rating, +1
-// with a shield; domain/fiveLeagues.js fiveLeaguesArmorRating); the Helmet
-// is reference-only; Fine/Fey Steel are optional Improved Armor traits.
+// Body Armor (p.62) — the <select> drives the Character Sheet's own
+// numeric Armor stat field; a Shield adds +1 against ranged attacks, shown
+// beside it as "3/4" (domain/fiveLeagues.js fiveLeaguesArmorRating); the
+// Helmet is reference-only; Fine/Fey Steel are optional Improved Armor traits.
 function fiveLeaguesArmorSectionHtml(e) {
   const armor = e.fiveLeaguesArmor || {};
   const currentBody = armor.bodyType || '';
@@ -2802,7 +2805,7 @@ function fiveLeaguesArmorSectionHtml(e) {
     </label>
     ${bodyInfo && bodyInfo.note ? `<p class="dim small">${esc(bodyInfo.note)}</p>` : ''}
     <div class="five-leagues-chip-list">
-      <label class="five-leagues-chip" title="A shield adds +1 to the Armor rating, and its bearer may Parry melee strikes. It cannot be used with a Bulky weapon.">
+      <label class="five-leagues-chip" title="A shield adds +1 to Armor against ranged attacks (shown on the Armor stat as 3/4), and its bearer may Parry melee strikes. It cannot be used with a Bulky weapon.">
         <input type="checkbox" data-entity-five-leagues-armor-flag="${esc(e.id)}::shield" ${armor.shield ? 'checked' : ''}> Shield
       </label>
       <label class="five-leagues-chip" title="If a character wearing a helmet rolls a double on the post-game Injury Table, they are knocked out instead of suffering the Injury — the helmet is Damaged either way.">
@@ -3095,6 +3098,10 @@ function attrRow(f, gi, fi, opts = {}) {
   const key = opts.entityId ? `${opts.entityId}::${gi}::${fi}` : `${gi}::${fi}`;
   const compactFiveLeagues = opts.compact && opts.ruleset === 'fiveleagues';
   const displayKey = compactFiveLeagues ? fiveLeaguesCompactStatLabel(f.key) : f.key;
+  // A shield's ranged Armor beside the melee rating, as "3/4" (direct
+  // request, 2026-12-28), shown only when the two differ.
+  const rangedSuffix = f.key === 'Armor' && opts.rangedArmor != null && opts.rangedArmor !== value
+    ? `<span class="attr-val-ranged" title="Against ranged attacks: ${opts.rangedArmor} (shield +1)">/${opts.rangedArmor}</span>` : '';
   const label = rollable
     ? `<button type="button" class="statblock-key statblock-key-roll" data-statblock-roll-label="${key}" title="${esc(rollMethodTitle(method, value, f.target))}">${esc(displayKey)}</button>`
     : `<span class="statblock-key" title="Not rollable">${esc(displayKey)}</span>`;
@@ -3110,7 +3117,7 @@ function attrRow(f, gi, fi, opts = {}) {
   return `
     <div class="statblock-row attr-row ${opts.compact ? 'attr-row-compact' : ''} ${compactFiveLeagues ? 'attr-row-compact-fiveleagues' : ''}">
       ${label}
-      <input type="text" inputmode="numeric" class="attr-val-input" data-statblock-attr-val="${key}" value="${esc(formatAttrValue(value, format))}" aria-label="${esc(f.key)} value">
+      <input type="text" inputmode="numeric" class="attr-val-input" data-statblock-attr-val="${key}" value="${esc(formatAttrValue(value, format))}" aria-label="${esc(f.key)} value">${rangedSuffix}
     </div>`;
 }
 

@@ -49,7 +49,7 @@ export function characterBonusLines(entity, glossary = []) {
     const body = findFiveLeaguesArmorType(armor.bodyType);
     if (body && body.armor) push(`Armor (${body.label}): Armor ${body.armor}${body.note ? `. ${body.note}` : ''}`);
     else if (body && body.note) push(`Armor (${body.label}): ${body.note}`);
-    if (armor.shield) push('Shield: +1 Armor; may Parry melee strikes');
+    if (armor.shield) push('Shield: +1 Armor against ranged attacks; may Parry melee strikes');
     if (armor.helmet) push('Helmet: a double on the post-game Injury Table knocks the character out instead');
     for (const k of Array.isArray(armor.improvements) ? armor.improvements : []) {
       const t = findFiveLeaguesArmorTrait(k);

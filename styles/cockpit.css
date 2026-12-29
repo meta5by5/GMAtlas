@@ -4698,3 +4698,5 @@ html.popout-dungeoncrawl .dungeoncrawl-grid { max-width: min(100%, max(480px, ca
 .item-qty-cell { width: 3.6rem; }
 .item-qty-input { width: 100%; box-sizing: border-box; }
 .party-shared-notes { margin-top: var(--sp-2); }
+/* A shield's ranged Armor beside the melee rating, "3/4" (direct request, 2026-12-28). */
+.attr-val-ranged { font-variant-numeric: tabular-nums; color: var(--text-dim); margin-left: -0.15em; }

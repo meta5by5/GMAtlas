@@ -248,15 +248,17 @@ export function setEntityFiveLeaguesArmorBody(campaign, entityId, bodyTypeKey) {
   return next;
 }
 
-/** A character's Armor rating: its body armor's, +1 with a shield (direct
- *  request, 2026-12-28). */
-export function fiveLeaguesArmorRating(entity) {
+/** A character's Armor rating: its body armor's, and against ranged
+ *  attacks +1 with a shield (p.62). The sheet shows the two as "3/4" when
+ *  they differ (direct request, 2026-12-28). */
+export function fiveLeaguesArmorRating(entity, { ranged = false } = {}) {
   const armor = (entity && entity.fiveLeaguesArmor) || {};
   const body = armor.bodyType ? findFiveLeaguesArmorType(armor.bodyType) : null;
-  return (body ? body.armor : 0) + (armor.shield ? 1 : 0);
+  return (body ? body.armor : 0) + (ranged && armor.shield ? 1 : 0);
 }
 
-// The sheet's Armor stat follows the body armor and the shield.
+// The sheet's Armor stat is the body armor's rating; the shield's ranged
+// +1 is shown beside it, not added in.
 function syncFiveLeaguesArmorStat(e) {
   const gi = findFiveLeaguesGroupIndex(e);
   if (gi === -1) return;
@@ -264,9 +266,9 @@ function syncFiveLeaguesArmorStat(e) {
   if (armorIdx !== -1) setStatblockField(e, gi, armorIdx, { value: fiveLeaguesArmorRating(e) });
 }
 
-/** Shield/Helmet (p.62). A shield adds +1 to the Armor stat (direct
- *  request, 2026-12-28); a helmet stays reference-only (its benefit is a
- *  post-game Injury swap). */
+/** Shield/Helmet (p.62). A shield adds +1 to Armor against ranged attacks,
+ *  shown on the sheet as the Armor stat's "/N"; a helmet stays
+ *  reference-only (its benefit is a post-game Injury swap). */
 export function setEntityFiveLeaguesArmorFlag(campaign, entityId, flag, value) {
   const next = clone(campaign);
   const e = getEntity(next, entityId);
@@ -675,8 +677,10 @@ export function fiveLeaguesGearModifiers(entity) {
   const items = (group && Array.isArray(group.items)) ? group.items : [];
   const bulky = weapons.filter((w) => (w.location || 'self') === 'self' && matchFiveLeaguesWeaponTraits(w.traits).some((t) => t.key === 'bulky'));
   if (body || armor.shield) {
-    const parts = [body ? `${body.label} ${body.armor}` : '', armor.shield ? 'Shield +1' : ''].filter(Boolean);
-    out.push({ source: 'Armor', text: `Armor ${fiveLeaguesArmorRating(entity)} (${parts.join(', ')})` });
+    const melee = fiveLeaguesArmorRating(entity);
+    const ranged = fiveLeaguesArmorRating(entity, { ranged: true });
+    const parts = [body ? `${body.label} ${body.armor}` : '', armor.shield ? 'Shield +1 against ranged attacks' : ''].filter(Boolean);
+    out.push({ source: 'Armor', text: `Armor ${melee === ranged ? melee : `${melee}/${ranged}`} (${parts.join(', ')})` });
   }
   if (body && Array.isArray(body.move)) out.push({ source: body.label, text: `Movement ${inches(body.move[0])}/${inches(body.move[1])}` });
   if (body && body.noDash) out.push({ source: body.label, text: 'Cannot Dash; enemies get no bonus to Overcome Armor' });

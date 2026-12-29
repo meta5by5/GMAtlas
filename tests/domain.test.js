@@ -11626,7 +11626,7 @@ test('setEntityFiveLeaguesBackground is a plain setter independent of toggleEnti
   assert.deepEqual(findByName(camp, name).fiveLeaguesSkills, ['scouting'], 'toggling again removes it');
 });
 
-test('setEntityFiveLeaguesArmorBody syncs the Character Sheet\'s own numeric Armor stat field (p.62), a Shield adds +1 to it, and Helmet/improvements stay reference-only', () => {
+test('setEntityFiveLeaguesArmorBody syncs the Character Sheet\'s own numeric Armor stat field (p.62), a Shield adds +1 only against ranged attacks, and Helmet/improvements stay reference-only', () => {
   let { camp, id, gi, name } = makeFiveLeaguesTestEntity();
   camp = setEntityFiveLeaguesArmorBody(camp, id, 'full');
   let e = findByName(camp, name);
@@ -11644,7 +11644,7 @@ test('setEntityFiveLeaguesArmorBody syncs the Character Sheet\'s own numeric Arm
   e = findByName(camp, name);
   assert.equal(e.fiveLeaguesArmor.shield, true);
   assert.equal(e.fiveLeaguesArmor.helmet, true);
-  assert.equal(getFiveLeaguesStat(e, 'Armor'), 1, 'a Shield adds +1 to the Armor stat; a Helmet adds nothing');
+  assert.equal(getFiveLeaguesStat(e, 'Armor'), 0, 'the Armor stat is the body armor\'s; a Helmet adds nothing');
 
   camp = toggleEntityFiveLeaguesArmorImprovement(camp, id, 'fine');
   assert.deepEqual(findByName(camp, name).fiveLeaguesArmor.improvements, ['fine']);
@@ -18799,9 +18799,10 @@ test('5LFB gear: a shield adds +1 Armor, body armor names its movement, catalog 
   camp = FL.setEntityFiveLeaguesArmorBody(camp, id, 'full');
   assert.equal(armorStat(), 3);
   camp = FL.setEntityFiveLeaguesArmorFlag(camp, id, 'shield', true);
-  assert.equal(armorStat(), 4, 'a shield adds +1');
+  assert.equal(armorStat(), 3, 'the stat stays the melee rating');
+  assert.equal(FL.fiveLeaguesArmorRating(ent(), { ranged: true }), 4, 'a shield adds +1 against ranged attacks');
   camp = FL.setEntityFiveLeaguesArmorBody(camp, id, 'light');
-  assert.equal(armorStat(), 2, 'light armor 1 + shield');
+  assert.equal(armorStat(), 1, 'light armor');
   camp = FL.setEntityFiveLeaguesArmorFlag(camp, id, 'shield', false);
   assert.equal(armorStat(), 1);
   camp = FL.setEntityFiveLeaguesArmorBody(camp, id, 'full');
@@ -18811,7 +18812,7 @@ test('5LFB gear: a shield adds +1 Armor, body armor names its movement, catalog 
   camp = FL.addFiveLeaguesItemFromCatalog(camp, id, gi, 'icon');
   const mods = FL.fiveLeaguesGearModifiers(ent());
   const text = mods.map((m) => `${m.source}: ${m.text}`);
-  assert.ok(text.includes('Armor: Armor 4 (Full Armor 3, Shield +1)'));
+  assert.ok(text.includes('Armor: Armor 3/4 (Full Armor 3, Shield +1 against ranged attacks)'));
   assert.ok(text.includes('Full Armor: Movement -0"/-2"'));
   assert.ok(mods.some((m) => m.warn && /Bulky/.test(m.text) && /Longbow/.test(m.text)), 'a Bulky weapon rules out the shield');
   assert.ok(text.includes('Longbow: Overcome Armor / Toughness +0 / +0'));

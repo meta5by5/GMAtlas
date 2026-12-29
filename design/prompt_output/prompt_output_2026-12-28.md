@@ -359,4 +359,41 @@ commit and deploy
 
 #### Response
 
+Version 0.198.0 is committed as `0f93441`, pushed to `main`, and live on dev: https://dev.gmatlas.online now serves it.
+
+It includes:
+- **5LFB armor:** a ticked shield adds +1 Armor, and body armor shows its movement cost.
+- **Descriptions:** weapons and items picked from the catalog show their rulebook text.
+- **Gear in play:** a list on the sheet of every gameplay modifier from the character's gear, with a warning when a Bulky weapon rules out the shield.
+- **Items:** a Qty column, starting at 1.
+- **Shared Items:** the Party panel's Shared Gear, rebuilt as the same table.
+
+One question is still open: the shield's +1 Armor applies at all times. The app's earlier note on p.62 said it counts against ranged attacks only; tell me if you want that instead.
+
+Production is unchanged.
+
+### 24. Prompt (19:29)
+
+For Shields revise the design of the Armor statblock field to show a slash with ranged rating such as 3/4 similar to how damage is displayed. Only show this when the ranged rating is different.
+
+#### Response
+
+The Armor stat now shows a ranged rating after a slash, like damage, only when a shield makes it differ. In the browser, Full Armor reads "3" without a shield and "3/4" with one.
+
+- **Armor box:** it holds the body armor's rating, which is the melee rating. A shield no longer adds to that number.
+- **"/4" part:** it shows the +1 against ranged attacks. It's display only, like the inch mark on Speed, and hovering it says where it comes from.
+- **Rest of the sheet:** Gear in play, the shield's tooltip and the wiki's Modifiers & bonuses now say the shield adds +1 against ranged attacks.
+
+The 1177 tests pass. I couldn't get a screenshot of the sheet itself, so I haven't seen whether "3/4" fits inside the compact stat row.
+
+Any character given a shield on dev while 0.198.0 was live has Armor stored one too high, for example 4 instead of 3. Re-pick its body armor or tick the shield off and on again to fix it.
+
+This isn't committed yet. Shall I commit and deploy to dev?
+
+### 25. Prompt (19:32)
+
+commit and deploy
+
+#### Response
+
 _(no text reply)_
