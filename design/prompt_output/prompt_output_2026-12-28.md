@@ -892,4 +892,49 @@ commit and deploy
 
 #### Response
 
-Everything works. Committing and deploying all the uncommitted work:
+I've committed and deployed everything as `9031a71` (0.205.0). It's pushed to `main` and dev is serving 0.205.0.
+
+**Dice roller:**
+- **Log checkbox:** it sits at the far left of the panel's bottom row, just before **Custom…**. It's ticked by default, so rolls keep going to the Journal as before. Your choice is saved with the campaign.
+- **What Log controls:** it covers every dice roll, not only rolls from this panel. That includes rolls from statblock fields and Combat Tracker attacks. Oracle and table rolls aren't dice rolls, so they still go to the Journal either way.
+- **Reroll:** the result card has a new reroll icon that rolls the same dice again. That's the same dice set, the same notation, or the same field, and it follows the Log setting. Combat Tracker attack results don't get the icon, because those depend on who's attacking whom.
+- **Checked:** in a headless browser, with Log off, a d20 + d6 roll wrote nothing to the Journal. Reroll rolled the same two dice again, and after I ticked Log back on, a d8 roll was logged.
+
+**Also in this release** (described earlier):
+- the wiki Timeline page;
+- the collapsible Party Members section;
+- comment boxes on linked Backpack and Stash items.
+
+All 1190 tests pass.
+
+### 58. Prompt (23:24)
+
+Reopen the refreshed browser to the same campaign page when a user refreshes a browser they are already logged in and have an campaign active. Do the same for redirecting from the wiki by not redirecting to the login page but go back to the same page and show the same panel they first selected the wiki to open. If the user opens a hyperlink directly to a wiki page for a browser they previously logged in, go ahead and show the wiki. If the hyperlink opens a different browser that is not already logged in, go to the usual login page.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 59. Prompt (23:24)
+
+commit and deploy
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 60. Prompt (23:26)
+
+Add a link to the Party Members header row to minimze the display to just the icon and names with no stats and only 1px for top and bottom padding to optimize the view of the list of party memebers.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 61. Prompt (23:28)
+
+Rearrange the Story section on Navigator to show the campaign turn number, then scene being played, The scene summary,  then next turn step available, then the link to campaign design guide.
+
+#### Response
+
+All in order. The user asked to commit and deploy, so first I'm recording the new browser-storage key: a short ADR and the one line in CLAUDE.md that lists what store.js writes.

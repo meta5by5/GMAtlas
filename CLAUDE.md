@@ -89,8 +89,9 @@ non-trivial change; this file only covers day-to-day mechanics.
    scribe(fn)`, sync `export()`, async `import()`/`newCampaign()`/
    `bindFile()`/`restoreBackup()`. A few legacy `localStorage` keys are read
    once on first boot only, as a lossless fallback — never written again.
-   The one key it writes is `gmatlas.fieldDrafts`, unsaved typing kept
-   across a refresh (design/adr/field-drafts.md).
+   The two keys it writes are `gmatlas.fieldDrafts`, unsaved typing kept
+   across a refresh (design/adr/field-drafts.md), and `gmatlas.resume`,
+   where this browser left off (design/adr/resume-session.md).
    Nothing else touches `localStorage`/`indexedDB` directly.
 3. **The domain layer (`src/domain/*.js`) is pure and DOM-free.** Every
    mutator takes a campaign object and returns a NEW one (clone, never

@@ -35,6 +35,7 @@ import { nextBeatOptions, startNextBeat, narrateSteps, sceneForLoggedStep, curre
 import { listEncounters, composerPrompt, wizardResultTarget, applyWizardResult, npcNameFromOracleText, oracleResultBody, saveComposerEncounter, newComposerEncounter, setComposerEncounterField, addComposerSessionHook, removeComposerSessionHook, addComposerFaction, loadEncounterIntoComposer, encounterFieldOraclePaths, composerEncounterFields, composerSnapshot, composerHoldsAnything, activeSceneEncounterId } from '../domain/encounters.js';
 import { renameEntityEverywhere, setEntityAliases, setEntityVisibility, setPlaceKind } from '../domain/wiki.js';
 import { isRedLinkSpan } from './drawers/wiki.js';
+import { resumeRecord, resumePlan, sameResume } from '../domain/resume.js';
 import { downloadWiki, downloadWikiPage } from './wikiDownload.js';
 import { lightStart, lightPause, lightReset, lightBurnOut, lightRemaining, lightState, isLit, formatLight } from '../domain/torchTimer.js';
 import { parseShadowdark, importShadowdark } from '../domain/shadowdarkImport.js';
@@ -853,7 +854,8 @@ let wikiGraphDepth = 1; // a wiki page's Connections: 1 or 2 steps out (W5)
 let wikiSearch = '';
 let wikiTopicsOpen = new Set(); // ephemeral — Wiki panel topic groups the GM has opened ("type|topic")
 let wikiType = '';
-let wikiTimelineOn = false; // the Wiki panel shows the campaign Timeline instead of its pages
+let wikiTimelineOn = false;
+let partyMembersBrief = false; // the Party panel lists members by picture and name only // the Wiki panel shows the campaign Timeline instead of its pages
 // The Guide drop target under a drag, and since when: hovering one entry for
 // GUIDE_NEST_MS turns a "move above it" drop into "put it inside".
 const GUIDE_NEST_MS = 2000;
@@ -2261,6 +2263,7 @@ export function mountShell(el) {
   hookEncounterStore();
   root = el;
   shellRoot = el;
+  resumeWhereLeftOff();
   setBlobResolver(store.blobDataUrl);
   // Tooltips quote the rulebook once it has been read (ui/rulebookText.js).
   setRulebookTermResolver(() => ({ library: store.getAppConfig().rulebookTerms || {}, rulesetId: ((store.get() || {}).settings || {}).statRuleset || '' }));
@@ -2273,7 +2276,13 @@ export function mountShell(el) {
   // Admin status gates the Advisor's nav button, so a change to it (sign
   // in/out, a renewed role) redraws the navs too.
   let lastAdmin = isAdminUser();
+  // Signing out forgets where this browser left off, so the next visit
+  // starts at the startup screen (design/adr/resume-session.md).
+  let lastAccountStatus = account.getState().status;
   account.subscribe(() => {
+    const status = account.getState().status;
+    if (lastAccountStatus === 'signed-in' && status !== 'signed-in' && status !== 'unavailable') { store.writeResume(null); lastResume = null; }
+    lastAccountStatus = status;
     const admin = isAdminUser();
     if (settingsMenuOpen || admin !== lastAdmin) { lastAdmin = admin; render(); } else paintSyncIndicators();
   });
@@ -5146,6 +5155,7 @@ function onClick(ev) {
   }
   const wikiEdit = hit('[data-wiki-edit]');
   if (wikiEdit) { wikiReadIds.delete(wikiEdit.dataset.wikiEdit); wikiRedLinkPick = null; return render(); }
+  if (hit('[data-party-members-brief]')) { partyMembersBrief = !partyMembersBrief; return renderDrawerBody(); }
   if (hit('[data-wiki-timeline]')) { wikiTimelineOn = !wikiTimelineOn; return renderDrawerBody(); }
   if (hit('[data-wiki-player-view]')) { wikiPlayerView = !wikiPlayerView; wikiRedLinkPick = null; return renderDrawerBody(); }
   // Markdown export (W6): the whole wiki, or one page, as the view shows it.
@@ -14155,6 +14165,30 @@ function renderNewCampaignWizard() {
 }
 
 // ---- rendering ----------------------------------------------------------
+// Where this browser left off (design/adr/resume-session.md): a refresh,
+// or coming back from the wiki in a new tab, reopens the same campaign with
+// the same panels instead of the startup screen. Kept once a GM is past it.
+let lastResume = null;
+function activeCampaignId() {
+  const c = (store.listCampaigns() || []).find((x) => x.active);
+  return c ? c.id : '';
+}
+function resumeWhereLeftOff() {
+  const plan = resumePlan(store.readResume(), activeCampaignId(), (id) => isModuleVisible(store.getActiveProfile(), id));
+  if (!plan) return;
+  startupScreenOpen = false;
+  openDrawers = plan.openDrawers;
+  activeDrawer = plan.activeDrawer;
+  lastResume = store.readResume();
+}
+function keepResume() {
+  if (startupScreenOpen) return;
+  const rec = resumeRecord({ campaignId: activeCampaignId(), openDrawers, activeDrawer });
+  if (sameResume(rec, lastResume)) return;
+  lastResume = rec;
+  store.writeResume(rec);
+}
+
 function render() {
   // A redraw always draws the campaign root, even when the wiki's editor
   // started it; then the wiki's editor follows.
@@ -14164,6 +14198,7 @@ function render() {
     try { return render(); } finally { root = saved; }
   }
   renderCampaign();
+  keepResume();
   fullDraws++;
   notifyRender();
   scheduleDraftRestore();
@@ -16151,7 +16186,7 @@ function buildDrawerUi() {
     enhancementDraft, expandedEnhancements, basesOfInfluenceToggled, expandedConflictDepth, expandedSceneFields, collapsedToolbars, expandedPartyMembers, expandedPartyStatField, collapsedOverview, expandedRelationships, collapsedEntityTags, expandedContracts, tradeLocationTagFilter, mechanicsScanning, tocScanning, tocOfferOpen, tocLibrary: store.getAppConfig().tocLibrary || {}, rulebookTerms: store.getAppConfig().rulebookTerms || {}, rulebookTables: store.getAppConfig().rulebookTables || {}, rbOracleOpen, rbOracleTab, rbGlossaryQuery, rbGlossaryCategory, rbOracleResult, rbScanning, canScanToc: canScanToc(), lensPickerOpen, lensDraw, whyLensPickerOpen, whyLensDraw, suggestedOracleEntries, dismissedStoryOptionIds, selectedStoryOptionIds, expandedDashboardSections, expandedSceneNpcs, expandedLocationDetails, expandedFactionsNearby, collapsedActorGroups, inspirationDrafts, refDocBlobKeys, refDocBlobKeysLoaded, expandedWhatConflicts,
     factionsActive: isModuleVisible(store.getActiveProfile(), 'faction-events'),
     composerWizardStep, composerTab, composerWizardResults, composerWizardOffset, composerWizardTargets, composerWizardOffer: composerWizardOffer(), guideReorderMode, guideDocView, shadowdarkImportResult,
-    wikiReadIds, wikiPlayerView, wikiRedLinkPick, wikiSettingsOpen, wikiGraphDepth, wikiSearch, wikiType, wikiTopicsOpen, wikiTimeline: wikiTimelineOn, weaponPick,
+    wikiReadIds, wikiPlayerView, wikiRedLinkPick, wikiSettingsOpen, wikiGraphDepth, wikiSearch, wikiType, wikiTopicsOpen, wikiTimeline: wikiTimelineOn, partyMembersBrief, weaponPick,
     advisorOracleResults, advisorDrafts, advisorConsequenceDraw, sceneSummaryOverride,
     expandedGuideNodes, guideRenameOpen,
     partyTrackerAddOpen, partyTrackerDraftKind, partyTrackerDraftName, partyTrackersEditOpen, collapsedPartySections,

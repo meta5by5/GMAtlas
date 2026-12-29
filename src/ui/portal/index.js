@@ -96,6 +96,10 @@ function route() {
     current = null;
     return;
   }
+  // A campaign's wiki opens in a browser that has been in the campaign
+  // before (it kept where it left off: design/adr/resume-session.md); any
+  // other browser goes to the startup screen first, as a fresh visit does.
+  if (isWikiView(r) && r.view !== 'wiki-active' && !store.readResume()) { location.replace('#/'); return; }
   if (r.view === 'sign-in') {
     const to = signInRedirect();
     if (to) { location.replace(to); return; }

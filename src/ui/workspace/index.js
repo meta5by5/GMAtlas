@@ -53,7 +53,7 @@ import { getNpcSceneState } from '../../domain/scenes.js';
 import { getCurrentTurnStep } from '../../domain/turnSteps.js';
 import {
   storyMode, activeTurnWorkflows, currentAct, listActs, actGuidance, nextActTemplate, storyTimeline,
-  encountersAtStep, upcomingTurnSteps, campaignTurnFor, firstLine, currentTurnRecord, stepOwner,
+  encountersAtStep, upcomingTurnSteps, campaignTurnFor, firstLine, currentTurnRecord, stepOwner, stepTitleAndDetails,
 } from '../../domain/storyStructure.js';
 import { sceneEncounter, stepEncounterChoices } from '../../domain/tales.js';
 import { isGameSystemActivated, isTurnStepSystemActive, providerLabel } from '../../data/rulesConstitution.js';
@@ -67,7 +67,7 @@ import { battleRows, battleModifiers, BATTLE_SIDES, BATTLE_RESULT_KINDS } from '
 import { parseModifiers, formatModifier, sumModifiers, ROLL_STATS } from '../../domain/modifiers.js';
 import { campaignRulebookTables } from '../../domain/rulebookLibrary.js';
 import { glossaryTip, currentRulebookTables } from '../rulebookText.js';
-import { encounterReadiness } from '../../domain/nextBeat.js';
+import { encounterReadiness, nextFreeStep, findTurnStep, plainStepTitle } from '../../domain/nextBeat.js';
 
 const esc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -1283,8 +1283,7 @@ function navigatorStoryCard(doc, ui) {
   if (mode === 'turns') {
     const flows = activeTurnWorkflows(doc);
     body = `${flows.map((w, i) => {
-      const cur = getCurrentTurnStep(doc, w.slot);
-      return `<div class="story-now"><b>${esc(w.label)} · ${esc(w.turnLabel)} ${esc(String(campaignTurnFor(doc, w.slot)))}</b>${flows.length > 1 && i === 0 ? ' <span class="chip sm">default</span>' : ''}<br>${esc(w.stepLabel)} ${esc(cur.group.label)} ${cur.index + 1}/${cur.total}: ${esc(firstLine(cur.step.text))}</div>`;
+      return `<div class="story-now"><b>${esc(w.label)} · ${esc(w.turnLabel)} ${esc(String(campaignTurnFor(doc, w.slot)))}</b>${flows.length > 1 && i === 0 ? ' <span class="chip sm">default</span>' : ''}</div>`;
     }).join('')}
       ${helpTip(`This game tells its story in Campaign Turns and Turn Steps, so they stand in for Acts and Scenes. Every Encounter you save is tied to the step it's played at${flows.length > 1 ? ` (the ${esc(flows[0].label)} step unless you use another workflow's own ＋ New Encounter)` : ''}, and the Timeline shows each turn step by step.`)}`;
   } else {
@@ -1321,15 +1320,30 @@ function navigatorStoryCard(doc, ui) {
       : scRef.kind === 'turn' ? `at Campaign Turn ${Math.max(1, Number(scRef.turn) || 1)}, ${scRef.groupLabel} ${scRef.stepIndex + 1}/${scRef.total}` : '';
   const sceneRow = `<div class="story-scene">
       <span class="dim small">Scene being played:</span>
-      ${sc ? `<b>Scene ${esc(String(sc.number || scenes.length))}</b>${sc.summary ? ` ${esc(firstLine(sc.summary))}` : ''}${scAt ? ` <span class="dim small">(${esc(scAt)})</span>` : ''}` : '<span class="dim small">none yet</span>'}
+      ${sc ? `<b>Scene ${esc(String(sc.number || scenes.length))}</b>${sc.summary && mode !== 'turns' ? ` ${esc(firstLine(sc.summary))}` : ''}${scAt ? ` <span class="dim small">(${esc(scAt)})</span>` : ''}` : '<span class="dim small">none yet</span>'}
       <button type="button" class="btn ghost sm" data-continue-story title="Roll a new scene from the oracles; it belongs to the ${mode === 'turns' ? 'current turn step' : 'current act'}">${uiIcon('play')} New scene</button>
     </div>
     ${helpTip(`A scene belongs to the ${mode === 'turns' ? 'turn step' : 'act'} it was started in. An Encounter you save joins the scene being played${mode === 'turns' ? ' and the current step' : ''}.`)}`;
+  // A turn game reads top to bottom (direct request, 2026-12-28): the
+  // Campaign Turn, the scene being played, its summary, the next turn step
+  // no scene plays yet, then the guide.
+  const turns = mode === 'turns';
+  const summaryRow = turns && sc && String(sc.summary || '').trim() ? `<p class="story-scene-summary small">${esc(sc.summary)}</p>` : '';
+  const nextStepRow = !turns ? '' : activeTurnWorkflows(doc).map((w) => {
+    const step = nextFreeStep(doc, w.slot);
+    const f = step ? findTurnStep(doc, w.slot, step.id) : null;
+    const flows = activeTurnWorkflows(doc).length;
+    return `<div class="story-next-step small"><span class="dim">Next turn step${flows > 1 ? ` (${esc(w.label)})` : ''}:</span> ${f
+      ? `<b>${esc(plainStepTitle(stepTitleAndDetails(f.step.text).title || f.step.text) || 'Step')}</b> <span class="dim">${esc(f.group.label || w.stepLabel)} ${f.index + 1}/${f.total}</span>`
+      : '<span class="dim">none left this turn</span>'}</div>`;
+  }).join('');
   return `<div class="threads story-card">
     <div class="threads-head"><h3>Story</h3>${helpToggle(helpKey)}</div>
     ${wsHelpBody(helpKey, "How this campaign's story is told. Games with a turn workflow (5PFH, Five Leagues, Planetfall) use their Campaign Turns and Turn Steps; every other game uses Acts and Scenes, starting with an Opening played in media res. New scenes and Encounters are tied to the act or step being played, and the Timeline is grouped the same way, so it reads as the story so far.", ui)}
     ${body}
     ${sceneRow}
+    ${summaryRow}
+    ${nextStepRow}
     <div class="story-guide-link">${guideLink}</div>
   </div>`;
 }

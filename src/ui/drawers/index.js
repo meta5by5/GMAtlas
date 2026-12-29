@@ -5509,7 +5509,12 @@ function partySectionHeaderHtml(key, title, collapsed, headerExtra = '') {
 function party(doc, ui = {}) {
   const members = listPartyMembers(doc);
   const trackers = listPartyTrackers(doc);
-  const memberCards = members.map((e) => partyMemberCard(e, doc, ui)).join('');
+  // The compact list (direct request, 2026-12-28): each member's picture
+  // and name only, no stats, in tight rows.
+  const brief = !!ui.partyMembersBrief;
+  const memberCards = members.map((e) => (brief
+    ? `<div class="party-member-brief">${partyMemberThumb(doc, e)}<button type="button" class="party-member-name" data-open-entity="${esc(e.id)}" title="Open ${esc(e.name || 'Unnamed')}">${esc(e.name) || '<em>Unnamed</em>'}</button></div>`
+    : partyMemberCard(e, doc, ui))).join('');
 
   const isStarforged = ((doc.settings && doc.settings.statRuleset) || 'starforged') === 'starforged';
   const trackersEditOpen = !!ui.partyTrackersEditOpen;
@@ -5567,8 +5572,8 @@ function party(doc, ui = {}) {
   return `
     ${membersHead}
     <div class="party-members-section" data-drop-party>
-      ${partySectionHeaderHtml('members', `Party Members (${members.length})`, membersCollapsed)}
-      ${membersCollapsed ? '' : `<div class="party-member-list">
+      ${partySectionHeaderHtml('members', `Party Members (${members.length})`, membersCollapsed, members.length ? `<button type="button" class="link-btn party-members-brief-toggle" data-party-members-brief aria-pressed="${brief}" title="${brief ? 'Show each member with their stats' : 'Show just each member’s picture and name'}">${brief ? 'Show stats' : 'Names only'}</button>` : '')}
+      ${membersCollapsed ? '' : `<div class="party-member-list${brief ? ' is-brief' : ''}">
         ${memberCards || '<p class="ws-placeholder">No party members yet. Add one with ＋, tag an existing NPC #character in Entities, or drag one in here.</p>'}
       </div>`}
     </div>

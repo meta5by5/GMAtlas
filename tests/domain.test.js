@@ -19043,3 +19043,18 @@ test('the dice roller Log checkbox: dice rolls go to the Journal unless Log is o
   c = setLogDiceRolls(c, true);
   assert.equal(n(logDiceRoll(c, 'd6: 2')), before + 2);
 });
+
+import { resumeRecord, resumePlan, canResume, sameResume } from '../src/domain/resume.js';
+
+test('resume: a browser that was in a campaign reopens it with the same panels; any other browser, or another campaign, does not', () => {
+  const rec = resumeRecord({ campaignId: 'c1', openDrawers: ['party', 'journal', 'party', ''], activeDrawer: 'journal' });
+  assert.deepEqual(rec, { campaignId: 'c1', openDrawers: ['party', 'journal'], activeDrawer: 'journal' });
+  assert.equal(resumeRecord({ openDrawers: ['party'] }), null, 'no campaign, nothing kept');
+  assert.equal(canResume(null, 'c1'), false, 'a browser with no record shows the startup screen');
+  assert.equal(canResume(rec, 'c2'), false, 'another campaign open: startup screen');
+  assert.deepEqual(resumePlan(rec, 'c1'), { openDrawers: ['party', 'journal'], activeDrawer: 'journal' });
+  assert.deepEqual(resumePlan(rec, 'c1', (id) => id !== 'journal'), { openDrawers: ['party'], activeDrawer: 'party' }, 'a panel the profile now hides is not reopened');
+  assert.equal(resumePlan(rec, 'c2'), null);
+  assert.equal(sameResume(rec, resumeRecord({ campaignId: 'c1', openDrawers: ['party', 'journal'], activeDrawer: 'journal' })), true);
+  assert.equal(resumeRecord({ campaignId: 'c1', openDrawers: ['party'], activeDrawer: 'wiki' }).activeDrawer, null, 'front panel must be an open one');
+});

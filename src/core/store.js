@@ -61,6 +61,9 @@ const MIGRATED_FLAG = 'sagaatlas.migratedFromLegacy';
 // it has to be written while the page is closing, and only a synchronous
 // write is sure to finish then (an IndexedDB write started there is cut off).
 const FIELD_DRAFTS_KEY = 'gmatlas.fieldDrafts';
+// Where this browser left off: the open campaign and its panels
+// (design/adr/resume-session.md). Device-local, like the drafts.
+const RESUME_KEY = 'gmatlas.resume';
 
 const DB_NAME = 'gmatlas';
 // Bumped 1 -> 2 to add DOC_BLOB_STORE (Reference Library doc bytes, direct
@@ -1510,9 +1513,24 @@ function createStore() {
     }
   }
 
+  // --- Resume (design/adr/resume-session.md) ----------------------------
+  function readResume() {
+    try { return safeParse(globalThis.localStorage && globalThis.localStorage.getItem(RESUME_KEY)) || null; } catch { return null; }
+  }
+  function writeResume(record) {
+    try {
+      const ls = globalThis.localStorage;
+      if (!ls) return;
+      if (record) ls.setItem(RESUME_KEY, JSON.stringify(record));
+      else ls.removeItem(RESUME_KEY);
+    } catch (e) {
+      console.warn('resume not saved', e);
+    }
+  }
+
   return {
     load, get, update, subscribe, onPersistError, onDocSaved, applyPeerDoc,
-    readFieldDrafts, writeFieldDrafts,
+    readFieldDrafts, writeFieldDrafts, readResume, writeResume,
     export: exportDocument, import: importDocument, newCampaign,
     supportsFileBinding, bindFile, saveBoundFile,
     storageInfo, restoreBackup,

@@ -3518,6 +3518,11 @@ button.graph-legend-item.is-on { text-decoration: underline; text-underline-offs
   text-align: left; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .party-member-row .icon-btn { flex: 0 0 auto; margin-left: auto; }
+/* Names only (the Party Members header link): picture and name, 1px rows. */
+.party-member-list.is-brief { gap: 0; }
+.party-member-brief { display: flex; align-items: center; gap: var(--sp-2); padding: 1px 0; }
+.party-member-brief .actor-thumb-photo { width: 1.5rem; height: 1.5rem; }
+.party-members-brief-toggle { background: none; border: 0; padding: 0; margin-left: auto; color: var(--accent); cursor: pointer; font: inherit; font-size: var(--fs-sm); text-decoration: underline; }
 /* Direct request: "size the boxes smaller to the scale of the statblock
    boxes" — smaller than even .track-row-compact's own 18px, since several
    of these need to fit inline on a name row rather than their own line.
@@ -4749,3 +4754,6 @@ html.popout-dungeoncrawl .dungeoncrawl-grid { max-width: min(100%, max(480px, ca
 
 /* The Advisor (admin only) reads in italics, set apart from the GM's own panels. */
 .copilot-body { font-style: italic; }
+/* The Navigator Story card's scene summary and next turn step (turn games). */
+.story-scene-summary { margin: var(--sp-1) 0; }
+.story-next-step { margin: var(--sp-1) 0 var(--sp-2); }
