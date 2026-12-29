@@ -10261,7 +10261,7 @@ function onChange(ev) {
   if (sWeaponField) {
     const [gi, wi, key] = sWeaponField.dataset.statblockWeaponField.split('::');
     const active = store.get().entities.activeId;
-    return store.update((d) => updateEntityStatblockWeapon(d, active, Number(gi), Number(wi), { [key]: t.value }));
+    return store.update((d) => updateEntityStatblockWeapon(d, active, Number(gi), Number(wi), { [key]: t.type === 'checkbox' ? t.checked : t.value }));
   }
   const sAttackField = t.closest('[data-statblock-attack-field]');
   if (sAttackField) {

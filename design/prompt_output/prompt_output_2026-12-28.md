@@ -785,4 +785,46 @@ commit and deploy
 
 #### Response
 
+I committed the Combat Tracker Lock as `eda316e` (0.203.0), pushed it to `main` and deployed it to dev. I checked that dev is now serving 0.203.0.
+
+### 50. Prompt (22:24)
+
+Add a checkbox for 'dmg' to armor and weapon lists in NPC entities to track damage
+
+#### Response
+
+I added a small "dmg" checkbox to NPC records. Ticking one saves straight to the record, and a ticked "dmg" turns red so damaged gear stands out.
+
+- **Weapons:** each weapon card has "dmg" on its second row, just before the ⓘ and the bin. The row still stays on one line.
+- **Armor:** Five Leagues armor isn't a list; it's a Body Armor dropdown plus Shield and Helmet checkboxes. So "dmg" sits beside the Body Armor dropdown once armor is chosen, and beside Shield and Helmet when those are ticked.
+
+The ticks only record that something is damaged; they don't change any numbers. The Armor stat, the shield's +1 against ranged attacks and the weapon's damage in combat all stay the same until you untick the box or change the gear yourself.
+
+All 1187 tests pass, including a new one for these ticks. In a headless browser I ticked each box, and all of them saved with no page errors. Measurements confirmed the weapon row stays on one line and the body-armor "dmg" sits beside its dropdown. The screenshot was covered by the campaign picker, so I haven't seen the layout itself.
+
+Not committed or deployed yet; say "commit and deploy" when you want it on dev.
+
+### 51. Prompt (22:27)
+
+The notes column on the 'Backpack' and Stash need a text field for comments on each item
+
+#### Response
+
+Each item in the Backpack (Shared Assets) and the Stash now has a text box for comments in its Notes column. It replaces the notes button that opened a separate row.
+
+- **Saving:** a comment saves when you leave the box. Notes already on an item, such as a catalog item's rule text, show in the box and can be edited there.
+- **Catalog items:** an item typed by a name that's in the 5LFB catalog shows that item's description as faint placeholder text until you write your own comment.
+- **Hover:** the full note shows in a tooltip when you hover, in case it's longer than the box.
+- **Unchanged:** linked records like the Cart have no comment box. The character sheet's Items table and the Party's Shared Items still use the notes button.
+
+At the Party panel's normal width, the columns now measure 106px for the item name, 54px for Qty, 163px for Notes and 32px each for the two buttons. The Notes box was only 70px wide before I set those widths. All 1187 tests pass. In a headless browser, comments typed into both lists saved, and the page showed no errors.
+
+This and the "dmg" checkboxes are not committed yet. Say "commit and deploy" to send both to dev.
+
+### 52. Prompt (22:34)
+
+commit and deploy
+
+#### Response
+
 _(no text reply)_

@@ -266,7 +266,9 @@ function syncFiveLeaguesArmorStat(e) {
   if (armorIdx !== -1) setStatblockField(e, gi, armorIdx, { value: fiveLeaguesArmorRating(e) });
 }
 
-/** Shield/Helmet (p.62). A shield adds +1 to Armor against ranged attacks,
+export const FIVE_LEAGUES_ARMOR_DAMAGE_FLAGS = ['bodyDamaged', 'shieldDamaged', 'helmetDamaged'];
+
+/** Shield/Helmet (p.62), or a FIVE_LEAGUES_ARMOR_DAMAGE_FLAGS tick. A shield adds +1 to Armor against ranged attacks,
  *  shown on the sheet as the Armor stat's "/N"; a helmet stays
  *  reference-only (its benefit is a post-game Injury swap). */
 export function setEntityFiveLeaguesArmorFlag(campaign, entityId, flag, value) {
@@ -276,6 +278,8 @@ export function setEntityFiveLeaguesArmorFlag(campaign, entityId, flag, value) {
   const armor = ensureFiveLeaguesArmor(e);
   if (flag === 'shield' || flag === 'helmet') armor[flag] = !!value;
   if (flag === 'shield') syncFiveLeaguesArmorStat(e);
+  // 'dmg' ticks: is the body armor, shield or helmet damaged? Tracked only.
+  if (FIVE_LEAGUES_ARMOR_DAMAGE_FLAGS.includes(flag)) armor[flag] = !!value;
   return next;
 }
 

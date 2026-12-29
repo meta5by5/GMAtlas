@@ -18963,3 +18963,20 @@ test('createParentPlace makes a new Location of the kind that holds this one, wi
   assert.ok(PT.parentChoices(r.campaign, made.id).some((x) => x.id === r.id), 'it is one of the Inside choices');
   assert.equal(PT.createParentPlace(c, 'nope').id, null);
 });
+
+test('dmg ticks: a 5LFB weapon row and the body armor, shield and helmet each track Damaged', () => {
+  let { camp, id, gi, name } = makeFiveLeaguesTestEntity();
+  camp = addEntityStatblockWeapon(camp, id, gi);
+  camp = updateEntityStatblockWeapon(camp, id, gi, 0, { name: 'Spear', damaged: true });
+  assert.equal(findByName(camp, name).statblocks[gi].weapons[0].damaged, true);
+  camp = setEntityFiveLeaguesArmorFlag(camp, id, 'shield', true);
+  camp = setEntityFiveLeaguesArmorFlag(camp, id, 'shieldDamaged', true);
+  camp = setEntityFiveLeaguesArmorFlag(camp, id, 'helmetDamaged', true);
+  camp = setEntityFiveLeaguesArmorFlag(camp, id, 'helmetDamaged', false);
+  const armor = findByName(camp, name).fiveLeaguesArmor;
+  assert.equal(armor.shieldDamaged, true);
+  assert.equal(armor.helmetDamaged, false);
+  assert.equal(armor.shield, true, 'the damage tick leaves the piece itself alone');
+  camp = setEntityFiveLeaguesArmorFlag(camp, id, 'nonsense', true);
+  assert.equal('nonsense' in findByName(camp, name).fiveLeaguesArmor, false);
+});

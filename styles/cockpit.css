@@ -2818,7 +2818,15 @@ button.graph-legend-item.is-on { text-decoration: underline; text-underline-offs
 .statblock-weapon-row2 { display: grid; grid-template-columns: minmax(0, 1fr) 5rem auto; gap: var(--sp-2); margin-top: 0.3rem; align-items: center; }
 .statblock-weapon-row2-icons { display: inline-flex; align-items: center; flex-wrap: nowrap; gap: 0; white-space: nowrap; }
 .statblock-weapon-row2-icons .help-tip { margin: 0; padding: 0; }
+.dmg-check { display: inline-flex; align-items: center; gap: 2px; font-size: var(--fs-xs); color: var(--text-dim); cursor: pointer; white-space: nowrap; }
+.dmg-check input { margin: 0; }
+.dmg-check.is-damaged { color: var(--danger); font-weight: 600; }
+.statblock-weapon-row2-icons .dmg-check { margin-right: var(--sp-1); }
+.five-leagues-armor-body-row { display: flex; align-items: flex-end; gap: var(--sp-2); }
+.five-leagues-armor-body-row .field-label { flex: 1 1 auto; min-width: 0; }
+.five-leagues-armor-body-row .dmg-check { padding-bottom: 0.45rem; }
 .statblock-weapon-row2 input, .statblock-weapon-row2 select { width: 100%; padding: 0.25rem 0.35rem; font-size: var(--fs-sm); }
+.statblock-weapon-row2 .dmg-check input { width: auto; padding: 0; }
 .statblock-weapon-row2 .statblock-weapon-remove-btn { width: 1.6rem; padding-left: 0; padding-right: 0; }
 .statblock-gear-field { margin-top: var(--sp-3); }
 .statblock-gear-field textarea { width: 100%; }
@@ -2851,6 +2859,11 @@ button.graph-legend-item.is-on { text-decoration: underline; text-underline-offs
    collapsed-but-filled row is still visually distinct from an empty one.
    The expanded textarea's own row spans every column. */
 .five-leagues-item-notes-cell { text-align: center; }
+.items-table-inline-notes .statblock-weapon-col-name { width: auto; }
+.items-table-inline-notes .items-col-qty { width: 3.4rem; }
+.items-table-inline-notes .items-col-icon { width: 2rem; }
+.items-table-inline-notes .items-col-notes { width: 42%; }
+.item-notes-inline-cell input { width: 100%; min-width: 0; }
 .five-leagues-item-notes-toggle.has-notes { color: var(--accent-strong); }
 .five-leagues-item-notes-row textarea { width: 100%; box-sizing: border-box; }
 .five-leagues-spell-list { display: flex; flex-direction: column; gap: var(--sp-2); margin: var(--sp-2) 0; }

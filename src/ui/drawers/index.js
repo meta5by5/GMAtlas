@@ -2536,7 +2536,7 @@ function characterSheetWeaponsAndGearHtml(group, gi, doc, ui = {}) {
         <div class="statblock-weapon-row2">
           <input type="text" data-statblock-weapon-field="${gi}::${wi}::traits" value="${esc(w.traits)}" placeholder="Traits" list="${traitsListId}">
           <select data-statblock-weapon-field="${gi}::${wi}::location" title="Carried in">${FIVE_LEAGUES_GEAR_LOCATIONS.map((l) => `<option value="${esc(l.key)}" ${(w.location || 'self') === l.key ? 'selected' : ''}>${esc(l.label)}</option>`).join('')}</select>
-          <span class="statblock-weapon-row2-icons">${helpTip(w.notes || fiveLeaguesCatalogDescription('weapon', w.name), { align: 'end' })}<button type="button" class="icon-btn statblock-weapon-remove-btn" data-statblock-weapon-remove="${gi}::${wi}" title="Remove weapon" aria-label="Remove weapon">${uiIcon('trash-2')}</button></span>
+          <span class="statblock-weapon-row2-icons">${dmgCheckHtml(`data-statblock-weapon-field="${gi}::${wi}::damaged"`, w.damaged, 'Weapon damaged')}${helpTip(w.notes || fiveLeaguesCatalogDescription('weapon', w.name), { align: 'end' })}<button type="button" class="icon-btn statblock-weapon-remove-btn" data-statblock-weapon-remove="${gi}::${wi}" title="Remove weapon" aria-label="Remove weapon">${uiIcon('trash-2')}</button></span>
         </div>
       </div>`).join('');
     // Direct follow-up request: "remove the 'category' weapon picker and
@@ -2787,8 +2787,14 @@ function fiveLeaguesSkillsSectionHtml(e) {
 // numeric Armor stat field; a Shield adds +1 against ranged attacks, shown
 // beside it as "3/4" (domain/fiveLeagues.js fiveLeaguesArmorRating); the
 // Helmet is reference-only; Fine/Fey Steel are optional Improved Armor traits.
+// The small 'dmg' tick that tracks a damaged weapon or piece of armor.
+function dmgCheckHtml(attr, checked, title) {
+  return `<label class="dmg-check${checked ? ' is-damaged' : ''}" title="${esc(title)}"><input type="checkbox" ${attr} ${checked ? 'checked' : ''}>dmg</label>`;
+}
+
 function fiveLeaguesArmorSectionHtml(e) {
   const armor = e.fiveLeaguesArmor || {};
+  const armorDmg = (flag, title) => dmgCheckHtml(`data-entity-five-leagues-armor-flag="${esc(e.id)}::${flag}"`, armor[flag], title);
   const currentBody = armor.bodyType || '';
   const bodyOptions = FIVE_LEAGUES_ARMOR_TYPES.map((a) => `<option value="${esc(a.key)}" ${a.key === currentBody ? 'selected' : ''}>${esc(a.label)} (Armor ${a.armor})</option>`).join('');
   const bodyInfo = currentBody ? findFiveLeaguesArmorType(currentBody) : null;
@@ -2799,20 +2805,25 @@ function fiveLeaguesArmorSectionHtml(e) {
       ${esc(t.label)}
     </label>`).join('');
   return `<div class="five-leagues-armor">
-    <label class="field-label">Body Armor
-      <select data-entity-five-leagues-armor-body="${esc(e.id)}">
-        <option value="">— None selected —</option>
-        ${bodyOptions}
-      </select>
-    </label>
+    <div class="five-leagues-armor-body-row">
+      <label class="field-label">Body Armor
+        <select data-entity-five-leagues-armor-body="${esc(e.id)}">
+          <option value="">— None selected —</option>
+          ${bodyOptions}
+        </select>
+      </label>
+      ${currentBody ? armorDmg('bodyDamaged', 'Body armor damaged') : ''}
+    </div>
     ${bodyInfo && bodyInfo.note ? `<p class="dim small">${esc(bodyInfo.note)}</p>` : ''}
     <div class="five-leagues-chip-list">
       <label class="five-leagues-chip" title="A shield adds +1 to Armor against ranged attacks (shown on the Armor stat as 3/4), and its bearer may Parry melee strikes. It cannot be used with a Bulky weapon.">
         <input type="checkbox" data-entity-five-leagues-armor-flag="${esc(e.id)}::shield" ${armor.shield ? 'checked' : ''}> Shield
       </label>
+      ${armor.shield ? armorDmg('shieldDamaged', 'Shield damaged') : ''}
       <label class="five-leagues-chip" title="If a character wearing a helmet rolls a double on the post-game Injury Table, they are knocked out instead of suffering the Injury — the helmet is Damaged either way.">
         <input type="checkbox" data-entity-five-leagues-armor-flag="${esc(e.id)}::helmet" ${armor.helmet ? 'checked' : ''}> Helmet
       </label>
+      ${armor.helmet ? armorDmg('helmetDamaged', 'Helmet damaged') : ''}
       ${improvementChips}
     </div>
   </div>`;
@@ -2881,7 +2892,10 @@ function itemsTableHtml(opts, ui) {
     const key = notesKey(ii);
     const notes = String(it.notes || '').trim() ? it.notes : fiveLeaguesCatalogDescription('item', it.name);
     const hasNotes = !!String(notes || '').trim();
-    const notesRow = openNotes.has(key) ? `
+    const notesCell = opts.inlineNotes
+      ? `<td class="item-notes-inline-cell"><input type="text" ${field(ii, 'notes')} value="${esc(it.notes || '')}" placeholder="${esc(fiveLeaguesCatalogDescription('item', it.name) || 'Comments…')}" title="${esc(notes || '')}" aria-label="Comments"></td>`
+      : `<td class="five-leagues-item-notes-cell"><button type="button" class="icon-btn five-leagues-item-notes-toggle ${hasNotes ? 'has-notes' : ''}" data-fiveleagues-item-notes-toggle="${esc(key)}" title="Edit the notes" aria-label="Edit the notes">${uiIcon('notebook-pen')}</button></td>`;
+    const notesRow = opts.inlineNotes ? '' : openNotes.has(key) ? `
     <tr class="five-leagues-item-notes-row">
       <td colspan="${cols}"><textarea rows="2" ${field(ii, 'notes')} placeholder="Notes…">${esc(notes)}</textarea></td>
     </tr>` : hasNotes ? `
@@ -2891,7 +2905,7 @@ function itemsTableHtml(opts, ui) {
       <td><input type="text" ${field(ii, 'name')} value="${esc(it.name)}" placeholder="Item"></td>
       <td class="item-qty-cell"><input type="number" min="0" step="1" inputmode="numeric" class="item-qty-input" ${field(ii, 'qty')} value="${itemQty(it.qty)}" aria-label="Quantity"></td>
       ${locations ? `<td><select ${field(ii, 'location')}>${locations.map((l) => `<option value="${esc(l.key)}" ${(it.location || defaultLocation) === l.key ? 'selected' : ''}>${esc(l.label)}</option>`).join('')}</select></td>` : ''}
-      <td class="five-leagues-item-notes-cell"><button type="button" class="icon-btn five-leagues-item-notes-toggle ${hasNotes ? 'has-notes' : ''}" data-fiveleagues-item-notes-toggle="${esc(key)}" title="Edit the notes" aria-label="Edit the notes">${uiIcon('notebook-pen')}</button></td>
+      ${notesCell}
       ${rowAction ? rowAction(ii) : ''}
       <td class="statblock-weapon-remove-cell"><button type="button" class="icon-btn statblock-weapon-remove-btn" ${remove(ii)} title="Remove item" aria-label="Remove item">${uiIcon('trash-2')}</button></td>
     </tr>${notesRow}`;
@@ -2899,8 +2913,8 @@ function itemsTableHtml(opts, ui) {
   const catalogOptions = opts.catalog ? FIVE_LEAGUES_ITEM_CATALOG.map((it) => `<option value="${esc(it.key)}">${esc(it.label)}</option>`).join('') : '';
   return `<div class="statblock-weapons five-leagues-items">
     ${opts.title ? `<h4>${esc(opts.title)}${opts.note ? ` <span class="dim small">${esc(opts.note)}</span>` : ''}</h4>` : ''}
-    ${items.length || extraRows ? `<table class="statblock-weapon-table">
-      <thead><tr><th class="statblock-weapon-col-name">Item</th><th>Qty</th>${locations ? '<th>Location</th>' : ''}<th>Notes</th>${rowAction ? '<th></th>' : ''}<th></th></tr></thead>
+    ${items.length || extraRows ? `<table class="statblock-weapon-table${opts.inlineNotes ? ' items-table-inline-notes' : ''}">
+      <thead><tr><th class="statblock-weapon-col-name">Item</th><th class="items-col-qty">Qty</th>${locations ? '<th>Location</th>' : ''}<th class="items-col-notes">Notes</th>${rowAction ? '<th class="items-col-icon"></th>' : ''}<th class="items-col-icon"></th></tr></thead>
       <tbody>${extraRows}${rows}</tbody>
     </table>` : '<p class="dim small">No items yet.</p>'}
     <div class="five-leagues-item-add-row">
@@ -5615,6 +5629,7 @@ function partyAssetListHtml(doc, party_, names, storage, ui) {
     catalog: isGameSystemActivated(doc, 'fiveleagues'),
     rowAction: (ii) => cell(`data-party-shared-asset-move="${ii}${suffix}"`, 'arrow-up-down', `Move to ${to}`),
     extraRows: linkedRows,
+    inlineNotes: true,
   }, ui);
 }
 
