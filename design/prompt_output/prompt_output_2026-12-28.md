@@ -611,4 +611,138 @@ push to prod
 
 #### Response
 
-The release script requires a clean tree at origin/main. I'll commit and push the updated prompt log, set aside the one other local change for the duration of the release, then run it.
+Production is updated: gmatlas.online now serves 0.201.0. The release is tagged `prod-20261229-0337`, and the tag is pushed.
+
+Before releasing, I committed the updated prompt log and pushed it to `main`.
+
+Production jumps from 0.168.0 to 0.201.0. Two visible changes:
+- The right menu now has Hexcrawl above Battlemap.
+- The Advisor shows only to admin accounts, in italics.
+
+Everything else from recent dev releases is now live too.
+
+### 40. Prompt (20:48)
+
+Update the 'Backpack'/'Shared Assets' section in Party panel to display as a list of items in the same layout as Items section on the NPC Entities template.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 41. Prompt (20:51)
+
+The armor stat adjustment displayed as /4 is meant to represent a slash and the adjusted armor rating while forcing the full string to stay on one line (e.g, #/#)
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 42. Prompt (20:52)
+
+For that armor format change, reduce the left & right padding to minimize any change in the statblock size.
+
+#### Response
+
+The Backpack and Stash lists now use the same Items table as an NPC sheet. On the Armor stat, "3/4" stays on one line, with less side padding on that pill. Not committed yet. Tests pass (1184), and the browser checks showed no page errors.
+
+**Backpack / Shared Assets (and Stash)**
+- Each list is now a table like an NPC's Items: Item, Qty (defaults to 1), a Notes button, a move button (⇅) and remove.
+- At the bottom are "+ Add from Items catalog…" (Five Leagues only) and "Custom Item". These replace the old "Add a shared asset" text box.
+- Records linked with the header's ＋ show as rows in the same table. Their name opens the record; their quantity shows as 1 and can't be edited.
+- Entries typed before this become rows with a quantity of 1, so nothing is lost.
+- In the browser test, the old "Old lantern" entry showed as a row and the linked Cart showed as a row. Editing a quantity to 2 and moving a row to Stash both saved.
+
+**Armor "3/4"**
+- The number and its "/4" are now kept together on one line, so the "/4" can't wrap below the number.
+- The Armor pill had the same width with and without "/4" (55px), because the "ARMOR" label is wider than "3/4".
+- That pill's side padding is now 2px instead of about 5px, so it is 51px, slightly narrower than before. The other stats are unchanged.
+- I couldn't see what your browser shows; if "3/4" still makes the row wider there, tell me.
+
+Shall I commit and deploy to dev as 0.202.0?
+
+### 43. Prompt (20:55)
+
+Move the content in the description field under weapons for NPC entities to a tooltip and drop the text field for description. Keep the weapon information on two rows. Make the tooltip to the immediate left of the trashcan icon and have no padding and force both icons to remain on the same row as the weapon location and traits description field.
+
+#### Response
+
+Each 5LFB weapon card on an NPC now has two rows, and the description is an ⓘ tooltip instead of a text box. Tests pass (1184), and the browser check showed no page errors.
+
+- **Description:** the box under each weapon is gone. Its text now shows when you hover over or tap the ⓘ: the weapon's own description, or the rulebook description for a catalog weapon.
+- **Layout:** the first row is Name, Range, Shots and Damage. The second row is Traits, Location, the ⓘ, and the trash icon.
+  - The ⓘ sits right against the trash icon with no gap, and its tooltip opens leftward so it stays on screen.
+  - The two icons are held together on the second row and can't wrap off it. In the browser check, all four controls on that row sat at the same height, with 0px between ⓘ and trash.
+- **No description:** a weapon without one shows no ⓘ, just the trash icon.
+- **What you lose:** a weapon's description can't be edited on the sheet any more. A description someone already typed is kept, and it now shows in the tooltip.
+
+Not committed yet. This batch also has the Backpack and Stash item tables and the Armor "3/4" layout from your previous messages. Shall I commit and deploy to dev as 0.202.0?
+
+### 44. Prompt (20:56)
+
+make sure the % dice rolled visually and calculated are both rolling a single digit and double digit dice and never two double digit dice. A zero on the single digit is a zero and not 10.
+
+#### Response
+
+The automated tests pass (1185), including a new one that checks every pair of tens and units faces. I couldn't see the 3D dice themselves: the test browser here has no WebGL. I fixed the calculation, and the code shows each percentile roll is drawn as one double-digit die and one single-digit die.
+
+**What was wrong**
+The theme counts the single-digit die's "0" face as 10, and adds that to the double-digit die. So any roll where the single-digit die showed 0 came out 10 too high:
+
+| Dice show | Was counted as | Now counts as |
+|---|---|---|
+| 90 and 0 | 100 | 90 |
+| 10 and 0 | 20 | 10 |
+| 00 and 0 | 10 | 100 |
+| 40 and 7 | 47 | 47 (unchanged) |
+
+**The fix**
+- A 0 on the single-digit die is now zero, and only 00 with 0 is 100.
+- The correction happens after the roll, in [diceBox3d.js](src/ui/diceBox3d.js). It's exact, because each total the dice report can only come from one pair of faces.
+- It covers every percentile roll that uses the 3D dice: the custom roller (e.g. 3d100), dice pools with d100s, and the Colony d100 roll.
+- With 3D dice off, or when they can't load, rolls never used the dice faces and were already a fair 1–100.
+
+**One double-digit and one single-digit die per roll**
+- Every percentile roll is sent to dice-box as a d100. It draws that as a tens die (00–90) plus a units d10 (0–9), never two tens dice. That holds for the coloured pairs from the earlier change too.
+- If you still see two double-digit dice, tell me where you rolled from, and I'll trace that path.
+
+Not committed yet. This batch also has the Backpack and Stash item tables, the Armor "3/4" layout, and the weapon description tooltip. Shall I commit and deploy to dev as 0.202.0?
+
+### 45. Prompt (21:09)
+
+Update the Background section of the NPC entity template to keep the 'roll all' button on the same row as the drop down. Add as a las toption 'Add custom detail' which then adds the textbox for adding a new detail, but otherwise hide that textfield.
+
+#### Response
+
+In the NPC Background section, "Roll all" now stays on the same row as the dropdown. The dropdown's last option is "+ Add custom detail", and the text box only appears when you pick it. Tests pass (1185), and the browser check showed no page errors.
+
+- **One row:** the row can't wrap, so the "Roll all" button stays beside the dropdown, and the dropdown narrows to make room.
+- **"+ Add custom detail":**
+  - The text box is hidden until you pick this option; then it appears with the cursor in it.
+  - Typing works as before ("Capabilities: Agility increase" adds a detail labelled Capabilities). Once the detail is added, the box hides again.
+  - If you leave the box without typing anything, it stays open.
+- **Without rulebook tables read:** the dropdown says "Add a detail…" and offers only "+ Add custom detail", so you can still type details by hand.
+- **What the browser check covered:** the box started hidden, opened focused, added "Capabilities: Agility increase", then hid again. My test campaign had no rulebook tables, so there was no real "Roll all" button. I added a stand-in button to confirm the layout keeps it on the dropdown's row.
+
+Not committed yet. This batch also has:
+- the Backpack and Stash item tables
+- the Armor "3/4" layout
+- the weapon description tooltip
+- the percentile dice fix
+
+Shall I commit and deploy to dev as 0.202.0?
+
+### 46. Prompt (21:37)
+
+Just use the far right 'X' on the combat tracker which should just have one 'X' per NPC/PC. List the default weapon or first weapon listed for the NPC or PC instead of the dropdown for weapon. Only show the dropdown for weapon if no weapon exists on the NPC, PC or Bestiary record.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 47. Prompt (21:38)
+
+commit and deploy
+
+#### Response
+
+All 1185 tests pass. Next I'll bump buildInfo, then commit and deploy.

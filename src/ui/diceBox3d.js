@@ -20,7 +20,7 @@
 // `dice`/`index` overrides — never a second, independent domain-layer
 // roll trying to match an animation after the fact.
 
-import { percentileSetRolls } from '../domain/dice.js';
+import { percentileSetRolls, percentileCount, percentileFromDiceBox } from '../domain/dice.js';
 import { DICE_3D_SET_COLORS } from '../data/dice3dThemes.js';
 
 let loadPromise = null;
@@ -154,9 +154,12 @@ export async function roll3d(notations, { theme = 'default', themeColor } = {}) 
     await box.roll(rolls);
     const groups = box.getRollResults();
     const values = notations.map(() => []);
+    // A percentile pair's reported sum is read as tens + units, the units
+    // 0 as zero (percentileFromDiceBox).
     groups.forEach((g, i) => {
       const owner = owners[i] ?? i;
-      if (values[owner]) values[owner].push(...(g.rolls || []).map((r) => r.value));
+      const pct = percentileCount(rolls[i] ?? notations[owner]) > 0;
+      if (values[owner]) values[owner].push(...(g.rolls || []).map((r) => (pct ? percentileFromDiceBox(r.value) : r.value)));
     });
     // Leave the settled dice visible for a beat before hiding — the whole
     // point of the animation is seeing where they land, not just that they

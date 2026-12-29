@@ -889,6 +889,10 @@ input.drawer-title-name { border-color: var(--border); background: var(--bg-inse
    separate flex children, so alignment doesn't depend on which child
    happens to be first in the DOM. */
 .field-label-text { text-transform: none; letter-spacing: normal; }
+/* Background: the table dropdown and Roll all on one row. */
+.bg-detail-add-row { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
+.bg-detail-add-row select { flex: 1 1 auto; min-width: 0; }
+.bg-detail-add-row .btn { flex: 0 0 auto; white-space: nowrap; }
 /* A label's text with its ⓘ beside it, inside a stacked .field-label. */
 .field-label-line { display: inline-flex; align-items: center; gap: var(--sp-1); }
 .field-label-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; }
@@ -1043,7 +1047,6 @@ input.drawer-title-name { border-color: var(--border); background: var(--bg-inse
 .actor-thumb-badge:hover { color: var(--accent); border-color: var(--accent); }
 .actor-thumb-badge-expand { left: -0.6rem; }
 .actor-thumb-badge-remove { right: -0.6rem; }
-.party-asset-move-badge { left: -0.6rem; }
 .npc-scene-group.drop-hover { border-radius: var(--radius-sm); }
 .npc-scene-card-detail { width: 100%; }
 /* WHO's five thumbnail groups' collapse toggle (direct follow-up request:
@@ -2810,9 +2813,13 @@ button.graph-legend-item.is-on { text-decoration: underline; text-underline-offs
 .statblock-weapon-card { padding: 0.35rem 0.4rem; }
 .statblock-weapon-row1 input { width: 100%; padding: 0.3rem 0.4rem; font-size: var(--fs-sm); text-align: center; }
 .statblock-weapon-row1 .statblock-weapon-name-input { text-align: left; font-weight: 600; }
-.statblock-weapon-row2 { display: grid; grid-template-columns: 1fr 5rem 1.8rem; gap: var(--sp-2); margin-top: 0.3rem; }
+/* Traits, Location, then the description's ⓘ and the trash icon together,
+   unpadded and never wrapping off the row. */
+.statblock-weapon-row2 { display: grid; grid-template-columns: minmax(0, 1fr) 5rem auto; gap: var(--sp-2); margin-top: 0.3rem; align-items: center; }
+.statblock-weapon-row2-icons { display: inline-flex; align-items: center; flex-wrap: nowrap; gap: 0; white-space: nowrap; }
+.statblock-weapon-row2-icons .help-tip { margin: 0; padding: 0; }
 .statblock-weapon-row2 input, .statblock-weapon-row2 select { width: 100%; padding: 0.25rem 0.35rem; font-size: var(--fs-sm); }
-.statblock-weapon-row2 .statblock-weapon-remove-btn { width: 100%; padding-left: 0.15rem; padding-right: 0.15rem; }
+.statblock-weapon-row2 .statblock-weapon-remove-btn { width: 1.6rem; padding-left: 0; padding-right: 0; }
 .statblock-gear-field { margin-top: var(--sp-3); }
 .statblock-gear-field textarea { width: 100%; }
 /* Direct follow-up request: "update the character sheet for 5lfb to track
@@ -4696,7 +4703,6 @@ html.popout-dungeoncrawl .dungeoncrawl-grid { max-width: min(100%, max(480px, ca
 .entity-bulk-tag-input { flex: 1 1 8rem; min-width: 6rem; }
 
 /* 5LFB sheet: a weapon's description, an item's rule, and Gear in play (direct request, 2026-12-28). */
-.statblock-weapon-notes { width: 100%; box-sizing: border-box; margin-top: var(--sp-1); }
 .five-leagues-item-desc { padding-top: 0; }
 .five-leagues-gear-in-play { margin-top: var(--sp-3); }
 .five-leagues-gear-in-play ul { margin: var(--sp-1) 0 0; padding-left: var(--sp-4); }
@@ -4706,7 +4712,14 @@ html.popout-dungeoncrawl .dungeoncrawl-grid { max-width: min(100%, max(480px, ca
 .item-qty-input { width: 100%; box-sizing: border-box; }
 .party-shared-notes { margin-top: var(--sp-2); }
 /* A shield's ranged Armor beside the melee rating, "3/4" (direct request, 2026-12-28). */
-.attr-val-ranged { font-variant-numeric: tabular-nums; color: var(--text-dim); margin-left: -0.15em; }
+.attr-val-ranged { font-variant-numeric: tabular-nums; color: var(--text-dim); }
+/* A shield's Armor reads 3/4 on one line, like Damage: the number box
+   shrinks to its digits beside the /4 instead of taking the row. */
+.attr-val-with-ranged { display: inline-flex; align-items: baseline; justify-content: center; white-space: nowrap; }
+.attr-row-compact .attr-val-with-ranged { width: 100%; }
+/* Less side padding on that one pill, so the /4 doesn't widen the stat row. */
+.statblock-row.attr-row.attr-row-compact:has(.attr-val-with-ranged) { padding-left: 2px; padding-right: 2px; }
+.attr-row .attr-val-with-ranged .attr-val-input { width: 1.4em; min-width: 0; flex: 0 0 auto; text-align: right; padding-right: 0; }
 
 /* The Advisor (admin only) reads in italics, set apart from the GM's own panels. */
 .copilot-body { font-style: italic; }

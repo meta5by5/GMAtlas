@@ -28,6 +28,11 @@ function ensure(campaign) {
   // for what the party owns but isn't carrying.
   if (!Array.isArray(campaign.party.storageAssets)) campaign.party.storageAssets = [];
   if (!Array.isArray(campaign.party.storageAssetIds)) campaign.party.storageAssetIds = [];
+  // A typed Shared Asset is an item row, {name, qty, notes}, like a
+  // character's Items (direct request, 2026-12-28); one typed before that
+  // is a plain string and becomes a row of 1.
+  campaign.party.sharedAssets = campaign.party.sharedAssets.map(assetRow);
+  campaign.party.storageAssets = campaign.party.storageAssets.map(assetRow);
   // Relationships (direct follow-up request: "add a Relationships section
   // similar to how used on Entity Editor. This treats the Party as an
   // entity for the mapping purposes") — one-directional, Party-side-only
@@ -389,12 +394,35 @@ export function removePartyItem(campaign, index) {
 const textList = (storage) => (storage ? 'storageAssets' : 'sharedAssets');
 const idList = (storage) => (storage ? 'storageAssetIds' : 'sharedAssetIds');
 
-export function addPartySharedAsset(campaign, text, { storage = false } = {}) {
+/** A typed Shared Asset as an item row: an old plain string, or a row. */
+export function assetRow(a) {
+  if (a && typeof a === 'object') return { name: String(a.name || ''), qty: itemQty(a.qty), notes: String(a.notes || '') };
+  return { name: String(a || ''), qty: 1, notes: '' };
+}
+
+/** Add a typed Shared Asset (or one in Storage): a name (blank is
+ *  ignored), or a row {name, qty, notes}, which may be blank, as a
+ *  Custom Item row is. */
+export function addPartySharedAsset(campaign, item, { storage = false } = {}) {
   const next = clone(campaign);
   const party = ensure(next);
-  const clean = String(text || '').trim();
-  if (!clean) return next;
-  party[textList(storage)].push(clean);
+  if (typeof item !== 'object' || !item) {
+    const clean = String(item || '').trim();
+    if (!clean) return next;
+    party[textList(storage)].push(assetRow(clean));
+    return next;
+  }
+  party[textList(storage)].push(assetRow(item));
+  return next;
+}
+
+/** Edit one typed Shared Asset row's name, qty or notes. */
+export function updatePartySharedAsset(campaign, index, patch = {}, { storage = false } = {}) {
+  const next = clone(campaign);
+  const row = ensure(next)[textList(storage)][Number(index)];
+  if (!row) return next;
+  for (const k of ['name', 'notes']) if (k in patch) row[k] = String(patch[k] || '');
+  if ('qty' in patch) row.qty = itemQty(patch.qty);
   return next;
 }
 

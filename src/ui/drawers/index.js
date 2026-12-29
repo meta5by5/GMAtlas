@@ -64,7 +64,7 @@ import { buildGraph, computeLayout, labelsAbove, relationshipGraph, graphOfTypes
 import { imageSrc, hasLocalBlob } from '../imageSrc.js';
 import { BUILD } from '../../core/buildInfo.js';
 import { getDocument, listDocuments, listDocumentMentions, allDocumentTags, filterDocuments, listCampaignReferenceDocuments, missingDocuments } from '../../domain/documents.js';
-import { listPartyMembers, listPartyTrackers, gaugeWindow, listPartyHeadlineTracks, listPartyFriends } from '../../domain/party.js';
+import { listPartyMembers, listPartyTrackers, gaugeWindow, listPartyHeadlineTracks, listPartyFriends, assetRow } from '../../domain/party.js';
 import { COLONY_FIELDS, getColonyFields, listCrewRows, listLifeformEncounters, CREW_ROLES, listColonyEncounters } from '../../domain/colony.js';
 import { lifeformEncounterRangeLabel } from '../../domain/lifeforms.js';
 import { getMarket, priceAt, listCargoManifest, listContracts } from '../../domain/trade.js';
@@ -119,7 +119,7 @@ import {
   FIVE_LEAGUES_GEAR_LOCATIONS, FIVE_LEAGUES_ITEM_CATALOG,
 } from '../../data/fiveLeaguesCharacter.js';
 import { FIVE_LEAGUES_SPELLS } from '../../data/fiveLeaguesSpells.js';
-import { listFiveLeaguesSelfWeapons, parseFiveLeaguesWeaponDamage, characterSkillNames, originAttributesText, fiveLeaguesGearModifiers, fiveLeaguesCatalogDescription, fiveLeaguesArmorRating } from '../../domain/fiveLeagues.js';
+import { listFiveLeaguesSelfWeapons, getFiveLeaguesActiveWeapon, parseFiveLeaguesWeaponDamage, characterSkillNames, originAttributesText, fiveLeaguesGearModifiers, fiveLeaguesCatalogDescription, fiveLeaguesArmorRating } from '../../domain/fiveLeagues.js';
 import { findFiveLeaguesEnemyTrait } from '../../data/fiveLeaguesEnemyTraits.js';
 import { findLocationTypeIcon } from '../../data/locationTypeIcons.js';
 import { getSector, listTouchedSectors, adjacentSectors, deriveSectorIcon, generateMissionHooks, gridSizeOf, countInvestigationSites, MAX_INVESTIGATION_SITES, worldTrackerAttentionItems } from '../../domain/worldTracker.js';
@@ -1262,11 +1262,11 @@ function npcBackgroundTraitsSection(doc, e, ui = {}) {
     </label>
     <h5 class="entity-group-sub-head">Background${bgLabel ? ': ' + esc(bgLabel) : ''} ${helpTip('One line per background table this character rolled on. Roll them from the rulebook once its tables are read (Settings › Licenses), or type them. Their modifiers count in every fight.')}</h5>
     ${details.map(detailRow).join('') || '<p class="dim small">No background details yet.</p>'}
-    <div class="entity-add-row">
-      <input class="doc-tag-input" data-bg-detail-add="${id}" placeholder="Add a detail, e.g. Capabilities: Agility increase…">
-      ${tableOptions ? '<select data-bg-detail-roll-table="' + id + '" aria-label="Roll a background table"><option value="">Roll a table…</option>' + tableOptions + '</select>' : ''}
+    <div class="bg-detail-add-row">
+      <select data-bg-detail-roll-table="${id}" aria-label="Roll a background table, or add a custom detail"><option value="">${tableOptions ? 'Roll a table…' : 'Add a detail…'}</option>${tableOptions}<option value="__custom">+ Add custom detail</option></select>
       ${own_.length ? '<button type="button" class="btn ghost sm" data-bg-roll-all="' + id + '" title="Roll every ' + esc(bgLabel) + ' Background table">' + uiIcon('dices') + ' Roll all</button>' : ''}
     </div>
+    ${ui.bgCustomDetailFor === e.id ? `<div class="entity-add-row"><input class="doc-tag-input" data-bg-detail-add="${id}" placeholder="Add a detail, e.g. Capabilities: Agility increase…" aria-label="Custom detail"></div>` : ''}
     <h5 class="entity-group-sub-head">Traits ${helpTip('The special rules this NPC fights with, as the rulebook names them (Brave, Counter Attack, Poison…). Each is looked up in the rulebook glossary; a Bestiary statblock\'s Traits field is listed here too.')}</h5>
     <div class="entity-chips">${traitChips || '<span class="dim small">None yet.</span>'}</div>
     <div class="entity-add-row"><input class="doc-tag-input" data-entity-trait-input="${id}" list="trait-terms-${id}" placeholder="Add a trait…">
@@ -2536,9 +2536,8 @@ function characterSheetWeaponsAndGearHtml(group, gi, doc, ui = {}) {
         <div class="statblock-weapon-row2">
           <input type="text" data-statblock-weapon-field="${gi}::${wi}::traits" value="${esc(w.traits)}" placeholder="Traits" list="${traitsListId}">
           <select data-statblock-weapon-field="${gi}::${wi}::location" title="Carried in">${FIVE_LEAGUES_GEAR_LOCATIONS.map((l) => `<option value="${esc(l.key)}" ${(w.location || 'self') === l.key ? 'selected' : ''}>${esc(l.label)}</option>`).join('')}</select>
-          <button type="button" class="icon-btn statblock-weapon-remove-btn" data-statblock-weapon-remove="${gi}::${wi}" title="Remove weapon">${uiIcon('trash-2')}</button>
+          <span class="statblock-weapon-row2-icons">${helpTip(w.notes || fiveLeaguesCatalogDescription('weapon', w.name), { align: 'end' })}<button type="button" class="icon-btn statblock-weapon-remove-btn" data-statblock-weapon-remove="${gi}::${wi}" title="Remove weapon" aria-label="Remove weapon">${uiIcon('trash-2')}</button></span>
         </div>
-        <input type="text" class="statblock-weapon-notes" data-statblock-weapon-field="${gi}::${wi}::notes" value="${esc(w.notes || fiveLeaguesCatalogDescription('weapon', w.name))}" placeholder="Description" aria-label="Description">
       </div>`).join('');
     // Direct follow-up request: "remove the 'category' weapon picker and
     // use that selection approach as part of the '+ Weapon' button... the
@@ -2872,10 +2871,12 @@ function fiveLeaguesItemsSectionHtml(group, gi, e, ui) {
 // names each control's data-* attribute, so each caller keeps its own
 // handlers. A row with no notes of its own shows its catalog item's
 // description (pp.63-65), so an item added by name still reads its rule.
+// `rowAction(ii)` adds a cell before remove (the Party's move button);
+// `extraRows` is rows drawn first, in the same columns (linked records).
 function itemsTableHtml(opts, ui) {
-  const { items, field, remove, notesKey, locations, defaultLocation } = opts;
+  const { items, field, remove, notesKey, locations, defaultLocation, rowAction, extraRows = '' } = opts;
   const openNotes = (ui && ui.fiveLeaguesItemNotesOpen) || new Set();
-  const cols = 4 + (locations ? 1 : 0);
+  const cols = 4 + (locations ? 1 : 0) + (rowAction ? 1 : 0);
   const rows = items.map((it, ii) => {
     const key = notesKey(ii);
     const notes = String(it.notes || '').trim() ? it.notes : fiveLeaguesCatalogDescription('item', it.name);
@@ -2891,15 +2892,16 @@ function itemsTableHtml(opts, ui) {
       <td class="item-qty-cell"><input type="number" min="0" step="1" inputmode="numeric" class="item-qty-input" ${field(ii, 'qty')} value="${itemQty(it.qty)}" aria-label="Quantity"></td>
       ${locations ? `<td><select ${field(ii, 'location')}>${locations.map((l) => `<option value="${esc(l.key)}" ${(it.location || defaultLocation) === l.key ? 'selected' : ''}>${esc(l.label)}</option>`).join('')}</select></td>` : ''}
       <td class="five-leagues-item-notes-cell"><button type="button" class="icon-btn five-leagues-item-notes-toggle ${hasNotes ? 'has-notes' : ''}" data-fiveleagues-item-notes-toggle="${esc(key)}" title="Edit the notes" aria-label="Edit the notes">${uiIcon('notebook-pen')}</button></td>
+      ${rowAction ? rowAction(ii) : ''}
       <td class="statblock-weapon-remove-cell"><button type="button" class="icon-btn statblock-weapon-remove-btn" ${remove(ii)} title="Remove item" aria-label="Remove item">${uiIcon('trash-2')}</button></td>
     </tr>${notesRow}`;
   }).join('');
   const catalogOptions = opts.catalog ? FIVE_LEAGUES_ITEM_CATALOG.map((it) => `<option value="${esc(it.key)}">${esc(it.label)}</option>`).join('') : '';
   return `<div class="statblock-weapons five-leagues-items">
     ${opts.title ? `<h4>${esc(opts.title)}${opts.note ? ` <span class="dim small">${esc(opts.note)}</span>` : ''}</h4>` : ''}
-    ${items.length ? `<table class="statblock-weapon-table">
-      <thead><tr><th class="statblock-weapon-col-name">Item</th><th>Qty</th>${locations ? '<th>Location</th>' : ''}<th>Notes</th><th></th></tr></thead>
-      <tbody>${rows}</tbody>
+    ${items.length || extraRows ? `<table class="statblock-weapon-table">
+      <thead><tr><th class="statblock-weapon-col-name">Item</th><th>Qty</th>${locations ? '<th>Location</th>' : ''}<th>Notes</th>${rowAction ? '<th></th>' : ''}<th></th></tr></thead>
+      <tbody>${extraRows}${rows}</tbody>
     </table>` : '<p class="dim small">No items yet.</p>'}
     <div class="five-leagues-item-add-row">
       ${catalogOptions ? `<select ${opts.catalogAdd} title="Add from Items catalog…">
@@ -3127,7 +3129,7 @@ function attrRow(f, gi, fi, opts = {}) {
   return `
     <div class="statblock-row attr-row ${opts.compact ? 'attr-row-compact' : ''} ${compactFiveLeagues ? 'attr-row-compact-fiveleagues' : ''}">
       ${label}
-      <input type="text" inputmode="numeric" class="attr-val-input" data-statblock-attr-val="${key}" value="${esc(formatAttrValue(value, format))}" aria-label="${esc(f.key)} value">${rangedSuffix}
+      ${rangedSuffix ? '<span class="attr-val-with-ranged">' : ''}<input type="text" inputmode="numeric" class="attr-val-input" data-statblock-attr-val="${key}" value="${esc(formatAttrValue(value, format))}" aria-label="${esc(f.key)} value">${rangedSuffix}${rangedSuffix ? '</span>' : ''}
     </div>`;
 }
 
@@ -5304,29 +5306,6 @@ function partyMemberThumb(doc, e) {
   return `<button type="button" class="actor-thumb party-member-thumb-btn" draggable="true" data-drag-entity="${esc(e.id)}" data-open-entity="${esc(e.id)}" title="Open in entity editor">${inner}</button>`;
 }
 
-// Shared Assets' entity-linked vehicles (direct follow-up request: "needs
-// to be a thumbnail like other NPC entity thumbnails") — same .actor-thumb-
-// wrap/-circle/-photo/-name/-badge shape as partyMemberThumb/WHO's own
-// Actor thumbnails, just with a remove badge instead of an expand one
-// (nothing to expand — a Shared Asset isn't a scene actor).
-function sharedAssetVehicleThumb(doc, entityId, names, storage = false) {
-  const a = getEntity(doc, entityId);
-  if (!a) return '';
-  const to = storage ? names.shared : names.storage;
-  const img = a.thumbnailId ? getGalleryImage(doc, a.thumbnailId) : null;
-  const photo = img
-    ? `<img class="actor-thumb-photo" src="${esc(imageSrc(img))}" alt="">`
-    : `<span class="actor-thumb-photo actor-thumb-photo-empty" aria-hidden="true">${entityArt(doc, a)}</span>`;
-  return `<div class="actor-thumb-wrap">
-    <div class="actor-thumb-circle">
-      <button type="button" class="actor-thumb" data-open-entity="${esc(entityId)}" title="${esc(a.name || 'Unnamed')}">${photo}</button>
-      <button type="button" class="actor-thumb-badge actor-thumb-badge-remove" data-party-shared-asset-entity-remove="${esc(entityId)}" title="Remove from ${esc(storage ? names.storage : names.shared)}" aria-label="Remove">${uiIcon('x')}</button>
-      <button type="button" class="actor-thumb-badge party-asset-move-badge" data-party-shared-asset-entity-move="${esc(entityId)}::${storage ? 'shared' : 'storage'}" title="Move to ${esc(to)}" aria-label="Move to ${esc(to)}">${uiIcon('arrow-up-down')}</button>
-    </div>
-    <span class="actor-thumb-name">${esc(a.name || 'Unnamed')}</span>
-  </div>`;
-}
-
 // Party's Starship section (direct follow-up request) — a single-entity
 // reference, #vehicle-filtered, exclusively tagged #starship (enforced by
 // domain/party.js's setPartyStarship/clearPartyStarship, not just this UI).
@@ -5419,7 +5398,7 @@ export function partyMemberCard(e, doc, ui, opts = {}) {
         ${partyMemberThumb(doc, e)}
         <button type="button" class="party-member-name" data-party-member-toggle="${esc(e.id)}">${open ? uiIcon('chevron-down') : uiIcon('chevron-right')} ${esc(e.name) || '<em>Unnamed</em>'}</button>
         ${partyMemberHeadlineCounters(doc, e)}
-        <button class="icon-btn" data-party-member-remove="${esc(e.id)}" title="Remove from Party" aria-label="Remove from Party">${uiIcon('x')}</button>
+        ${opts.hideRemove ? '' : `<button class="icon-btn" data-party-member-remove="${esc(e.id)}" title="Remove from Party" aria-label="Remove from Party">${uiIcon('x')}</button>`}
       </div>
       ${open ? partyMemberSkillsLine(e) : ''}
       ${open ? partyMemberStatblocks(e, doc, ui, opts) : ''}
@@ -5447,7 +5426,12 @@ function partyMemberSkillsLine(e) {
 // Backpack/Stash entirely, so every option here is legal to pick; "—
 // Unarmed —" is always offered too, since fighting bare-handed is a real,
 // valid choice (p.60's own Unarmed profile), not an error state.
+// The tracker lists the weapon in use (the picked one, else the first
+// carried, getFiveLeaguesActiveWeapon); the dropdown shows only when the
+// record has no weapon (direct request, 2026-12-28).
 export function fiveLeaguesActiveWeaponSelectHtml(entity, entryId) {
+  const weapon = getFiveLeaguesActiveWeapon(entity);
+  if (weapon) return `<div class="combat-tracker-active-weapon"><span class="field-label-static">Weapon</span> <b>${esc(weapon.name || 'Weapon')}</b></div>`;
   const selfWeapons = listFiveLeaguesSelfWeapons(entity);
   const activeIdx = entity.fiveLeaguesActiveWeaponIndex;
   const options = selfWeapons.map(({ index, weapon }) => `<option value="${index}" ${index === activeIdx ? 'selected' : ''}>${esc(weapon.name || `Weapon ${index + 1}`)}</option>`).join('');
@@ -5580,9 +5564,9 @@ function party(doc, ui = {}) {
     ${partySectionHeaderHtml('sharedGear', 'Shared Items', sharedGearCollapsed)}
     ${sharedGearCollapsed ? '' : partySharedItemsHtml(doc, party_, ui)}
     ${partySectionHeaderHtml('sharedAssets', assetNames.shared, sharedAssetsCollapsed, `<button class="icon-btn" data-entity-picker-open="party-shared-asset" title="Add to ${esc(assetNames.shared)}" aria-label="Add to ${esc(assetNames.shared)}">${uiIcon('plus')}</button>`)}
-    ${sharedAssetsCollapsed ? '' : partyAssetListHtml(doc, party_, assetNames, false)}
+    ${sharedAssetsCollapsed ? '' : partyAssetListHtml(doc, party_, assetNames, false, ui)}
     ${partySectionHeaderHtml('storageAssets', assetNames.storage, storageAssetsCollapsed, `<button class="icon-btn" data-entity-picker-open="party-storage-asset" title="Add to ${esc(assetNames.storage)}" aria-label="Add to ${esc(assetNames.storage)}">${uiIcon('plus')}</button>`)}
-    ${storageAssetsCollapsed ? '' : partyAssetListHtml(doc, party_, assetNames, true)}
+    ${storageAssetsCollapsed ? '' : partyAssetListHtml(doc, party_, assetNames, true, ui)}
     ${hasSharedVehicle ? cargoManifestSection(doc, ui, { collapsible: true }) : ''}
     ${partyRelationshipsSectionHtml(doc, ui)}`;
 }
@@ -5597,17 +5581,41 @@ function partyAssetListNames(doc) {
     : { shared: 'Shared Assets', storage: 'Shared Assets in Storage' };
 }
 
-function partyAssetListHtml(doc, party_, names, storage) {
+// Laid out as a character sheet's Items (direct request, 2026-12-28): Item,
+// Qty and Notes rows, with a catalog picker (Five Leagues) and Custom Item.
+// A linked record (from the + above) is a row too, its name opening it.
+// Each row has a move button to the other list.
+function partyAssetListHtml(doc, party_, names, storage, ui) {
   const ids = (storage ? party_.storageAssetIds : party_.sharedAssetIds) || [];
-  const texts = (storage ? party_.storageAssets : party_.sharedAssets) || [];
+  const rows = ((storage ? party_.storageAssets : party_.sharedAssets) || []).map(assetRow);
   const to = storage ? names.shared : names.storage;
-  const flag = storage ? '::storage' : '';
-  const thumbs = ids.map((id) => sharedAssetVehicleThumb(doc, id, names, storage)).join('');
-  const chips = texts.map((a, i) => `
-    <span class="chip sm">${esc(a)} <button type="button" class="icon-btn" data-party-shared-asset-move="${i}${flag}" title="Move to ${esc(to)}" aria-label="Move to ${esc(to)}">${uiIcon('arrow-up-down')}</button><button type="button" class="icon-btn" data-party-shared-asset-remove="${i}${flag}" title="Remove" aria-label="Remove">${uiIcon('x')}</button></span>`).join('');
-  return `${thumbs ? `<div class="actor-thumb-row">${thumbs}</div>` : ''}
-    <div class="entity-chips">${chips || (thumbs ? '' : '<span class="dim small">None yet.</span>')}</div>
-    <div class="entity-add-row"><input class="doc-tag-input" data-party-shared-asset-input="${storage ? 'storage' : ''}" placeholder="Add to ${esc(storage ? names.storage : names.shared)}…"></div>`;
+  const flag = storage ? 'storage' : 'shared';
+  const suffix = storage ? '::storage' : '';
+  const cell = (attr, icon, label) => `<td class="statblock-weapon-remove-cell"><button type="button" class="icon-btn" ${attr} title="${esc(label)}" aria-label="${esc(label)}">${uiIcon(icon)}</button></td>`;
+  const linkedRows = ids.map((id) => {
+    const a = getEntity(doc, id);
+    if (!a) return '';
+    return `<tr class="party-asset-linked-row">
+      <td><button type="button" class="entity-chip" data-open-entity="${esc(id)}" title="Open ${esc(a.name || 'Unnamed')}">${esc(a.name || 'Unnamed')}</button></td>
+      <td class="item-qty-cell dim">1</td>
+      <td></td>
+      ${cell(`data-party-shared-asset-entity-move="${esc(id)}::${storage ? 'shared' : 'storage'}"`, 'arrow-up-down', `Move to ${to}`)}
+      ${cell(`data-party-shared-asset-entity-remove="${esc(id)}"`, 'trash-2', `Remove from ${storage ? names.storage : names.shared}`)}
+    </tr>`;
+  }).join('');
+  return itemsTableHtml({
+    items: rows,
+    title: '',
+    field: (ii, k) => `data-party-asset-field="${ii}::${k}::${flag}"`,
+    remove: (ii) => `data-party-shared-asset-remove="${ii}${suffix}"`,
+    notesKey: (ii) => `party-asset::${flag}::${ii}`,
+    catalogAdd: `data-party-asset-catalog-add="${flag}"`,
+    customAdd: `data-party-asset-add="${flag}"`,
+    locations: null,
+    catalog: isGameSystemActivated(doc, 'fiveleagues'),
+    rowAction: (ii) => cell(`data-party-shared-asset-move="${ii}${suffix}"`, 'arrow-up-down', `Move to ${to}`),
+    extraRows: linkedRows,
+  }, ui);
 }
 
 // The Party's Shared Items (direct request, 2026-12-28): the same Items

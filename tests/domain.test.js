@@ -2644,7 +2644,7 @@ test('formatFlatRollCopyText matches the dice roll window\'s layout for a flat c
 });
 
 // --- Traveller roll (2d6 + value vs target) --------------------------------
-import { rollTraveller, formatTravellerRollText, formatTravellerRollCopyText, rollCustomDice, parseDiceNotation, formatCustomDiceRollText, formatCustomDiceRollCopyText, rollDicePool, formatDicePoolRollText, formatDicePoolRollCopyText, rollD100, percentileSetRolls } from '../src/domain/dice.js';
+import { rollTraveller, formatTravellerRollText, formatTravellerRollCopyText, rollCustomDice, parseDiceNotation, formatCustomDiceRollText, formatCustomDiceRollCopyText, rollDicePool, formatDicePoolRollText, formatDicePoolRollCopyText, rollD100, percentileSetRolls, percentileFromDiceBox, percentileCount } from '../src/domain/dice.js';
 
 test('rollTraveller succeeds/fails against a target (default 8) and is deterministic under a seeded rng', () => {
   const a = rollTraveller(1, { rng: makeRng(5) });
@@ -2796,6 +2796,21 @@ test('formatCustomDiceRollText/formatCustomDiceRollCopyText render the notation,
   assert.equal(lines[1], `\tTotal: ${r.total}`);
 });
 
+test('percentileFromDiceBox reads a pair as tens + units with the units 0 as zero; only 00 with 0 is 100', () => {
+  // The 3D dice report tens (0-90) + units (1-10, the 0 face counted as 10).
+  const sum = (tens, unitsFace) => tens + (unitsFace === 0 ? 10 : unitsFace);
+  for (let tens = 0; tens <= 90; tens += 10) {
+    for (let u = 0; u <= 9; u++) {
+      const want = tens + u || 100;
+      assert.equal(percentileFromDiceBox(sum(tens, u)), want, `${tens} and ${u}`);
+    }
+  }
+  assert.equal(percentileFromDiceBox(100), 90, '90 and 0 is 90, not 100');
+  assert.equal(percentileFromDiceBox(10), 100, '00 and 0 is 100');
+  assert.equal(percentileFromDiceBox(20), 10, '10 and 0 is 10');
+  assert.equal(percentileCount('3d100') + percentileCount('d%') + percentileCount({ qty: 1, sides: 'd100' }) + percentileCount('2d10'), 5);
+});
+
 test('percentileSetRolls gives each pair of percentile dice its own colored group, but leaves a single pair alone', () => {
   const colors = ['#a', '#b', '#c'];
   assert.deepEqual(percentileSetRolls(['1d100', '1d6'], colors), { rolls: ['1d100', '1d6'], owners: [0, 1] });
@@ -2875,7 +2890,7 @@ test('formatDicePoolRollText/formatDicePoolRollCopyText render each die\'s own r
 });
 
 // --- party (Party tab: #character roster + free trackers) ------------------
-import { listPartyMembers, addPartyTracker, updatePartyTracker, stepPartyTracker, setPartyTrackerValue, removePartyTracker, listPartyTrackers, listPartyTrackersForRuleset, setPartySharedGear, addPartySharedAsset, removePartySharedAsset, movePartySharedAsset, addPartySharedAssetEntity, removePartySharedAssetEntity, movePartySharedAssetEntity, reconcilePartySharedAssetVehicleTag, setGaugeTrackerValue, gaugeWindow, ensurePartyStarforgedTrackers, ensurePartyFiveLeaguesTrackers, listPartyHeadlineTracks, addPartyRelationship, removePartyRelationship, updatePartyRelationshipLabel, updatePartyRelationshipType, updatePartyRelationshipStrength, setPartyStarship, clearPartyStarship } from '../src/domain/party.js';
+import { listPartyMembers, addPartyTracker, updatePartyTracker, stepPartyTracker, setPartyTrackerValue, removePartyTracker, listPartyTrackers, listPartyTrackersForRuleset, setPartySharedGear, addPartySharedAsset, removePartySharedAsset, movePartySharedAsset, updatePartySharedAsset, addPartySharedAssetEntity, removePartySharedAssetEntity, movePartySharedAssetEntity, reconcilePartySharedAssetVehicleTag, setGaugeTrackerValue, gaugeWindow, ensurePartyStarforgedTrackers, ensurePartyFiveLeaguesTrackers, listPartyHeadlineTracks, addPartyRelationship, removePartyRelationship, updatePartyRelationshipLabel, updatePartyRelationshipType, updatePartyRelationshipStrength, setPartyStarship, clearPartyStarship } from '../src/domain/party.js';
 
 test('listPartyMembers returns only npc entities tagged #character', () => {
   let camp = defaultCampaign();
@@ -3165,15 +3180,16 @@ test('setPartySharedGear overwrites the party-wide gear note wholesale; a fresh 
   assert.equal(camp.party.sharedGear, 'Just the medkit now.');
 });
 
+const names = (rows) => rows.map((x) => x.name);
 test('Shared Assets in Storage: add, remove, and move typed and linked assets between the two lists', () => {
   let camp = defaultCampaign();
   camp = addPartySharedAsset(camp, 'Rope');
   camp = addPartySharedAsset(camp, 'Tent', { storage: true });
-  assert.deepEqual([camp.party.sharedAssets, camp.party.storageAssets], [['Rope'], ['Tent']]);
+  assert.deepEqual([names(camp.party.sharedAssets), names(camp.party.storageAssets)], [['Rope'], ['Tent']]);
   camp = movePartySharedAsset(camp, 0, false);
-  assert.deepEqual([camp.party.sharedAssets, camp.party.storageAssets], [[], ['Tent', 'Rope']]);
+  assert.deepEqual([names(camp.party.sharedAssets), names(camp.party.storageAssets)], [[], ['Tent', 'Rope']]);
   camp = removePartySharedAsset(camp, 0, { storage: true });
-  assert.deepEqual(camp.party.storageAssets, ['Rope']);
+  assert.deepEqual(camp.party.storageAssets, [{ name: 'Rope', qty: 1, notes: '' }]);
   camp = addPartySharedAssetEntity(camp, 'e1');
   camp = movePartySharedAssetEntity(camp, 'e1', true);
   assert.deepEqual([camp.party.sharedAssetIds, camp.party.storageAssetIds], [[], ['e1']]);
@@ -3189,12 +3205,22 @@ test('addPartySharedAsset appends free text (no-op on blank); removePartySharedA
   camp = addPartySharedAsset(camp, 'Spare oxygen tanks');
   camp = addPartySharedAsset(camp, '   '); // blank — no-op
   camp = addPartySharedAsset(camp, 'A working comm relay');
-  assert.deepEqual(camp.party.sharedAssets, ['Spare oxygen tanks', 'A working comm relay']);
+  assert.deepEqual(names(camp.party.sharedAssets), ['Spare oxygen tanks', 'A working comm relay']);
   camp = removePartySharedAsset(camp, 0);
-  assert.deepEqual(camp.party.sharedAssets, ['A working comm relay']);
+  assert.deepEqual(names(camp.party.sharedAssets), ['A working comm relay']);
   const before = camp;
   camp = removePartySharedAsset(camp, 99); // out of range — no-op
   assert.deepEqual(camp, before);
+});
+
+test('Shared Assets are item rows: an old typed string reads as a row of 1, rows take qty and notes, a Custom Item row may be blank', () => {
+  let camp = defaultCampaign();
+  camp.party = { ...(camp.party || {}), sharedAssets: ['Old lantern'] };
+  camp = addPartySharedAsset(camp, { name: '' });
+  camp = updatePartySharedAsset(camp, 1, { name: 'Rope', qty: '3', notes: '50 ft' });
+  assert.deepEqual(camp.party.sharedAssets, [{ name: 'Old lantern', qty: 1, notes: '' }, { name: 'Rope', qty: 3, notes: '50 ft' }]);
+  camp = updatePartySharedAsset(camp, 0, { qty: '' });
+  assert.equal(camp.party.sharedAssets[0].qty, 1);
 });
 
 test('addPartySharedAssetEntity links a real Asset entity (deduped, distinct from the free-text sharedAssets list); removePartySharedAssetEntity unlinks it', () => {
@@ -3203,7 +3229,7 @@ test('addPartySharedAssetEntity links a real Asset entity (deduped, distinct fro
   camp = addPartySharedAssetEntity(camp, 'ent_rover');
   camp = addPartySharedAssetEntity(camp, 'ent_rover'); // dedup — no-op
   assert.deepEqual(camp.party.sharedAssetIds, ['ent_rover']);
-  assert.deepEqual(camp.party.sharedAssets, ['Spare oxygen tanks']);
+  assert.deepEqual(names(camp.party.sharedAssets), ['Spare oxygen tanks']);
   camp = removePartySharedAssetEntity(camp, 'ent_rover');
   assert.deepEqual(camp.party.sharedAssetIds, []);
 });
@@ -11571,7 +11597,7 @@ test('getFiveLeaguesAttackProfile: a Player Character behaves exactly as before 
   camp = addEntityStatblockWeapon(camp, id, gi);
   camp = updateEntityStatblockWeapon(camp, id, gi, 0, { name: 'Longsword', range: 'Melee', damage: '+1 / +0' });
   profile = getFiveLeaguesAttackProfile(findByName(camp, name));
-  assert.equal(profile.label, 'Unarmed', 'nothing picked as the active weapon yet -> still Unarmed');
+  assert.equal(profile.label, 'Longsword', 'nothing picked yet -> the first carried weapon');
 
   camp = setEntityFiveLeaguesActiveWeapon(camp, id, 0);
   profile = getFiveLeaguesAttackProfile(findByName(camp, name));
@@ -11809,7 +11835,7 @@ test('listFiveLeaguesSelfWeapons only lists Weapons-table rows whose Location is
   assert.equal(self[1].weapon.name, 'Stashed Spear', 'a row with no Location field at all defaults to self');
 });
 
-test('setEntityFiveLeaguesActiveWeapon/getFiveLeaguesActiveWeapon: a plain index into the real Weapons table, null/invalid resolves to unarmed (no throw)', () => {
+test('setEntityFiveLeaguesActiveWeapon/getFiveLeaguesActiveWeapon: a plain index into the real Weapons table, null/invalid falls back to the first carried weapon, unarmed only with none (no throw)', () => {
   let { camp, id, gi, name } = makeFiveLeaguesTestEntity();
   assert.equal(getFiveLeaguesActiveWeapon(findByName(camp, name)), null, 'no active weapon set -> unarmed');
 
@@ -11819,13 +11845,13 @@ test('setEntityFiveLeaguesActiveWeapon/getFiveLeaguesActiveWeapon: a plain index
   let active = getFiveLeaguesActiveWeapon(findByName(camp, name));
   assert.equal(active.name, 'Warhammer');
 
-  // Clearing it (empty string, as a <select>'s own "Unarmed" option sends) resolves back to null.
+  // Clearing it falls back to the first carried weapon.
   camp = setEntityFiveLeaguesActiveWeapon(camp, id, '');
-  assert.equal(getFiveLeaguesActiveWeapon(findByName(camp, name)), null);
+  assert.equal(getFiveLeaguesActiveWeapon(findByName(camp, name)).name, 'Warhammer');
 
   // An out-of-range index (e.g. the weapon was since removed) never throws.
   camp = setEntityFiveLeaguesActiveWeapon(camp, id, 7);
-  assert.equal(getFiveLeaguesActiveWeapon(findByName(camp, name)), null);
+  assert.equal(getFiveLeaguesActiveWeapon(findByName(camp, name)).name, 'Warhammer');
 });
 
 test('isFiveLeaguesWeaponRanged (p.39 vs pp.40-44): a catalog-filled ranged weapon\'s own real tabletop range ("18\"") reads as ranged, a catalog-filled melee weapon\'s literal "Melee" range text reads as melee, a hand-typed numeric range reads as ranged, no weapon at all (unarmed) is melee', () => {

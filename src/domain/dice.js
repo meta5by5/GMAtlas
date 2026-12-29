@@ -254,9 +254,29 @@ export function rollDicePool(pool, { rng = Math.random, dice = {} } = {}) {
  *  `owners[i]` is the index in `notations` that roll group i came from,
  *  so the results can be put back together in the caller's order. With
  *  one pair or none, the notations come back as they are. */
+/** How many percentile pairs a notation throws ('3d100' is 3), or 0. */
+export function percentileCount(n) {
+  if (n && typeof n === 'object') return String(n.sides) === 'd100' || Number(n.sides) === 100 ? Number(n.qty || 1) : 0;
+  const m = String(n).trim().match(/^(\d*)d(100|%)$/i);
+  return m ? Number(m[1] || 1) : 0;
+}
+
+/** One percentile pair's real result, 1-100, from what the 3D dice report.
+ *  A pair is a tens die (00-90) and a units die (0-9); the units 0 is
+ *  zero, and only 00 with 0 is 100. The dice theme counts the units die's
+ *  0 as 10 and reports the sum, so a sum ending in 0 has a units 0: 90+0
+ *  arrives as 100 (it is 90), 00+0 as 10 (it is 100). Every sum has only
+ *  the one reading, so this is exact. */
+export function percentileFromDiceBox(sum) {
+  const v = Math.round(Number(sum));
+  if (!Number.isFinite(v) || v < 1 || v > 100) return v;
+  if (v % 10 !== 0) return v;
+  return v - 10 || 100;
+}
+
 export function percentileSetRolls(notations, colors = []) {
   const list = Array.isArray(notations) ? notations : [];
-  const pct = (n) => { const m = String(n).trim().match(/^(\d*)d(100|%)$/i); return m ? Number(m[1] || 1) : 0; };
+  const pct = percentileCount;
   const pairs = list.reduce((sum, n) => sum + pct(n), 0);
   if (pairs < 2 || !colors.length) return { rolls: list.slice(), owners: list.map((_, i) => i) };
   const rolls = []; const owners = []; let k = 0;

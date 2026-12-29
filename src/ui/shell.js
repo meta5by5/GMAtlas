@@ -161,7 +161,7 @@ import {
   listReferenceDocuments, listCampaignReferenceDocuments, renameRefDocument, addRefDocumentTag, removeRefDocumentTag, hideRefDocument, listDocuments,
   sanitizeExternalLinkUrl, mergeRefOverrides, referencedBlobKeys, classifyImportedFile, missingDocuments,
 } from '../domain/documents.js';
-import { ensurePartyMemberships, addPartyTracker, updatePartyTracker, stepPartyTracker, removePartyTracker, setPartyTrackerValue, setGaugeTrackerValue, ensurePartyStarforgedTrackers, ensurePartyFiveLeaguesTrackers, syncModuleTrackers, setPartySharedGear, addPartyItem, updatePartyItem, removePartyItem, addPartySharedAsset, removePartySharedAsset, movePartySharedAsset, addPartySharedAssetEntity, removePartySharedAssetEntity, movePartySharedAssetEntity, reconcilePartySharedAssetVehicleTag, listPartyMembers, addPartyRelationship, removePartyRelationship, updatePartyRelationshipLabel, updatePartyRelationshipType, updatePartyRelationshipStrength, setPartyStarship, clearPartyStarship, addPartyFriend, updatePartyFriend, removePartyFriend } from '../domain/party.js';
+import { ensurePartyMemberships, addPartyTracker, updatePartyTracker, stepPartyTracker, removePartyTracker, setPartyTrackerValue, setGaugeTrackerValue, ensurePartyStarforgedTrackers, ensurePartyFiveLeaguesTrackers, syncModuleTrackers, setPartySharedGear, addPartyItem, updatePartyItem, removePartyItem, addPartySharedAsset, removePartySharedAsset, movePartySharedAsset, updatePartySharedAsset, addPartySharedAssetEntity, removePartySharedAssetEntity, movePartySharedAssetEntity, reconcilePartySharedAssetVehicleTag, listPartyMembers, addPartyRelationship, removePartyRelationship, updatePartyRelationshipLabel, updatePartyRelationshipType, updatePartyRelationshipStrength, setPartyStarship, clearPartyStarship, addPartyFriend, updatePartyFriend, removePartyFriend } from '../domain/party.js';
 import { setColonyField, getColonyFields, addCrewRow, updateCrewRow, removeCrewRow, listCrewRows, updateColonyEncounter, detachColonyEncounterEntity, listColonyEncounters, advanceCampaignTurnWithAccrual, formatTurnAdvanceNote, incrementCampaignMilestones, decrementCampaignMilestones, syncCrewRosterWithParty, createGeneratedLifeform, listLifeformEncounters } from '../domain/colony.js';
 import { resolveLifeformEncounterSlot } from '../domain/lifeforms.js';
 import {
@@ -1176,6 +1176,9 @@ let collapsedStatblockGroups = new Set(); // ephemeral — keyed `${entityId}::$
 // `${entityId}::${groupIndex}::${itemIndex}`.
 let fiveLeaguesInfoOpen = null;
 let fiveLeaguesItemNotesOpen = new Set();
+// The NPC whose Background shows the custom-detail box (its dropdown's
+// "+ Add custom detail"); hidden again once the detail is added.
+let bgCustomDetailFor = null;
 // Direct follow-up request: "select the attacker NPC first which is
 // highlighted in red and then select the defender highlighted in blue.
 // then select attack button roll using the 5lfb rules" — replaces the
@@ -5551,6 +5554,8 @@ function onClick(ev) {
     return store.update((d) => addEntityStatblockItem(d, active, gi));
   }
   if (hit('[data-party-item-add]')) return store.update((d) => addPartyItem(d, {}));
+  const partyAssetAdd = hit('[data-party-asset-add]');
+  if (partyAssetAdd) return store.update((d) => addPartySharedAsset(d, { name: '' }, { storage: partyAssetAdd.dataset.partyAssetAdd === 'storage' }));
   const spellRemove = hit('[data-entity-five-leagues-spell-remove]');
   if (spellRemove) {
     const [entityId, spellKey] = spellRemove.dataset.entityFiveLeaguesSpellRemove.split('::');
@@ -8477,7 +8482,7 @@ function onKeydown(ev) {
   // blur (see onChange) — Enter has no native effect on a bare <input>
   // outside a <form>, so it's wired here to trigger that same blur instead
   // of duplicating the commit logic.
-  const commitOnEnterTarget = ev.target.closest('[data-doc-rename-input], [data-ref-rename-input], [data-doc-tag-input], [data-ref-tag-input], [data-entity-tag-input], [data-oracle-tag-input], [data-guide-rename-input], [data-guide-title-input], [data-party-shared-asset-input], [data-party-friend-input], [data-battle-add], [data-bg-detail-add], [data-entity-trait-input]');
+  const commitOnEnterTarget = ev.target.closest('[data-doc-rename-input], [data-ref-rename-input], [data-doc-tag-input], [data-ref-tag-input], [data-entity-tag-input], [data-oracle-tag-input], [data-guide-rename-input], [data-guide-title-input], [data-party-friend-input], [data-battle-add], [data-bg-detail-add], [data-entity-trait-input]');
   if (commitOnEnterTarget && ev.key === 'Enter') { ev.preventDefault(); commitOnEnterTarget.blur(); return; }
 
   // Party Tracker creation form: Enter in the name field submits (same
@@ -9292,15 +9297,6 @@ function onChange(ev) {
   const partyFriendNote = t.closest('[data-party-friend-note]');
   if (partyFriendNote) return store.update((d) => updatePartyFriend(d, partyFriendNote.dataset.partyFriendNote, { note: t.value }));
 
-  const partySharedAssetInput = t.closest('[data-party-shared-asset-input]');
-  if (partySharedAssetInput) {
-    const value = t.value.trim();
-    t.value = '';
-    const storage = partySharedAssetInput.dataset.partySharedAssetInput === 'storage';
-    if (value) return store.update((d) => addPartySharedAsset(d, value, { storage }));
-    return;
-  }
-
   // Oracle tag input (docs/adr/0016) — same auto-commit-on-change shape.
   const oracleTagInput = t.closest('[data-oracle-tag-input]');
   if (oracleTagInput) {
@@ -9519,6 +9515,19 @@ function onChange(ev) {
     const [ii, key] = partyItemField.dataset.partyItemField.split('::');
     return store.update((d) => updatePartyItem(d, Number(ii), { [key]: t.value }));
   }
+  // Shared Assets / Storage rows (Backpack / Stash), the same table.
+  const partyAssetField = t.closest('[data-party-asset-field]');
+  if (partyAssetField) {
+    const [ii, key, where] = partyAssetField.dataset.partyAssetField.split('::');
+    return store.update((d) => updatePartySharedAsset(d, Number(ii), { [key]: t.value }, { storage: where === 'storage' }));
+  }
+  const partyAssetCatalog = t.closest('[data-party-asset-catalog-add]');
+  if (partyAssetCatalog) {
+    const item = t.value ? findFiveLeaguesItem(t.value) : null;
+    const storage = partyAssetCatalog.dataset.partyAssetCatalogAdd === 'storage';
+    if (item) return store.update((d) => addPartySharedAsset(d, { name: item.label, notes: item.text }, { storage }));
+    return;
+  }
   const partyItemCatalog = t.closest('[data-party-item-catalog-add]');
   if (partyItemCatalog) {
     const item = t.value ? findFiveLeaguesItem(t.value) : null;
@@ -9567,11 +9576,20 @@ function onChange(ev) {
     const value = t.value.trim(); t.value = '';
     if (!value) return;
     const m = /^([^:]{1,30}):\s*(.+)$/.exec(value);
+    bgCustomDetailFor = null;
     return store.update((doc) => setBackgroundDetail(doc, eid, { label: m ? m[1].trim() : 'Detail', text: m ? m[2].trim() : value }));
   }
   const bgRollTable = t.closest('[data-bg-detail-roll-table]');
   if (bgRollTable) {
     const eid = bgRollTable.dataset.bgDetailRollTable;
+    if (t.value === '__custom') {
+      t.value = '';
+      bgCustomDetailFor = eid;
+      renderDrawerBody();
+      const box = root.querySelector(`[data-bg-detail-add="${CSS.escape(eid)}"]`);
+      if (box) box.focus();
+      return;
+    }
     const [bookId, tableId] = String(t.value || '').split('::'); t.value = '';
     const { table, r } = rollBookTable(bookId, tableId) || {};
     if (!r || !r.row) return;
@@ -15593,7 +15611,7 @@ function renderCombatTrackerPanel() {
       <div class="combat-tracker-row ${rowClass}" data-drop-combat-tracker-entry="${escapeHtml(entry.id)}" data-combat-tracker-row-toggle="${escapeHtml(entry.id)}" title="${title}">
         <span class="combat-tracker-handle" draggable="true" data-drag-combat-tracker-entry="${escapeHtml(entry.id)}" title="Drag to reorder">⠿</span>
         <div class="combat-tracker-card-wrap">
-          ${partyMemberCard(entity, doc, ui, { compact: true })}
+          ${partyMemberCard(entity, doc, ui, { compact: true, hideRemove: true })}
           ${isFiveLeagues && findFiveLeaguesGroupIndex(entity) !== -1 ? fiveLeaguesActiveWeaponSelectHtml(entity, entry.id) : ''}
         </div>
         <button type="button" class="icon-btn" data-combat-tracker-remove="${escapeHtml(entry.id)}" title="Remove from tracker">${uiIcon('x')}</button>
@@ -16100,7 +16118,7 @@ function buildDrawerUi() {
   return {
     encounterFormHtml, timelineKinds, timelineEntityId, timelineCollapsed, timelineBrief, timelineEditing, timelineByDate, timelineFiltersOpen, nextBeatOpen,
     oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleResult, oracleListTab, oracleRouteToNavigator: oracleRoutingActive(), oracleFieldRoute: oracleFieldRouteActive() ? oracleFieldRoute : null, navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docMissingListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView, graphSceneId, graphSelectedId, graphTypes,
-    fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen, entityBioEditing, timelineAddStepFor, timelineTale,
+    fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen, bgCustomDetailFor, entityBioEditing, timelineAddStepFor, timelineTale,
     entitySearch, entitySelectMode, entitySelected, entityTypeFilter, entityGroupBy, entityTagFilters, entityTagListOpen, entityFiltersOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),
     enhancementDraft, expandedEnhancements, basesOfInfluenceToggled, expandedConflictDepth, expandedSceneFields, collapsedToolbars, expandedPartyMembers, expandedPartyStatField, collapsedOverview, expandedRelationships, collapsedEntityTags, expandedContracts, tradeLocationTagFilter, mechanicsScanning, tocScanning, tocOfferOpen, tocLibrary: store.getAppConfig().tocLibrary || {}, rulebookTerms: store.getAppConfig().rulebookTerms || {}, rulebookTables: store.getAppConfig().rulebookTables || {}, rbOracleOpen, rbOracleTab, rbGlossaryQuery, rbGlossaryCategory, rbOracleResult, rbScanning, canScanToc: canScanToc(), lensPickerOpen, lensDraw, whyLensPickerOpen, whyLensDraw, suggestedOracleEntries, dismissedStoryOptionIds, selectedStoryOptionIds, expandedDashboardSections, expandedSceneNpcs, expandedLocationDetails, expandedFactionsNearby, collapsedActorGroups, inspirationDrafts, refDocBlobKeys, refDocBlobKeysLoaded, expandedWhatConflicts,
     factionsActive: isModuleVisible(store.getActiveProfile(), 'faction-events'),

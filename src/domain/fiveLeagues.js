@@ -499,13 +499,16 @@ export function setEntityFiveLeaguesActiveWeapon(campaign, entityId, weaponIndex
  *  Combat Tracker card and the Attack roll's own melee/ranged branching
  *  both treat a null return as "fighting unarmed" (p.60's own Unarmed
  *  profile, Melee -1/-1), not an error. */
+// With none picked, the first weapon carried on the character (direct
+// request, 2026-12-28: the Combat Tracker lists that one as the weapon).
 export function getFiveLeaguesActiveWeapon(entity) {
   const gi = findFiveLeaguesGroupIndex(entity);
   if (gi === -1) return null;
   const idx = entity.fiveLeaguesActiveWeaponIndex;
-  if (idx == null) return null;
   const weapons = (entity.statblocks[gi] && entity.statblocks[gi].weapons) || [];
-  return weapons[idx] || null;
+  if (idx != null && weapons[idx]) return weapons[idx];
+  const first = listFiveLeaguesSelfWeapons(entity)[0];
+  return first ? first.weapon : null;
 }
 
 /** Ranged vs melee (p.39 vs pp.40-44 — genuinely different resolution
