@@ -827,4 +827,69 @@ commit and deploy
 
 #### Response
 
-_(no text reply)_
+The "dmg" checkboxes and the comment boxes on Backpack and Stash items are committed as `c1f4e69` (0.204.0), pushed to `main`, and live on dev. Dev showed the old version after the first deploy, so I deployed a second time, and it now serves 0.204.0.
+
+### 53. Prompt (22:36)
+
+The Items on Backpak and Stash still have a column called Notes but with no editable textfield.
+
+#### Response
+
+Linked items in the Backpack and Stash now have a comment box in the Notes column too. These are the rows shown as a clickable name chip because they're an Item or Asset record, not typed text. I'm assuming that's what your items are: the version you have already gave typed items a box, and only linked rows had an empty Notes cell.
+
+- **Saving:** a comment saves when you leave the box.
+- **Moving:** a comment stays with its item when you move it between Backpack and Stash.
+- **Removing:** taking an item out of the lists drops its comment. Clearing the box removes it too.
+- **Where it's kept:** the comment belongs to the party list, not the record. Editing it doesn't change the Item record's own description.
+
+All 1188 tests pass, including a new one for these comments. In a headless browser I typed a comment into a linked item in each list, and both saved. The Rope's comment was still there after I moved it to the Stash, and the page showed no errors.
+
+This isn't committed or deployed yet. Once it's on dev, if your items still show an empty Notes cell, tell me how you added them so I can find the rows I missed.
+
+### 54. Prompt (22:43)
+
+Add the Timeline to the wiki.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 55. Prompt (22:51)
+
+Add a collapseable section for Party Members to Party Panel
+
+#### Response
+
+Both changes are built and tested; neither is committed yet.
+
+**Timeline in the wiki:**
+- **Where:** the wiki's left-hand list has a new **Timeline** link under All pages, which opens a Timeline page (`#/wiki/timeline`).
+- **What it shows:** it's a read-only copy of the Timeline panel. Story games show Acts and Scenes; turn games show each Campaign Turn with its stages and scenes, oldest first. Every Encounter, place, act and Campaign Turn record is a link to its wiki page.
+- **Player View:** it shows only shared Encounters and shared places. Scene descriptions and Journal lines (turn steps, turn changes) stay hidden from players.
+- **Checked:** in a headless browser the page listed Campaign Turn 1, Secret meeting, Ambush and The Inn, each linking to its page. In Player View only the shared Ambush and The Inn were left.
+- **Panel button:** the Wiki panel also has a Timeline button, but the Wiki button in the app opens the wiki page rather than that panel. You'd only see the button where the panel is placed in a Storyboard slot, and I didn't test that path.
+- **Not included:** the Markdown export doesn't include the Timeline yet.
+
+**Party Members section:**
+- **What changed:** the members on the Party tab now sit under a collapsible **Party Members (N)** header, open by default like before. You can still drag an NPC onto the section while it's collapsed, and the ＋ to add a member stays on the tab row.
+- **Checked:** in the browser, the header read "Party Members (2)", hid both cards when collapsed and showed them again when expanded.
+
+All 1189 tests pass, including a new one for the wiki Timeline. Neither browser check showed page errors.
+
+The comment boxes for linked Backpack/Stash items from earlier are also still uncommitted. Say "commit and deploy" to send all three to dev.
+
+### 56. Prompt (22:59)
+
+Add a checkbox called 'Log' left aligned to the left of the 'custom...' button on the dice roller panel that determines if the dice roll results are written to the journal. Add a reroll icon to the dice results panel that re-rolls the same dice combination.
+
+#### Response
+
+_(Sent while this turn was still running; answered together with the next prompt, below.)_
+
+### 57. Prompt (23:01)
+
+commit and deploy
+
+#### Response
+
+Everything works. Committing and deploying all the uncommitted work:

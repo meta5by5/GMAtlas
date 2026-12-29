@@ -2437,7 +2437,7 @@ test('addEntityStatblockGroup lets an entity hold both a Bestiary group and a ma
 import { toggleStatblockFieldTrack, setStatblockTrackValue, setStatblockAttributeValue } from '../src/domain/statblocks.js';
 import { toggleEntityStatblockFieldTrack, setEntityStatblockTrackValue, setEntityStatblockAttributeValue } from '../src/domain/entities.js';
 import { rollAction, formatRollText, formatRollCopyText } from '../src/domain/dice.js';
-import { logRoll } from '../src/domain/session.js';
+import { logRoll, logDiceRoll, isLoggingDiceRolls, setLogDiceRolls } from '../src/domain/session.js';
 
 test('npc/vehicle default statblocks carry a Health/Hull track field', () => {
   const npc = makeStatblock('npc');
@@ -2890,7 +2890,7 @@ test('formatDicePoolRollText/formatDicePoolRollCopyText render each die\'s own r
 });
 
 // --- party (Party tab: #character roster + free trackers) ------------------
-import { listPartyMembers, addPartyTracker, updatePartyTracker, stepPartyTracker, setPartyTrackerValue, removePartyTracker, listPartyTrackers, listPartyTrackersForRuleset, setPartySharedGear, addPartySharedAsset, removePartySharedAsset, movePartySharedAsset, updatePartySharedAsset, addPartySharedAssetEntity, removePartySharedAssetEntity, movePartySharedAssetEntity, reconcilePartySharedAssetVehicleTag, setGaugeTrackerValue, gaugeWindow, ensurePartyStarforgedTrackers, ensurePartyFiveLeaguesTrackers, listPartyHeadlineTracks, addPartyRelationship, removePartyRelationship, updatePartyRelationshipLabel, updatePartyRelationshipType, updatePartyRelationshipStrength, setPartyStarship, clearPartyStarship } from '../src/domain/party.js';
+import { listPartyMembers, addPartyTracker, updatePartyTracker, stepPartyTracker, setPartyTrackerValue, removePartyTracker, listPartyTrackers, listPartyTrackersForRuleset, setPartySharedGear, addPartySharedAsset, removePartySharedAsset, movePartySharedAsset, updatePartySharedAsset, setPartyAssetEntityNote, getPartyAssetEntityNote, addPartySharedAssetEntity, removePartySharedAssetEntity, movePartySharedAssetEntity, reconcilePartySharedAssetVehicleTag, setGaugeTrackerValue, gaugeWindow, ensurePartyStarforgedTrackers, ensurePartyFiveLeaguesTrackers, listPartyHeadlineTracks, addPartyRelationship, removePartyRelationship, updatePartyRelationshipLabel, updatePartyRelationshipType, updatePartyRelationshipStrength, setPartyStarship, clearPartyStarship } from '../src/domain/party.js';
 
 test('listPartyMembers returns only npc entities tagged #character', () => {
   let camp = defaultCampaign();
@@ -18979,4 +18979,67 @@ test('dmg ticks: a 5LFB weapon row and the body armor, shield and helmet each tr
   assert.equal(armor.shield, true, 'the damage tick leaves the piece itself alone');
   camp = setEntityFiveLeaguesArmorFlag(camp, id, 'nonsense', true);
   assert.equal('nonsense' in findByName(camp, name).fiveLeaguesArmor, false);
+});
+
+test('a linked Backpack/Stash record keeps its own comment, through a move, until it is unlinked', () => {
+  let camp = defaultCampaign();
+  camp = addPartySharedAssetEntity(camp, 'cart');
+  assert.equal(getPartyAssetEntityNote(camp, 'cart'), '');
+  camp = setPartyAssetEntityNote(camp, 'cart', 'One wheel loose');
+  assert.equal(getPartyAssetEntityNote(camp, 'cart'), 'One wheel loose');
+  camp = movePartySharedAssetEntity(camp, 'cart', true);
+  assert.ok(camp.party.storageAssetIds.includes('cart'));
+  assert.equal(getPartyAssetEntityNote(camp, 'cart'), 'One wheel loose', 'the comment moves with it');
+  camp = setPartyAssetEntityNote(camp, 'cart', '  ');
+  assert.equal('cart' in camp.party.assetNotes, false, 'a blank comment is dropped');
+  camp = setPartyAssetEntityNote(camp, 'cart', 'Repaired');
+  camp = removePartySharedAssetEntity(camp, 'cart');
+  assert.equal(getPartyAssetEntityNote(camp, 'cart'), '');
+});
+
+import { wikiTimeline } from '../src/domain/wikiTimeline.js';
+
+test('wikiTimeline: the acts Timeline as a wiki page, and Player View keeps only shared Encounters and places', () => {
+  let c = defaultCampaign();
+  c.scenes = [{ id: 's1', number: 1, createdAt: '2026-01-01T00:00:00Z', summary: 'Cold open' }];
+  c = SS.startAct(c, { at: '2026-01-02T00:00:00Z' });
+  c.scenes.push({ id: 's2', number: 2, createdAt: '2026-01-03T00:00:00Z', summary: 'Hired by the guild' });
+  let inn, secret, ambush, gmPlace;
+  ({ campaign: c, id: inn } = createEntity(c, { type: 'location', name: 'The Inn' }));
+  ({ campaign: c, id: gmPlace } = createEntity(c, { type: 'location', name: 'Hidden vault' }));
+  ({ campaign: c, id: ambush } = createEntity(c, { type: 'conflict', name: 'Ambush' }));
+  c = updateEntity(c, ambush, { sceneId: 's2', createdAt: '2026-01-03T01:00:00Z', visibility: 'players', locationIds: [inn, gmPlace] });
+  c = updateEntity(c, inn, { visibility: 'players' });
+  ({ campaign: c, id: secret } = createEntity(c, { type: 'conflict', name: 'Secret meeting' }));
+  c = updateEntity(c, secret, { sceneId: 's1', createdAt: '2026-01-01T01:00:00Z' });
+
+  const gm = wikiTimeline(c);
+  assert.equal(gm.mode, 'acts');
+  assert.deepEqual(gm.groups.map((g) => g.title), ['Opening', `Act 1: ${THREE_ACT_TEMPLATE[0].title}`]);
+  const s2 = gm.groups[1].stages[0].items[0];
+  assert.equal(s2.kind, 'scene');
+  assert.equal(s2.text, 'Hired by the guild');
+  assert.deepEqual(s2.encounters.map((e) => e.name), ['Ambush']);
+  assert.deepEqual(s2.encounters[0].places.map((p) => p.name), ['The Inn', 'Hidden vault']);
+
+  const pv = wikiTimeline(c, { player: true });
+  assert.deepEqual(pv.groups.map((g) => g.title), [`Act 1: ${THREE_ACT_TEMPLATE[0].title}`], 'the Opening holds nothing shared');
+  const p2 = pv.groups[0].stages[0].items[0];
+  assert.equal(p2.text, '', 'a scene description stays the GM\'s');
+  assert.deepEqual(p2.encounters[0].places.map((p) => p.name), ['The Inn'], 'only shared places');
+});
+
+test('the dice roller Log checkbox: dice rolls go to the Journal unless Log is off', () => {
+  let c = defaultCampaign();
+  assert.equal(isLoggingDiceRolls(c), true, 'on by default, as before');
+  const n = (x) => (x.journal || []).length;
+  const before = n(c);
+  c = logDiceRoll(c, 'd20: 14');
+  assert.equal(n(c), before + 1);
+  c = setLogDiceRolls(c, false);
+  assert.equal(isLoggingDiceRolls(c), false);
+  assert.equal(n(logDiceRoll(c, 'd20: 3')), before + 1, 'not logged while off');
+  assert.equal(n(logRoll(c, 'Oracle: yes', 'Oracle')), before + 2, 'an oracle roll still logs');
+  c = setLogDiceRolls(c, true);
+  assert.equal(n(logDiceRoll(c, 'd6: 2')), before + 2);
 });

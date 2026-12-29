@@ -77,7 +77,7 @@ function isFreshVisit() {
 }
 
 let current = null;
-const isWikiView = (r) => r.view === 'wiki' || r.view === 'wiki-page' || r.view === 'wiki-active';
+const isWikiView = (r) => r.view === 'wiki' || r.view === 'wiki-page' || r.view === 'wiki-active' || r.view === 'wiki-timeline';
 const SITE_VIEWS = new Set(['home', 'help', 'section', 'article']);
 const AREA_LABEL = { site: 'Help', account: 'Account', wiki: 'Wiki' };
 

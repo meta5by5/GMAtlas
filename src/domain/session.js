@@ -445,6 +445,23 @@ export function logRoll(campaign, text, source = 'Roll') {
   return next;
 }
 
+/** Is a dice roll's result written to the Journal? The dice roller's Log
+ *  checkbox (settings.logDiceRolls); on unless turned off. */
+export function isLoggingDiceRolls(campaign) {
+  return !(campaign && campaign.settings && campaign.settings.logDiceRolls === false);
+}
+
+export function setLogDiceRolls(campaign, on) {
+  const next = clone(campaign);
+  next.settings = { ...(next.settings || {}), logDiceRolls: !!on };
+  return next;
+}
+
+/** logRoll for a dice roll: does nothing while Log is off. */
+export function logDiceRoll(campaign, text, source = 'Roll') {
+  return isLoggingDiceRolls(campaign) ? logRoll(campaign, text, source) : campaign;
+}
+
 /** Patch a single context question's fields (from inline editing). */
 export function patchContext(campaign, key, patch) {
   const next = clone(campaign);

@@ -13,7 +13,7 @@ import { store } from '../../core/store.js';
 import { getEntity, createEntity, setActiveEntity, entityTypeLabel, ENTITY_TYPES } from '../../domain/entities.js';
 import { wikiIndex, wikiTopicGroups, unresolvedLinks, setEntityAliases, setEntityVisibility, setPlaceKind, PLACE_KIND_LABEL, sharedWithPlayers } from '../../domain/wiki.js';
 import { isModuleVisible } from '../../domain/rulesProfiles.js';
-import { wikiPageWithOutline, isRedLinkSpan, wikiExportButton } from '../drawers/wiki.js';
+import { wikiPageWithOutline, isRedLinkSpan, wikiExportButton, wikiTimelineHtml } from '../drawers/wiki.js';
 import { downloadWiki, downloadWikiPage } from '../wikiDownload.js';
 import { searchPages } from '../../domain/search.js';
 import { noteViewed, recentIds } from '../recentPages.js';
@@ -101,7 +101,7 @@ function visibleRows(doc, search) {
   return wikiIndex(doc, { search }).filter((r) => !state.playerView || sharedWithPlayers(r.visibility));
 }
 
-function navHtml(doc, { section = '', outline = [] } = {}) {
+function navHtml(doc, { section = '', outline = [], timeline = false } = {}) {
   const genre = doc.settings && doc.settings.genrePack;
   const counts = new Map();
   for (const r of visibleRows(doc, '')) counts.set(r.type, (counts.get(r.type) || 0) + 1);
@@ -115,7 +115,8 @@ function navHtml(doc, { section = '', outline = [] } = {}) {
       <div data-portal-wiki-switch-results>${switchResultsHtml(doc)}</div>
     </div>
     <ul class="portal-wiki-sections">
-      ${item('#/wiki', 'All pages', [...counts.values()].reduce((a, b) => a + b, 0), !section && !outline.length)}
+      ${item('#/wiki', 'All pages', [...counts.values()].reduce((a, b) => a + b, 0), !section && !outline.length && !timeline)}
+      <li><a href="#/wiki/timeline"${cur(timeline)}><span>${uiIcon('hourglass')} Timeline</span></a></li>
       <li><a href="#/wiki/active" data-wiki-active-link><span>${uiIcon('users')} Active Campaigns</span></a></li>
     </ul>
     <h2>Sections</h2>
@@ -252,7 +253,22 @@ let currentSection = '';
 /** The content for a wiki route, inside the portal frame. */
 export function wikiPortalView(route) {
   if (!wikiEnabled()) return offView(store.get());
+  if (route.view === 'wiki-timeline') return timelineView();
   return route.view === 'wiki-page' ? pageView(route.id) : indexView(route.section || '');
+}
+
+// The campaign Timeline as a wiki page: each Encounter and place links to
+// its page; Player View shows only what is shared (domain/wikiTimeline.js).
+function timelineView() {
+  const doc = store.get();
+  state.viewing = '';
+  return withNav(doc, { timeline: true }, `
+    <nav class="portal-breadcrumb" aria-label="Breadcrumb"><a href="#/wiki">Wiki</a> › <span>Timeline</span></nav>
+    <section class="portal-hero portal-wiki-hero">
+      <h1>Timeline <span class="portal-dim">· ${esc(campaignTitle(doc))} wiki</span></h1>
+      <div class="portal-wiki-bar">${playerToggle()}</div>
+    </section>
+    <article class="portal-article portal-wiki-timeline">${wikiTimelineHtml(doc, { player: state.playerView, link: (id, name) => `<a href="#/wiki/${esc(id)}">${esc(name)}</a>` })}</article>`);
 }
 
 function backToCampaign(then) {

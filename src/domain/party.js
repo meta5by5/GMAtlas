@@ -485,6 +485,24 @@ export function removePartySharedAssetEntity(campaign, entityId) {
   const party = ensure(next);
   party.sharedAssetIds = party.sharedAssetIds.filter((id) => id !== entityId);
   party.storageAssetIds = party.storageAssetIds.filter((id) => id !== entityId);
+  if (party.assetNotes) delete party.assetNotes[entityId];
+  return next;
+}
+
+/** A linked record's comment in the Backpack/Stash list (party.assetNotes,
+ *  by entity id), so it stays with the record when it moves between lists. */
+export function getPartyAssetEntityNote(campaign, entityId) {
+  const notes = campaign.party && campaign.party.assetNotes;
+  return (notes && notes[entityId]) || '';
+}
+
+export function setPartyAssetEntityNote(campaign, entityId, text) {
+  const next = clone(campaign);
+  const party = ensure(next);
+  if (!party.assetNotes || typeof party.assetNotes !== 'object') party.assetNotes = {};
+  const value = String(text || '');
+  if (value.trim()) party.assetNotes[entityId] = value;
+  else delete party.assetNotes[entityId];
   return next;
 }
 

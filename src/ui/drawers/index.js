@@ -64,7 +64,7 @@ import { buildGraph, computeLayout, labelsAbove, relationshipGraph, graphOfTypes
 import { imageSrc, hasLocalBlob } from '../imageSrc.js';
 import { BUILD } from '../../core/buildInfo.js';
 import { getDocument, listDocuments, listDocumentMentions, allDocumentTags, filterDocuments, listCampaignReferenceDocuments, missingDocuments } from '../../domain/documents.js';
-import { listPartyMembers, listPartyTrackers, gaugeWindow, listPartyHeadlineTracks, listPartyFriends, assetRow } from '../../domain/party.js';
+import { listPartyMembers, listPartyTrackers, gaugeWindow, listPartyHeadlineTracks, listPartyFriends, assetRow, getPartyAssetEntityNote } from '../../domain/party.js';
 import { COLONY_FIELDS, getColonyFields, listCrewRows, listLifeformEncounters, CREW_ROLES, listColonyEncounters } from '../../domain/colony.js';
 import { lifeformEncounterRangeLabel } from '../../domain/lifeforms.js';
 import { getMarket, priceAt, listCargoManifest, listContracts } from '../../domain/trade.js';
@@ -5541,11 +5541,9 @@ function party(doc, ui = {}) {
   // and Party] should all be collapsed" — every OTHER Party section shares
   // this collapsed-by-default baseline (still per-section toggleable, and
   // the panel title's own collapse-all/expand-all still works the same
-  // way). The Party members themselves always show (direct follow-up
-  // request: "removing the Party Roster subheader to always show party
-  // members") — their "Party" header is a plain label, not a collapse
-  // toggle, carrying the ＋ picker for Character-tagged NPCs (pick an NPC
-  // to tag #character, or create one already tagged Character).
+  // way). Party Members is the one section open by default; the ＋ that
+  // adds one (pick an NPC to tag #character, or create one already tagged
+  // Character) sits on the tab row.
   const trackersCollapsed = isPartySectionCollapsed(ui, 'trackers', true);
   const sharedAssetsCollapsed = isPartySectionCollapsed(ui, 'sharedAssets', true);
   const storageAssetsCollapsed = isPartySectionCollapsed(ui, 'storageAssets', true);
@@ -5563,10 +5561,16 @@ function party(doc, ui = {}) {
   if (activeTab !== 'party') return `${tabRow}${(COLONY_PANEL_TAB_RENDERERS[activeTab] || colonyTabHtml)(doc, ui)}`;
   const membersHead = tabRow + (isGameSystemActivated(doc, 'shadowdark') ? torchTimerHtml(doc) : '');
 
+  // Party Members fold like the other sections (direct request, 2026-12-28),
+  // open by default; the header counts them and still takes a dropped NPC.
+  const membersCollapsed = isPartySectionCollapsed(ui, 'members', false);
   return `
     ${membersHead}
-    <div class="party-member-list" data-drop-party>
-      ${memberCards || '<p class="ws-placeholder">No party members yet. Add one with ＋, tag an existing NPC #character in Entities, or drag one in here.</p>'}
+    <div class="party-members-section" data-drop-party>
+      ${partySectionHeaderHtml('members', `Party Members (${members.length})`, membersCollapsed)}
+      ${membersCollapsed ? '' : `<div class="party-member-list">
+        ${memberCards || '<p class="ws-placeholder">No party members yet. Add one with ＋, tag an existing NPC #character in Entities, or drag one in here.</p>'}
+      </div>`}
     </div>
     ${partySectionHeaderHtml('trackers', 'Party Trackers', trackersCollapsed, `${ui.partyTrackerAddOpen ? '' : `<button class="icon-btn" data-party-tracker-add-toggle title="Add tracker">${uiIcon('plus')}</button>`}<button class="icon-btn" data-party-trackers-edit-toggle title="${trackersEditOpen ? 'Done editing' : 'Edit trackers (rename, remove)'}">${trackersEditOpen ? uiIcon('save') : uiIcon('pencil')}</button>`)}
     ${trackersCollapsed ? '' : `
@@ -5612,7 +5616,7 @@ function partyAssetListHtml(doc, party_, names, storage, ui) {
     return `<tr class="party-asset-linked-row">
       <td><button type="button" class="entity-chip" data-open-entity="${esc(id)}" title="Open ${esc(a.name || 'Unnamed')}">${esc(a.name || 'Unnamed')}</button></td>
       <td class="item-qty-cell dim">1</td>
-      <td></td>
+      <td class="item-notes-inline-cell"><input type="text" data-party-asset-entity-note="${esc(id)}" value="${esc(getPartyAssetEntityNote(doc, id))}" placeholder="Comments…" title="${esc(getPartyAssetEntityNote(doc, id))}" aria-label="Comments"></td>
       ${cell(`data-party-shared-asset-entity-move="${esc(id)}::${storage ? 'shared' : 'storage'}"`, 'arrow-up-down', `Move to ${to}`)}
       ${cell(`data-party-shared-asset-entity-remove="${esc(id)}"`, 'trash-2', `Remove from ${storage ? names.storage : names.shared}`)}
     </tr>`;

@@ -23,7 +23,7 @@ import { sync } from '../core/sync.js';
 import { imageSrc, setBlobResolver } from './imageSrc.js';
 import { BUILD } from '../core/buildInfo.js';
 import { CONTEXT_QUESTIONS } from '../core/schema.js';
-import { continueStory, restartStory, applyStoryShift, rollOracle, addNote, setJournalDraft, submitJournalDraft, editNote, patchContext, editContextText, logRoll, generateNpc, deepenNpc, drawSuggestionLenses, suggestNextWithLens, drawSuggestedOracles, drawFactionActivityOracles, drawConsequenceOracles, updateSceneField, rollNpcSceneField, editNpcSceneField, rollLocationSensoryField, editLocationSensoryField, rollLocationFantasyField, editLocationFantasyField, rollWhereDetailField, addContextEntity, removeContextEntity } from '../domain/session.js';
+import { continueStory, restartStory, applyStoryShift, rollOracle, addNote, setJournalDraft, submitJournalDraft, editNote, patchContext, editContextText, logRoll, logDiceRoll, isLoggingDiceRolls, setLogDiceRolls, generateNpc, deepenNpc, drawSuggestionLenses, suggestNextWithLens, drawSuggestedOracles, drawFactionActivityOracles, drawConsequenceOracles, updateSceneField, rollNpcSceneField, editNpcSceneField, rollLocationSensoryField, editLocationSensoryField, rollLocationFantasyField, editLocationFantasyField, rollWhereDetailField, addContextEntity, removeContextEntity } from '../domain/session.js';
 import { oneEncounterPerScene, sceneEncounter, sceneStageId, sceneMoveBlocked, moveSceneInTale, moveStepToScene, newSceneInStage, encountersWithoutScene, unfinishedSceneSteps, setSceneStepDone, stepSceneQuestion, playStepInScene, addStepToEncounter, sceneMoveOrderIssues, taleStepOrderIssues, stepOrderWarning } from '../domain/tales.js';
 import { breadcrumbTrail, storyMode, activeTurnWorkflows, storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure, stepTitleAndDetails, linkStoryRecords, oneScenePerStep, currentTurnRecord } from '../domain/storyStructure.js';
 import { storyItemRecords, settleStoryRecord, orphanEncounters, moveStoryItem, canMoveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, laterStoryItems, reopenEncounter, sceneSummaryTakenBy } from '../domain/timelineEdit.js';
@@ -161,7 +161,7 @@ import {
   listReferenceDocuments, listCampaignReferenceDocuments, renameRefDocument, addRefDocumentTag, removeRefDocumentTag, hideRefDocument, listDocuments,
   sanitizeExternalLinkUrl, mergeRefOverrides, referencedBlobKeys, classifyImportedFile, missingDocuments,
 } from '../domain/documents.js';
-import { ensurePartyMemberships, addPartyTracker, updatePartyTracker, stepPartyTracker, removePartyTracker, setPartyTrackerValue, setGaugeTrackerValue, ensurePartyStarforgedTrackers, ensurePartyFiveLeaguesTrackers, syncModuleTrackers, setPartySharedGear, addPartyItem, updatePartyItem, removePartyItem, addPartySharedAsset, removePartySharedAsset, movePartySharedAsset, updatePartySharedAsset, addPartySharedAssetEntity, removePartySharedAssetEntity, movePartySharedAssetEntity, reconcilePartySharedAssetVehicleTag, listPartyMembers, addPartyRelationship, removePartyRelationship, updatePartyRelationshipLabel, updatePartyRelationshipType, updatePartyRelationshipStrength, setPartyStarship, clearPartyStarship, addPartyFriend, updatePartyFriend, removePartyFriend } from '../domain/party.js';
+import { ensurePartyMemberships, addPartyTracker, updatePartyTracker, stepPartyTracker, removePartyTracker, setPartyTrackerValue, setGaugeTrackerValue, ensurePartyStarforgedTrackers, ensurePartyFiveLeaguesTrackers, syncModuleTrackers, setPartySharedGear, addPartyItem, updatePartyItem, removePartyItem, addPartySharedAsset, removePartySharedAsset, movePartySharedAsset, updatePartySharedAsset, setPartyAssetEntityNote, addPartySharedAssetEntity, removePartySharedAssetEntity, movePartySharedAssetEntity, reconcilePartySharedAssetVehicleTag, listPartyMembers, addPartyRelationship, removePartyRelationship, updatePartyRelationshipLabel, updatePartyRelationshipType, updatePartyRelationshipStrength, setPartyStarship, clearPartyStarship, addPartyFriend, updatePartyFriend, removePartyFriend } from '../domain/party.js';
 import { setColonyField, getColonyFields, addCrewRow, updateCrewRow, removeCrewRow, listCrewRows, updateColonyEncounter, detachColonyEncounterEntity, listColonyEncounters, advanceCampaignTurnWithAccrual, formatTurnAdvanceNote, incrementCampaignMilestones, decrementCampaignMilestones, syncCrewRosterWithParty, createGeneratedLifeform, listLifeformEncounters } from '../domain/colony.js';
 import { resolveLifeformEncounterSlot } from '../domain/lifeforms.js';
 import {
@@ -853,6 +853,7 @@ let wikiGraphDepth = 1; // a wiki page's Connections: 1 or 2 steps out (W5)
 let wikiSearch = '';
 let wikiTopicsOpen = new Set(); // ephemeral — Wiki panel topic groups the GM has opened ("type|topic")
 let wikiType = '';
+let wikiTimelineOn = false; // the Wiki panel shows the campaign Timeline instead of its pages
 // The Guide drop target under a drag, and since when: hovering one entry for
 // GUIDE_NEST_MS turns a "move above it" drop into "put it inside".
 const GUIDE_NEST_MS = 2000;
@@ -3742,7 +3743,7 @@ function onClick(ev) {
       // p.39: Combat Skill is added only if the shooter stayed still. The
       // GM ticks "moved" when they didn't (2026-12-06; it was always assumed).
       const r = rollFiveLeaguesRangedAttack(getFiveLeaguesStat(attacker, 'Combat Skill'), band.targetNumber, { stationary: !combatOptions.shooterMoved, adds: modOf(attMods, 'hit', 'combat') });
-      store.update((d) => logRoll(d, formatFiveLeaguesRangedAttackText(attackerLabel, r)));
+      store.update((d) => logDiceRoll(d, formatFiveLeaguesRangedAttackText(attackerLabel, r)));
       diceRollResult = {
         label: `${attackerLabel} (${weaponLabel}) → ${defenderLabel}`,
         method: 'fiveleagues-ranged', r,
@@ -3778,7 +3779,7 @@ function onClick(ev) {
       defenderHasParry: entityHasFiveLeaguesParry(defender),
       defenderDieIsNaturalOne: r.defenderDie === 1,
     });
-    store.update((d) => logRoll(d, formatFiveLeaguesExchangeText(attackerLabel, defenderLabel, r)));
+    store.update((d) => logDiceRoll(d, formatFiveLeaguesExchangeText(attackerLabel, defenderLabel, r)));
     diceRollResult = {
       label: `${attackerLabel} (${weaponLabel}) vs ${defenderLabel}`,
       method: 'fiveleagues-exchange', r,
@@ -3840,6 +3841,20 @@ function onClick(ev) {
   }
   if (hit('[data-image-lightbox-close]')) return closeImageLightbox();
   if (hit('[data-image-lightbox-overlay]') && t.hasAttribute('data-image-lightbox-overlay')) return closeImageLightbox();
+  // Reroll: the same dice again (a field's roll, the roller's pool, or its
+  // custom notation), logged as Log says (direct request, 2026-12-28).
+  if (hit('[data-dice-roll-reroll]')) {
+    const again = diceRollResult && diceRollResult.reroll;
+    if (!again) return;
+    diceRollResult = null;
+    renderDiceRollOverlay();
+    if (again.kind === 'field') return performFieldRoll(again.f, again.label);
+    diceRollerCustomMode = again.kind === 'custom';
+    diceRollerCustomText = again.kind === 'custom' ? again.notation : '';
+    diceRollerPool = again.kind === 'pool' ? again.pool.map((x) => ({ ...x })) : [];
+    diceRollerPoolSelected = null;
+    return rollFromDiceRoller();
+  }
   if (hit('[data-dice-roll-copy]')) {
     if (!diceRollResult) return;
     navigator.clipboard.writeText(diceRollCopyText(diceRollResult)).then(() => toast('Copied'), () => toast('Could not copy'));
@@ -3871,7 +3886,7 @@ function onClick(ev) {
       if (!r.hit) return;
       const target = { armor: meta.defenderArmor, toughness: meta.defenderToughness };
       const hitR = rollFiveLeaguesHit(target, { armorBonus: meta.weaponOvercomeArmor || 0, toughnessBonus: meta.weaponOvercomeToughness || 0 });
-      store.update((d) => logRoll(d, formatFiveLeaguesHitText(meta.defenderLabel, hitR)));
+      store.update((d) => logDiceRoll(d, formatFiveLeaguesHitText(meta.defenderLabel, hitR)));
       diceRollResult = { label: `Hit vs ${meta.defenderLabel}`, method: 'fiveleagues-hit', r: hitR, meta };
       return renderDiceRollOverlay();
     }
@@ -3905,7 +3920,7 @@ function onClick(ev) {
     const armorBonus = loserIsDefender ? (meta.attackerOvercomeArmor || 0) + (meta.furiousBonusStat === 'armor' ? furiousBonus : 0) : 0;
     const toughnessBonus = loserIsDefender ? (meta.attackerOvercomeToughness || 0) + (meta.furiousBonusStat === 'toughness' ? furiousBonus : 0) : 0;
     const hitR = rollFiveLeaguesHit(target, { armorBonus, toughnessBonus });
-    store.update((d) => logRoll(d, formatFiveLeaguesHitText(loserLabel, hitR)));
+    store.update((d) => logDiceRoll(d, formatFiveLeaguesHitText(loserLabel, hitR)));
     diceRollResult = { label: `Hit vs ${loserLabel}`, method: 'fiveleagues-hit', r: hitR, meta };
     return renderDiceRollOverlay();
   }
@@ -5131,6 +5146,7 @@ function onClick(ev) {
   }
   const wikiEdit = hit('[data-wiki-edit]');
   if (wikiEdit) { wikiReadIds.delete(wikiEdit.dataset.wikiEdit); wikiRedLinkPick = null; return render(); }
+  if (hit('[data-wiki-timeline]')) { wikiTimelineOn = !wikiTimelineOn; return renderDrawerBody(); }
   if (hit('[data-wiki-player-view]')) { wikiPlayerView = !wikiPlayerView; wikiRedLinkPick = null; return renderDrawerBody(); }
   // Markdown export (W6): the whole wiki, or one page, as the view shows it.
   const wikiExport = hit('[data-wiki-export]');
@@ -8296,8 +8312,8 @@ async function performFieldRoll(f, label) {
       if (rolled) dice = { die: rolled[0][0] };
     }
     const r = rollFlat(Number(f.value) || 0, { target: f.target || 6, dice });
-    store.update((d) => logRoll(d, formatFlatRollText(label, r)));
-    diceRollResult = { label, method, r };
+    store.update((d) => logDiceRoll(d, formatFlatRollText(label, r)));
+    diceRollResult = { label, method, r, reroll: { kind: 'field', f: { ...f }, label } };
     return renderDiceRollOverlay();
   }
   if (method === 'traveller') {
@@ -8307,8 +8323,8 @@ async function performFieldRoll(f, label) {
       if (rolled) dice = { die1: rolled[0][0], die2: rolled[0][1] };
     }
     const r = rollTraveller(Number(f.value) || 0, { target: f.target || 8, dice });
-    store.update((d) => logRoll(d, formatTravellerRollText(label, r)));
-    diceRollResult = { label, method, r };
+    store.update((d) => logDiceRoll(d, formatTravellerRollText(label, r)));
+    diceRollResult = { label, method, r, reroll: { kind: 'field', f: { ...f }, label } };
     return renderDiceRollOverlay();
   }
   // D&D 5e (direct request): a plain d20 check reads the field's already-
@@ -8323,8 +8339,8 @@ async function performFieldRoll(f, label) {
       if (rolled) dice = { die: rolled[0][0] };
     }
     const r = rollD20(Number(f.value) || 0, { dice });
-    store.update((d) => logRoll(d, formatD20RollText(label, r)));
-    diceRollResult = { label, method, r };
+    store.update((d) => logDiceRoll(d, formatD20RollText(label, r)));
+    diceRollResult = { label, method, r, reroll: { kind: 'field', f: { ...f }, label } };
     return renderDiceRollOverlay();
   }
   // D&D 5e's Ability Scores section stores the raw 1-30 score (the way a GM
@@ -8337,8 +8353,8 @@ async function performFieldRoll(f, label) {
       if (rolled) dice = { die: rolled[0][0] };
     }
     const r = rollD20Score(Number(f.value) || 10, { dice });
-    store.update((d) => logRoll(d, formatD20ScoreRollText(label, r)));
-    diceRollResult = { label, method, r };
+    store.update((d) => logDiceRoll(d, formatD20ScoreRollText(label, r)));
+    diceRollResult = { label, method, r, reroll: { kind: 'field', f: { ...f }, label } };
     return renderDiceRollOverlay();
   }
   let dice;
@@ -8347,8 +8363,8 @@ async function performFieldRoll(f, label) {
     if (rolled) dice = { actionDie: rolled[0][0], challenge1: rolled[1][0], challenge2: rolled[1][1] };
   }
   const r = rollAction(Number(f.value) || 0, { dice });
-  store.update((d) => logRoll(d, formatRollText(label, r)));
-  diceRollResult = { label, method, r };
+  store.update((d) => logDiceRoll(d, formatRollText(label, r)));
+  diceRollResult = { label, method, r, reroll: { kind: 'field', f: { ...f }, label } };
   renderDiceRollOverlay();
 }
 
@@ -9040,6 +9056,7 @@ function onChange(ev) {
   // edits the currently-selected die's own modifier; a no-op if nothing is
   // selected (the field is disabled in that state, but guard anyway since
   // the generic [data-num-step] handler dispatches this same change event).
+  if (t.closest('[data-dice-roller-log]')) return store.update((d) => setLogDiceRolls(d, t.checked));
   if (t.closest('[data-dice-roller-pool-modifier]')) {
     if (diceRollerPoolSelected != null && diceRollerPool[diceRollerPoolSelected]) {
       diceRollerPool[diceRollerPoolSelected].modifier = Math.round(Number(t.value)) || 0;
@@ -9521,6 +9538,8 @@ function onChange(ev) {
     return store.update((d) => updatePartyItem(d, Number(ii), { [key]: t.value }));
   }
   // Shared Assets / Storage rows (Backpack / Stash), the same table.
+  const partyAssetNote = t.closest('[data-party-asset-entity-note]');
+  if (partyAssetNote) return store.update((d) => setPartyAssetEntityNote(d, partyAssetNote.dataset.partyAssetEntityNote, t.value));
   const partyAssetField = t.closest('[data-party-asset-field]');
   if (partyAssetField) {
     const [ii, key, where] = partyAssetField.dataset.partyAssetField.split('::');
@@ -15409,7 +15428,7 @@ function renderDiceRollOverlay() {
   overlay.dataset.open = String(!!diceRollResult);
   const card = overlay.querySelector('[data-dice-roll-card]');
   if (!card) return;
-  card.innerHTML = diceRollResult ? diceRollCardHtml(diceRollResult.label, diceRollResult.method, diceRollResult.r, diceRollResult.meta) : '';
+  card.innerHTML = diceRollResult ? diceRollCardHtml(diceRollResult.label, diceRollResult.method, diceRollResult.r, diceRollResult.meta, !!diceRollResult.reroll) : '';
 }
 
 // D&D 5e PDF import's review step (direct request, phase 4) — a readable
@@ -15508,6 +15527,7 @@ function renderDiceRollerPanel() {
       `}
     </div>
     <div class="dice-roller-foot">
+      <label class="dice-roller-log" title="Write each dice roll's result to the Journal"><input type="checkbox" data-dice-roller-log ${isLoggingDiceRolls(store.get()) ? 'checked' : ''}> Log</label>
       <button type="button" class="btn ghost sm" data-dice-roller-mode-toggle>${diceRollerCustomMode ? 'Use Builder' : 'Custom…'}</button>
       <button type="button" class="icon-btn" data-combat-tracker-open-btn title="Open the Combat Initiative Tracker" aria-label="Open the Combat Initiative Tracker">${uiIcon('swords')}</button>
       <button type="button" class="btn sm" data-dice-roller-roll ${canRoll ? '' : 'disabled'}>${uiIcon('dices')} Roll</button>
@@ -15740,8 +15760,8 @@ async function rollFromDiceRoller() {
       if (rolled) dice = { dieValues: rolled[0] };
     }
     const r = rollCustomDice(parsed.count, parsed.sides, parsed.modifier, { dice });
-    store.update((d) => logRoll(d, formatCustomDiceRollText(notation, r)));
-    diceRollResult = { label: notation, method: 'custom', r };
+    store.update((d) => logDiceRoll(d, formatCustomDiceRollText(notation, r)));
+    diceRollResult = { label: notation, method: 'custom', r, reroll: { kind: 'custom', notation } };
   } else {
     if (!diceRollerPool.length) return;
     const label = diceRollerPoolLabel(diceRollerPool);
@@ -15754,8 +15774,8 @@ async function rollFromDiceRoller() {
       if (rolled) dice = { values: rolled.map((g) => g[0]) };
     }
     const r = rollDicePool(diceRollerPool, { dice });
-    store.update((d) => logRoll(d, formatDicePoolRollText(label, r)));
-    diceRollResult = { label, method: 'pool', r };
+    store.update((d) => logDiceRoll(d, formatDicePoolRollText(label, r)));
+    diceRollResult = { label, method: 'pool', r, reroll: { kind: 'pool', pool: diceRollerPool.map((p) => ({ ...p })) } };
   }
   renderDiceRollOverlay();
 }
@@ -15830,7 +15850,7 @@ const JOURNAL_ADD_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="
 const DICE_DIAMOND_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2 L22 12 L12 22 L2 12 Z"/></svg>';
 const DICE_TARGET_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>';
 
-function diceRollCardHtml(label, method, r, meta) {
+function diceRollCardHtml(label, method, r, meta, canReroll = false) {
   const addsPart = r.adds ? ` + ${r.adds}` : '';
   let rows, outcomeLabel, outcomeClass;
   let extraActionBtn = '';
@@ -15979,6 +15999,7 @@ function diceRollCardHtml(label, method, r, meta) {
       <h3 class="dice-roll-label">${escapeHtml(label)}</h3>
       <div class="dice-roll-head-actions">
         ${extraActionBtn}
+        ${canReroll ? `<button class="icon-btn" data-dice-roll-reroll title="Roll the same dice again" aria-label="Roll the same dice again">${uiIcon('rotate-cw')}</button>` : ''}
         <button class="icon-btn" data-dice-roll-copy title="Copy result">⧉</button>
         <button class="icon-btn" data-dice-roll-journal title="Add to Journal">${JOURNAL_ADD_ICON}</button>
         <button class="icon-btn" data-dice-roll-close aria-label="Close">${uiIcon('x')}</button>
@@ -16130,7 +16151,7 @@ function buildDrawerUi() {
     enhancementDraft, expandedEnhancements, basesOfInfluenceToggled, expandedConflictDepth, expandedSceneFields, collapsedToolbars, expandedPartyMembers, expandedPartyStatField, collapsedOverview, expandedRelationships, collapsedEntityTags, expandedContracts, tradeLocationTagFilter, mechanicsScanning, tocScanning, tocOfferOpen, tocLibrary: store.getAppConfig().tocLibrary || {}, rulebookTerms: store.getAppConfig().rulebookTerms || {}, rulebookTables: store.getAppConfig().rulebookTables || {}, rbOracleOpen, rbOracleTab, rbGlossaryQuery, rbGlossaryCategory, rbOracleResult, rbScanning, canScanToc: canScanToc(), lensPickerOpen, lensDraw, whyLensPickerOpen, whyLensDraw, suggestedOracleEntries, dismissedStoryOptionIds, selectedStoryOptionIds, expandedDashboardSections, expandedSceneNpcs, expandedLocationDetails, expandedFactionsNearby, collapsedActorGroups, inspirationDrafts, refDocBlobKeys, refDocBlobKeysLoaded, expandedWhatConflicts,
     factionsActive: isModuleVisible(store.getActiveProfile(), 'faction-events'),
     composerWizardStep, composerTab, composerWizardResults, composerWizardOffset, composerWizardTargets, composerWizardOffer: composerWizardOffer(), guideReorderMode, guideDocView, shadowdarkImportResult,
-    wikiReadIds, wikiPlayerView, wikiRedLinkPick, wikiSettingsOpen, wikiGraphDepth, wikiSearch, wikiType, wikiTopicsOpen, weaponPick,
+    wikiReadIds, wikiPlayerView, wikiRedLinkPick, wikiSettingsOpen, wikiGraphDepth, wikiSearch, wikiType, wikiTopicsOpen, wikiTimeline: wikiTimelineOn, weaponPick,
     advisorOracleResults, advisorDrafts, advisorConsequenceDraw, sceneSummaryOverride,
     expandedGuideNodes, guideRenameOpen,
     partyTrackerAddOpen, partyTrackerDraftKind, partyTrackerDraftName, partyTrackersEditOpen, collapsedPartySections,

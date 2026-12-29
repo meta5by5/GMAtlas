@@ -243,6 +243,7 @@ export function parsePortalRoute(hash) {
   // campaign, then one of its pages (design/adr/public-wiki.md).
   const active = /^#\/wiki\/active(?:\/([\w-]+)\/([\w-]+)(?:\/([\w-]+))?)?\/?$/.exec(text);
   if (active) return { view: 'wiki-active', gmId: active[1] || '', campaignId: active[2] || '', pageId: active[3] || '' };
+  if (/^#\/wiki\/timeline\/?$/.test(text)) return { view: 'wiki-timeline' };
   const wikiSection = /^#\/wiki\/section\/([a-z-]+)\/?$/.exec(text);
   if (wikiSection) return { view: 'wiki', section: wikiSection[1] };
   const wiki = /^#\/wiki(?:\/([A-Za-z0-9_-]+))?\/?$/.exec(text);

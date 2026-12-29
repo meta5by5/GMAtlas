@@ -3307,7 +3307,10 @@ button.graph-legend-item.is-on { text-decoration: underline; text-underline-offs
 .dice-roller-modifier-field { flex: 0 0 auto; margin: 0; }
 .dice-roller-modifier-field input[type="number"] { width: 3.2rem; }
 .dice-roller-error { color: var(--danger); margin-top: 0.25rem; }
-.dice-roller-foot { display: flex; align-items: center; justify-content: space-between; margin-top: var(--sp-3); padding-top: var(--sp-2); border-top: 1px solid var(--border); }
+.dice-roller-foot { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); padding-top: var(--sp-2); border-top: 1px solid var(--border); }
+.dice-roller-foot [data-combat-tracker-open-btn], .dice-roller-foot [data-dice-roller-roll] { margin-left: auto; }
+.dice-roller-log { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--text-dim); cursor: pointer; }
+.dice-roller-log input { margin: 0; }
 
 /* Combat Initiative Tracker (direct request; no dedicated toggle icon of
    its own — direct follow-up request: "do not display a combat tracker
@@ -4197,6 +4200,15 @@ input[type="number"] { -moz-appearance: textfield; }
 .wiki-hidden-note { padding: var(--sp-3, 12px); border: 1px dashed var(--border); border-radius: var(--radius-sm); color: var(--text-dim); }
 .wiki-index-bar { display: flex; flex-wrap: wrap; gap: var(--sp-1, 4px); align-items: center; margin-bottom: var(--sp-2, 8px); }
 .wiki-index-bar .drawer-search { flex: 1 1 12rem; }
+/* The campaign Timeline as a wiki page (drawers/wiki.js wikiTimelineHtml). */
+.wiki-timeline-group { margin: var(--sp-3) 0; }
+.wiki-timeline-group h3 { margin: 0 0 var(--sp-1); font-size: var(--fs-md); }
+.wiki-timeline-group h4 { margin: var(--sp-2) 0 var(--sp-1); font-size: var(--fs-sm); color: var(--text-dim); text-transform: uppercase; }
+.wiki-timeline-list { list-style: none; margin: 0; padding: 0 0 0 var(--sp-3); border-left: 2px solid var(--border); }
+.wiki-timeline-item { margin: 0 0 var(--sp-2); }
+.wiki-timeline-item p { margin: 2px 0; }
+.wiki-timeline-status { font-size: var(--fs-xs); color: var(--text-dim); margin-left: var(--sp-1); }
+.wiki-timeline-places { color: var(--text-dim); }
 .wiki-index-group { margin-bottom: var(--sp-2, 8px); }
 .wiki-map-spots { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
 .wiki-map-spot { display: flex; gap: var(--sp-2); align-items: flex-start; }

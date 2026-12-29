@@ -374,3 +374,13 @@
 .public-wiki-facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-1) var(--sp-3); margin: 0 0 var(--sp-3); }
 .public-wiki-facts dt { color: var(--text-dim); }
 .public-wiki-facts dd { margin: 0; }
+
+/* The campaign Timeline as a wiki page (drawers/wiki.js wikiTimelineHtml). */
+.wiki-timeline-group { margin: var(--sp-3) 0; }
+.wiki-timeline-group h3 { margin: 0 0 var(--sp-1); font-size: var(--fs-md); }
+.wiki-timeline-group h4 { margin: var(--sp-2) 0 var(--sp-1); font-size: var(--fs-sm); color: var(--text-dim); text-transform: uppercase; }
+.wiki-timeline-list { list-style: none; margin: 0; padding: 0 0 0 var(--sp-3); border-left: 2px solid var(--border); }
+.wiki-timeline-item { margin: 0 0 var(--sp-2); }
+.wiki-timeline-item p { margin: 2px 0; }
+.wiki-timeline-status { font-size: var(--fs-xs); color: var(--text-dim); margin-left: var(--sp-1); }
+.wiki-timeline-places { color: var(--text-dim); }

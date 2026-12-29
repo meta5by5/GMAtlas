@@ -26,6 +26,7 @@ import { CLAIM_KINDS } from '../../data/factionHooks.js';
 import { hookList, hookTypeLabel } from '../../domain/factionHooks.js';
 import { TERRITORY_EDGE_TYPES } from '../../data/territory.js';
 import { locationStateHtml } from './factions.js';
+import { wikiTimeline } from '../../domain/wikiTimeline.js';
 
 const esc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -479,10 +480,44 @@ export function wikiPanel(doc, ui = {}) {
       <select data-wiki-type aria-label="Type">${typeOptions}</select>
       ${playerViewToggle(ui)}
       ${wikiExportButton(player)}
+      <button type="button" class="chip sm${ui.wikiTimeline ? ' active' : ''}" data-wiki-timeline aria-pressed="${!!ui.wikiTimeline}" title="${ui.wikiTimeline ? 'Back to the pages' : 'The campaign Timeline, with links to its pages'}">${uiIcon('hourglass')} Timeline</button>
     </div>
     ${ui.wikiRedLinkPick ? redLinkChooser(doc, ui.wikiRedLinkPick) : ''}
-    ${groupsHtml || `<p class="dim small">${player ? 'No pages are shared with players yet.' : 'No pages match.'}</p>`}
-    ${redHtml}
+    ${ui.wikiTimeline ? wikiTimelineHtml(doc, { player, link: (id, name) => `<button type="button" class="wiki-link" data-wiki-open="${esc(id)}">${esc(name)}</button>` }) : `${groupsHtml || `<p class="dim small">${player ? 'No pages are shared with players yet.' : 'No pages match.'}</p>`}
+    ${redHtml}`}
+  </div>`;
+}
+
+/** The campaign Timeline as a wiki page (domain/wikiTimeline.js), read only:
+ *  acts and scenes, or each Tale's stages and scenes, every Encounter and
+ *  place a link made by `link(id, name)` (the panel's buttons, the
+ *  portal's anchors). */
+export function wikiTimelineHtml(doc, { player = false, link }) {
+  const { mode, groups } = wikiTimeline(doc, { player });
+  if (!groups.length) {
+    return `<p class="dim small wiki-timeline-empty">${player ? 'Nothing on the Timeline is shared with players yet.' : 'Nothing on the Timeline yet. Scenes and Encounters appear here as they are played.'}</p>`;
+  }
+  const status = (s) => (s ? ` <span class="wiki-timeline-status">${esc(s.charAt(0).toUpperCase() + s.slice(1))}</span>` : '');
+  const places = (list) => (list.length ? `<div class="wiki-timeline-places small">${uiIcon('map-pin')} ${list.map((p) => link(p.id, p.name)).join(', ')}</div>` : '');
+  const encHtml = (e) => `<div class="wiki-timeline-encounter">${link(e.id, e.name)}${status(e.status)}${places(e.places)}</div>`;
+  const item = (it) => {
+    if (it.kind === 'scene') {
+      return `<li class="wiki-timeline-item">
+        <div class="wiki-timeline-head"><b>Scene ${esc(String(it.number || ''))}</b> <span class="dim small">${esc(it.date)}</span></div>
+        ${it.encounters.map(encHtml).join('')}
+        ${it.text && !it.encounters.some((e) => e.name === it.text) ? `<p class="dim small">${esc(it.text)}</p>` : ''}
+        ${it.steps.length ? `<div class="dim small">Turn steps: ${it.steps.map(esc).join(' · ')}</div>` : ''}
+      </li>`;
+    }
+    if (it.kind === 'encounter') return `<li class="wiki-timeline-item">${encHtml(it)}<span class="dim small">${esc(it.date)}</span></li>`;
+    return `<li class="wiki-timeline-item dim small">${uiIcon(it.kind === 'campaign-turn' ? 'rotate-ccw' : 'chevron-right')} ${esc(it.text)} <span>${esc(it.date)}</span></li>`;
+  };
+  return `<div class="wiki-timeline">
+    <p class="dim small">${mode === 'turns' ? 'Told in Tales, Stages and Scenes, oldest first.' : 'Told in Acts and Scenes, oldest first.'}</p>
+    ${groups.map((g) => `<section class="wiki-timeline-group">
+      <h3>${g.entityId ? link(g.entityId, g.title) : esc(g.title)}${g.current ? ' <span class="chip sm">now</span>' : ''}</h3>
+      ${g.stages.map((st) => `${st.title ? `<h4>${esc(st.title)}</h4>` : ''}<ol class="wiki-timeline-list">${st.items.map(item).join('')}</ol>`).join('')}
+    </section>`).join('')}
   </div>`;
 }
 
