@@ -345,26 +345,45 @@ function locationProximityBlock(doc, ui) {
     </div>`;
 }
 
-/** What used to be the Advisor's Quick apply card, now in the Navigator's
- *  Generators section (direct request, 2026-12-25): Continue Story, What
- *  Happens Next? (its lens picker), Restart Story, and the story shifts. */
-export function quickApplyHtml(doc, ui) {
+// The Navigator's "Need inspiration?" group (direct request, 2026-12-30)
+// takes what used to be the Advisor's Quick apply card, its Suggested
+// oracles, "If nothing changes…" and "What did I overlook?". Each keeps its
+// data-* attribute and shell.js handler.
+
+/** The story shifts, each once: the ones the pressure suggests first, then
+ *  the rest (Advance Time left out: it sits beside Continue Story). */
+export function storyShiftChipsHtml(doc) {
   const a = advise(doc);
-  return `<div class="nav-quick-apply">
-      <div class="copilot-quick">
-        <button class="btn primary sm" data-continue-story>${uiIcon('play')} Continue Story</button>
-        <button class="btn sm" data-what-next>What Happens Next?</button>
-        <button class="btn sm" data-restart-story title="Start the narrative over — WHO/WHERE/WHAT/WHY/HOW, scenes, Journal, Threads, Foreshadowing, and World State Flags. Entities and their progress are untouched; for a full wipe use New Campaign in Settings.">${uiIcon('rotate-ccw')} Restart Story</button>
-      </div>
-      ${lensPickerHtml(ui.lensPickerOpen, ui.lensDraw)}
-      <div class="copilot-quick">
-        ${a.quickActions.map((q) => `<button class="chip" data-shift="${esc(q)}">${uiIcon('zap')} ${esc(q)}</button>`).join('')}
-        <button class="chip" data-continue-story title="Generate the next scene">${uiIcon('play')} Scene</button>
-      </div>
-      <div class="copilot-quick">
-        ${WHAT_ACTIONS.map((act) => `<button class="chip sm" data-shift="${esc(act)}">${uiIcon('zap')} ${esc(act)}</button>`).join('')}
-      </div>
-    </div>`;
+  const shifts = [...new Set([...a.quickActions, ...WHAT_ACTIONS])].filter((q) => q !== 'Advance Time');
+  return shifts.map((q) => `<button type="button" class="chip sm" data-shift="${esc(q)}">${uiIcon('zap')} ${esc(q)}</button>`).join('');
+}
+
+/** What Happens Next? and the lens picker it opens. */
+export function whatNextHtml(ui) {
+  return { button: '<button type="button" class="chip sm" data-what-next>What Happens Next?</button>', picker: lensPickerHtml(ui && ui.lensPickerOpen, ui && ui.lensDraw) };
+}
+
+/** Continue Story (a new scene from the oracles), Advance Time and Restart Story. */
+export function storyFlowButtonsHtml() {
+  return `<button type="button" class="btn primary sm" data-continue-story title="Roll the next scene from the oracles">${uiIcon('play')} Continue Story</button>
+    <button type="button" class="chip sm" data-shift="Advance Time">${uiIcon('zap')} Advance Time</button>
+    <button type="button" class="chip sm" data-restart-story title="Start the narrative over — WHO/WHERE/WHAT/WHY/HOW, scenes, Journal, Threads, Foreshadowing, and World State Flags. Entities and their progress are untouched; for a full wipe use New Campaign in Settings.">${uiIcon('rotate-ccw')} Restart Story</button>`;
+}
+
+/** Suggested oracles and "If nothing changes…", for the Navigator. */
+export function navigatorSuggestedOraclesHtml(doc, ui) {
+  return `${suggestedOraclesBlock(ui)}${consequenceOraclesBlock(doc, ui, advise(doc).consequence)}`;
+}
+
+/** "What did I overlook?": threads gone quiet. Empty when there are none. */
+export function overlookedHtml(doc) {
+  const a = advise(doc);
+  return a.overlooked && a.overlooked.length ? `
+    <div class="copilot-card copilot-overlooked">
+      <h3>What did I overlook?</h3>
+      <p class="dim small">Gone quiet — worth a scene, or explicitly marking Dormant/Archived if it's meant to fade:</p>
+      <div class="entity-chips">${a.overlooked.map((name) => `<span class="chip sm">${esc(name)}</span>`).join('')}</div>
+    </div>` : '';
 }
 
 export function renderCopilot(doc, ui) {
@@ -375,9 +394,7 @@ export function renderCopilot(doc, ui) {
     </div>
     ${storyOptionsBlock(doc, ui)}
     ${locationProximityBlock(doc, ui)}
-    ${suggestedOraclesBlock(ui)}
     ${suggestLensBlock(ui)}
-    ${consequenceOraclesBlock(doc, ui, a.consequence)}
     <div class="copilot-card idea"><h3>${ideaMark()} Opportunity</h3><p>${esc(a.opportunity)}</p></div>
     ${inspirationBlock(ui)}
     <div class="copilot-card idea">
@@ -385,12 +402,6 @@ export function renderCopilot(doc, ui) {
       <button class="copilot-action" data-roll="${esc(a.suggestedOraclePath.join('>'))}">${uiIcon('dices')} ${esc(a.suggestedOracle)}</button>
     </div>
     ${rulesLensBlock(doc)}
-    ${a.overlooked && a.overlooked.length ? `
-    <div class="copilot-card copilot-overlooked">
-      <h3>What did I overlook?</h3>
-      <p class="dim small">Gone quiet — worth a scene, or explicitly marking Dormant/Archived if it's meant to fade:</p>
-      <div class="entity-chips">${a.overlooked.map((name) => `<span class="chip sm">${esc(name)}</span>`).join('')}</div>
-    </div>` : ''}
     ${a.flaggedRelationships && a.flaggedRelationships.length ? `
     <div class="copilot-card copilot-overlooked">
       <h3>Relationships to review</h3>

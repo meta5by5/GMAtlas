@@ -78,6 +78,21 @@ export function sceneEncounter(campaign, sceneId) {
   return list[0] || null;
 }
 
+/** The Encounter the Navigator's Story card shows (direct request,
+ *  2026-12-30): the one the Composer holds, else the Active one (the
+ *  newest, if several), else the latest scene's. Null when there is none. */
+export function navigatorEncounter(campaign) {
+  const items = (campaign && campaign.entities && campaign.entities.items) || [];
+  const heldId = campaign && campaign.context && campaign.context.encounter && campaign.context.encounter.id;
+  const held = heldId ? items.find((e) => e && e.id === heldId && isPlayEncounter(e)) : null;
+  if (held) return held;
+  const active = items.filter((e) => isPlayEncounter(e) && e.status === 'active').sort(byCreated);
+  if (active.length) return active[active.length - 1];
+  const scenes = (campaign && campaign.scenes) || [];
+  const sc = scenes[scenes.length - 1];
+  return sc ? sceneEncounter(campaign, sc.id) : null;
+}
+
 // Scenes in a stage, in the GM's order: a reordered stage gives every scene
 // a stageOrder; a scene added since comes after them, by when it was made.
 function stageSort(a, b) {

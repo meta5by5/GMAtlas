@@ -3222,6 +3222,16 @@ function onClick(ev) {
     timelineCollapsed = next;
     return renderDrawerBody();
   }
+  // The Navigator's ＋ beside an Encounter's turn steps: the step being
+  // played joins it (the same move as Add to Scene).
+  const navStepAdd = hit('[data-nav-step-add]');
+  if (navStepAdd) {
+    const [slot, stepId, encId] = String(navStepAdd.dataset.navStepAdd || '').split('::');
+    store.update((d) => withTurnStepListsOverlay(d, (c) => addStepToEncounter(c, slot, stepId, encId)));
+    const enc = getEntity(store.get(), encId);
+    if (!enc || !(enc.turnStepIds || []).includes(stepId)) return toast("That Encounter's scene is in another Campaign Turn or set aside", 'warn');
+    return toast(`Step added to ${enc.name || 'the Encounter'}`);
+  }
   const storyNewEnc = hit('[data-story-new-encounter]');
   if (storyNewEnc) {
     // Creates the Encounter record now, tied to this step (the store wrapper
@@ -7435,7 +7445,13 @@ function onClick(ev) {
   }
   const composerJournal = hit('[data-composer-journal]');
   if (composerJournal) {
-    const draft = currentSceneSummary();
+    // The Navigator's Encounter Notes go with the summary (direct request,
+    // 2026-12-30).
+    blurActiveField();
+    const notesFor = composerJournal.dataset.composerJournal;
+    const enc = notesFor ? getEntity(store.get(), notesFor) : null;
+    const notes = String((enc && enc.journalNotes) || '').trim();
+    const draft = [currentSceneSummary(), notes ? `Notes: ${notes}` : ''].filter(Boolean).join('\n\n');
     if (!draft) return toast('Nothing to send yet');
     store.update((d) => addNote(d, draft, 'Navigator'));
     // The Navigator's "add to Journal" button also opens the Journal drawer
@@ -9998,6 +10014,10 @@ function onChange(ev) {
     const sc = enc && (after.scenes || []).find((x) => x.id === enc.sceneId);
     return toast(`Step added to ${enc ? enc.name || 'the Encounter' : 'the Encounter'}${sc ? ` (Scene ${sc.number})` : ''}`);
   }
+  // The Navigator's Encounter Notes (direct request, 2026-12-30): kept on
+  // the Encounter's record, and added to the Journal with the Scene Summary.
+  const encNotes = t.closest('[data-encounter-notes]');
+  if (encNotes) return store.update((d) => updateEntity(d, encNotes.dataset.encounterNotes, { journalNotes: t.value }));
 
   // An NPC's Faction memberships: the Join picker makes it a Member Of.
   const factionJoin = t.closest('[data-faction-join]');

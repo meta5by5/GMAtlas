@@ -645,7 +645,34 @@ export function clearPartyStarship(campaign) {
  *  touched. `settings` is the profile-overlaid settings (a store.update()
  *  mutator only sees the raw doc). */
 export function syncModuleTrackers(campaign, settings = campaign.settings) {
-  return ensurePartyFiveLeaguesTrackers(ensurePartyStarforgedTrackers(campaign, settings), settings);
+  return mergeDuplicateModuleTrackers(ensurePartyFiveLeaguesTrackers(ensurePartyStarforgedTrackers(campaign, settings), settings));
+}
+
+/** One tracker per name (direct request, 2026-12-30: Story Points,
+ *  Adventure Points and Rations showed twice). Where a module-made tracker
+ *  shares its name with another, the one in use (the larger value; a GM's
+ *  own on a tie, else the first) stays and the other module-made ones go.
+ *  A GM's own trackers are never removed. Unchanged when there are none. */
+export function mergeDuplicateModuleTrackers(campaign) {
+  const trackers = (campaign && campaign.party && campaign.party.trackers) || [];
+  const groups = new Map();
+  for (const t of trackers) {
+    const k = String((t && t.name) || '').trim().toLowerCase();
+    if (!k) continue;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(t);
+  }
+  const drop = new Set();
+  for (const list of groups.values()) {
+    if (list.length < 2 || !list.some((t) => t.moduleId)) continue;
+    const size = (t) => Math.abs(Number(t.value) || 0);
+    const keep = list.reduce((best, t) => (size(t) > size(best) || (size(t) === size(best) && best.moduleId && !t.moduleId) ? t : best));
+    for (const t of list) if (t !== keep && t.moduleId) drop.add(t.id);
+  }
+  if (!drop.size) return campaign;
+  const next = clone(campaign);
+  next.party.trackers = next.party.trackers.filter((t) => !drop.has(t.id));
+  return next;
 }
 
 /** Older campaigns' module trackers were created before trackers carried a

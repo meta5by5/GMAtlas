@@ -29,7 +29,6 @@ import { RULEBOOK_TERM_SETS } from '../../data/rulebookTerms.js';
 import { flatPlaceTree, placeKindOf, placeParent, parentChoices, PARENT_KINDS } from '../../domain/placeTree.js';
 import { isPlayEncounter, ENCOUNTER_STATES, sceneEncounters, encounterLocationIds, encounterPlaceText, activeSceneEncounterId } from '../../domain/encounters.js';
 import { activeRulebooks, campaignRulebookTables, unlicensedRulebooks, rulebookTableStatus } from '../../domain/rulebookLibrary.js';
-import { quickApplyHtml } from '../copilotPanel.js';
 import { GLOSSARY_CATEGORIES, searchGlossary, formatModifier, parseModifiers } from '../../domain/modifiers.js';
 import { rowRange } from '../../domain/rulebookTables.js';
 
@@ -1781,18 +1780,22 @@ function entityGalleryPickerHtml(doc, e, ui) {
 // sets the other aside. The Timeline shows it as the same icon.
 // A scene's turn steps on its Encounter's record (tales.js), one row each
 // under the Overview: the goals the scene has to meet before it concludes.
-function encounterStepGoalsHtml(doc, e) {
+// The Navigator shows the same rows for its Encounter (direct request,
+// 2026-12-30), with `addHtml` (its ＋) beside the heading; the same
+// data-scene-step-done checkbox, so a change shows in both places.
+export function encounterStepGoalsHtml(doc, e, { addHtml = '' } = {}) {
   const rows = e.sceneId ? sceneStepRows(doc, e.sceneId) : [];
-  if (!rows.length) return '';
+  if (!rows.length && !addHtml) return '';
   const done = new Set(Array.isArray(e.stepsDone) ? e.stepsDone : []);
   const heading = findRuleset((doc.settings && doc.settings.statRuleset) || '').encounterStepsLabel || 'Turn steps';
   return `<div class="encounter-step-goals">
-    <span class="field-label-static">${esc(heading)}${helpTip('The turn steps played in this scene. Other play can happen in it too, but every step must be done before the Encounter is Complete.')}</span>
+    <span class="field-label-static encounter-step-goals-head">${esc(heading)}${helpTip('The turn steps played in this scene. Other play can happen in it too, but every step must be done before the Encounter is Complete.')}${addHtml}</span>
+    ${rows.length ? '' : '<span class="dim small">None yet.</span>'}
     ${rows.map((r) => `<label class="encounter-step-goal small"><input type="checkbox" data-scene-step-done="${esc(e.id)}::${esc(r.id)}" ${done.has(r.id) ? 'checked' : ''} aria-label="Done"><span><b>${esc(plainStepTitle(stepTitleAndDetails(r.text).title || r.text))}</b> - ${esc(`${r.stageLabel || 'Step'} ${r.index + 1}/${r.total}`)}${helpTip(plainStepText(r.text))}</span></label>`).join('')}
   </div>`;
 }
 
-function encounterStatusSwitch(e) {
+export function encounterStatusSwitch(e) {
   return `<div class="encounter-status-switch" role="group" aria-label="Encounter status">
     <span class="field-label-static">Status</span>
     ${ENCOUNTER_STATES.map((st) => `<button type="button" class="chip sm${e.status === st.id ? ' active' : ''}" data-encounter-status="${esc(e.id)}::${st.id}" aria-pressed="${e.status === st.id}" title="${esc(st.tip)}">${uiIcon(st.icon)} ${esc(st.label)}</button>`).join('')}
@@ -3254,23 +3257,17 @@ function journal(doc, ui = {}) {
 // Journal (same shell.js handlers, same data-* attributes). Collapsed by
 // default, same section header as Contracts just below it. Advance Faction
 // Turns shows only while the profile has Faction Events on (ui.factionsActive).
-export function generatorsSection(ui, doc) {
+// Now the generator buttons inside the Navigator's "Need inspiration?"
+// group (direct request, 2026-12-30). Each result is added to the Journal.
+export function generatorButtonsHtml(ui, doc) {
   // A fantasy campaign's job is a quest (direct request, 2026-11-09).
   const settings = (doc && doc.settings) || {};
   const quest = isFantasyGenre(settings.statRuleset === 'ironsworn' ? 'fantasy' : settings.genrePack);
-  const collapsed = isPartySectionCollapsed(ui, 'navigator-generators', true);
-  const header = partySectionHeaderHtml('navigator-generators', 'Generators', collapsed);
-  if (collapsed) return header;
-  return `${header}
-    ${helpTip(`Each result is added to the Journal.`)}
-    <div class="drawer-note-actions">
-      <button class="btn ghost" data-generate-mission title="Roll a ${quest ? 'quest' : 'job'}: payout/deadline scaled by the current Threat, plus a complication">${uiIcon('dices')} Generate ${quest ? 'Quest' : 'Mission'}</button>
-      ${ui.factionsActive === false ? '' : `<button class="btn ghost" data-advance-faction-turns title="Advance every tracked faction's pressure by one tick and roll a rumor for each">${uiIcon('dices')} Advance Faction Turns</button>`}
-      <button class="btn ghost" data-generate-creature title="Roll a creature concept: origin, movement, trait, and threat">${uiIcon('dices')} Creature Concept</button>
-      <button class="btn ghost" data-generate-site title="Roll a site concept: a feature, a danger, and a wonder">${uiIcon('dices')} Site Concept</button>
-      <button class="btn ghost" data-generate-seed title="Roll an adventure seed: a hook, a twist, and a complication">${uiIcon('dices')} Adventure Seed</button>
-    </div>
-    ${doc ? quickApplyHtml(doc, ui) : ''}`;
+  return `<button type="button" class="chip sm" data-generate-mission title="Roll a ${quest ? 'quest' : 'job'}: payout/deadline scaled by the current Threat, plus a complication. Added to the Journal">${uiIcon('dices')} Generate ${quest ? 'Quest' : 'Mission'}</button>
+      ${ui.factionsActive === false ? '' : `<button type="button" class="chip sm" data-advance-faction-turns title="Advance every tracked faction's pressure by one tick and roll a rumor for each. Added to the Journal">${uiIcon('dices')} Advance Faction Turns</button>`}
+      <button type="button" class="chip sm" data-generate-creature title="Roll a creature concept: origin, movement, trait, and threat. Added to the Journal">${uiIcon('dices')} Creature Concept</button>
+      <button type="button" class="chip sm" data-generate-site title="Roll a site concept: a feature, a danger, and a wonder. Added to the Journal">${uiIcon('dices')} Site Concept</button>
+      <button type="button" class="chip sm" data-generate-seed title="Roll an adventure seed: a hook, a twist, and a complication. Added to the Journal">${uiIcon('dices')} Adventure Seed</button>`;
 }
 
 // A journal entry is read-only display by default; the ✎ icon (next to the

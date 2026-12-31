@@ -19058,3 +19058,27 @@ test('resume: a browser that was in a campaign reopens it with the same panels; 
   assert.equal(sameResume(rec, resumeRecord({ campaignId: 'c1', openDrawers: ['party', 'journal'], activeDrawer: 'journal' })), true);
   assert.equal(resumeRecord({ campaignId: 'c1', openDrawers: ['party'], activeDrawer: 'wiki' }).activeDrawer, null, 'front panel must be an open one');
 });
+
+import { mergeDuplicateModuleTrackers } from '../src/domain/party.js';
+import { navigatorEncounter } from '../src/domain/tales.js';
+
+test('same-named Party trackers merge into the one in use; a GM\'s own is never removed', () => {
+  const t = (id, name, value, moduleId) => ({ id, name, kind: 'counter', value, ...(moduleId ? { moduleId } : {}) });
+  const camp = { party: { trackers: [t('a', 'Story Points', 0, 'fiveleagues'), t('b', 'Adventure Points', 0, 'fiveleagues'), t('c', 'Rations', 0, 'fiveleagues'), t('d', 'Story Points', 3, 'fiveleagues'), t('e', 'adventure points', 5), t('f', 'Rations', 0, 'fiveleagues'), t('g', 'Gold Marks', 14, 'fiveleagues')] } };
+  const next = mergeDuplicateModuleTrackers(camp);
+  assert.deepEqual(next.party.trackers.map((x) => x.id), ['c', 'd', 'e', 'g']);
+  assert.equal(camp.party.trackers.length, 7, 'the input is not changed');
+  assert.equal(mergeDuplicateModuleTrackers(next), next, 'unchanged when nothing repeats');
+  const gmOnly = { party: { trackers: [t('x', 'Luck', 1), t('y', 'Luck', 2)] } };
+  assert.equal(mergeDuplicateModuleTrackers(gmOnly), gmOnly, "two of a GM's own are left alone");
+});
+
+test('the Navigator shows the Composer\'s Encounter, else the Active one, else the latest scene\'s', () => {
+  const enc = (id, extra) => ({ id, type: 'conflict', name: id, createdAt: `2026-12-0${id.slice(-1)}`, ...extra });
+  const base = { scenes: [{ id: 's1' }, { id: 's2' }], context: {}, entities: { items: [enc('e1', { sceneId: 's1', status: 'active' }), enc('e2', { sceneId: 's2', status: 'inactive' }), enc('e3', { sceneId: 's2', status: 'inactive' })] } };
+  assert.equal(navigatorEncounter(base).id, 'e1');
+  assert.equal(navigatorEncounter({ ...base, context: { encounter: { id: 'e3' } } }).id, 'e3');
+  const none = { ...base, entities: { items: base.entities.items.map((e) => ({ ...e, status: 'inactive' })) } };
+  assert.equal(navigatorEncounter(none).id, 'e2', "the latest scene's first Encounter");
+  assert.equal(navigatorEncounter({ scenes: [], entities: { items: [] } }), null);
+});

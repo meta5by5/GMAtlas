@@ -43,7 +43,9 @@ import { attentionBadge } from '../attentionBadge.js';
 import { oracleLinkTagsFor } from '../../data/entityFieldOracleLinks.js';
 import { buildMentionEditorHTML, richToolbarHTML, richToolbarToggleHTML, toolbarCollapsed } from '../mentionEditor.js';
 import { renderFactionEvents } from '../drawers/factionEvents.js';
-import { CONFLICT_STATUS_OPTIONS, helpToggle, numStepper, generatorsSection, modBadges } from '../drawers/index.js';
+import { CONFLICT_STATUS_OPTIONS, helpToggle, numStepper, generatorButtonsHtml, modBadges, encounterStepGoalsHtml, encounterStatusSwitch } from '../drawers/index.js';
+import { storyShiftChipsHtml, whatNextHtml, storyFlowButtonsHtml, navigatorSuggestedOraclesHtml, overlookedHtml } from '../copilotPanel.js';
+import { listContracts } from '../../domain/trade.js';
 import { getColonyFields } from '../../domain/colony.js';
 import { getGalleryImage } from '../../domain/gallery.js';
 import { openForeshadowing } from '../../domain/foreshadowing.js';
@@ -55,14 +57,14 @@ import {
   storyMode, activeTurnWorkflows, currentAct, listActs, actGuidance, nextActTemplate, storyTimeline,
   encountersAtStep, upcomingTurnSteps, campaignTurnFor, firstLine, currentTurnRecord, stepOwner,
 } from '../../domain/storyStructure.js';
-import { sceneEncounter, stepEncounterChoices } from '../../domain/tales.js';
+import { sceneEncounter, stepEncounterChoices, navigatorEncounter, sceneStageId, taleStages, sceneStepRows } from '../../domain/tales.js';
 import { isGameSystemActivated, isTurnStepSystemActive, providerLabel } from '../../data/rulesConstitution.js';
 import { listPartyTrackersForRuleset } from '../../domain/party.js';
 import { TURN_STEP_ORACLE_LINKS, TURN_STEP_LOCATION_STEPS } from '../../data/turnStepWorkflowMeta.js';
 import { tablesWithOverrides, oraclePathsWithAnyTag, excludeFactionOracleTables } from '../../domain/oracles.js';
 import { locationHierarchyTerms } from '../../data/genrePacks.js';
 import { ENCOUNTER_WIZARD_GUIDE } from '../../data/encounterWizardGuide.js';
-import { isPlayEncounter, wizardOracleSuggestions, composerEncounterFields, composerFactionIds, ENCOUNTER_DETAIL_FIELDS } from '../../domain/encounters.js';
+import { encounterLocationIds, encounterPlaceText, isPlayEncounter, wizardOracleSuggestions, composerEncounterFields, composerFactionIds, ENCOUNTER_DETAIL_FIELDS } from '../../domain/encounters.js';
 import { battleRows, battleModifiers, BATTLE_SIDES, BATTLE_RESULT_KINDS } from '../../domain/battle.js';
 import { parseModifiers, formatModifier, sumModifiers, ROLL_STATS } from '../../domain/modifiers.js';
 import { campaignRulebookTables } from '../../domain/rulebookLibrary.js';
@@ -1138,27 +1140,24 @@ export function composerBodyHtml(doc, ui) {
 export function navigatorBodyHtml(doc, ui) {
   const group = (id, title, html) => `<section class="nav-group" aria-labelledby="nav-group-${id}"><h3 class="nav-group-title" id="nav-group-${id}">${title}</h3>${html}</section>`;
   const trackers = dashboardTrackersBlock(doc);
-  // A turn game reads top to bottom (direct request, 2026-12-28): the
-  // Campaign Turn, the scene being played and its summary, the Encounters
-  // at this step, what needs you, then the step and what comes after it,
-  // and the Campaign design guide.
-  const turns = storyMode(doc) === 'turns';
+  const workflow = navigatorWorkflowBlock(doc, ui);
+  // Reorganized (direct request, 2026-12-30, design/test_screenshots_ignore/
+  // navigator_mashup.png): the Story card carries the Campaign Turn, the
+  // scene and its Encounter, the Encounter's notes, "Need inspiration?"
+  // (what was the Advisor's and the Generators), the Encounter's status and
+  // turn steps and the summary; the trackers follow it. What needs you holds
+  // the Factions card; What's next is the Campaign Workflow.
   return `
     ${group('now', 'What is happening', `${navigatorStoryCard(doc, ui)}
-    ${narrativeComposerBlock(doc, ui)}
-    ${turns ? navigatorEncountersBlock(doc) : ''}`)}
-    ${group('needs', 'What needs you', navigatorNeedsBlock(doc))}
-    ${group('next', "What's next", `${navigatorWorkflowBlock(doc, ui)}
-    ${turns ? `<div class="story-guide-link">${CAMPAIGN_GUIDE_LINK}</div>` : ''}
-    ${navigatorFactionsCard(doc, ui)}
-    ${generatorsSection(ui, doc)}`)}
-    ${trackers.trim() ? group('trackers', 'Trackers', trackers) : ''}
+    ${trackers.trim() ? `<div class="nav-trackers">${trackers}</div>` : ''}`)}
+    ${group('needs', 'What needs you', navigatorNeedsBlock(doc, ui))}
+    ${workflow ? group('next', "What's next", workflow) : ''}
   `;
 }
 
-// Decisions waiting on the GM: the factions' Review Queue and a Faction Turn
-// that is due.
-function navigatorNeedsBlock(doc) {
+// Decisions waiting on the GM: the factions' Review Queue, a Faction Turn
+// that is due, and the Factions card.
+function navigatorNeedsBlock(doc, ui) {
   const hasFactions = !!listMovingFactions(doc).length;
   const att = hasFactions ? factionAttention(doc) : { items: [], count: 0 };
   const due = hasFactions ? factionTurnDue(doc) : {};
@@ -1167,11 +1166,13 @@ function navigatorNeedsBlock(doc) {
   const runs = ((doc.factions && doc.factions.runs) || []).filter((r) => r.status !== 'superseded' && r.status !== 'discarded');
   const last = runs[runs.length - 1];
   const grew = hasFactions && last && last.quietDevelopment;
-  if (!att.items.length && !due.due && !grew) return '<p class="nav-calm dim small">Nothing is waiting for you.</p>';
+  const factions = navigatorFactionsCard(doc, ui);
+  if (!att.items.length && !due.due && !grew && !factions) return '<p class="nav-calm dim small">Nothing is waiting for you.</p>';
   return `<div class="nav-needs">
     ${att.items.length ? `<div class="fx-nav-watch"><div class="dim small">Needs you ${attentionBadge(att)}</div>${att.items.map((i) => `<div class="fx-row small">${impactChip(i.impact)} ${esc(i.title)}</div>`).join('')}<button type="button" class="btn ghost sm" data-fx-open-review>Review (${att.count})</button></div>` : ''}
     ${due.due ? `<div class="fx-due small due">◆ Faction Turn due · ${esc(due.reason)}</div>` : ''}
-    ${grew ? `<div class="fx-nav-watch"><div class="small">◆ Factions are evolving on their own: no faction moved, so ${esc(last.actions.map((a) => (getEntity(doc, a.factionId) || {}).name || 'a faction').join(', '))} grew.</div><div class="dim small">Give them associations as they change: allies and rivals, the places they hold, the people who serve them.</div><button type="button" class="btn ghost sm" data-fx-open-web>${uiIcon('link')} Open the factions</button></div>` : ''}
+    ${grew ? `<div class="fx-nav-watch"><div class="small">◆ Factions are evolving on their own: no faction moved, so ${esc(last.actions.map((a) => (getEntity(doc, a.factionId) || {}).name || 'a faction').join(', '))} grew.</div><div class="dim small">Give them associations as they change: allies and rivals, the places they hold, the people who serve them.</div></div>` : ''}
+    ${factions}
   </div>`;
 }
 
@@ -1258,22 +1259,86 @@ function oracleMatchChip(m) {
 // (styles/cockpit.css) instead of being a bare margin wrapper, so the
 // whole thing reads as one distinct panel rather than blending into the
 // surrounding card.
-function helpfulOraclesHtml(doc, stepId) {
+// The chips for the steps being played (none: the supplemental ones only),
+// each table once. Inside the Story card's "Need inspiration?" group since
+// 2026-12-30, with the story shifts and What Happens Next?.
+function helpfulOracleChipsHtml(doc, stepIds) {
   const genrePack = (doc.settings && doc.settings.statRuleset) === 'ironsworn' ? 'fantasy' : (doc.settings && doc.settings.genrePack);
   const rawTables = tablesWithOverrides(doc.oracles && doc.oracles.overrides, genrePack);
   const tables = doc.settings && doc.settings.factionOraclesEnabled === false ? excludeFactionOracleTables(rawTables) : rawTables;
-  const handTags = TURN_STEP_ORACLE_LINKS[stepId] || [];
+  const handTags = [...new Set(stepIds.flatMap((id) => TURN_STEP_ORACLE_LINKS[id] || []))];
   const handMatches = resolveOracleTagMatches(doc, tables, handTags);
   const handKeys = new Set(handMatches.map((m) => m.path.join('>')));
   const supplementalTags = SUPPLEMENTAL_ORACLE_TAGS.filter((t) => !handTags.includes(t));
   const supplementalMatches = resolveOracleTagMatches(doc, tables, supplementalTags).filter((m) => !handKeys.has(m.path.join('>')));
-  const allMatches = [...handMatches, ...supplementalMatches];
-  if (!allMatches.length) return '';
-  return `
-    <div class="oracle-links-block">
+  return [...handMatches, ...supplementalMatches].map(oracleMatchChip).join('');
+}
+
+// A workflow outside the story keeps its Helpful Oracles in its step card.
+function stepOraclesBlockHtml(doc, stepId) {
+  const chips = helpfulOracleChipsHtml(doc, [stepId]);
+  if (!chips) return '';
+  return `<div class="oracle-links-block"><div class="oracle-links-head">Helpful Oracles</div><div class="oracle-links-chips">${chips}</div></div>`;
+}
+
+// "Need inspiration?" (direct request, 2026-12-30): Helpful Oracles (the
+// step's oracle tables, the story shifts and What Happens Next?), the
+// Advisor's Suggested oracles and "If nothing changes…", the generators,
+// Continue Story, and "What did I overlook?". Open until folded.
+function navigatorInspirationHtml(doc, ui) {
+  const key = 'nav-inspiration';
+  const collapsed = ((ui && ui.collapsedActorGroups) || new Set()).has(key);
+  const head = `<button type="button" class="field-label-static actor-group-toggle nav-inspiration-toggle" data-actor-group-toggle="${key}" aria-expanded="${!collapsed}">${uiIcon(collapsed ? 'chevron-right' : 'chevron-down')} ${uiIcon('lightbulb')} Need inspiration?</button>`;
+  if (collapsed) return `<div class="nav-inspiration">${head}</div>`;
+  const stepIds = activeTurnWorkflows(doc).map((w) => getCurrentTurnStep(doc, w.slot)).filter(Boolean).map((c) => c.step.id);
+  const next = whatNextHtml(ui);
+  return `<div class="nav-inspiration">${head}
+    <div class="nav-inspiration-body">
       <div class="oracle-links-head">Helpful Oracles</div>
-      <div class="oracle-links-chips">${allMatches.map(oracleMatchChip).join('')}</div>
+      <div class="nav-chip-row">${storyShiftChipsHtml(doc)}${helpfulOracleChipsHtml(doc, stepIds)}${next.button}</div>
+      ${next.picker}
+      <div class="nav-suggested">${navigatorSuggestedOraclesHtml(doc, ui)}</div>
+      <div class="nav-chip-row">${generatorButtonsHtml(ui, doc)}</div>
+      <div class="nav-chip-row">${storyFlowButtonsHtml()}</div>
+      ${overlookedHtml(doc)}
+    </div>
+  </div>`;
+}
+
+// The Encounter the story card shows: its name (opens the record), ▶ to
+// make it the Composer's current Encounter, where it takes place, and its
+// Encounter Notes (kept on the record, added to the Journal with the
+// summary).
+function navigatorEncounterHtml(doc, enc) {
+  if (!enc) return '<div class="dim small">No Encounter in this scene yet.</div>';
+  const held = doc.context && doc.context.encounter && doc.context.encounter.id === enc.id;
+  const locs = encounterLocationIds(doc, enc).map((id) => getEntity(doc, id)).filter(Boolean);
+  const place = encounterPlaceText(enc);
+  return `<div class="nav-encounter">
+      <div class="nav-encounter-title">
+        <button type="button" class="link-btn nav-encounter-name" data-open-entity="${esc(enc.id)}" title="Open the Encounter's record">${esc(enc.name || 'Unnamed encounter')}</button>
+        ${held ? '' : `<button type="button" class="icon-btn" data-encounter-to-composer="${esc(enc.id)}" title="Make it the current Encounter in the Composer" aria-label="Make it the current Encounter">${uiIcon('play')}</button>`}
+        ${helpTip("The scene's Encounter. Its status, turn steps and summary below are the record's own: a change here shows there too.")}
+      </div>
+      ${locs.length || place ? `<div class="field-label-static small">Encounter Location</div>
+      <div class="nav-encounter-place small">${uiIcon('map-pin')} ${locs.map((l) => `<button type="button" class="link-btn" data-open-entity="${esc(l.id)}">${esc(l.name || 'Unnamed')}</button>`).join(', ')}${place ? `<span class="dim">${locs.length ? ' · ' : ''}${esc(place)}</span>` : ''}</div>` : ''}
+      <label class="field-label small nav-encounter-notes">Encounter Notes (for Journal)
+        <textarea rows="3" data-encounter-notes="${esc(enc.id)}" placeholder="Write something">${esc(enc.journalNotes || '')}</textarea>
+      </label>
     </div>`;
+}
+
+// The Encounter's turn steps, the record's own rows, with ＋ to add the
+// step being played when it isn't one of them yet.
+function navigatorEncounterStepsHtml(doc, enc) {
+  if (!enc || storyMode(doc) !== 'turns') return '';
+  const have = new Set(enc.sceneId ? sceneStepRows(doc, enc.sceneId).map((r) => r.id) : []);
+  const slot = (enc.storyRef && enc.storyRef.slot) || (activeTurnWorkflows(doc)[0] || {}).slot;
+  const cur = slot ? getCurrentTurnStep(doc, slot) : null;
+  const add = cur && !have.has(cur.step.id)
+    ? `<button type="button" class="icon-btn" data-nav-step-add="${esc(slot)}::${esc(cur.step.id)}::${esc(enc.id)}" title="Add the step being played (${esc(cur.group.label)} ${cur.index + 1}/${cur.total}) to this Encounter" aria-label="Add the step being played to this Encounter">${uiIcon('plus')}</button>`
+    : '';
+  return encounterStepGoalsHtml(doc, enc, { addHtml: add });
 }
 
 // The Navigator's Story card (design/adr/story-structure.md): how this
@@ -1326,33 +1391,38 @@ function navigatorStoryCard(doc, ui) {
         <span class="dim small">Up next: ${esc(firstLine(next.purpose))}</span>
       </div>`;
   }
-  // The scene being played (the latest one): Encounters saved now join it,
-  // and it belongs to the act or step it was started in. ▶ New scene is the
-  // Advisor's Continue Story (a scene rolled from the oracles).
+  // The scene being played: the Navigator's Encounter's scene, else the
+  // latest. Continue Story (in Need inspiration?) rolls a new one.
   const scenes = doc.scenes || [];
-  const sc = scenes[scenes.length - 1];
-  const scRef = sc && sc.storyRef;
-  const scAt = !scRef ? ''
-    : scRef.kind === 'act' ? (scRef.actId ? (() => { const a = listActs(doc).find((x) => x.id === scRef.actId); return a ? `in Act ${a.number}: ${a.title}` : ''; })() : 'in the Opening')
-      : scRef.kind === 'turn' ? `at Campaign Turn ${Math.max(1, Number(scRef.turn) || 1)}, ${scRef.groupLabel} ${scRef.stepIndex + 1}/${scRef.total}` : '';
-  const sceneRow = `<div class="story-scene">
-      <span class="dim small">Scene being played:</span>
-      ${sc ? `<b>Scene ${esc(String(sc.number || scenes.length))}</b>${sc.summary && mode !== 'turns' ? ` ${esc(firstLine(sc.summary))}` : ''}${scAt ? ` <span class="dim small">(${esc(scAt)})</span>` : ''}` : '<span class="dim small">none yet</span>'}
-      <button type="button" class="btn ghost sm" data-continue-story title="Roll a new scene from the oracles; it belongs to the ${mode === 'turns' ? 'current turn step' : 'current act'}">${uiIcon('play')} New scene</button>
-    </div>
-    ${helpTip(`A scene belongs to the ${mode === 'turns' ? 'turn step' : 'act'} it was started in. An Encounter you save joins the scene being played${mode === 'turns' ? ' and the current step' : ''}.`)}`;
-  // A turn game's card (direct request, 2026-12-28): the Campaign Turn,
-  // the scene being played and its summary; the rest of the story follows
-  // below it (navigatorBodyHtml).
+  const enc = navigatorEncounter(doc);
+  const sc = (enc && enc.sceneId && scenes.find((s) => s && s.id === enc.sceneId)) || scenes[scenes.length - 1];
   const turns = mode === 'turns';
-  const summaryRow = turns && sc && String(sc.summary || '').trim() ? `<p class="story-scene-summary small">${esc(sc.summary)}</p>` : '';
+  // Its stage (a turn game), under the Campaign Turn.
+  const stageLabel = (() => {
+    if (!turns || !sc) return '';
+    const slot = (sc.storyRef && sc.storyRef.slot) || (activeTurnWorkflows(doc)[0] || {}).slot;
+    const id = sceneStageId(doc, sc);
+    const st = slot && id ? taleStages(doc, slot).find((s) => s.id === id) : null;
+    return (st && st.label) || (sc.storyRef && sc.storyRef.groupLabel) || '';
+  })();
+  const date = sc && sc.createdAt ? String(sc.createdAt).slice(0, 10) : '';
+  const sceneRow = `<div class="story-scene small">
+      <span class="dim">Scene being played:</span>
+      ${sc ? `Scene ${esc(String(sc.number || scenes.length))}${date ? ` · ${esc(date)}` : ''}${sc.summary && !turns ? ` ${esc(firstLine(sc.summary))}` : ''}` : '<span class="dim">none yet</span>'}
+      ${helpTip(`A scene belongs to the ${turns ? 'turn step' : 'act'} it was started in. An Encounter you save joins the scene being played${turns ? ' and the current step' : ''}.`)}
+    </div>`;
   return `<div class="threads story-card">
     <div class="threads-head"><h3>Story</h3>${helpToggle(helpKey)}</div>
     ${wsHelpBody(helpKey, "How this campaign's story is told. Games with a turn workflow (5PFH, Five Leagues, Planetfall) use their Campaign Turns and Turn Steps; every other game uses Acts and Scenes, starting with an Opening played in media res. New scenes and Encounters are tied to the act or step being played, and the Timeline is grouped the same way, so it reads as the story so far.", ui)}
     ${body}
+    ${stageLabel ? `<div class="story-stage">${uiIcon('bookmark')} <b>${esc(stageLabel)}</b></div>` : ''}
     ${sceneRow}
-    ${summaryRow}
-    ${turns ? '' : `<div class="story-guide-link">${guideLink}</div>`}
+    ${navigatorEncounterHtml(doc, enc)}
+    ${navigatorInspirationHtml(doc, ui)}
+    <div class="story-guide-link">${guideLink}</div>
+    ${enc ? encounterStatusSwitch(enc) : ''}
+    ${navigatorEncounterStepsHtml(doc, enc)}
+    ${narrativeComposerBlock(doc, ui, enc)}
   </div>`;
 }
 
@@ -1373,14 +1443,6 @@ function addToSceneHtml(doc, def, here, stepId) {
 
 // The step card's link between play and the step: Encounters played at
 // this step, a new one for it, and the steps coming up.
-/** The Encounters at the current step of each workflow the story is told
- *  in, under the Scene Summary (a turn game). */
-function navigatorEncountersBlock(doc) {
-  // In the Story header's order (the default workflow first).
-  const defs = activeTurnWorkflows(doc).map((w) => WORKFLOW_SLOTS.find((def) => def.slot === w.slot)).filter((def) => def && isTurnStepSystemActive(doc, def.system) && getCurrentTurnStep(doc, def.slot));
-  return defs.map((def) => workflowEncountersHtml(doc, def, getCurrentTurnStep(doc, def.slot), def.turnValue(doc), defs.length > 1)).join('');
-}
-
 function workflowEncountersHtml(doc, def, current, turnValue, named = false) {
   const main = storyMode(doc) === 'turns' && activeTurnWorkflows(doc).some((w) => w.slot === def.slot);
   if (!main) return '';
@@ -1460,11 +1522,12 @@ function navigatorWorkflowStepCard(doc, ui, def) {
         ${oracleBtn}
       </div>
       ${inStory ? '' : workflowStoryHtml(doc, def, current, turnValue)}
-      ${helpfulOraclesHtml(doc, stepId)}
+      ${inStory ? '' : stepOraclesBlockHtml(doc, stepId)}
       ${isFactionTurnStep(current.step) && factionSettings(doc).trigger.kind === 'auto' && listEntities(doc, ['faction']).length ? `<div class="fx-nav-step">${factionSettings(doc).frozen ? `<span class="dim small">${uiIcon('snowflake')} All factions are frozen (Settings › Factions).</span>` : previewRun(doc) ? `<button type="button" class="btn primary sm" data-fx-open-turn>${uiIcon('play')} Open turn preview</button>` : `<button type="button" class="btn primary sm" data-fx-turn-start>${uiIcon('play')} Run Faction Turn</button>`} <span class="dim small">The other powers move at this step.</span></div>` : ''}
       ${ENEMY_STEPS.includes(stepId) ? enemyProjectHtml(doc) : ''}
       ${mapRow}
-      <button type="button" class="btn ghost sm" ${def.start}>${uiIcon('plus')} Add to Journal</button>
+      ${inStory ? workflowEncountersHtml(doc, def, current, turnValue) : ''}
+      <button type="button" class="chip sm" ${def.start} title="Log this step to the Journal">${uiIcon('plus')} Add step to Journal</button>
       ${inStory ? workflowUpNextHtml(doc, def) : ''}
     </div>`;
 }
@@ -1530,7 +1593,7 @@ function navigatorFactionsCard(doc, ui) {
     ${wsHelpBody(helpKey, 'What the factions are likely to do next, and the Faction Turn. Pressing Faction Turn only proposes; nothing changes until you commit the preview in the Factions panel. High-impact and critical moves then wait in Review for your decision.', ui)}
     ${due.reason && !due.due ? `<div class="fx-due small">○ · ${esc(due.reason)}</div>` : ''}
     ${watch.length ? `<div class="fx-nav-watch"><div class="dim small">${run ? 'Waiting in the preview' : 'Likely next'}</div>${watch.join('')}</div>` : ''}
-    <div class="action-bar">${factionTurnButton(doc).replace('data-fx-tab="turn"', 'data-fx-open-turn')}</div>
+    <div class="action-bar">${factionTurnButton(doc).replace('data-fx-tab="turn"', 'data-fx-open-turn')}<button type="button" class="btn ghost sm" data-fx-open-web>${uiIcon('link')} Open the factions</button></div>
   </div>`;
 }
 
@@ -1563,9 +1626,12 @@ function starforgedDialsHtml(doc) {
 // Read-only (Navigator is a second, parallel surface — editing a Party
 // Tracker's value stays exclusively on the Party panel itself) list of
 // another ruleset's own Party Trackers, for dashboardTrackersBlock below.
-function readonlyPartyTrackersHtml(trackers) {
+function readonlyPartyTrackersHtml(trackers, extraHtml = '') {
+  // Each name once (direct request, 2026-12-30), whatever the list holds.
+  const seen = new Set();
+  const once = trackers.filter((t) => { const k = String(t.name || '').trim().toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
   return `<div class="dashboard-trackers"><div class="character-sheet-stats">
-    ${trackers.map((t) => {
+    ${once.map((t) => {
       const hasMax = (t.kind === 'meter' || t.kind === 'gauge') && t.max != null;
       // Plain string concatenation rather than a ternary with a
       // template-literal branch — scripts/build.js's regex-based bundler
@@ -1573,8 +1639,15 @@ function readonlyPartyTrackersHtml(trackers) {
       // template literal's ${} (see dashboardTrackersBlock's own note).
       const display = hasMax ? (t.value + ' / ' + t.max) : String(t.value);
       return `<div class="statblock-row attr-row attr-row-compact"><span class="statblock-key">${esc(t.name)}</span><span class="attr-val-static">${esc(display)}</span></div>`;
-    }).join('')}
+    }).join('')}${extraHtml}
   </div></div>`;
+}
+
+// Five Leagues' Quests count beside its trackers (it opens the Party
+// panel's Quests tab).
+function navigatorQuestsCountHtml(doc) {
+  const n = listContracts(doc).length;
+  return `<div class="statblock-row attr-row attr-row-compact"><span class="statblock-key">Quests</span><button type="button" class="link-btn attr-val-static" data-party-quests-open title="Open the Quests tab" aria-label="${n} Quests: open the Quests tab">${n}</button></div>`;
 }
 
 // Direct follow-up request: "The trackers on Navigator are for Starforged
@@ -1604,7 +1677,7 @@ function dashboardTrackersBlock(doc) {
     if (!isGameSystemActivated(doc, id)) continue;
     const trackers = listPartyTrackersForRuleset(doc, id);
     if (!trackers.length) continue;
-    sections.push({ id, html: readonlyPartyTrackersHtml(trackers) });
+    sections.push({ id, html: readonlyPartyTrackersHtml(trackers, id === 'fiveleagues' ? navigatorQuestsCountHtml(doc) : '') });
   }
   if (!sections.length) return '';
   const showHeaders = sections.length > 1;
@@ -1844,22 +1917,25 @@ function activeSceneLink(doc) {
   return `<a href="#" class="icon-btn scene-summary-source" data-open-entity="${esc(e.id)}" title="Open the active scene (${esc(what)})" aria-label="Open the active scene, ${esc(what)}">${uiIcon('external-link')}</a>`;
 }
 
-function narrativeComposerBlock(doc, ui) {
+// The Scene Summary, at the foot of the Story card since 2026-12-30:
+// "Summary From Encounter Record", Reload beside it, then Add to Journal
+// (with the Encounter Notes), Copy and Clear.
+function narrativeComposerBlock(doc, ui, enc = null) {
   const selected = (ui && ui.selectedStoryOptionIds) || new Set();
   const liveDraft = composeNarrativeDraft(doc, { selectedOptionIds: Array.from(selected) });
   const override = ui && ui.sceneSummaryOverride;
   const draft = override !== null && override !== undefined ? override : liveDraft;
   const helpKey = 'nav:scene-summary';
-  return `<div class="threads narrative-composer">
-    <div class="threads-head"><h3>Scene Summary</h3>${activeSceneLink(doc)}${helpToggle(helpKey)}</div>
-    ${wsHelpBody(helpKey, "Reflects WHO/WHERE's Focus text live, plus whichever Story Options you check in the Advisor — until you edit it directly or click Reload, after which it's yours to keep editing.", ui)}
+  return `<div class="narrative-composer">
+    <div class="narrative-composer-head"><span class="field-label-static">Summary From Encounter Record</span>${activeSceneLink(doc)}
+      <button type="button" class="icon-btn" data-composer-reload title="Pull WHO/WHERE's current Focus text and checked Story Options back in, replacing what's here now" aria-label="Reload">${uiIcon('refresh-cw')}</button>${helpToggle(helpKey)}</div>
+    ${wsHelpBody(helpKey, "Reflects WHO/WHERE's Focus text live, plus whichever Story Options you check in the Advisor — until you edit it directly or click Reload, after which it's yours to keep editing. Add to Journal also adds the Encounter Notes.", ui)}
     <div class="mention-editor narrative-composer-preview" contenteditable="true" data-scene-summary-field data-placeholder="Nothing to compose yet — write something in WHO/WHERE's Focus field, check a Story Option in the Advisor, or type your own.">${buildMentionEditorHTML(doc, draft)}</div>
-    <div class="shift-actions">
-      <!-- Icon-only (direct request, 2026-11-11); ➜📖 matches the Journal tab's own add button. -->
-      <button class="chip" data-composer-copy title="Copy the current text to your clipboard" aria-label="Copy">${COPY_ICON}</button>
-      <button class="chip" data-composer-journal title="Add the current text to the Journal" aria-label="Add to Journal"><span aria-hidden="true">${uiIcon('arrow-right')}${uiIcon('book-open')}</span></button>
-      <button class="chip" data-composer-clear title="Blank this field" aria-label="Clear">${uiIcon('trash-2')}</button>
-      <button class="chip" data-composer-reload title="Pull WHO/WHERE's current Focus text and checked Story Options back in, replacing what's here now" aria-label="Reload">${uiIcon('refresh-cw')}</button>
+    <div class="shift-actions narrative-composer-actions">
+      <span class="small">Add to Journal</span>
+      <button type="button" class="chip sm" data-composer-journal="${esc(enc ? enc.id : '')}" title="Add the summary${enc ? ' and the Encounter Notes' : ''} to the Journal" aria-label="Add to Journal"><span aria-hidden="true">${uiIcon('arrow-right')}${uiIcon('book-open')}</span></button>
+      <button type="button" class="chip sm" data-composer-copy title="Copy the current text to your clipboard" aria-label="Copy">${COPY_ICON}</button>
+      <button type="button" class="chip sm narrative-composer-clear" data-composer-clear title="Blank this field" aria-label="Clear">${uiIcon('trash-2')}</button>
     </div>
   </div>`;
 }
