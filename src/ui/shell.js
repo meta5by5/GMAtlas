@@ -24,6 +24,7 @@ import { imageSrc, setBlobResolver } from './imageSrc.js';
 import { BUILD } from '../core/buildInfo.js';
 import { CONTEXT_QUESTIONS } from '../core/schema.js';
 import { continueStory, restartStory, applyStoryShift, rollOracle, addNote, setJournalDraft, submitJournalDraft, editNote, patchContext, editContextText, logRoll, logDiceRoll, isLoggingDiceRolls, setLogDiceRolls, generateNpc, deepenNpc, drawSuggestionLenses, suggestNextWithLens, drawSuggestedOracles, drawFactionActivityOracles, drawConsequenceOracles, updateSceneField, rollNpcSceneField, editNpcSceneField, rollLocationSensoryField, editLocationSensoryField, rollLocationFantasyField, editLocationFantasyField, rollWhereDetailField, addContextEntity, removeContextEntity } from '../domain/session.js';
+import { navigatorEncounter, appendEncounterNotes, reviseEncounterNotes } from '../domain/tales.js';
 import { oneEncounterPerScene, sceneEncounter, sceneStageId, sceneMoveBlocked, moveSceneInTale, moveStepToScene, newSceneInStage, encountersWithoutScene, unfinishedSceneSteps, setSceneStepDone, stepSceneQuestion, playStepInScene, addStepToEncounter, sceneMoveOrderIssues, taleStepOrderIssues, stepOrderWarning } from '../domain/tales.js';
 import { breadcrumbTrail, storyMode, activeTurnWorkflows, storyRefNow, stampNewStoryItems, storyItemIds, startAct, setActField, setStoryStructure, stepTitleAndDetails, linkStoryRecords, oneScenePerStep, currentTurnRecord } from '../domain/storyStructure.js';
 import { storyItemRecords, settleStoryRecord, orphanEncounters, moveStoryItem, canMoveStoryItem, renameStoryItem, deleteStoryItem, setTurnRecordNumber, laterStoryItems, reopenEncounter, sceneSummaryTakenBy } from '../domain/timelineEdit.js';
@@ -41,7 +42,7 @@ import { lightStart, lightPause, lightReset, lightBurnOut, lightRemaining, light
 import { parseShadowdark, importShadowdark } from '../domain/shadowdarkImport.js';
 import { COMPOSER_STEPS } from './workspace/index.js';
 import { addOracleEntry, updateOracleEntry, removeOracleEntry, resetOracleTable, addOracleTag, removeOracleTag, currentTableEntries, tablesWithOverrides, repickRoll, formatRoll, replaceLastText } from '../domain/oracles.js';
-import { formatFieldRoll, WHERE_DETAIL_ORACLE_PATH, reviseOracleJournalEntry } from '../domain/session.js';
+import { formatFieldRoll, WHERE_DETAIL_ORACLE_PATH, reviseOracleJournalEntry, lensSuggestionText, applyStoryShiftToNotes } from '../domain/session.js';
 import { oracleResultText, appendOracleResultToField, reviseOracleResultInField } from '../domain/oracleFieldRoute.js';
 import { relationshipGraph, graphViewCentredOn } from '../domain/graph.js';
 import { getNpcSceneState, NPC_SCENE_FIELD_ORACLE_PATH, sceneRepeatsPrevious } from '../domain/scenes.js';
@@ -4019,12 +4020,29 @@ function onClick(ev) {
     const lensId = lensPick.dataset.lensPick;
     lensPickerOpen = false;
     whyLensPickerOpen = false;
+    // The Navigator's What Happens Next?: the suggestion goes to the
+    // Encounter's notes rather than becoming a new scene.
+    if (lensPick.closest('.nav-inspiration') && navigatorEncounter(store.get())) {
+      appendToEncounterNotes(lensSuggestionText(store.get(), lensId, { genrePack: store.get().settings.genrePack }));
+      render();
+      return toast("What happens next — added to the Encounter's notes");
+    }
     store.update((d) => suggestNextWithLens(d, lensId, { toJournal: false, genrePack: store.get().settings.genrePack }));
     return toast('Scene generated');
   }
 
   const shift = hit('[data-shift]');
-  if (shift) { store.update((d) => applyStoryShift(d, shift.dataset.shift, undefined, { genrePack: store.get().settings.genrePack })); return toast(shift.dataset.shift); }
+  if (shift) {
+    const genrePack = store.get().settings.genrePack;
+    // From the Navigator, what the shift says goes to the Encounter's notes.
+    const enc = shift.closest('.nav-inspiration') ? navigatorEncounter(store.get()) : null;
+    if (enc) {
+      store.update((d) => applyStoryShiftToNotes(d, shift.dataset.shift, enc.id, { genrePack }));
+      return toast(`${shift.dataset.shift} — added to ${enc.name || 'the Encounter'}’s notes`);
+    }
+    store.update((d) => applyStoryShift(d, shift.dataset.shift, undefined, { genrePack }));
+    return toast(shift.dataset.shift);
+  }
 
   const shiftPrompt = hit('[data-shift-prompt]');
   if (shiftPrompt) {
@@ -4061,10 +4079,13 @@ function onClick(ev) {
       oracleListScrollPending = true;
       oracleListTab = null;
       renderDrawerBody();
-      if (deliverOracleResult(resultText)) return render();
+      if (deliverOracleResult(resultText, text)) return render();
       if (routeToNavigator) {
-        appendToSceneSummary(text);
-        toast('Added to Scene Summary, and copied');
+        addOracleRouteResult(text);
+        const where = appendToEncounterNotes(text);
+        if (where) oracleResult = { ...oracleResult, toSummary: false, toNotes: navigatorEncounter(store.get()).id };
+        else { store.update((d) => addNote(d, text, 'Oracle')); }
+        toast(`Added to ${where || 'the Journal (no Encounter in this scene)'}, and copied`);
         render();
       } else {
         toast(`${text.split('\n').slice(-1)[0]} (copied)`);
@@ -5774,6 +5795,18 @@ function onClick(ev) {
   if (hit('[data-oracle-result-clear]')) { oracleResult = null; return renderDrawerBody(); }
   // The table list beside the Oracle panel: choosing another row makes it
   // the result, and changes it wherever the roll was written.
+  // The Results box: copy, clear, or add to the Journal.
+  if (hit('[data-oracle-results-copy]')) {
+    if (!oracleRouteResults.trim()) return toast('Nothing rolled yet');
+    copyText(oracleRouteResults).then((ok) => toast(ok ? 'Copied' : 'Could not copy'));
+    return;
+  }
+  if (hit('[data-oracle-results-clear]')) { oracleRouteResults = ''; return renderDrawerBody(); }
+  if (hit('[data-oracle-results-journal]')) {
+    if (!oracleRouteResults.trim()) return toast('Nothing rolled yet');
+    store.update((d) => addNote(d, oracleRouteResults.trim(), 'Oracle'));
+    return toast('Added to the Journal');
+  }
   if (hit('[data-oracle-field-route-clear]')) { oracleFieldRoute = null; toast('Rolls go to the Journal again'); return renderDrawerBody(); }
   const oraclePick = hit('[data-oracle-pick]');
   if (oraclePick) return pickOracleRow(oraclePick.dataset.oraclePick);
@@ -5803,11 +5836,14 @@ function onClick(ev) {
     oracleListScrollPending = true;
     oracleListTab = null;
     renderDrawerBody();
-    if (deliverOracleResult(resultText)) return render();
+    if (deliverOracleResult(resultText, text)) return render();
     if (routeToNavigator) {
-      appendToSceneSummary(text);
+      addOracleRouteResult(text);
+      const where = appendToEncounterNotes(text);
+      if (where) oracleResult = { ...oracleResult, toSummary: false, toNotes: navigatorEncounter(store.get()).id };
+      else { store.update((d) => addNote(d, text, 'Oracle')); }
       render();
-      return toast('Added to Scene Summary, and copied');
+      return toast(`Added to ${where || 'the Journal (no Encounter in this scene)'}, and copied`);
     }
     return toast(`${text.split('\n').slice(-1)[0]} (copied)`);
   }
@@ -7012,11 +7048,9 @@ function onClick(ev) {
   // appended to the Navigator's Scene Summary (appendToSceneSummary).
   if (hit('[data-generate-mission]')) {
     const text = formatMission(generateMission(store.get()));
-    appendToSceneSummary(text);
     const s = store.get().settings || {};
     const word = isFantasyGenre(s.statRuleset === 'ironsworn' ? 'fantasy' : s.genrePack) ? 'Quest' : 'Mission';
-    store.update((d) => addNote(d, text, word));
-    return toast(`${word} generated — added to the Journal and Scene Summary`);
+    return navigatorResult(text, word, `${word} generated`);
   }
   // Living Faction Engine Phase C: a hot faction's activity becomes a
   // real, trackable mission (campaign.missions[]) instead of only a
@@ -7237,30 +7271,21 @@ function onClick(ev) {
       const r = advanceFactionTurns(d, { genrePack: store.get().settings.genrePack });
       rumorCount = r.rumors.length;
       text = formatFactionTurnRumors(r.rumors);
-      return addNote(r.campaign, text, 'Faction Turn');
+      return r.campaign;
     });
-    if (rumorCount) { appendToSceneSummary(text); render(); }
-    return toast(rumorCount ? `${rumorCount} faction(s) acted — added to the Journal and Scene Summary` : 'No factions tracked yet');
+    if (!rumorCount) return toast('No factions tracked yet');
+    return navigatorResult(text, 'Faction Turn', `${rumorCount} faction(s) acted`);
   }
   if (hit('[data-generate-creature]')) {
     const concept = generateCreatureConcept(store.get());
     if (!hasCreatureConcept(concept)) return toast('This genre pack has no creature tables to roll');
-    const text = formatCreatureConcept(concept);
-    appendToSceneSummary(text);
-    store.update((d) => addNote(d, text, 'Creature Concept'));
-    return toast('Creature concept generated — added to the Journal and Scene Summary');
+    return navigatorResult(formatCreatureConcept(concept), 'Creature Concept', 'Creature concept generated');
   }
   if (hit('[data-generate-site]')) {
-    const text = formatSiteConcept(generateSiteConcept(store.get()));
-    appendToSceneSummary(text);
-    store.update((d) => addNote(d, text, 'Site Concept'));
-    return toast('Site concept generated — added to the Journal and Scene Summary');
+    return navigatorResult(formatSiteConcept(generateSiteConcept(store.get())), 'Site Concept', 'Site concept generated');
   }
   if (hit('[data-generate-seed]')) {
-    const text = formatAdventureSeed(generateAdventureSeed(store.get()));
-    appendToSceneSummary(text);
-    store.update((d) => addNote(d, text, 'Adventure Seed'));
-    return toast('Adventure seed generated — added to the Journal and Scene Summary');
+    return navigatorResult(formatAdventureSeed(generateAdventureSeed(store.get())), 'Adventure Seed', 'Adventure seed generated');
   }
   // Co-Pilot's OWN "Need inspiration?" buttons (copilotPanel.js) — distinct
   // data-* from the Journal drawer's identical-looking pair just above
@@ -7392,8 +7417,10 @@ function onClick(ev) {
     if (text) {
       // Copied here rather than at the roll: a staged result can still be
       // re-rolled away, so only the one the GM keeps reaches the summary.
-      if (navigatorOnStoryboard()) appendToSceneSummary(text);
-      if (target === 'journal') {
+      // In the Navigator, the kept result goes to the Encounter's notes.
+      const where = advisorAccept.closest('.nav-inspiration') ? appendToEncounterNotes(text) : '';
+      if (where) toast(`Added to ${where}`);
+      else if (target === 'journal') {
         // No Composer field is mapped for this one (e.g. WHERE's Regional
         // faction activity) — the checkmark files it straight to the
         // Journal instead, same as any other oracle roll in this app.
@@ -10988,6 +11015,8 @@ function onInput(ev) {
   const t = ev.target;
   if (t.matches && t.matches('[data-pdf-search]')) return pdfSearch(t.value);
   if (t.matches && t.matches('[data-pdf-page-input]')) return;
+  // The Oracle panel's Results box: what's typed there is kept.
+  if (t.matches && t.matches('[data-oracle-results]')) { oracleRouteResults = t.value; return; }
   noteFieldInput(t);
   const sceneFieldInput = t.closest('[data-scene-field]');
   if (sceneFieldInput) { autoGrowSceneField(sceneFieldInput); return; }
@@ -11334,7 +11363,9 @@ function oracleFieldRouteFor(link, entityType, field) {
   if (entityType === 'scene') {
     const sceneId = link.dataset.oracleFieldScene || '';
     const sc = (doc.scenes || []).find((x) => x.id === sceneId);
-    return sc ? { kind: 'scene', id: sceneId, field, label: `Scene ${sc.number || ''} › ${fieldName}`, separator: '\n' } : null;
+    // A Scene Details field takes a roll as the Scene Summary does (direct
+    // request, 2026-12-31): what was rolled, a blank line between rolls.
+    return sc ? { kind: 'scene', id: sceneId, field, label: `Scene ${sc.number || ''} › ${fieldName}`, separator: '\n\n', format: 'roll' } : null;
   }
   const id = (doc.entities || {}).activeId;
   const e = id ? getEntity(doc, id) : null;
@@ -11342,18 +11373,30 @@ function oracleFieldRouteFor(link, entityType, field) {
 }
 
 /** A roll's result: added to the routed field when one is set, and copied
- *  to the clipboard either way. Returns whether it went to the field. */
-function deliverOracleResult(resultText) {
-  const text = String(resultText || '').trim();
+ *  to the clipboard either way. A Scene Details field takes `rollText` (the
+ *  Scene Summary's format). Every routed roll is also added to the Oracle
+ *  panel's Results box. Returns whether it went to the field. */
+function deliverOracleResult(resultText, rollText = '') {
+  const route = oracleFieldRouteActive() ? oracleFieldRoute : null;
+  const text = String((route && route.format === 'roll' && rollText) || resultText || '').trim();
   if (!text) return false;
   copyText(text);
-  if (!oracleFieldRouteActive()) return false;
-  const route = oracleFieldRoute;
+  if (!route) return false;
+  addOracleRouteResult(rollText || text);
   store.update((d) => appendOracleResultToField(d, route, text, { separator: route.separator }));
   // Picking another row then changes it in the field (pickOracleRow).
   if (oracleResult) oracleResult = { ...oracleResult, toField: route, fieldText: text };
   toast(`Added to ${route.label}, and copied`);
   return true;
+}
+
+// The Oracle panel's Results box (direct request, 2026-12-31): while its
+// banner says where rolls go, each one is also added here, to copy, clear
+// or add to the Journal. Kept for this window only.
+let oracleRouteResults = '';
+function addOracleRouteResult(text) {
+  const t = String(text || '').trim();
+  if (t) oracleRouteResults = oracleRouteResults.trim() ? `${oracleRouteResults.replace(/\s+$/, '')}\n\n${t}` : t;
 }
 
 function openDrawerTab(id) {
@@ -13867,6 +13910,23 @@ function currentSceneSummary() {
 // Adds a block of text to the end of the Navigator's Scene Summary — the
 // same edit-in-place override an oracle roll routed to the Navigator
 // already appends to. The caller re-renders (its own store.update does).
+// Everything the Navigator rolls or generates goes to its Encounter's
+// Encounter Notes (for Journal) (direct request, 2026-12-31). Returns where
+// it went, or '' when the Navigator has no Encounter (the caller then adds
+// it to the Journal instead).
+function appendToEncounterNotes(text) {
+  const enc = navigatorEncounter(store.get());
+  if (!enc || !String(text || '').trim()) return '';
+  store.update((d) => appendEncounterNotes(d, enc.id, text));
+  return `${enc.name || 'the Encounter'}’s notes`;
+}
+// A Navigator result: its Encounter's notes, else the Journal. Toasts it.
+function navigatorResult(text, journalKind, what) {
+  const where = appendToEncounterNotes(text);
+  if (!where) store.update((d) => addNote(d, text, journalKind));
+  return toast(`${what} — added to ${where || 'the Journal (no Encounter in this scene)'}`);
+}
+
 function appendToSceneSummary(text) {
   if (!text) return;
   const current = currentSceneSummary();
@@ -13953,7 +14013,7 @@ function pickOracleRow(pick) {
   oracleResult = { ...res, roll, text };
   let where = '';
   if (res.toField) {
-    const newText = oracleResultText(roll);
+    const newText = res.toField.format === 'roll' ? text : oracleResultText(roll);
     const before = store.get();
     if (reviseOracleResultInField(before, res.toField, res.fieldText, newText, { separator: res.toField.separator }) !== before) {
       store.update((d) => reviseOracleResultInField(d, res.toField, res.fieldText, newText, { separator: res.toField.separator }));
@@ -13961,6 +14021,12 @@ function pickOracleRow(pick) {
       where = res.toField.label;
     }
     copyText(newText);
+  } else if (res.toNotes) {
+    const before = store.get();
+    if (reviseEncounterNotes(before, res.toNotes, oldText, text) !== before) {
+      store.update((d) => reviseEncounterNotes(d, res.toNotes, oldText, text));
+      where = "Encounter's notes";
+    }
   } else if (res.toSummary) {
     const current = currentSceneSummary();
     const revised = replaceLastText(current, oldText, text);
@@ -16203,7 +16269,7 @@ function headExtraForDrawer(tabId) {
 function buildDrawerUi() {
   return {
     encounterFormHtml, timelineKinds, timelineEntityId, timelineCollapsed, timelineBrief, timelineEditing, timelineByDate, timelineFiltersOpen, nextBeatOpen,
-    oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleResult, oracleListTab, oracleRouteToNavigator: oracleRoutingActive(), oracleFieldRoute: oracleFieldRouteActive() ? oracleFieldRoute : null, navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docMissingListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView, graphSceneId, graphSelectedId, graphTypes,
+    oracleFilter, expandedOracleGroups, oracleEditorOpen, oracleTagEditorOpen, oracleTagFilter, oracleResult, oracleListTab, oracleRouteToNavigator: oracleRoutingActive(), oracleFieldRoute: oracleFieldRouteActive() ? oracleFieldRoute : null, oracleRouteResults, navigatorStepMapLink, docFilter, docTagFilters, docTagEditorOpen, docRenameOpen, docTagListOpen, docMissingListOpen, docSort, docSortMenuOpen, statblockAddOpen, collapsedStatblockGroups, recapOpen, graphView, graphSceneId, graphSelectedId, graphTypes,
     fiveLeaguesInfoOpen, fiveLeaguesItemNotesOpen, bgCustomDetailFor, entityBioEditing, timelineAddStepFor, timelineTale,
     entitySearch, entitySelectMode, entitySelected, entityTypeFilter, entityGroupBy, entityTagFilters, entityTagListOpen, entityFiltersOpen, entityLinkArmedId, catalogPickerOpen, catalogSearch, relPickerOpen, relPickerFilter, storageInfo: store.storageInfo(),
     enhancementDraft, expandedEnhancements, basesOfInfluenceToggled, expandedConflictDepth, expandedSceneFields, collapsedToolbars, expandedPartyMembers, expandedPartyStatField, collapsedOverview, expandedRelationships, collapsedEntityTags, expandedContracts, tradeLocationTagFilter, mechanicsScanning, tocScanning, tocOfferOpen, tocLibrary: store.getAppConfig().tocLibrary || {}, rulebookTerms: store.getAppConfig().rulebookTerms || {}, rulebookTables: store.getAppConfig().rulebookTables || {}, rbOracleOpen, rbOracleTab, rbGlossaryQuery, rbGlossaryCategory, rbOracleResult, rbScanning, canScanToc: canScanToc(), lensPickerOpen, lensDraw, whyLensPickerOpen, whyLensDraw, suggestedOracleEntries, dismissedStoryOptionIds, selectedStoryOptionIds, expandedDashboardSections, expandedSceneNpcs, expandedLocationDetails, expandedFactionsNearby, collapsedActorGroups, inspirationDrafts, refDocBlobKeys, refDocBlobKeysLoaded, expandedWhatConflicts,

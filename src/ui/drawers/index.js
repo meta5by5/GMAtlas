@@ -3258,16 +3258,16 @@ function journal(doc, ui = {}) {
 // default, same section header as Contracts just below it. Advance Faction
 // Turns shows only while the profile has Faction Events on (ui.factionsActive).
 // Now the generator buttons inside the Navigator's "Need inspiration?"
-// group (direct request, 2026-12-30). Each result is added to the Journal.
+// group (direct request, 2026-12-30). Each result is added to the Encounter Notes (2026-12-31).
 export function generatorButtonsHtml(ui, doc) {
   // A fantasy campaign's job is a quest (direct request, 2026-11-09).
   const settings = (doc && doc.settings) || {};
   const quest = isFantasyGenre(settings.statRuleset === 'ironsworn' ? 'fantasy' : settings.genrePack);
-  return `<button type="button" class="chip sm" data-generate-mission title="Roll a ${quest ? 'quest' : 'job'}: payout/deadline scaled by the current Threat, plus a complication. Added to the Journal">${uiIcon('dices')} Generate ${quest ? 'Quest' : 'Mission'}</button>
-      ${ui.factionsActive === false ? '' : `<button type="button" class="chip sm" data-advance-faction-turns title="Advance every tracked faction's pressure by one tick and roll a rumor for each. Added to the Journal">${uiIcon('dices')} Advance Faction Turns</button>`}
-      <button type="button" class="chip sm" data-generate-creature title="Roll a creature concept: origin, movement, trait, and threat. Added to the Journal">${uiIcon('dices')} Creature Concept</button>
-      <button type="button" class="chip sm" data-generate-site title="Roll a site concept: a feature, a danger, and a wonder. Added to the Journal">${uiIcon('dices')} Site Concept</button>
-      <button type="button" class="chip sm" data-generate-seed title="Roll an adventure seed: a hook, a twist, and a complication. Added to the Journal">${uiIcon('dices')} Adventure Seed</button>`;
+  return `<button type="button" class="chip sm" data-generate-mission title="Roll a ${quest ? 'quest' : 'job'}: payout/deadline scaled by the current Threat, plus a complication. Added to the Encounter Notes">${uiIcon('dices')} Generate ${quest ? 'Quest' : 'Mission'}</button>
+      ${ui.factionsActive === false ? '' : `<button type="button" class="chip sm" data-advance-faction-turns title="Advance every tracked faction's pressure by one tick and roll a rumor for each. Added to the Encounter Notes">${uiIcon('dices')} Advance Faction Turns</button>`}
+      <button type="button" class="chip sm" data-generate-creature title="Roll a creature concept: origin, movement, trait, and threat. Added to the Encounter Notes">${uiIcon('dices')} Creature Concept</button>
+      <button type="button" class="chip sm" data-generate-site title="Roll a site concept: a feature, a danger, and a wonder. Added to the Encounter Notes">${uiIcon('dices')} Site Concept</button>
+      <button type="button" class="chip sm" data-generate-seed title="Roll an adventure seed: a hook, a twist, and a complication. Added to the Encounter Notes">${uiIcon('dices')} Adventure Seed</button>`;
 }
 
 // A journal entry is read-only display by default; the ✎ icon (next to the
@@ -3367,7 +3367,7 @@ function oracle(doc, ui) {
   const routeBanner = fieldRoute
     ? `<div class="oracle-tag-filter-badge oracle-route-banner">${uiIcon('arrow-right')} Rolls here are added to <b>${esc(fieldRoute.label)}</b> and copied <button type="button" class="icon-btn" data-oracle-field-route-clear title="Stop adding rolls to ${esc(fieldRoute.label)}; they go to the Journal again" aria-label="Stop adding rolls to this field">${uiIcon('x')}</button></div>`
     : ui.oracleRouteToNavigator
-    ? `<div class="oracle-tag-filter-badge oracle-route-banner">${uiIcon('compass')} Rolls here append to the Navigator\'s Scene Summary instead of the Journal, until you select a tab or panel other than Oracle or the Navigator.</div>`
+    ? `<div class="oracle-tag-filter-badge oracle-route-banner">${uiIcon('compass')} Rolls here are added to the Navigator\'s Encounter Notes (for Journal) instead of the Journal, until you select a tab or panel other than Oracle or the Navigator.</div>`
     : '';
   // The Table switch: the rolled table's whole list in a panel beside this
   // one (shell.js widens the drawer over the next section for it).
@@ -3380,6 +3380,7 @@ function oracle(doc, ui) {
     </div>
     ${tagBadge}
     ${routeBanner}
+    ${routeBanner ? oracleRouteResultsHtml(ui.oracleRouteResults) : ''}
     <div class="oracle-tree">
       ${rows || '<p class="empty-state">No tables match that search.</p>'}
     </div>
@@ -3387,6 +3388,20 @@ function oracle(doc, ui) {
   if (!tableView) return main;
   const rollTables = tablesWithOverrides(doc.oracles && doc.oracles.overrides, doc.settings && doc.settings.genrePack);
   return `<div class="oracle-split"><div class="oracle-split-main">${main}</div>${oracleTableViewHtml(rollTables, ui.oracleResult, ui.oracleListTab)}</div>`;
+}
+
+// The Results box under the banner (direct request, 2026-12-31): every
+// roll made while rolls go to a field or the Scene Summary is added here
+// too, in the Scene Summary's format, to copy, clear or add to the Journal.
+function oracleRouteResultsHtml(text) {
+  return `<div class="oracle-route-results">
+    <div class="oracle-route-results-head"><span class="field-label-static">Results</span>
+      <button type="button" class="icon-btn" data-oracle-results-copy title="Copy" aria-label="Copy">${uiIcon('copy')}</button>
+      <button type="button" class="icon-btn" data-oracle-results-clear title="Clear" aria-label="Clear">${uiIcon('trash-2')}</button>
+      <button type="button" class="icon-btn" data-oracle-results-journal title="Add to Journal" aria-label="Add to Journal"><span aria-hidden="true">${uiIcon('arrow-right')}${uiIcon('book-open')}</span></button>
+    </div>
+    <textarea rows="4" data-oracle-results placeholder="Rolls made here are added to this box too.">${esc(text || '')}</textarea>
+  </div>`;
 }
 
 // The Rulebook section of the Oracle panel (direct request, 2026-12-25):

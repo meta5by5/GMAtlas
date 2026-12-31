@@ -285,6 +285,17 @@ export function suggestNextWithLens(campaign, lensId, { toJournal = true, rng = 
   return next;
 }
 
+/** What Happens Next? as text only (the Navigator, direct request,
+ *  2026-12-31): the scene a lens would suggest, with the lens named, without
+ *  adding the scene or touching the campaign. */
+export function lensSuggestionText(campaign, lensId, { rng = Math.random, genrePack } = {}) {
+  const lens = findLens(lensId);
+  const activeGenre = genrePack || (campaign.settings && campaign.settings.genrePack);
+  const tables = tablesWithOverrides(campaign.oracles && campaign.oracles.overrides, activeGenre);
+  const scene = generateScene(clone(campaign), tables, rng, lens ? lensOracleCategories(lensId, activeGenre) : []);
+  return lens ? `${scene.text}\n\nLens: ${lensLabel(lens, activeGenre)}` : scene.text;
+}
+
 // Reveal Clue/Complicate/Reward's own SHIFTS reducers (context.js) fall
 // back to one FIXED sentence whenever called with no payload — that
 // fallback exists so `applyShift` still produces a sensible note if
@@ -325,6 +336,28 @@ export function applyStoryShift(campaign, shiftName, payload, { rng = Math.rando
   next.context = context;
   if (event) pushTimeline(next, { kind: 'shift', label: event.label });
   return next;
+}
+
+/** A story shift from the Navigator (direct request, 2026-12-31): what it
+ *  says (the clue, complication or reward) goes to Encounter `encId`'s
+ *  Encounter Notes as well as WHAT's Situation; what it does to the dials
+ *  and pacing still happens. A shift with nothing to say adds its label.
+ *  Just applyStoryShift when there is no such Encounter. */
+export function applyStoryShiftToNotes(campaign, shiftName, encId, opts = {}) {
+  const what = (campaign.context && campaign.context.what) || {};
+  const before = String(what.situation || '');
+  let next = applyStoryShift(campaign, shiftName, undefined, opts);
+  const e = getEntity(next, encId);
+  if (!e || e.type !== 'conflict') return next;
+  const after = String((next.context.what && next.context.what.situation) || '');
+  const base = before.trim();
+  const added = after !== before && after.startsWith(base) ? after.slice(base.length).replace(/^\s*•\s*/, '').trim() : '';
+  const tl = next.timeline || [];
+  const label = tl.length > (campaign.timeline || []).length ? String(tl[tl.length - 1].label || '') : '';
+  const note = added ? `${shiftName}: ${added}` : label;
+  if (!note) return next;
+  const now = String(e.journalNotes || '').replace(/\s+$/, '');
+  return updateEntity(next, encId, { journalNotes: now ? `${now}\n\n${note}` : note });
 }
 
 /** Roll an oracle table (path array) and append the result to the journal.

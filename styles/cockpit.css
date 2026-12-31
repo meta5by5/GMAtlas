@@ -4791,3 +4791,9 @@ html.popout-dungeoncrawl .dungeoncrawl-grid { max-width: min(100%, max(480px, ca
 .nav-trackers { margin-top: var(--sp-3); padding: var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .nav-needs .navigator-factions { margin-top: var(--sp-2); background: var(--bg); }
 .navigator-factions .action-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-1); }
+
+/* The Oracle panel's Results box, under the "Rolls here are added to" banner. */
+.oracle-route-results { margin: var(--sp-2) 0; }
+.oracle-route-results-head { display: flex; align-items: center; gap: var(--sp-1); }
+.oracle-route-results-head > .field-label-static { margin-right: auto; }
+.oracle-route-results textarea { width: 100%; box-sizing: border-box; margin-top: var(--sp-1); }

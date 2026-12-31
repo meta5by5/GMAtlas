@@ -16,7 +16,8 @@
 // moveSceneInTale, newSceneInStage) need the overlaid document, which
 // carries the turn-step lists.
 
-import { getEntity, createEntity } from './entities.js';
+import { getEntity, createEntity, updateEntity } from './entities.js';
+import { replaceLastText } from './oracles.js';
 import { isPlayEncounter, composerEncounterFields, saveComposerEncounter, encounterLocationIds, setEncounterStatus, loadEncounterIntoComposer } from './encounters.js';
 import { listTurnRecords, currentTurnRecord, startTurnRecord, sceneSteps, firstLine, stepOwner, campaignTurnFor, stepTitleAndDetails, numberScenes } from './storyStructure.js';
 import { turnStepSequence, findTurnStep, activeSceneFor, narrateSteps, plainStepTitle } from './nextBeat.js';
@@ -91,6 +92,29 @@ export function navigatorEncounter(campaign) {
   const scenes = (campaign && campaign.scenes) || [];
   const sc = scenes[scenes.length - 1];
   return sc ? sceneEncounter(campaign, sc.id) : null;
+}
+
+/** Adds `text` to the end of Encounter `encId`'s Encounter Notes (for
+ *  Journal), a blank line after what is there: where everything the
+ *  Navigator rolls or generates goes (direct request, 2026-12-31).
+ *  Unchanged (the same object) when there is nothing to add or no such
+ *  Encounter. */
+export function appendEncounterNotes(campaign, encId, text) {
+  const add = String(text || '').trim();
+  const e = getEntity(campaign, encId);
+  if (!add || !isPlayEncounter(e)) return campaign;
+  const now = String(e.journalNotes || '').replace(/\s+$/, '');
+  return updateEntity(campaign, encId, { journalNotes: now ? `${now}\n\n${add}` : add });
+}
+
+/** Another row picked for a roll already in the notes: its last copy of
+ *  `oldText` becomes `newText`. Unchanged when the notes no longer hold it. */
+export function reviseEncounterNotes(campaign, encId, oldText, newText) {
+  const e = getEntity(campaign, encId);
+  if (!e || !oldText) return campaign;
+  const now = String(e.journalNotes || '');
+  const value = replaceLastText(now, oldText, newText);
+  return value === now ? campaign : updateEntity(campaign, encId, { journalNotes: value });
 }
 
 // Scenes in a stage, in the GM's order: a reordered stage gives every scene

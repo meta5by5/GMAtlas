@@ -19082,3 +19082,45 @@ test('the Navigator shows the Composer\'s Encounter, else the Active one, else t
   assert.equal(navigatorEncounter(none).id, 'e2', "the latest scene's first Encounter");
   assert.equal(navigatorEncounter({ scenes: [], entities: { items: [] } }), null);
 });
+
+import { appendOracleResultToField as appendRollToField } from '../src/domain/oracleFieldRoute.js';
+
+test("a Scene Details field takes a roll as the Scene Summary does: what was rolled, a blank line between rolls", () => {
+  const camp = { scenes: [{ id: 's1', opening: '' }] };
+  const target = { kind: 'scene', id: 's1', field: 'opening' };
+  let next = appendRollToField(camp, target, 'Settlements > Settlement Type\ncompany town', { separator: '\n\n' });
+  next = appendRollToField(next, target, 'Location Themes > Theme Detail\nordinary life continues', { separator: '\n\n' });
+  assert.equal(next.scenes[0].opening, 'Settlements > Settlement Type\ncompany town\n\nLocation Themes > Theme Detail\nordinary life continues');
+});
+
+import { appendEncounterNotes, reviseEncounterNotes } from '../src/domain/tales.js';
+
+test("the Navigator's rolls and generators go to its Encounter's notes, a blank line between, and a re-pick changes the last copy", () => {
+  const camp = { entities: { items: [{ id: 'e1', type: 'conflict', name: 'Warden', journalNotes: 'The warden lied.' }] } };
+  let next = appendEncounterNotes(camp, 'e1', 'Oracle > Twist\nan ally turns');
+  assert.equal(next.entities.items[0].journalNotes, 'The warden lied.\n\nOracle > Twist\nan ally turns');
+  assert.equal(camp.entities.items[0].journalNotes, 'The warden lied.', 'the input is not changed');
+  assert.equal(appendEncounterNotes(next, 'e1', '  '), next);
+  assert.equal(appendEncounterNotes(next, 'nope', 'x'), next);
+  next = reviseEncounterNotes(next, 'e1', 'Oracle > Twist\nan ally turns', 'Oracle > Twist\na storm hits');
+  assert.equal(next.entities.items[0].journalNotes, 'The warden lied.\n\nOracle > Twist\na storm hits');
+  assert.equal(reviseEncounterNotes(next, 'e1', 'not there', 'x'), next);
+});
+
+import { applyStoryShiftToNotes, lensSuggestionText } from '../src/domain/session.js';
+
+test("a story shift from the Navigator says its piece in the Encounter's notes and WHAT's Situation; the dials still move", () => {
+  const camp = defaultCampaign();
+  camp.context.what.situation = 'A standoff.';
+  camp.context.what.threat = 2;
+  camp.entities.items.push({ id: 'e1', type: 'conflict', name: 'Warden', journalNotes: '' });
+  let next = applyStoryShiftToNotes(camp, 'Complicate', 'e1', { rng: () => 0 });
+  assert.match(next.context.what.situation, /^A standoff\.\n• \S/);
+  assert.equal(next.context.what.threat, 3);
+  assert.match(next.entities.items.find((e) => e.id === 'e1').journalNotes, /^Complicate: \S/);
+  next = applyStoryShiftToNotes(next, 'Advance Time', 'e1');
+  assert.match(next.entities.items.find((e) => e.id === 'e1').journalNotes, /\n\nTime advanced — pacing now /);
+  const before = JSON.stringify(camp);
+  assert.equal(typeof lensSuggestionText(camp, 'negotiation', { rng: () => 0 }), 'string');
+  assert.equal(JSON.stringify(camp), before, 'What Happens Next? as text changes nothing');
+});

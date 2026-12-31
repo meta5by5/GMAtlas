@@ -181,12 +181,12 @@ const SCENE_FIELD_LABELS = { opening: 'Opening', driver: 'Driver', clue: 'Clue',
 // the checkmark's own accept target is read PER ITEM now (shell.js's
 // data-advisor-result-accept branches on 'journal' -> straight to a new
 // Journal note, anything else -> that field's advisorDrafts staging area).
-function suggestedOracleEntryChips(entry, ui) {
+function suggestedOracleEntryChips(entry, ui, toNotes = false) {
   const results = (ui && ui.advisorOracleResults) || {};
   return `<div class="copilot-quick">${entry.paths.map((item) => {
     const path = item.path;
     const target = item.target || 'journal';
-    const targetLabel = target === 'journal' ? 'the Journal' : `the ${SCENE_FIELD_LABELS[target] || target} draft below`;
+    const targetLabel = toNotes ? 'the Encounter Notes' : target === 'journal' ? 'the Journal' : `the ${SCENE_FIELD_LABELS[target] || target} draft below`;
     const key = path.join('>');
     const result = results[key];
     if (result) {
@@ -215,7 +215,7 @@ function suggestedOracleFieldEditors(entries, ui) {
     })).join('');
 }
 const SUGGEST_ORACLES_SCENE_FIELDS = ['opening', 'driver', 'clue', 'complication', 'consequence'];
-function suggestedOraclesBlock(ui) {
+function suggestedOraclesBlock(ui, toNotes = false) {
   const entries = (ui && ui.suggestedOracleEntries) || [];
   if (!entries.length) {
     return `
@@ -231,13 +231,13 @@ function suggestedOraclesBlock(ui) {
       <h3>${ideaMark()} Suggested oracles</h3>
       ${open.map((e) => `<div class="advisor-history-entry">
         <div class="advisor-history-entry-head dim small">${esc(e.label)}</div>
-        ${suggestedOracleEntryChips(e, ui)}
+        ${suggestedOracleEntryChips(e, ui, toNotes)}
       </div>`).join('')}
       ${older.map((e) => `<details class="advisor-history-entry advisor-history-entry-collapsed">
         <summary class="dim small">${esc(e.label)}</summary>
-        ${suggestedOracleEntryChips(e, ui)}
+        ${suggestedOracleEntryChips(e, ui, toNotes)}
       </details>`).join('')}
-      ${suggestedOracleFieldEditors(entries, ui)}
+      ${toNotes ? '' : suggestedOracleFieldEditors(entries, ui)}
     </div>`;
 }
 
@@ -252,7 +252,7 @@ function suggestedOraclesBlock(ui) {
 // each chip shares the exact same roll/review/check-off/Apply flow as
 // Suggested oracles above, staging into advisorDrafts.consequence and
 // applying to Latest Scene's own consequence field.
-function consequenceOraclesBlock(doc, ui, observedConsequence) {
+function consequenceOraclesBlock(doc, ui, observedConsequence, toNotes = false) {
   const draw = ui && ui.advisorConsequenceDraw;
   const results = (ui && ui.advisorOracleResults) || {};
   const chips = (draw || []).map((path) => {
@@ -261,7 +261,7 @@ function consequenceOraclesBlock(doc, ui, observedConsequence) {
     if (result) {
       return `<span class="advisor-oracle-result idea" title="${esc(path.join(' > '))}">
         <span class="advisor-oracle-result-text">${esc(result)}</span>
-        <button type="button" class="icon-btn" data-advisor-result-accept="${esc(key)}" data-advisor-draft-target="consequence" title="Append to the draft below">${uiIcon('check')}</button>
+        <button type="button" class="icon-btn" data-advisor-result-accept="${esc(key)}" data-advisor-draft-target="consequence" title="${toNotes ? 'Add to the Encounter Notes' : 'Append to the draft below'}">${uiIcon('check')}</button>
       </span>`;
     }
     return `<button class="chip sm" data-advisor-oracle-roll="${esc(key)}" data-advisor-result-key="${esc(key)}" title="Roll ${esc(path.join(' > '))}"><span class="icon-mono">${uiIcon('sparkle')}</span> ${esc(path.join(' > '))}</button>`;
@@ -277,7 +277,7 @@ function consequenceOraclesBlock(doc, ui, observedConsequence) {
       ${draw
         ? (chips ? `<div class="copilot-quick">${chips}</div>` : '<p class="dim small">No linked oracle tables found — tag one #consequence-related, or set a Scene Details field first.</p>')
         : `<button class="chip sm" data-advisor-consequence-draw title="Draw oracle tables relevant to Likely consequence">${uiIcon('dices')} Suggest oracles</button>`}
-      ${editor}
+      ${toNotes ? '' : editor}
     </div>`;
 }
 
@@ -372,7 +372,7 @@ export function storyFlowButtonsHtml() {
 
 /** Suggested oracles and "If nothing changes…", for the Navigator. */
 export function navigatorSuggestedOraclesHtml(doc, ui) {
-  return `${suggestedOraclesBlock(ui)}${consequenceOraclesBlock(doc, ui, advise(doc).consequence)}`;
+  return `${suggestedOraclesBlock(ui, true)}${consequenceOraclesBlock(doc, ui, advise(doc).consequence, true)}`;
 }
 
 /** "What did I overlook?": threads gone quiet. Empty when there are none. */
