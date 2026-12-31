@@ -2,7 +2,93 @@
 
 ## Session 23d510f7-e2cc-4521-8239-c9f9c21314ce
 
-### 1. Prompt (11:24)
+### 1. Prompt (00:05)
+
+<pasted_content id="ed24">
+Update the dungeon crawl dungeon name to link to the location record and show the dungeon name as displayed on the location record and not tracked as a separate name field.
+ 
+ 
+Add the secrets, obstacles, etc on the dungeon crawl as fields to the linked location entity and ask to add to the location record instead of journal.
+Have a button on the location record to add the location description to the journal.
+ 
+A location linked to the hex map must list the relationship in the entity record where the deletion of the relationship will unlink it on the map.
+ 
+Entities list for locations should have a tree index showing location relationship where realm contains regions contains sites that could be buildings (containing floors containing rooms) or dungeon (containing levels containing rooms)
+ 
+Under 'kind of place' field, add a field for the parent site location in the cascading relationship except for a location of site which should list region and region should list realm.
+ 
+Add undo for deleted journal entries for last 5 entries.
+ 
+Add semicolon separated list of skills of the PC to their expanded entry in Party panel.
+
+Faction records should rename 'Homeworld' to 'Home base' for fantasy genre. This should prepopulate with the encounter location if the faction record is created during faction assignment in the encounter. 
+
+The location pin in the timetable scene should be under the encounter record and not the scene itself.
+
+Remove the > arrow in the timetable to collapse the scene section and just use the scene icon functionality to collapse the section as is present already.
+ 
+The Entity 'Conflict' should be renamed as Quest for fantasy genre as quests should be granted by factions. 
+
+In 5LFB the campaign can grant a quest which should come from a faction. Even if the faction is the local village where someone is asking for help. This might not be a conflict between two factions but rather be a fetch quest or similar task for the party. The conflict 'Sides' option should rename to 'Participants'. Add field after Participants for 'Conflict Background'. This would be part of the wiki entry.
+
+ 
+The faction icon on encounter should only show select list instead of directly creating a new faction. 
+
+Also 'the Party' faction was not displayed as an option to add to an encounter for 'factions involved'. Though it is added to the encounter record when creating the encounter, if accidentally removed from the record it is not visible as an option if attwmpting to add it from the add faction button. This button should show all factions except those actively assigned in the record.
+
+ 
+Allow factions to be antagonist and protagonist in encounters
+ 
+The Realm field on encounter record under 'where it happens' should get unlinked if the related record drops the World tag. If no record has a world tag, then dont show this row in the location record.
+
+
+ 
+When using url link, it must download the image to the Gallery and display that image as thumbnail
+
+Entity traits, character type, origin and background fields must map to the matching description located in the rulebook and give description of trait in tooltip or popup. This rule must be applied when adding new rulesets and scan the rulebook PDF to remember the mapping as needed for the rules profile. Do the scan on an existing campaign if that profile has not been mapped yet. if errors occur, add it to a log and list the situation in the profile where licenses and batch files are tracked.
+
+update logging of all prompt_input. Add function that displays 'Input logging has started' when opening a new session or returning to a session as a means to confirm it is being logged.
+ 
+
+If no factions have an action during a faction turn, randomly pick 1+ factions up to 50% of all factions in the region, to develop themselves or expand influence in some way that is immersive to the story but not a conflict with another faction. 
+When this happens, update the Navigator to point out that associations are needed as factions evolve.
+</pasted_content id="ed24">
+
+#### Response
+
+All 21 items in your batch are built and working. Nothing is committed yet; say "commit" or "deploy" when you want it to go out.
+
+**Checks:** all 1126 tests pass and the build succeeds. A headless browser run over `file://` showed no page errors, and each change I scripted worked there:
+- Location record:
+  - the parent select lists only regions for a site, and picking one saves the link;
+  - the hex map link shows under its relationships, and removing it unlinks the hex;
+  - "Add to Journal" adds the place's description.
+- Entities list: Locations show as a tree.
+- Journal: deleting an entry shows "Undo delete" with a count, and undo puts the entry back.
+- Party: an expanded member shows "Skills: Battlewise; Crafting".
+- Faction tied to a conflict: shows the Participants list and a Conflict Background field.
+- Timeline:
+  - the location pin now sits under the Encounter, not the scene;
+  - the scene's ">" arrow is gone.
+- Encounter faction picker: lists The Party and other unassigned factions, with no create option.
+- Settings → Licenses: shows the rulebook descriptions row with its "Read the rulebook" button.
+
+The run caught one bug, now fixed: the Encounter's faction picker was offering "Create New NPC" in place of the create row I removed.
+
+**Not tested in the browser** (covered by tests only, or not at all):
+- **Quest label and "Home base" in fantasy.** The test campaign was on a sci-fi profile, so it rightly showed "Homeworld".
+- **Factions as protagonists/antagonists.** Those pickers only appear once a scene is underway, which my script didn't set up.
+- **The Navigator's notice** when factions grow on their own during a quiet Faction Turn.
+- **The dungeon crawl changes** (name from the Location, content saved to the Location).
+
+**Choices and limits you should know about:**
+- **Item 9 vs 14:** since the Encounter's faction button no longer creates factions, "Home base" is pre-filled with the Encounter's location when you create a faction from the Encounter's conflict-faction picker or from WHERE's faction link.
+- **Item 17:** in fantasy, the Encounter's Realm now comes from whichever parent Location carries a World tag. The row is hidden when no record has one.
+- **Item 18:** an image link is downloaded into the Gallery when the site allows it, and for a web page the app uses the page's preview image. Some sites block the download; working around that would need a server proxy, which would break the no-server design, so I didn't build it.
+- **Item 19:** the rulebook scan only runs when the app is served over http, not opened as a file. On the real *Five Leagues from the Borderlands* PDF it matched 40 of 46 terms. The 6 it couldn't find (types Hero, Follower and Friend; the trait Outburst; backgrounds Mountain and Downworlder) are listed in Settings → Licenses, and those terms keep their built-in text.
+- **Item 20:** the "Input logging has started" message and per-prompt logging are new hooks. They take effect after you open `/hooks` once or restart Claude Code.
+
+### 2. Prompt (12:24)
 
 commit and deploy
 
@@ -10,7 +96,7 @@ commit and deploy
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 2. Prompt (11:25)
+### 3. Prompt (12:25)
 
 <pasted_content id="ed24">
 Add a mechanic to the Encounter record called Battle Conditions and another for Battle Results where the traits of enemies are listed in text fields for each list. This is to consolidate all combat modifiers from various mechanics presented in the encounter including enemy traits, environment, or other situational modifiers. This list is for manual calculation, but also build calculations that extract combat modifiers that are incorporated into the dice roller. 
@@ -34,7 +120,7 @@ Analyze the 5LFB rulebook and track all the Encounter Tables and Subtables as Or
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 3. Prompt (11:27)
+### 4. Prompt (12:27)
 
 Also examined for modifiers should be all the backgrounds which should be tracked during encounters and fields added to the NPC entity record to list the background details and traits.
 
@@ -42,7 +128,7 @@ Also examined for modifiers should be all the backgrounds which should be tracke
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 4. Prompt (11:31)
+### 5. Prompt (12:31)
 
 Basically everything in the rulebooks that act as modifiers for attributes, combat modifiers, encounter conditions and outcomes and so on should be extracted from the PDFs and cataloged in Oracle tables and glossary lists that link wherever used in forms so users can look up in the wiki or glossary tooltips or open oracles to roll or pick per app design.
 
@@ -88,7 +174,7 @@ Everything in your new batch is built. Nothing is committed yet; say "commit and
 - A bundler limit (no renamed imports) stopped the app from loading at all.
 - The 5PFH books failed because the library lists each one twice and the first entry points at a missing file; the reader now tries every copy.
 
-### 5. Prompt (14:07)
+### 6. Prompt (15:07)
 
 Include the text and ensure it is locked behind the licensing activation framework where users can access through activation with their own pdfs
 
@@ -118,7 +204,7 @@ The table text for all five books now ships with the app, locked. It only opens 
 
 Say "commit and deploy" when you want it out.
 
-### 6. Prompt (14:39)
+### 7. Prompt (15:39)
 
 commit and deploy
 
@@ -128,7 +214,7 @@ This batch is committed as `ee47627` (version 0.182.0), pushed to `main`, and de
 
 On https://dev.gmatlas.online the app reports 0.182.0. The locked 5LFB tables file loads there, and none of its table text is readable. Production wasn't touched.
 
-### 7. Prompt (22:24)
+### 8. Prompt (23:24)
 
 Move the quests in the Navigator to a dedicated Quests tab on Party panel and the Quests under Party Tracker should change focus to make the Quests tab active (instead of just a message where it is located.) When opening a document in a browser session, do not open it across other browsers logged into the same account looking at the same campaign. Those other sessions may be reviewing other content for the campaign.
 
@@ -136,7 +222,7 @@ Move the quests in the Navigator to a dedicated Quests tab on Party panel and th
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 8. Prompt (22:26)
+### 9. Prompt (23:26)
 
 The PDF view on all platforms must offer the search capability and hide the download or save-as option where possible.
 
@@ -144,7 +230,7 @@ The PDF view on all platforms must offer the search capability and hide the down
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 9. Prompt (22:33)
+### 10. Prompt (23:33)
 
 On DOcs list when it says '# documents aren’t on this device yet.' include the list of docs by name with each on a separate line and the list is in a collapseable group. For 5LFB, remove 'Enemy Threat' and 'Enemy 'Plans' from Navigator and Party panels.
 
@@ -152,7 +238,7 @@ On DOcs list when it says '# documents aren’t on this device yet.' include the
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 10. Prompt (22:36)
+### 11. Prompt (23:36)
 
 Upon load, scan and update the breadcrumbs to match the timeline and only display the encounters and not the scenes (since it currently links to the encounter anyway and there is no record for scenes.
 
@@ -190,7 +276,7 @@ I've made all the changes from your last messages, built and tested. 1137 tests 
 
 I recorded the viewer and sync decisions in [design/adr/pdf-viewer.md](design/adr/pdf-viewer.md) and updated the PDF.js note in CLAUDE.md. Say "commit and deploy" when you want it out.
 
-### 11. Prompt (22:44)
+### 12. Prompt (23:44)
 
 Move the options under 'Quick Apply' on Advisor panel to the Generators section of Navigators panel. Then only show the Advisors panel for the Admin user.  Verify that the encounter icons on Hexcrawl open the encounter entity record upon click instead of asking to delete the link. If orphaned, ask to create a record or remove the link.
 
@@ -209,7 +295,7 @@ All three changes are done and checked in the browser. 1137 tests pass, and noth
 
 Say "commit and deploy" when you want this and the earlier batch out.
 
-### 12. Prompt (22:50)
+### 13. Prompt (23:50)
 
 Hexcrawl road creation between two points must be consistently created.
 
@@ -236,7 +322,7 @@ The logic is in [hexcrawls.js](src/domain/hexcrawls.js) (`hexLine`, `sharedEdge`
 
 Still uncommitted, along with the rest of this batch. Say when to commit and deploy.
 
-### 13. Prompt (22:55)
+### 14. Prompt (23:55)
 
 When creating a location and selecting new location, populate the type of location description that was selected in the dropdown on the hexcrawl menu into the location entity record title. Ensure the record is saved to maintain the mapping to the location icon on the nhexmap. if the location record is cancelled or deleted, then remove the location icon on the hexmap to avoid an orphan record.
 
@@ -244,168 +330,10 @@ When creating a location and selecting new location, populate the type of locati
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 14. Prompt (22:56)
+### 15. Prompt (23:56)
 
 Hexcrawl panel must allow expanding the panel to 2 or all 3 sections which it used to and seems to have been disabled on the browser.
 
 #### Response
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
-
-### 15. Prompt (23:11)
-
-From the 'Locations (6 corners)' allow moving an entry from one coner to another by drag drop of the location entry to another corner position that is empty.
-
-#### Response
-
-I've built three of your four requests; the Hexcrawl panel widening I couldn't reproduce. All 1142 tests pass, and a headless browser ran each step with no page errors. None of this is committed yet.
-
-**Naming a new Location from the menu**
-- Placing an icon from the **Locations** menu opens the picker with **Create New Location (Town)**. The new record is a Location named after the type you picked ("Town") and tagged with it, and it opens for editing.
-- The record is saved and linked to that corner straight away, so clicking the icon opens it.
-- **Cancel** takes the just-placed icon off the map.
-- **Deleting a record** takes its icon off every hex map. This covers a Location in a hex centre or corner, and an Encounter in a corner. It also applies when an Encounter is deleted from the Timeline.
-
-**One behaviour change to check:** icons from the Locations menu (Monster Lair, Bandits, Hazard, Patrol and the rest) now always get a Location record. Only the separate **Encounter** button still creates an Encounter. I went this way because the menu is labelled Locations and says "Pick a Location". Corners already linked to an Encounter still open it. If you'd rather Lair, Bandits, Hazard and Patrol stay Encounters, I can split the menu that way.
-
-**Moving a corner entry by drag and drop**
-- In Hex Detail's **Locations** list, a filled row has a grip handle. Drag it onto an empty row and the icon moves to that corner, along with its linked record.
-- A row that's already taken doesn't accept a drop, and entries only move between corners of the same hex.
-- This uses mouse drag and drop. I haven't added a touch version for phones.
-
-**Roads** (from your earlier message) work as described before: click two points and the road is laid through every hex between them.
-
-**Widening the Hexcrawl panel: not reproduced.** I tested the widen button in a 1500px and a 1280px window. It took the panel to 2 sections and then to all 3, both in the side panel (with Timeline also open) and when the panel is anchored over the Storyboard. The button is only hidden when the window is 1023px wide or less, which counts as tablet layout. Browser zoom can push a laptop under that: 1920px at 200% gives 960px. Can you tell me what you see? Is the button missing, or does clicking it do nothing? And roughly how wide is your window or zoom level?
-
-### 16. Prompt (23:14)
-
-move the text starting with 'Roll content rolls' on the Dungeon Crawl panel into a tooltip next to the 'Roll Content' button
-
-#### Response
-
-On the Dungeon Crawl panel, the "Roll content rolls 1d6 for each kind below…" text is now a tooltip icon (ⓘ) right after the **Roll content** button. It shows on hover or tap, with the same wording as before. The change is in [drawers/index.js](src/ui/drawers/index.js#L8447).
-
-All 1142 tests pass and the app builds. I haven't opened the panel in a browser to look at it. This is uncommitted, along with the rest of the batch.
-
-### 17. Prompt (23:17)
-
-Move the 'Notes' field above the 'Make a room page' button
-
-#### Response
-
-In the Dungeon Crawl tile details, the **Notes** field is now directly above the **Make a room page** and **Link a Location** buttons. This applies to a single tile and to a merged room.
-
-Notes moved up from near the bottom of the tile details, below Rotation, so it now sits above the secret-doors toggle and Roll content as well. On a merged room it just swapped places with the room-page buttons. On a tile that already has a room page, Notes now sits above the page's link.
-
-All 1142 tests pass and the app builds. I haven't looked at it in a browser. It's uncommitted, along with the rest of the batch.
-
-### 18. Prompt (23:19)
-
-Group the buttons and content into a collapseable section under the header and above the dungeon tiles on teh Dungeon Crawl panel to savve space.
-
-#### Response
-
-_(Sent while this turn was still running; answered together with the next prompt, below.)_
-
-### 19. Prompt (23:20)
-
-Move Battlemap below Hex Crawl icons on the right nav.
-
-#### Response
-
-I've made both changes. All 1142 tests pass and the app builds. Both are uncommitted, along with the rest of the batch.
-
-**Dungeon Crawl panel:** the toolbar, the Location and floor-page links, and the floor theme and plan are now grouped under a **Map tools** header above the tiles. Click the header to fold the section away, and it shows the map's name while folded. The tiles and the hints that only appear while you're doing something (merging, placing dressing, the missing-entrance warning) stay outside it, so they're always visible. The folded state lasts until you reload the page, the same as other foldable sections. A headless browser check showed the controls hidden while folded, the tiles still there and the controls back once reopened, with no errors.
-
-**Right nav:** Battlemap now sits below Hexcrawl, so the order is Hexcrawl, Battlemap, Dungeon Crawl. The change is in [shell.js:295](src/ui/shell.js#L295). I didn't look at the nav in a browser.
-
-### 20. Prompt (23:33)
-
-The center link of a hex on Hexcrawl should link to a location while the corners should link to encounters. This is reversed from current design.
-
-#### Response
-
-_(Sent while this turn was still running; answered together with the next prompt, below.)_
-
-### 21. Prompt (23:34)
-
-commit and deploy when complete
-
-#### Response
-
-I've changed the Hexcrawl as you chose, then committed and deployed everything; dev now serves version 0.183.0.
-
-**Hexcrawl centre and corners**
-- **Locations go in the centre.** Pick a type from the **Locations** menu (Town, Ruins…), then click a hex. A picker opens with **Create New Location (Town)**. The new Location is named and tagged "Town", and the centre shows the Town icon until the Location has a picture of its own. You can also pick an existing Location instead.
-- **Cancel leaves nothing behind.** Nothing goes on the map until a Location is created or picked.
-- **A hex that already has a Location** opens it instead of adding a second one.
-- **Corners are Encounters only.** They come from the **Encounter** button, and Hex Detail's list is now headed "Encounters (6 corners)". Dragging a row to an empty corner still works.
-- **Deleting a Location** clears the hex's centre.
-
-All 1143 tests pass. A headless browser check confirmed each step above with no page errors, including that the Encounter button still fills a corner.
-
-**Commit and deploy**
-- Commit `2c59514` on `main`, pushed. It holds this whole batch: the PDF viewer, documents opening per browser, the Quests tab, roads, the Hexcrawl and Dungeon Crawl changes and the nav order. The build info is bumped to 0.183.0 and the prompt log is updated.
-- The PDF viewer's files load on dev.
-
-The Hexcrawl panel widening is still open: it worked in every case I tried. When you can, tell me whether the widen button is missing or does nothing when clicked, and roughly how wide your window is or what zoom you use.
-
-### 22. Prompt (23:41)
-
-This image shows the Timeline can expand, but not the Hexcrawl panel on a browser
-
-#### Response
-
-I found the cause, and the Hexcrawl panel can now widen to 2 or all 3 sections again. In your campaign, Hexcrawl sits in the Advisor position of the Storyboard, and the Hexcrawl tab in your screenshot is really the Advisor tab showing it. The Advisor tab is a fixed tab that can't be closed or anchored, which is why it has no ✕ or expand icon. The panel then looked for its title-row buttons (＋ New Map, Maximize, Widen) under "Advisor" instead of under "Hexcrawl", so none appeared.
-
-**Fix:** a fixed Storyboard tab (Encounter, Navigator or Advisor) now gets the title-row buttons and width of whatever fills it, in [shell.js](src/ui/shell.js). When Hexcrawl is in the Advisor position, its title row shows ＋ New Map, Maximize and Widen, and Widen takes the panel to 2 sections, then 3. The same applies to Battlemap or Dungeon Crawl in any of those positions.
-
-**Checked:** I put Hexcrawl in the Advisor position in a headless browser. The three buttons appeared, and Widen took the panel from 420px to 917px, with no page errors. All 1143 tests pass.
-
-The tab itself still has no ✕ or expand icon, because the fixed tabs never do. The Widen button in the title row is how to make it wider. If you'd rather this tab could also be anchored to the Storyboard like the Timeline, I can add that.
-
-This fix isn't committed or deployed yet. Say the word and I'll commit it and deploy to dev.
-
-### 23. Prompt (23:46)
-
-The Encounter Protagonist and Antagonist options should include Bestiary as well as NPC lists. When displaying the picker, make two columns (NPC, Bestiary) with existing options and 'create new NPC' and 'Create new Bestiary entry'
-
-#### Response
-
-_(Sent while this turn was still running; answered together with the next prompt, below.)_
-
-### 24. Prompt (23:46)
-
-commit and deploy when done
-
-#### Response
-
-_(Sent while this turn was still running; answered together with the next prompt, below.)_
-
-### 25. Prompt (23:53)
-
-When creating wiki pages for NPCs and players, put the statblock box on left of Basic. In the Basic box above the tags, include all the modifiers and bonuses granted for Character Type, origin, background, skills and gear.
-
-#### Response
-
-_(Sent while this turn was still running; answered together with the next prompt, below.)_
-
-### 26. Prompt (23:53)
-
-commit and deploy when done
-
-#### Response
-
-I've committed all three changes as `c7e87a7` (version 0.184.0), pushed it to `main`, and deployed to dev. `https://dev.gmatlas.online` now serves 0.184.0. All 1145 tests pass, and the browser smoke tests showed no page errors.
-
-- **Hexcrawl can expand again.** Your profile puts Hexcrawl in the Advisor's spot on the Storyboard, and that tab wasn't treated as the Hexcrawl panel, so it lost its controls. The head now shows New Map, Maximize and Widen again, and Widen spreads it over 2 or 3 sections.
-- **Protagonist and Antagonist pickers now have two columns.** NPC is on the left and Bestiary on the right; the right column is headed "LifeForm" in sci-fi campaigns. Each column lists the existing records and has a "Create New NPC" or "Create New Bestiary entry" button. Picking or creating one adds it to the scene, and a creature already in the scene isn't offered again.
-- **Wiki pages for NPCs and creatures:**
-  - **Statblock to the left of Basics.** The statblock card comes first. When the panel is at least 720px wide it sits to the left of Basics; on a narrow panel the cards stack, with the statblock on top.
-  - **Modifiers above the tags.** Basics now opens with a "Modifiers & bonuses" list. It covers Character Type, Origin traits, Background, Skills (+2 on Proficiency Tests, with what each is used for), armor, shield, helmet, armor and weapon traits, and items. It also includes any number modifiers named in the character's traits and background details.
-
-Two limits on the modifiers list:
-- **5LFB only.** Character Type, Origin, Background, Skills and armor exist only for Five Leagues characters. Characters from other rule systems get just the number modifiers from their traits and background details.
-- **Weapon traits only show if typed by their book name.** A weapon's traits are found only when its Traits text uses the rulebook name, such as "Parry".
-
-The new list lives in [characterBonuses.js](src/domain/characterBonuses.js), and the card order is set in [wiki.js](src/domain/wiki.js).

@@ -2,7 +2,7 @@
 
 ## Session 23d510f7-e2cc-4521-8239-c9f9c21314ce
 
-### 1. Prompt (10:52)
+### 1. Prompt (11:52)
 
 Use the new trait matcher in the Combat Tracker too.
 
@@ -10,7 +10,7 @@ Use the new trait matcher in the Combat Tracker too.
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 2. Prompt (10:52)
+### 2. Prompt (11:52)
 
 <pasted_content id="ed24">
 A campaign turn is a complete story called a Tale stored as a dropdown when there is more than one turn that loads that given campaign turn into the timeline.
@@ -32,7 +32,7 @@ The timeline should display Stage instead of Act and Scene for the encounter and
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 3. Prompt (10:55)
+### 3. Prompt (11:55)
 
 commit the changes and then run SAST and code cleanup best practices to streamline the many redesign changes.
 
@@ -40,7 +40,7 @@ commit the changes and then run SAST and code cleanup best practices to streamli
 
 The security review is running in the background over the redesign commits (`3fddddf` through `01fcc94`). The code cleanup comes after it, so the two don't edit the same files. I'll report the security findings when the review finishes.
 
-### 4. Prompt (17:22)
+### 4. Prompt (18:22)
 
 continue
 
@@ -48,7 +48,7 @@ continue
 
 Four cleanup reviews (reuse, simplification, efficiency, altitude) are now running alongside the security review, all over the redesign commits. They only read code. When they finish I'll apply the fixes, run the tests and report.
 
-### 5. Prompt (17:23)
+### 5. Prompt (18:23)
 
 <task-notification>
 <task-id>ab46ac5181c5ef17c</task-id>
@@ -71,7 +71,7 @@ What I checked in `git diff 3fddddf^..HEAD`:
 
 Every PDF.js call now runs with eval off; `tocScan` passes a URL string as well. I'll apply the cleanup findings when the four reviews finish.
 
-### 6. Prompt (17:24)
+### 6. Prompt (18:24)
 
 <task-notification>
 <task-id>a3d079daeddce7161</task-id>
@@ -102,7 +102,7 @@ Every PDF.js call now runs with eval off; `tocScan` passes a URL string as well.
 
 The altitude review is back with 8 findings. Three reviews are still running; I'll apply the deduplicated fixes once they're all in.
 
-### 7. Prompt (17:25)
+### 7. Prompt (18:25)
 
 commit and deploy when done
 
@@ -110,7 +110,7 @@ commit and deploy when done
 
 Will do. Once the three remaining reviews are in, I'll apply the fixes, run the tests, commit, push and deploy to dev. Those three are still running; I'll go ahead as soon as they finish.
 
-### 8. Prompt (17:25)
+### 8. Prompt (18:25)
 
 <task-notification>
 <task-id>a92be702bf63d996d</task-id>
@@ -164,7 +164,7 @@ Will do. Once the three remaining reviews are in, I'll apply the fixes, run the 
 
 Simplification review in (12 findings, overlapping altitude on background tables, `isPlayEncounter` and the picker map). Waiting on reuse and efficiency.
 
-### 9. Prompt (17:25)
+### 9. Prompt (18:25)
 
 <task-notification>
 <task-id>ab848b405753d5b10</task-id>
@@ -231,7 +231,7 @@ Not done yet, because each is a bigger change:
 
 **Tale/Stage/Scene redesign:** not started; it's the next piece of work. I've saved your three answers so I won't need to ask again: split existing multi-Encounter scenes; take step details from your own PDF; apply it to turn-step games only.
 
-### 10. Prompt (18:47)
+### 10. Prompt (19:47)
 
 Start the Tale/Stage/Scene redesign
 
@@ -262,7 +262,7 @@ I've built the first part of the redesign: the Timeline now shows Tales, Stages 
 
 I've updated the [story-structure ADR](design/adr/story-structure.md), the changelog and CLAUDE.md. Say "commit and deploy" when you want it pushed to dev.
 
-### 11. Prompt (19:05)
+### 11. Prompt (20:05)
 
 commit and deploy, then build the Navigator prompt
 
@@ -285,7 +285,7 @@ The browser run covered all three answers. Each scene still had exactly one Enco
 
 The ADR, changelog and memory are updated. The last unbuilt piece is each step's rulebook details from your own PDF, shown under the Encounter's Situation. Say "commit and deploy" when you want 0.189.0 on dev.
 
-### 12. Prompt (20:53)
+### 12. Prompt (21:53)
 
 The Turn Step should be added to the encounter selected in the 'Add to Scene' dropdown of 'Encounters at this step' on Navigator panel. It shows the right encounter option but the turnstep in Campaign Workflow is not added to the selected encounter as intended.
 
@@ -307,7 +307,7 @@ I fixed it. Choosing an Encounter in **Add to Scene** under "Encounters at this 
 
 This is added to the 0.189.0 changelog with the Navigator prompt. 0.189.0 is still not committed or deployed; say "commit and deploy" when you want it on dev.
 
-### 13. Prompt (21:15)
+### 13. Prompt (22:15)
 
 commit and deploy
 
@@ -315,7 +315,7 @@ commit and deploy
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 14. Prompt (21:15)
+### 14. Prompt (22:15)
 
 Revise the wiki design to allow authenticated users to see campaign details listed as Public. Public needs to be added to GM Only and Players as a permission. The Wiki needs a homepage link to Active Campaigns with any shared Public content. It would have a list of available campaigns grouped by account owner ("GM").
 
@@ -323,7 +323,7 @@ Revise the wiki design to allow authenticated users to see campaign details list
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 15. Prompt (21:16)
+### 15. Prompt (22:16)
 
 commit and deploy when done
 
@@ -331,7 +331,7 @@ commit and deploy when done
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 16. Prompt (21:29)
+### 16. Prompt (22:29)
 
 Then include a Summary and Detail content sections on the Lore entity record type above the 'Revealed / hidden (GM)' (which should be renamed to 'Secret / hidden (GM)' and never shown to anyone by the GM). Add a button to the left of the 'Wiki Page' for 'Import Lore' (with a tooltip saying, 'Import from Markdown file and parse to Detail and generate linked Lore sub-pages for each Section'). This should open a file picker that then imports, prases and generates records linked to this Lore Summary where each section is linked and numbered to retain indexes for visual sorting. The imported content is pasted to the Summary of the Lore records generated and any links in the section are added to the Detail section. Links to pictures should import the picture to the Gallery and update the link.
 
@@ -366,7 +366,7 @@ All three are committed, pushed to `main` and deployed to dev, which now serves 
 
 I haven't merged `main` into the `server` branch.
 
-### 17. Prompt (22:01)
+### 17. Prompt (23:01)
 
 merge main into server
 
@@ -374,7 +374,7 @@ merge main into server
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 18. Prompt (22:03)
+### 18. Prompt (23:03)
 
 <pasted_content id="ed24">
 In the Timeline panel, 
@@ -396,7 +396,7 @@ Rename 'Someone innocent gets hurt regardless' to 'Impact on someone innocent re
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 19. Prompt (22:07)
+### 19. Prompt (23:07)
 
 A click on a hex when the 'Encounter' is activated in Hexcrawl should open the encounter picker to assign an encounter to that corner of the hex that was clicked.
 

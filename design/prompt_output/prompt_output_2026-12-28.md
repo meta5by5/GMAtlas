@@ -2,7 +2,7 @@
 
 ## Session 23d510f7-e2cc-4521-8239-c9f9c21314ce
 
-### 1. Prompt (09:47)
+### 1. Prompt (10:47)
 
 merge main into server
 
@@ -14,7 +14,7 @@ The only conflict was in the prompt-log day file `prompt_output_2026-12-27.md`. 
 
 On the merged branch all 1175 app tests and all 44 server tests pass. I'm back on `main`, and I didn't deploy anything.
 
-### 2. Prompt (10:03)
+### 2. Prompt (11:03)
 
 deploy server to dev
 
@@ -26,7 +26,7 @@ Before deploying I ran the migrations on the dev database. The only one pending 
 
 I'm back on `main`. Production was not touched.
 
-### 3. Prompt (12:09)
+### 3. Prompt (13:09)
 
 Fix the timeline reordering as the nodes and entries do not render or group correctly. The handles do not allow drag-drop and the tree scrolls up and down while trying to drag an entry..
 
@@ -48,7 +48,7 @@ Two limits on the check:
 
 Should I commit and deploy to dev?
 
-### 4. Prompt (15:17)
+### 4. Prompt (16:17)
 
 commit and deploy. Then update header phrase 'turn steps' to 'Campaign steps this turn' on encounter template for 5LFB
 
@@ -62,7 +62,7 @@ The wording is set on the Five Leagues entry in [rulesets.js](src/data/rulesets.
 
 The heading change isn't committed yet. Should I commit and deploy it too?
 
-### 5. Prompt (15:27)
+### 5. Prompt (16:27)
 
 A scene with no turnsteps should be allowed to move to another stage
 
@@ -80,7 +80,7 @@ The fix is in [tales.js](src/domain/tales.js) (`sceneMoveBlocked`). I added one 
 
 None of this is committed yet, and neither is the "Campaign steps this turn" heading from before. Should I commit and deploy both?
 
-### 6. Prompt (15:32)
+### 6. Prompt (16:32)
 
 Kind of place should include and map location types incl. Monster Lair,
 Bandits / Raiders,
@@ -106,7 +106,7 @@ I added one test, and all 1167 pass. In the browser the dropdown listed all elev
 
 Three changes are now uncommitted: this one, the "Campaign steps this turn" heading, and the stage-move fix for scenes that show no steps. Should I commit and deploy them?
 
-### 7. Prompt (16:11)
+### 7. Prompt (17:11)
 
 Yes
 
@@ -119,7 +119,7 @@ All three changes are committed as `76b0795`, pushed to `main` and deployed to d
 
 The `server` branch doesn't have these yet; I can merge `main` into it when you want.
 
-### 8. Prompt (16:35)
+### 8. Prompt (17:35)
 
 suggested oracles for fields in entity records must copy the results rolled in the suggested oracles back to the source field where the oracle was originally requested. Currently, the oracle can be rolled, but result is not being copied to the field in the entity record, nor can the oracle results even be copied in the oracles panel. Any oracle or group of oracles that generate a signle or group result much copy the result into clipboard, have a button to copy results, and automatically paste the results into the origin field where the user clicked to jump over to the oracles panel.
 
@@ -140,7 +140,7 @@ The change is mostly in [oracleFieldRoute.js](src/domain/oracleFieldRoute.js) (n
 
 Should I commit and deploy it to dev?
 
-### 9. Prompt (16:51)
+### 9. Prompt (17:51)
 
 commit and deploy
 
@@ -150,7 +150,7 @@ The oracle change is committed as `b800564`, pushed to `main` and deployed; dev 
 
 The `server` branch still hasn't had today's changes merged in. Tell me when you want that.
 
-### 10. Prompt (16:59)
+### 10. Prompt (17:59)
 
 A menu option is needed for entity record thumbnails to select a graphic from the Gallery which then is pulled in as a thumbnail to the entity record.
 
@@ -158,7 +158,7 @@ A menu option is needed for entity record thumbnails to select a graphic from th
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 11. Prompt (17:08)
+### 11. Prompt (18:08)
 
 A tab is needed on the Gallery for generic placeholder images that represent each location type (village, town, cave, etc), and profile sillouettes for NPCs of the race types in the rulebooks (for both genders). Also, a default monster placeholder image for all monsters (such as a clawed paw or footprint). These are tagged for the original ruleset and are added into the Gallery for all activated licenses in the campaign. Removign a ruleset, such as removing 5PFH Compendium:Bug Hunt from a 5PFH campaign, would also remove the related placeholder images. These should prepopulate an entity record with an appropriate placeholder image suitable for the entity type or range of NPC types available in the ruleset.
 
@@ -166,7 +166,7 @@ A tab is needed on the Gallery for generic placeholder images that represent eac
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 12. Prompt (17:09)
+### 12. Prompt (18:09)
 
 Have a "Duplicate Campaign" button in Settings. It would make a backup and restore into the new Campaign with all the same settings.
 
@@ -174,7 +174,7 @@ Have a "Duplicate Campaign" button in Settings. It would make a backup and resto
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 13. Prompt (17:12)
+### 13. Prompt (18:12)
 
 The Entity Panel search must search for the text string in all text fields of the entity records of the selected types.
 
@@ -182,7 +182,7 @@ The Entity Panel search must search for the text string in all text fields of th
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 14. Prompt (17:23)
+### 14. Prompt (18:23)
 
 Revise the Lore import to omit a numeric index prefix (assume it already exists in the text. Also add a record multiselect capability in Entities panel and a delete that prompts to delete the selected entry or entries. The delete should be reverseable through the recent changes remembered design.
 
@@ -190,7 +190,7 @@ Revise the Lore import to omit a numeric index prefix (assume it already exists 
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 15. Prompt (17:23)
+### 15. Prompt (18:23)
 
 Deleted entity records must automatically update the wiki and other links
 
@@ -226,7 +226,7 @@ All of it is built and working in the browser, nothing is committed yet, and the
 
 I added a short ADR, [placeholders-and-entity-trash.md](design/adr/placeholders-and-entity-trash.md), and updated the Lore import ADR and CLAUDE.md. Shall I commit and deploy everything to dev as 0.196.0?
 
-### 16. Prompt (17:57)
+### 16. Prompt (18:57)
 
 commit and deploy
 
@@ -250,7 +250,7 @@ Two limits still stand:
 
 Production is unchanged.
 
-### 17. Prompt (18:23)
+### 17. Prompt (19:23)
 
 Revise entity multi-select to add/remove a tag to all selected. Do not display the '#' for entries in the Wiki unless the full hashtag reference is needed or useful for filters.
 
@@ -258,7 +258,7 @@ Revise entity multi-select to add/remove a tag to all selected. Do not display t
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 18. Prompt (18:31)
+### 18. Prompt (19:31)
 
 NPC/PC Origin descriptions must be added to a new text field 'Origin & Other Attributes' under the 'Background & Traits' section (but above the Background generator entries). The origin description was added to the Gear listing but appear to be not generated in current version.
 
@@ -286,7 +286,7 @@ All three changes are built and working in the browser, but not committed yet; t
 
 Shall I commit and deploy to dev?
 
-### 19. Prompt (18:35)
+### 19. Prompt (19:35)
 
 commit and deploy
 
@@ -301,7 +301,7 @@ It includes:
 
 Production is unchanged.
 
-### 20. Prompt (19:02)
+### 20. Prompt (20:02)
 
 In 5pfh, a shield checked checkbox adds +1 to armor rating. Full armor reduces movement by 0"/-2". Read all the equipment details on p.60-66 and add the descriptions to the inventory item when added to a NPC entity. If modifiers affecting gameplay are part of the  inventory, weapon or armor, add that to the character sheet.
 
@@ -309,7 +309,7 @@ In 5pfh, a shield checked checkbox adds +1 to armor rating. Full armor reduces m
 
 I'll start by finding the 5PFH rulebook on disk and how its character sheet handles armor, shields and gear today.
 
-### 21. Prompt (19:02)
+### 21. Prompt (20:02)
 
 In 5lfb, a shield checked checkbox adds +1 to armor rating. Full armor reduces movement by 0"/-2". Read all the equipment details on p.60-66 and add the descriptions to the inventory item when added to a NPC entity. If modifiers affecting gameplay are part of the  inventory, weapon or armor, add that to the character sheet.
 
@@ -317,7 +317,7 @@ In 5lfb, a shield checked checkbox adds +1 to armor rating. Full armor reduces m
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 22. Prompt (19:21)
+### 22. Prompt (20:21)
 
 add a Qty field defaulting to 1 to the Items section in NPC entities. Redesign the Shared Items to use the same format as Items in NPC entity template.
 
@@ -353,7 +353,7 @@ Done and checked in the browser, not committed yet. All 1177 tests pass.
 
 Shall I commit and deploy to dev?
 
-### 23. Prompt (19:24)
+### 23. Prompt (20:24)
 
 commit and deploy
 
@@ -372,7 +372,7 @@ One question is still open: the shield's +1 Armor applies at all times. The app'
 
 Production is unchanged.
 
-### 24. Prompt (19:29)
+### 24. Prompt (20:29)
 
 For Shields revise the design of the Armor statblock field to show a slash with ranged rating such as 3/4 similar to how damage is displayed. Only show this when the ranged rating is different.
 
@@ -390,7 +390,7 @@ Any character given a shield on dev while 0.198.0 was live has Armor stored one 
 
 This isn't committed yet. Shall I commit and deploy to dev?
 
-### 25. Prompt (19:32)
+### 25. Prompt (20:32)
 
 commit and deploy
 
@@ -404,7 +404,7 @@ To fix the Armor of any character given a shield while 0.198.0 was live, re-pick
 
 Production is unchanged.
 
-### 26. Prompt (19:40)
+### 26. Prompt (20:40)
 
 Change the 'Known Spells' to a dropdown selection that builds a list of known spells showing the spell name with full description
 
@@ -412,7 +412,7 @@ Change the 'Known Spells' to a dropdown selection that builds a list of known sp
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 27. Prompt (19:43)
+### 27. Prompt (20:43)
 
 When rolling multiple sets of 3D % dice, use different colors for each pair of dice to distinguish outcomes.
 
@@ -439,7 +439,7 @@ Both changes are built, but the coloured 3D dice still need a look in a real bro
 
 Shall I commit and deploy to dev as 0.200.0?
 
-### 28. Prompt (19:46)
+### 28. Prompt (20:46)
 
 Maintain a separate "Shared Assets in Storage" that works the same as 'Shared Assets'. Allow a 'move between Shared and Storage' option for both lists. For 5LFB, the Shared Assets can be called 'Backpack' and 'Shared Assets in Storage' can be called 'Stash'
 
@@ -459,7 +459,7 @@ The main changes are in [party.js](src/domain/party.js) and [drawers/index.js](s
 
 Shall I commit and deploy to dev as 0.200.0? It would include the Known Spells dropdown and the coloured percentile dice too.
 
-### 29. Prompt (20:02)
+### 29. Prompt (21:02)
 
 commit and deploy
 
@@ -474,7 +474,7 @@ This release includes:
 - **Known Spells (5LFB):** a dropdown to add spells, with each known spell's full description shown.
 - **3D dice:** each pair of percentile dice in one roll gets its own colour. Nobody has seen this in a real browser yet; rolling 3d100 on dev would confirm it.
 
-### 30. Prompt (20:06)
+### 30. Prompt (21:06)
 
 Remove the Location column from Shared Items for 5LFB. Move the Battlemap icon in right menu to be below Hexcrawl. Only show Advisor to Admin user and make its text italics.
 
@@ -488,7 +488,7 @@ Of the three changes, only two needed code: Battlemap was already below Hexcrawl
 
 Shall I commit and deploy to dev as 0.201.0?
 
-### 31. Prompt (20:09)
+### 31. Prompt (21:09)
 
 The pinch-zoom and click-drag movement in hexcrawl stopped working. It inconsistently responds to a non-standard approach where a drag line followed by a click on a hex will move that hex to the end of the drag line which is non-intuitive and confusing.
 
@@ -496,7 +496,7 @@ The pinch-zoom and click-drag movement in hexcrawl stopped working. It inconsist
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 32. Prompt (20:11)
+### 32. Prompt (21:11)
 
 Add a Hamlet option with appropriate icon to the Hexmap locations for 5lfb campaigns.
 
@@ -519,7 +519,7 @@ Also waiting in this batch from your last request: no Location column on Shared 
 
 Shall I commit and deploy to dev as 0.201.0?
 
-### 33. Prompt (20:16)
+### 33. Prompt (21:16)
 
 Add a 'random' placement button to hexcrawl that places the active object in a random, but appropriate location. Tooltips for the City and Town icons in Hexmap just state what they are (City, Town) but should show the name of the location.
 
@@ -527,7 +527,7 @@ Add a 'random' placement button to hexcrawl that places the active object in a r
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 34. Prompt (20:17)
+### 34. Prompt (21:17)
 
 Also add Hamlet to the list of Kind of Place dropdown in Location entity template.
 
@@ -535,7 +535,7 @@ Also add Hamlet to the list of Kind of Place dropdown in Location entity templat
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 35. Prompt (20:18)
+### 35. Prompt (21:18)
 
 Move the tooltip for 'Inside' on Location to be right side of the label and not the next row.
 
@@ -543,7 +543,7 @@ Move the tooltip for 'Inside' on Location to be right side of the label and not 
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 36. Prompt (20:20)
+### 36. Prompt (21:20)
 
 For the 'Inside' dropdown, add as the last option 'Create new location' which will duplicate the functionality of creating a location from the Entities panel. When this new location is saved, have the value be updated and selected in the 'Inside' dropdown.
 
@@ -551,7 +551,7 @@ For the 'Inside' dropdown, add as the last option 'Create new location' which wi
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 37. Prompt (20:23)
+### 37. Prompt (21:23)
 
 In the same way as 'Hamlet', do the same to add Village and remove City for 5lfb.
 
@@ -585,7 +585,7 @@ Still waiting from earlier: the Hexcrawl drag and pinch fix, no Location column 
 
 Shall I commit and deploy to dev as 0.201.0?
 
-### 38. Prompt (20:36)
+### 38. Prompt (21:36)
 
 commit and deploy
 
@@ -605,7 +605,7 @@ This release includes:
 
 Production (gmatlas.online) is still on 0.168.0, which is why it still has the old menu order and shows the Advisor to everyone.
 
-### 39. Prompt (20:37)
+### 39. Prompt (21:37)
 
 push to prod
 
@@ -621,7 +621,7 @@ Production jumps from 0.168.0 to 0.201.0. Two visible changes:
 
 Everything else from recent dev releases is now live too.
 
-### 40. Prompt (20:48)
+### 40. Prompt (21:48)
 
 Update the 'Backpack'/'Shared Assets' section in Party panel to display as a list of items in the same layout as Items section on the NPC Entities template.
 
@@ -629,7 +629,7 @@ Update the 'Backpack'/'Shared Assets' section in Party panel to display as a lis
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 41. Prompt (20:51)
+### 41. Prompt (21:51)
 
 The armor stat adjustment displayed as /4 is meant to represent a slash and the adjusted armor rating while forcing the full string to stay on one line (e.g, #/#)
 
@@ -637,7 +637,7 @@ The armor stat adjustment displayed as /4 is meant to represent a slash and the 
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 42. Prompt (20:52)
+### 42. Prompt (21:52)
 
 For that armor format change, reduce the left & right padding to minimize any change in the statblock size.
 
@@ -660,7 +660,7 @@ The Backpack and Stash lists now use the same Items table as an NPC sheet. On th
 
 Shall I commit and deploy to dev as 0.202.0?
 
-### 43. Prompt (20:55)
+### 43. Prompt (21:55)
 
 Move the content in the description field under weapons for NPC entities to a tooltip and drop the text field for description. Keep the weapon information on two rows. Make the tooltip to the immediate left of the trashcan icon and have no padding and force both icons to remain on the same row as the weapon location and traits description field.
 
@@ -677,7 +677,7 @@ Each 5LFB weapon card on an NPC now has two rows, and the description is an ⓘ 
 
 Not committed yet. This batch also has the Backpack and Stash item tables and the Armor "3/4" layout from your previous messages. Shall I commit and deploy to dev as 0.202.0?
 
-### 44. Prompt (20:56)
+### 44. Prompt (21:56)
 
 make sure the % dice rolled visually and calculated are both rolling a single digit and double digit dice and never two double digit dice. A zero on the single digit is a zero and not 10.
 
@@ -707,7 +707,7 @@ The theme counts the single-digit die's "0" face as 10, and adds that to the dou
 
 Not committed yet. This batch also has the Backpack and Stash item tables, the Armor "3/4" layout, and the weapon description tooltip. Shall I commit and deploy to dev as 0.202.0?
 
-### 45. Prompt (21:09)
+### 45. Prompt (22:09)
 
 Update the Background section of the NPC entity template to keep the 'roll all' button on the same row as the drop down. Add as a las toption 'Add custom detail' which then adds the textbox for adding a new detail, but otherwise hide that textfield.
 
@@ -731,7 +731,7 @@ Not committed yet. This batch also has:
 
 Shall I commit and deploy to dev as 0.202.0?
 
-### 46. Prompt (21:37)
+### 46. Prompt (22:37)
 
 Just use the far right 'X' on the combat tracker which should just have one 'X' per NPC/PC. List the default weapon or first weapon listed for the NPC or PC instead of the dropdown for weapon. Only show the dropdown for weapon if no weapon exists on the NPC, PC or Bestiary record.
 
@@ -739,7 +739,7 @@ Just use the far right 'X' on the combat tracker which should just have one 'X' 
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 47. Prompt (21:38)
+### 47. Prompt (22:38)
 
 commit and deploy
 
@@ -763,7 +763,7 @@ The same release includes the earlier changes since 0.201.0:
 - the percentile dice fix
 - the Background "+ Add custom detail" option
 
-### 48. Prompt (22:02)
+### 48. Prompt (23:02)
 
 Add a 'Lock' checkbox to the combat tracker that disables the delete 'X' so they don't get removed during combat.
 
@@ -779,7 +779,7 @@ All 1186 tests pass, including a new one for the lock. In a headless browser wit
 
 Nothing is committed or deployed yet. Say "commit and deploy" when you want it on dev.
 
-### 49. Prompt (22:05)
+### 49. Prompt (23:05)
 
 commit and deploy
 
@@ -787,7 +787,7 @@ commit and deploy
 
 I committed the Combat Tracker Lock as `eda316e` (0.203.0), pushed it to `main` and deployed it to dev. I checked that dev is now serving 0.203.0.
 
-### 50. Prompt (22:24)
+### 50. Prompt (23:24)
 
 Add a checkbox for 'dmg' to armor and weapon lists in NPC entities to track damage
 
@@ -804,7 +804,7 @@ All 1187 tests pass, including a new one for these ticks. In a headless browser 
 
 Not committed or deployed yet; say "commit and deploy" when you want it on dev.
 
-### 51. Prompt (22:27)
+### 51. Prompt (23:27)
 
 The notes column on the 'Backpack' and Stash need a text field for comments on each item
 
@@ -821,7 +821,7 @@ At the Party panel's normal width, the columns now measure 106px for the item na
 
 This and the "dmg" checkboxes are not committed yet. Say "commit and deploy" to send both to dev.
 
-### 52. Prompt (22:34)
+### 52. Prompt (23:34)
 
 commit and deploy
 
@@ -829,7 +829,7 @@ commit and deploy
 
 The "dmg" checkboxes and the comment boxes on Backpack and Stash items are committed as `c1f4e69` (0.204.0), pushed to `main`, and live on dev. Dev showed the old version after the first deploy, so I deployed a second time, and it now serves 0.204.0.
 
-### 53. Prompt (22:36)
+### 53. Prompt (23:36)
 
 The Items on Backpak and Stash still have a column called Notes but with no editable textfield.
 
@@ -846,7 +846,7 @@ All 1188 tests pass, including a new one for these comments. In a headless brows
 
 This isn't committed or deployed yet. Once it's on dev, if your items still show an empty Notes cell, tell me how you added them so I can find the rows I missed.
 
-### 54. Prompt (22:43)
+### 54. Prompt (23:43)
 
 Add the Timeline to the wiki.
 
@@ -854,7 +854,7 @@ Add the Timeline to the wiki.
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
 
-### 55. Prompt (22:51)
+### 55. Prompt (23:51)
 
 Add a collapseable section for Party Members to Party Panel
 
@@ -878,98 +878,10 @@ All 1189 tests pass, including a new one for the wiki Timeline. Neither browser 
 
 The comment boxes for linked Backpack/Stash items from earlier are also still uncommitted. Say "commit and deploy" to send all three to dev.
 
-### 56. Prompt (22:59)
+### 56. Prompt (23:59)
 
 Add a checkbox called 'Log' left aligned to the left of the 'custom...' button on the dice roller panel that determines if the dice roll results are written to the journal. Add a reroll icon to the dice results panel that re-rolls the same dice combination.
 
 #### Response
 
 _(Sent while this turn was still running; answered together with the next prompt, below.)_
-
-### 57. Prompt (23:01)
-
-commit and deploy
-
-#### Response
-
-I've committed and deployed everything as `9031a71` (0.205.0). It's pushed to `main` and dev is serving 0.205.0.
-
-**Dice roller:**
-- **Log checkbox:** it sits at the far left of the panel's bottom row, just before **Custom…**. It's ticked by default, so rolls keep going to the Journal as before. Your choice is saved with the campaign.
-- **What Log controls:** it covers every dice roll, not only rolls from this panel. That includes rolls from statblock fields and Combat Tracker attacks. Oracle and table rolls aren't dice rolls, so they still go to the Journal either way.
-- **Reroll:** the result card has a new reroll icon that rolls the same dice again. That's the same dice set, the same notation, or the same field, and it follows the Log setting. Combat Tracker attack results don't get the icon, because those depend on who's attacking whom.
-- **Checked:** in a headless browser, with Log off, a d20 + d6 roll wrote nothing to the Journal. Reroll rolled the same two dice again, and after I ticked Log back on, a d8 roll was logged.
-
-**Also in this release** (described earlier):
-- the wiki Timeline page;
-- the collapsible Party Members section;
-- comment boxes on linked Backpack and Stash items.
-
-All 1190 tests pass.
-
-### 58. Prompt (23:24)
-
-Reopen the refreshed browser to the same campaign page when a user refreshes a browser they are already logged in and have an campaign active. Do the same for redirecting from the wiki by not redirecting to the login page but go back to the same page and show the same panel they first selected the wiki to open. If the user opens a hyperlink directly to a wiki page for a browser they previously logged in, go ahead and show the wiki. If the hyperlink opens a different browser that is not already logged in, go to the usual login page.
-
-#### Response
-
-_(Sent while this turn was still running; answered together with the next prompt, below.)_
-
-### 59. Prompt (23:24)
-
-commit and deploy
-
-#### Response
-
-_(Sent while this turn was still running; answered together with the next prompt, below.)_
-
-### 60. Prompt (23:26)
-
-Add a link to the Party Members header row to minimze the display to just the icon and names with no stats and only 1px for top and bottom padding to optimize the view of the list of party memebers.
-
-#### Response
-
-_(Sent while this turn was still running; answered together with the next prompt, below.)_
-
-### 61. Prompt (23:28)
-
-Rearrange the Story section on Navigator to show the campaign turn number, then scene being played, The scene summary,  then next turn step available, then the link to campaign design guide.
-
-#### Response
-
-All three changes are committed as `98b9147` (0.206.0), pushed to `main` and deployed. Dev showed the old version after the first deploy, so I deployed again, and it now serves 0.206.0. All 1191 tests pass.
-
-**Refresh and wiki links:** the app doesn't ask anyone to sign in, so I took the "login page" to mean the campaign picker shown on every launch.
-- **Refresh:** once you've picked a campaign, a refresh reopens that campaign with the same panels open, skipping the picker.
-- **Back from the wiki:** "Back to campaign" from a wiki opened in its own tab now lands on the same campaign and panels, not the picker.
-- **Wiki links:** a wiki link in a browser that's been in the campaign before opens the wiki directly. In any other browser it goes to the campaign picker first, and after you pick a campaign you land in the campaign, not on the linked wiki page.
-- **Signing out:** signing out of the account makes the next visit start at the picker again.
-- **What's stored:** the campaign and its open panels are kept in this browser only and never synced. That adds a second browser-storage key, so I wrote a short decision record ([design/adr/resume-session.md](design/adr/resume-session.md)) and updated CLAUDE.md and the Design Constitution.
-- **Checked** in a headless browser: refresh, a wiki link in the same browser, back to the campaign, and a wiki link with no saved record.
-
-**Party Members, names only:** the header has a "Names only" link that shows each member as just their picture and name, with no stats and 1px padding above and below. Clicking a name opens the record, and "Show stats" switches back. Three members took 78px instead of 174px.
-
-**Navigator Story card:** in turn games it now reads, top to bottom:
-1. the Campaign Turn number;
-2. the scene being played;
-3. that scene's summary;
-4. the next turn step no scene is playing yet;
-5. the Campaign design guide link.
-
-When both Starship and Colony are running, each gets its own turn line and its own next step. Games played in Acts and Scenes keep their old layout.
-
-### 62. Prompt (23:35)
-
-Rearrange the Story section content as shown without changing appearance on Navigator to show the campaign turn number header (with an edit button to edit the campaign turn #), then scene being played, The scene summary, the encounters at this step, the "What Needs You" decisions needed then "What's Next" showing the campaign turn step and description and then the "Up next", then the link to campaign design guide.
-
-#### Response
-
-_(Sent while this turn was still running; answered together with the next prompt, below.)_
-
-### 63. Prompt (23:35)
-
-commit and deploy
-
-#### Response
-
-Committing and deploying:
